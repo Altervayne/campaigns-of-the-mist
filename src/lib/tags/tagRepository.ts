@@ -87,6 +87,14 @@ export async function updateTag(id: string, changes: UpdateTagChanges): Promise<
    await db.tags.update(id, { ...changes, updatedAt: Date.now() });
 }
 
+/**
+ * Persists a tag's fractional sort key, bumping `updatedAt`. The key is computed between
+ * neighbors upstream, so a reorder rewrites this one row and no sibling. A no-op when the id is absent.
+ */
+export async function reorderTag(id: string, order: string): Promise<void> {
+   await db.tags.update(id, { order, updatedAt: Date.now() });
+}
+
 /** Soft-deletes a tag: marks `deletedAt` (hiding it from active queries) while keeping its assignments. */
 export async function softDeleteTag(id: string): Promise<void> {
    const now = Date.now();

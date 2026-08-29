@@ -1,0 +1,164 @@
+// -- Other Library Imports --
+import { create } from 'zustand';
+import { arrayMove } from '@dnd-kit/sortable';
+
+// -- Tag Data Layer Imports --
+import {
+   assignTag,
+   createTag,
+   getTagsForEntity,
+   listActiveTags,
+   purgeTag,
+   reorderTag,
+   restoreTag,
+   softDeleteTag,
+   unassignTag,
+   updateTag,
+} from '@/lib/tags/tagRepository';
+import { generateKeyBetween } from '@/lib/tags/fractionalIndex';
+
+// -- Type Imports --
+import type { CreateTagInput, UpdateTagChanges } from '@/lib/tags/tagRepository';
+import type { TagRecord, TaggableEntityType } from '@/lib/tags/tagRecords';
+
+/*
+ * The React-facing view of the tag library, fronting the Dexie `tagRepository`. A module-level
+ * singleton (one global library), it holds the order-sorted ACTIVE tags plus a per-entity cache of
+ * applied tag ids. The repository stays the sole writer: each action calls it, then re-reads the
+ * affected slice so the in-memory view matches persisted truth (the drawer store's mutate-then-reload
+ * discipline).
+ *
+ * The library list feeds the FILTER side's UI; the cache feeds the APPLY side. Assignments are
+ * numerous, so they are not held wholesale - the cache is populated per entity on demand. The FILTER
+ * side queries the repo at query time (in the drawer's search layer), never this cache.
+ */
+
+/** Cache key for one entity's applied-tag id list. */
+function entityKey(entityType: TaggableEntityType, entityId: string): string {
+   return `${entityType}:${entityId}`;
+}
+
+export interface TagsState {
+   /** Active tags, order-sorted (the manager, picker, and filter read this). */
+   tags: TagRecord[];
+   /** True once the first library load has settled; gates the idempotent first-use load. */
+   loaded: boolean;
+   /** True while the library load is in flight. */
+   isLoading: boolean;
+   /** Applied-tag ids per entity, keyed `entityType:entityId`; the APPLY side's on-demand cache. */
+   entityTagCache: Record<string, string[]>;
+   actions: {
+      /** Reads the library into memory once; a no-op after the first successful load or while one runs. */
+      load: () => Promise<void>;
+      /** Creates a tag, reconciles the list, and returns the new record. */
+      create: (input: CreateTagInput) => Promise<TagRecord>;
+      /** Edits a tag's appearance, then reconciles the list. */
+      update: (id: string, changes: UpdateTagChanges) => Promise<void>;
+      /** Soft-deletes a tag (assignments survive), then reconciles the list. */
+      softDelete: (id: string) => Promise<void>;
+      /** Restores a soft-deleted tag, then reconciles the list. */
+      restore: (id: string) => Promise<void>;
+      /** Hard-deletes a tag and its assignments, then reconciles the list. */
+      purge: (id: string) => Promise<void>;
+      /** Moves the active tag at `oldIndex` to `newIndex`, rewriting only its fractional order key. */
+      reorder: (oldIndex: number, newIndex: number) => Promise<void>;
+      /** Populates the cache with an entity's applied active-tag ids (order-sorted). */
+      loadEntityTags: (entityType: TaggableEntityType, entityId: string) => Promise<void>;
+      /** The cached applied-tag ids for an entity, or `[]` when not yet loaded. */
+      getEntityTagIds: (entityType: TaggableEntityType, entityId: string) => string[];
+      /** Applies a tag to an entity, then refreshes its cache entry. */
+      assign: (entityType: TaggableEntityType, entityId: string, tagId: string) => Promise<void>;
+      /** Removes a tag from an entity, then refreshes its cache entry. */
+      unassign: (entityType: TaggableEntityType, entityId: string, tagId: string) => Promise<void>;
+      /** Applies or removes a tag on an entity by its current cached membership, then refreshes the cache. */
+      toggle: (entityType: TaggableEntityType, entityId: string, tagId: string) => Promise<void>;
+   };
+}
+
+export const useTagsStore = create<TagsState>()((set, get) => {
+   /** Re-reads the active library into memory, so the list matches persisted truth. */
+   const reconcile = async (): Promise<void> => {
+      set({ tags: await listActiveTags() });
+   };
+
+   /** Re-reads one entity's applied active-tag ids into the cache. */
+   const reconcileEntity = async (entityType: TaggableEntityType, entityId: string): Promise<void> => {
+      const applied = await getTagsForEntity(entityType, entityId);
+      set((state) => ({
+         entityTagCache: { ...state.entityTagCache, [entityKey(entityType, entityId)]: applied.map((tag) => tag.id) },
+      }));
+   };
+
+   return {
+      tags: [],
+      loaded: false,
+      isLoading: false,
+      entityTagCache: {},
+      actions: {
+         load: async () => {
+            if (get().loaded || get().isLoading) return;
+            set({ isLoading: true });
+            try {
+               set({ tags: await listActiveTags(), loaded: true });
+            } finally {
+               set({ isLoading: false });
+            }
+         },
+         create: async (input) => {
+            const record = await createTag(input);
+            await reconcile();
+            return record;
+         },
+         update: async (id, changes) => {
+            await updateTag(id, changes);
+            await reconcile();
+         },
+         softDelete: async (id) => {
+            await softDeleteTag(id);
+            await reconcile();
+         },
+         restore: async (id) => {
+            await restoreTag(id);
+            await reconcile();
+         },
+         purge: async (id) => {
+            await purgeTag(id);
+            await reconcile();
+         },
+         reorder: async (oldIndex, newIndex) => {
+            const tags = get().tags;
+            if (oldIndex < 0 || oldIndex >= tags.length || newIndex < 0 || newIndex >= tags.length) return;
+            // Place the tag at its destination, then key it strictly between its new neighbors so only it is rewritten.
+            const ordered = arrayMove([...tags], oldIndex, newIndex);
+            const before = ordered[newIndex - 1]?.order ?? null;
+            const after = ordered[newIndex + 1]?.order ?? null;
+            await reorderTag(ordered[newIndex].id, generateKeyBetween(before, after));
+            await reconcile();
+         },
+         loadEntityTags: async (entityType, entityId) => {
+            await reconcileEntity(entityType, entityId);
+         },
+         getEntityTagIds: (entityType, entityId) => get().entityTagCache[entityKey(entityType, entityId)] ?? [],
+         assign: async (entityType, entityId, tagId) => {
+            await assignTag(entityType, entityId, tagId);
+            await reconcileEntity(entityType, entityId);
+         },
+         unassign: async (entityType, entityId, tagId) => {
+            await unassignTag(entityType, entityId, tagId);
+            await reconcileEntity(entityType, entityId);
+         },
+         toggle: async (entityType, entityId, tagId) => {
+            const applied = get().entityTagCache[entityKey(entityType, entityId)] ?? [];
+            if (applied.includes(tagId)) {
+               await unassignTag(entityType, entityId, tagId);
+            } else {
+               await assignTag(entityType, entityId, tagId);
+            }
+            await reconcileEntity(entityType, entityId);
+         },
+      },
+   };
+});
+
+/** Selector for the tag action bag (stable reference). */
+export const useTagActions = () => useTagsStore((state) => state.actions);
