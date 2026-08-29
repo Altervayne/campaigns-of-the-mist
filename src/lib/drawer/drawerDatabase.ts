@@ -10,6 +10,7 @@ import type { NoteRecord } from '@/lib/notes/noteRecords';
 import type { StencilRecord } from '@/lib/assets/stencilRecords';
 import type { PdfAssetRecord } from '@/lib/pdf/pdfAssetRecords';
 import type { PdfRecord } from '@/lib/pdf/pdfRecords';
+import type { TagRecord, TagAssignmentRecord } from '@/lib/tags/tagRecords';
 
 /**
  * The Dexie database for the normalized drawer.
@@ -40,6 +41,13 @@ import type { PdfRecord } from '@/lib/pdf/pdfRecords';
  *   are stored inline (added in `version(8)`).
  * - `pdfDocs`: one row per working PDF, keyed by `id`, indexed on `updatedAt`; the rest
  *   stored inline (added in `version(8)`).
+ * - `tags`: one row per tag-library entry, keyed by `id`, indexed on `order` (fractional
+ *   sort), `updatedAt`, and `deletedAt`; name/icon/image/etc. stored inline (added in
+ *   `version(9)`).
+ * - `tagAssignments`: flat membership rows, keyed by `id`, indexed on `tagId` and the
+ *   compound `[entityType+entityId]` (an entity's tags) / `[tagId+entityType]` (a tag's
+ *   members of a kind), with a unique `&[tagId+entityType+entityId]` enforcing at most one
+ *   application per triple (added in `version(9)`).
  *
  * Despite the database name, it holds both the drawer and the character domains:
  * keeping them in one database lets a save-character-to-drawer update both the
@@ -73,6 +81,10 @@ export class DrawerDatabase extends Dexie {
    pdfAssets!: EntityTable<PdfAssetRecord, 'hash'>;
    /** One row per working PDF, the whole aggregate stored inline (version(8)). */
    pdfDocs!: EntityTable<PdfRecord, 'id'>;
+   /** One row per tag-library entry, appearance stored inline (version(9)). */
+   tags!: EntityTable<TagRecord, 'id'>;
+   /** Flat tag-membership join rows (version(9)). */
+   tagAssignments!: EntityTable<TagAssignmentRecord, 'id'>;
 
    constructor() {
       super('CharactersOfTheMistDrawerDatabase');
@@ -147,6 +159,18 @@ export class DrawerDatabase extends Dexie {
       this.version(8).stores({
          pdfAssets: 'hash, createdAt',
          pdfDocs: 'id, updatedAt',
+      });
+
+      // version(9): purely additive - declares only the NEW `tags` + `tagAssignments` stores.
+      // `tags` indexes `id` (primary key), `order` (fractional sort), `updatedAt`, and
+      // `deletedAt`. `tagAssignments` indexes `id` (primary key), `tagId` (a tag's members),
+      // `[entityType+entityId]` (an entity's tags), `[tagId+entityType]` (a tag's members of one
+      // kind), and the unique `&[tagId+entityType+entityId]` (a tag applies to an entity at most
+      // once). An existing database upgrades by creating two empty stores with no transform of
+      // existing data.
+      this.version(9).stores({
+         tags: 'id, order, updatedAt, deletedAt',
+         tagAssignments: 'id, tagId, [entityType+entityId], [tagId+entityType], &[tagId+entityType+entityId]',
       });
    }
 }

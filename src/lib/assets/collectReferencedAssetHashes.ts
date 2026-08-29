@@ -7,6 +7,7 @@ import { listStencils } from '@/lib/assets/stencilRepository';
 import { listAllPdfs } from '@/lib/pdf/pdfRepository';
 import { isPdfContent } from '@/lib/pdf/collectReferencedPdfHashes';
 import { collectFromNote } from '@/lib/notes/noteAssets';
+import { listAllTags } from '@/lib/tags/tagRepository';
 
 // -- Type Imports --
 import type { Card, Character } from '@/lib/types/character';
@@ -14,6 +15,7 @@ import type { DrawerItemContent } from '@/lib/types/drawer';
 import type { Board, BoardItemContent, Note } from '@/lib/types/board';
 import type { BoardItemRecord } from '@/lib/board/boardRecords';
 import type { StencilRecord } from '@/lib/assets/stencilRecords';
+import type { TagRecord } from '@/lib/tags/tagRecords';
 
 /*
  * The "mark" side of asset garbage collection: walks every place an asset id can
@@ -103,11 +105,20 @@ function collectFromStencil(stencil: StencilRecord, into: Set<string>): void {
 }
 
 /**
+ * Adds a tag's owned `imageAssetHash`. Soft-deleted tags count too: a soft-delete is reversible, so
+ * its image must survive to make the tag whole again on restore. A purge is the only path that frees it.
+ */
+function collectFromTag(tag: TagRecord, into: Set<string>): void {
+   if (tag.imageAssetHash) into.add(tag.imageAssetHash);
+}
+
+/**
  * Collects every asset hash currently referenced anywhere in stored data: every
  * character's cards, every drawer item whose content is a card / character / note / PDF cover, every
  * board's image items, every WORKING note's inline images (the `notes` table - an open
  * note's images aren't in the drawer until it is saved), every WORKING pdf's cover (an open pdf's
- * cover isn't on the drawer copy until it is saved), and every stencil library entry's owned mask asset.
+ * cover isn't on the drawer copy until it is saved), every stencil library entry's owned mask asset,
+ * and every tag's owned image (soft-deleted tags included, so a restore stays whole).
  *
  * @returns The set of referenced hashes. Anything in the asset store NOT in this
  *   set is an orphan candidate for the sweep (subject to the grace window).
@@ -115,13 +126,14 @@ function collectFromStencil(stencil: StencilRecord, into: Set<string>): void {
 export async function collectReferencedAssetHashes(): Promise<Set<string>> {
    const referenced = new Set<string>();
 
-   const [characterRecords, itemContents, boardItems, notes, stencils, workingPdfs] = await Promise.all([
+   const [characterRecords, itemContents, boardItems, notes, stencils, workingPdfs, tags] = await Promise.all([
       listCharacters(),
       listAllItemContents(),
       listAllBoardItems(),
       listAllNotes(),
       listStencils(),
       listAllPdfs(),
+      listAllTags(),
    ]);
 
    for (const record of characterRecords) collectFromCharacter(record.character, referenced);
@@ -129,6 +141,7 @@ export async function collectReferencedAssetHashes(): Promise<Set<string>> {
    for (const item of boardItems) collectFromBoardItem(item, referenced);
    for (const note of notes) collectFromNote(note, referenced);
    for (const stencil of stencils) collectFromStencil(stencil, referenced);
+   for (const tag of tags) collectFromTag(tag, referenced);
    // A working pdf's cover isn't reachable through the drawer item until saved, so walk the `pdfDocs` rows.
    for (const pdf of workingPdfs) if (pdf.coverAssetHash) referenced.add(pdf.coverAssetHash);
 

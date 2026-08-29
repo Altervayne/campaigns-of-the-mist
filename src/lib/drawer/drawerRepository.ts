@@ -10,6 +10,7 @@ import { reIdImportedFolderTree } from './reIdImportedContent';
 // -- Local Imports --
 import { drawerDatabase as db } from './drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from './drawerRecords';
+import { reapEntityAssignments, reapEntityAssignmentsBulk, reapAllAssignmentsOfKind } from '@/lib/tags/tagRepository';
 import { DrawerInvalidOperationError, DrawerNotFoundError, DrawerTransactionError } from './drawerErrors';
 
 // -- Tutorial Demo Imports --
@@ -581,10 +582,13 @@ export function moveFolder(folderId: string, destinationParentFolderId: string |
  */
 export function deleteFolder(folderId: string): Promise<void> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.deleteFolder(folderId);
-   return runWriteTransaction([db.folders, db.items], async () => {
+   return runWriteTransaction([db.folders, db.items, db.tagAssignments], async () => {
       const folder = await requireFolder(folderId);
       const subtreeFolderIds = await collectSubtreeFolderIds(folderId);
 
+      // The subtree's items are truly gone, so reap their tag memberships in the same transaction.
+      const itemIds = (await db.items.where('parentFolderId').anyOf(subtreeFolderIds).primaryKeys()) as string[];
+      await reapEntityAssignmentsBulk('drawerItem', itemIds);
       await db.items.where('parentFolderId').anyOf(subtreeFolderIds).delete();
       await db.folders.where('id').anyOf(subtreeFolderIds).delete();
       await reindexFolderSiblings(folder.parentFolderId);
@@ -681,8 +685,10 @@ export function moveItem(itemId: string, destinationParentFolderId: string | nul
 /** Deletes an item, then reindexes its source sibling set. Throws {@link DrawerNotFoundError} if absent. */
 export function deleteItem(itemId: string): Promise<void> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.deleteItem(itemId);
-   return runWriteTransaction([db.items], async () => {
+   return runWriteTransaction([db.items, db.tagAssignments], async () => {
       const item = await requireItem(itemId);
+      // The item is truly gone, so reap its tag memberships in the same transaction.
+      await reapEntityAssignments('drawerItem', itemId);
       await db.items.delete(itemId);
       await reindexItemSiblings(item.parentFolderId);
    });
@@ -811,7 +817,9 @@ export function exportEntireDrawerAsNestedTree(): Promise<Drawer> {
  * resurrecting the drawer the user just deleted.
  */
 export function clearAllDrawerData(): Promise<void> {
-   return runWriteTransaction([db.folders, db.items], async () => {
+   return runWriteTransaction([db.folders, db.items, db.tagAssignments], async () => {
+      // Every drawer item is gone, so its tag memberships go too (tag definitions are app-level and survive).
+      await reapAllAssignmentsOfKind('drawerItem');
       await db.folders.clear();
       await db.items.clear();
    });
