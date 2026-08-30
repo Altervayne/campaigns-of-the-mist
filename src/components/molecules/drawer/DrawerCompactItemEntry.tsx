@@ -6,11 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
 
 // -- Basic UI Imports --
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 
 // -- Icon Imports --
-import { MoreHorizontal, Pencil, Trash2, Move, Upload, Highlighter } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2, Move, Upload, Highlighter, Tag } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -22,6 +22,8 @@ import { useDrawerRowReveal } from '@/hooks/drawer/useDrawerRowReveal';
 
 // -- Component Imports --
 import { DrawerListRow, DrawerListRowFrame } from '@/components/molecules/drawer/DrawerListRow';
+import { AnchoredTagPickerMenu } from '@/components/molecules/tags/AnchoredTagPickerMenu';
+import { DrawerListTagRow } from '@/components/molecules/tags/DrawerListTagRow';
 import { DRAWER_MENU_TRIGGER_CLASS } from '@/components/molecules/drawer/drawerMenuTrigger';
 import { drawerItemCardTypeClass } from '@/lib/theme/drawerItemCardTypeClass';
 
@@ -57,22 +59,29 @@ export function DrawerCompactItemEntry({ item, parentFolderId, onRename, onDelet
                   className={cn(isPreview && 'border-2 border-border bg-muted/50', isRevealed && 'motion-safe:animate-drawer-reveal')}
                   onContextMenu={!isPreview ? (e) => { e.preventDefault(); setMenuOpen(true); } : undefined}
                   menu={!isPreview &&
-                     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()} className="cursor-pointer">
+                     <AnchoredTagPickerMenu
+                        entityId={item.id}
+                        open={menuOpen}
+                        onOpenChange={setMenuOpen}
+                        trigger={
                            <Button variant="ghost" size="icon" className={`h-6 w-6 shrink-0 opacity-0 transition-opacity group-hover/row:opacity-100 ${DRAWER_MENU_TRIGGER_CLASS}`}>
                               <MoreHorizontal className="h-4 w-4" />
                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent onClick={(e) => e.stopPropagation()}>
-                           <DropdownMenuItem onClick={onRename} className="cursor-pointer"><Pencil className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.rename')}</span></DropdownMenuItem>
-                           <DropdownMenuItem onClick={onMove} className="cursor-pointer"><Move className="mr-2 h-4 w-4" /><span>{t('Common.move')}</span></DropdownMenuItem>
-                           <DropdownMenuItem onClick={handleExport} className="cursor-pointer"><Upload className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.export')}</span></DropdownMenuItem>
-                           {canExportPdfMarkup(item) && (
-                              <DropdownMenuItem onClick={handleExportMarkup} className="cursor-pointer"><Highlighter className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.exportAnnotations')}</span></DropdownMenuItem>
-                           )}
-                           <DropdownMenuItem onClick={onDelete} className="text-destructive cursor-pointer"><Trash2 className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.delete')}</span></DropdownMenuItem>
-                        </DropdownMenuContent>
-                     </DropdownMenu>
+                        }
+                     >
+                        {(openTags) => (
+                           <>
+                              <DropdownMenuItem onClick={onRename} className="cursor-pointer"><Pencil className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.rename')}</span></DropdownMenuItem>
+                              <DropdownMenuItem onClick={onMove} className="cursor-pointer"><Move className="mr-2 h-4 w-4" /><span>{t('Common.move')}</span></DropdownMenuItem>
+                              <DropdownMenuItem onClick={openTags} className="cursor-pointer"><Tag className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.tags')}</span></DropdownMenuItem>
+                              <DropdownMenuItem onClick={handleExport} className="cursor-pointer"><Upload className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.export')}</span></DropdownMenuItem>
+                              {canExportPdfMarkup(item) && (
+                                 <DropdownMenuItem onClick={handleExportMarkup} className="cursor-pointer"><Highlighter className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.exportAnnotations')}</span></DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem onClick={onDelete} className="text-destructive cursor-pointer"><Trash2 className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.delete')}</span></DropdownMenuItem>
+                           </>
+                        )}
+                     </AnchoredTagPickerMenu>
                   }
                >
                   {/* The whole row is the drag handle; the menu overlays it on hover (a sibling, so a menu
@@ -85,6 +94,7 @@ export function DrawerCompactItemEntry({ item, parentFolderId, onRename, onDelet
                         createdAt={item.createdAt}
                         updatedAt={item.updatedAt}
                         cardTypeClass={drawerItemCardTypeClass(item.type, item.game, item.content)}
+                        tagRow={!isPreview && <DrawerListTagRow entityType="drawerItem" entityId={item.id} />}
                      />
                   </div>
                </DrawerListRowFrame>

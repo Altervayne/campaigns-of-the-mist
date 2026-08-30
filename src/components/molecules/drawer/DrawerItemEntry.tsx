@@ -64,7 +64,7 @@ export function DrawerItemEntry({ item, parentFolderId, onRename, onDelete, onMo
                   onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
                >
                   <div {...dragAttributes} {...dragListeners} className="cursor-grab">
-                     <DrawerItemPreview item={item} lazy />
+                     <DrawerItemPreview item={item} lazy tags="apply" />
                   </div>
                   <div className="absolute top-1 right-1 z-10">
                      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>

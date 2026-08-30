@@ -983,6 +983,7 @@
          "moveUp": "Retour",
          "export": "Exporter",
          "exportAnnotations": "Exporter les annotations",
+         "tags": "[TO COMPLETE]",
          "exportFull": "Exporter votre Tiroir entier",
          "import": "Importer un fichier dans le Dossier actif",
          "confirm": "Confirmer",
@@ -1219,7 +1220,13 @@
          "deletedHeading": "[TO COMPLETE]",
          "purgeConfirmTitle": "[TO COMPLETE]",
          "purgeConfirmDescription": "[TO COMPLETE]",
-         "purgeConfirmButton": "[TO COMPLETE]"
+         "purgeConfirmButton": "[TO COMPLETE]",
+         "picker": {
+            "placeholder": "[TO COMPLETE]",
+            "empty": "[TO COMPLETE]",
+            "create": "[TO COMPLETE]",
+            "addTags": "[TO COMPLETE]"
+         }
       },
       "cardPalettes": {
          "game": "Jeu",

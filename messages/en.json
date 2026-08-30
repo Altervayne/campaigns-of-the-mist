@@ -983,6 +983,7 @@
          "moveUp": "Back",
          "export": "Export",
          "exportAnnotations": "Export annotations",
+         "tags": "Tags…",
          "exportFull": "Export your entire Drawer",
          "import": "Import a file into the current Folder",
          "confirm": "Confirm",
@@ -1219,7 +1220,13 @@
          "deletedHeading": "Deleted tags ({{count}})",
          "purgeConfirmTitle": "Delete tag permanently?",
          "purgeConfirmDescription": "\"{{name}}\" and its assignments will be removed for good. This cannot be undone.",
-         "purgeConfirmButton": "Delete permanently"
+         "purgeConfirmButton": "Delete permanently",
+         "picker": {
+            "placeholder": "Search or create a tag…",
+            "empty": "No tags yet. Type a name to create one.",
+            "create": "Create \"{{name}}\"",
+            "addTags": "Add tags"
+         }
       },
       "cardPalettes": {
          "game": "Game",

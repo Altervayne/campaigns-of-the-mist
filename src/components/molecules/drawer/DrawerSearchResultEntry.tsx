@@ -42,6 +42,7 @@ function resultMenu(props: DrawerSearchResultEntryProps, open: boolean, onOpenCh
       <DrawerResultMenu
          open={open}
          onOpenChange={onOpenChange}
+         drawerItemId={props.summary.id}
          onJumpTo={props.onJumpTo}
          onRename={props.onRename}
          onMove={props.onMove}

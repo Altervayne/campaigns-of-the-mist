@@ -27,6 +27,7 @@ export function DrawerCardFrame({
    stageOverlay,
    headerAction,
    headerActionLeft = false,
+   footer,
    rootRef,
    children,
 }: {
@@ -41,6 +42,8 @@ export function DrawerCardFrame({
    stageOverlay?: ReactNode;
    headerAction?: ReactNode;
    headerActionLeft?: boolean;
+   // Rendered below the meta row (e.g. the tag chip row); self-hiding content contributes no chrome.
+   footer?: ReactNode;
    // Attaches to the card root, so a lazy caller can observe the frame's own node without an extra wrapper.
    rootRef?: Ref<HTMLDivElement>;
    children: ReactNode;
@@ -63,6 +66,8 @@ export function DrawerCardFrame({
 
          {/* Meta: app-themed muted chrome; the caller composes the type glyph + game glyph + date. */}
          {meta ? <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">{meta}</div> : null}
+
+         {footer}
       </div>
    );
 }

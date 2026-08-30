@@ -44,6 +44,7 @@ function resultMenu(props: DrawerSearchResultEntryProps, open: boolean, onOpenCh
       <DrawerResultMenu
          open={open}
          onOpenChange={onOpenChange}
+         drawerItemId={props.summary.id}
          onJumpTo={props.onJumpTo}
          onRename={props.onRename}
          onMove={props.onMove}
@@ -106,7 +107,7 @@ function DraggableResultCard(props: DrawerSearchResultEntryProps & { item: Drawe
       <DragStaticWrapper isBeingDragged={isDragging}>
          <div ref={setNodeRef} className="relative" onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}>
             <div {...attributes} {...listeners} className="cursor-grab">
-               <DrawerItemPreview item={item} />
+               <DrawerItemPreview item={item} tags="show" />
             </div>
             <div className="absolute right-1 top-1 z-10">{resultMenu(props, menuOpen, setMenuOpen)}</div>
          </div>

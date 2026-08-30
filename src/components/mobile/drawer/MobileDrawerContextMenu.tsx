@@ -9,8 +9,10 @@ import toast from 'react-hot-toast';
 // -- Component Imports --
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import MobileFolderPicker from '@/components/mobile/drawer/MobileFolderPicker';
 import { MobileBottomSheet } from '@/components/mobile/shared/MobileBottomSheet';
+import { TagPicker } from '@/components/molecules/tags/TagPicker';
 
 // -- Icon Imports --
 import {
@@ -21,7 +23,9 @@ import {
 	PlusCircle,
 	CornerUpRight,
 	UserRoundCheck,
-	Highlighter
+	Highlighter,
+	Tag,
+	X
 } from 'lucide-react';
 
 // -- Store Imports --
@@ -81,6 +85,7 @@ export default function MobileDrawerContextMenu({
 	const [showRenameDialog, setShowRenameDialog] = useState(false);
 	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 	const [showFolderPicker, setShowFolderPicker] = useState(false);
+	const [showTagPicker, setShowTagPicker] = useState(false);
 	const [newName, setNewName] = useState('');
 
 	// Resolve the targeted item's record (for export content + add-to-character).
@@ -323,6 +328,18 @@ export default function MobileDrawerContextMenu({
                   {t('Common.move')}
                </Button>
 
+               {/* Tags (items only): open the shared apply picker as a bottom sheet. */}
+               {!isFolder && (
+                  <Button
+                     variant="ghost"
+                     className="w-full justify-start cursor-pointer"
+                     onClick={() => setShowTagPicker(true)}
+                  >
+                     <Tag className="w-4 h-4 mr-3" />
+                     {t('Drawer.Actions.tags')}
+                  </Button>
+               )}
+
                {/* Export */}
                <Button
                   variant="ghost"
@@ -407,6 +424,32 @@ export default function MobileDrawerContextMenu({
                         </Button>
                      </div>
                   </div>
+         </MobileBottomSheet>
+
+         {/* Tag apply sheet (items only): the shared picker at full height, closing back to the drawer. */}
+         <MobileBottomSheet
+            isOpen={showTagPicker}
+            onClose={() => {
+               setShowTagPicker(false);
+               setTimeout(onClose, 300);
+            }}
+            fullHeight
+         >
+            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+               <h2 className="text-lg font-semibold text-foreground">{t('Drawer.Actions.tags')}</h2>
+               <IconButton
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                     setShowTagPicker(false);
+                     setTimeout(onClose, 300);
+                  }}
+                  aria-label={t('Common.close')}
+               >
+                  <X className="h-5 w-5" />
+               </IconButton>
+            </div>
+            {showTagPicker && !isFolder && <TagPicker entityType="drawerItem" entityId={target.id} fill />}
          </MobileBottomSheet>
 
          {/* Folder Picker for Move */}

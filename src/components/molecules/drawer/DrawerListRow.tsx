@@ -35,9 +35,11 @@ interface DrawerListRowProps {
    /** The item's own `.card-type-*` palette class, tinting the badge with the card's header color; absent
     *  (or a type with no palette) falls back to the fixed identity accent. */
    cardTypeClass?: string | null;
+   /** Optional applied-tag chip row, shown under the name line; a row with none stays single-line. */
+   tagRow?: ReactNode;
 }
 
-export function DrawerListRow({ type, name, game, createdAt, updatedAt, className, cardTypeClass }: DrawerListRowProps) {
+export function DrawerListRow({ type, name, game, createdAt, updatedAt, className, cardTypeClass, tagRow }: DrawerListRowProps) {
    const { t } = useTranslation();
    const accent = getItemIdentityAccent(type, game);
    // A card-bearing item wears its own palette header color; others keep the fixed accent.
@@ -45,23 +47,26 @@ export function DrawerListRow({ type, name, game, createdAt, updatedAt, classNam
    // A stable module-level lucide component; static-components is a false positive (same as the card meta).
    const Icon = getItemTypeIconComponent(type);
    return (
-      <div className={cn('flex min-h-8 items-center gap-2 rounded p-1.5 pr-2', className)}>
-         {/* A leading identity tile carries per-type recognition down a long list; tooltips name the
-             otherwise-unlabelled indicator icons (type + game). */}
-         <IconTooltip label={t(`Drawer.filters.itemType.${type}`)}>
-            <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md', !badgeStyle && accent.badge)} style={badgeStyle ?? undefined}>
-               {/* eslint-disable-next-line react-hooks/static-components */}
-               <Icon className="h-4 w-4" />
-            </span>
-         </IconTooltip>
-         <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
-         {game !== 'NEUTRAL' && <IconTooltip label={t(`Drawer.Types.${game}`)}><GameBadge game={game} /></IconTooltip>}
-         <ItemDateLabel
-            type={type}
-            createdAt={createdAt}
-            updatedAt={updatedAt}
-            className="min-w-16 shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground"
-         />
+      <div className={cn('flex min-h-8 flex-col justify-center gap-1 rounded p-1.5 pr-2', className)}>
+         <div className="flex items-center gap-2">
+            {/* A leading identity tile carries per-type recognition down a long list; tooltips name the
+                otherwise-unlabelled indicator icons (type + game). */}
+            <IconTooltip label={t(`Drawer.filters.itemType.${type}`)}>
+               <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md', !badgeStyle && accent.badge)} style={badgeStyle ?? undefined}>
+                  {/* eslint-disable-next-line react-hooks/static-components */}
+                  <Icon className="h-4 w-4" />
+               </span>
+            </IconTooltip>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
+            {game !== 'NEUTRAL' && <IconTooltip label={t(`Drawer.Types.${game}`)}><GameBadge game={game} /></IconTooltip>}
+            <ItemDateLabel
+               type={type}
+               createdAt={createdAt}
+               updatedAt={updatedAt}
+               className="min-w-16 shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground"
+            />
+         </div>
+         {tagRow}
       </div>
    );
 }

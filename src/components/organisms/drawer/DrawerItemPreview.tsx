@@ -29,6 +29,7 @@ import { DrawerCardFrame } from '@/components/molecules/drawer/DrawerCardFrame';
 import { drawerPreviewStage, PREVIEW_PAGE, PREVIEW_PAGE_WIDTH } from '@/components/molecules/drawer/drawerPreviewStage';
 import { ItemDateLabel } from '@/components/molecules/drawer/ItemDateLabel';
 import { IconTooltip } from '@/components/molecules/drawer/IconTooltip';
+import { DrawerCardTagRow } from '@/components/molecules/tags/DrawerCardTagRow';
 
 // -- Utils Imports --
 import { getItemTypeIconComponent, getItemIdentityAccent } from '@/lib/utils/drawer-icons';
@@ -330,12 +331,17 @@ export function FolderPreview({ folder }: { folder: FolderType }) {
  *   bounding render cost in a big folder. The shell (name + meta) mounts
  *   immediately and the stage reserves its size, so DnD geometry and layout are
  *   unaffected. The drag overlay, mobile, and search cards omit it (immediate).
+ * @param tags - The card's tag chip row: `'apply'` shows chips plus an add "+"
+ *   (browse), `'show'` shows read-only chips (search). Omitted = no row (the drag
+ *   overlay). The row loads on view (gated with the stage) so an off-screen card
+ *   fires no assignment read.
  */
 export function DrawerItemPreview({
    item,
    headerAction,
    headerActionLeft = false,
    lazy = false,
+   tags,
 }: {
    // Browse passes a dated `DrawerItemRecord`; the drag overlay / mobile may pass a nested item without
    // dates (the date label then renders nothing), so the date fields are optional here.
@@ -343,6 +349,7 @@ export function DrawerItemPreview({
    headerAction?: ReactNode;
    headerActionLeft?: boolean;
    lazy?: boolean;
+   tags?: 'apply' | 'show';
 }) {
    const { t } = useTranslation();
    // Latched visibility gate; the ref lands on the card root (via DrawerCardFrame) only when lazy.
@@ -460,6 +467,12 @@ export function DrawerItemPreview({
             ? <BoardPreviewBadge count={(item.content as Board).items.filter((boardItem) => boardItem.kind !== 'connection').length} />
             : undefined;
 
+   // Tag chip row rides the meta footer, loaded once the card is on-screen (with the stage) so a big
+   // folder fires no off-screen assignment reads. Browse applies (chips + "+"), search shows read-only.
+   const tagRow = tags && !deferred
+      ? <DrawerCardTagRow entityType="drawerItem" entityId={item.id} editable={tags === 'apply'} />
+      : undefined;
+
    // Deferred: the stage shows a shimmer placeholder (mirroring the search skeleton) at the same
    // footprint, so nothing reflows when the real content swaps in on scroll.
    return (
@@ -474,6 +487,7 @@ export function DrawerItemPreview({
          stageOverlay={stageOverlay}
          headerAction={headerAction}
          headerActionLeft={headerActionLeft}
+         footer={tagRow}
       >
          {deferred ? null : renderSnapshot()}
       </DrawerCardFrame>
