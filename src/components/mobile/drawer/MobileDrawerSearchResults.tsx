@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
 import { DrawerListRow } from '@/components/molecules/drawer/DrawerListRow';
+import { SummaryTagChips } from '@/components/molecules/tags/SummaryTagChips';
 
 // -- Type Imports --
 import type { DrawerItemSummary } from '@/lib/drawer/drawerRepository';
@@ -38,7 +39,7 @@ export default function MobileDrawerSearchResults({ isSearching, results, onOpen
                      onClick={(event) => onOpenResultMenu(summary, event)}
                      className="min-h-11 w-full rounded text-left hover:bg-muted cursor-pointer"
                   >
-                     <DrawerListRow type={summary.type} name={summary.name} game={summary.game} createdAt={summary.createdAt} updatedAt={summary.updatedAt} cardTypeClass={summary.cardTypeClass} />
+                     <DrawerListRow type={summary.type} name={summary.name} game={summary.game} createdAt={summary.createdAt} updatedAt={summary.updatedAt} cardTypeClass={summary.cardTypeClass} tagRow={<SummaryTagChips tagIds={summary.tagIds} />} />
                   </button>
                ))}
             </div>

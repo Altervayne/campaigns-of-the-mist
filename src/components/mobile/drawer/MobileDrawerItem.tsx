@@ -6,6 +6,7 @@ import { MoreHorizontal } from 'lucide-react';
 
 // -- Component Imports --
 import { DrawerItemPreview } from '@/components/organisms/drawer/DrawerItemPreview';
+import { DrawerListTagRow } from '@/components/molecules/tags/DrawerListTagRow';
 import { GameTag } from '@/components/molecules/GameTag';
 
 // -- DnD Component Imports --
@@ -116,6 +117,8 @@ export default function MobileDrawerItem({
 											{/* NEUTRAL items are game-agnostic: GameTag renders nothing for them. */}
 											<GameTag game={item.game} />
 										</div>
+										{/* Read-only tag chips, aligned with the name; the row grows a line only when tagged. */}
+										<DrawerListTagRow entityType="drawerItem" entityId={item.id} indent="" />
 									</div>
 								</div>
 							</div>
@@ -137,6 +140,7 @@ export default function MobileDrawerItem({
 								item={item}
 								headerAction={menuButton}
 								headerActionLeft={isLeftHanded}
+								tags="show"
 							/>
 						</div>
 					)}
