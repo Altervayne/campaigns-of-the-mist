@@ -10,7 +10,7 @@ import { useAppGeneralStateStore } from './appGeneralStateStore';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 
 // -- Type Imports --
-import type { Board, BoardItem } from '@/lib/types/board';
+import type { Board, BoardItem, PortalBoardContent } from '@/lib/types/board';
 import type { BoardItemRecord } from '@/lib/board/boardRecords';
 
 /*
@@ -235,6 +235,25 @@ describe('mutating actions', () => {
 
       await store.getState().actions.undo();
       expect(store.getState().items['item-1'].content).toEqual({ kind: 'post-it', mode: 'copy', data: { id: 'n3', text: 'old' } });
+   });
+
+   it('updateItemContent round-trips a portal showTags toggle, undo restores it off', async () => {
+      const portal: PortalBoardContent = {
+         kind: 'portal',
+         target: { kind: 'element', drawerItemId: 'd1' },
+         style: { visual: null, label: 'Portal', align: 'right', background: true },
+      };
+      const board = await repository.createBoard('Board');
+      await repository.addItem(makeRecord('item-1', board.id, 0, { kind: 'portal', content: portal }));
+      const store = createBoardStore();
+      await store.getState().actions.hydrate(board.id);
+
+      await store.getState().actions.updateItemContent('item-1', { ...portal, showTags: true });
+      expect(store.getState().items['item-1'].content).toEqual({ ...portal, showTags: true });
+      expect((await repository.getItem('item-1'))?.content).toEqual({ ...portal, showTags: true });
+
+      await store.getState().actions.undo();
+      expect(store.getState().items['item-1'].content).toEqual(portal);
    });
 
    it('appendStroke adds one stroke as a delta, and undo peels exactly that stroke', async () => {

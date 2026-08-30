@@ -170,6 +170,20 @@ export function useBoardCreation({
    );
 
    /**
+    * Toggles a portal's tag-chip display as one undoable content command, read live-then-patched (like
+    * {@link commitPortalStyle}). `showTags` lives on the content, not the style, so a style-kind switch never
+    * drops it. No-op if the item is gone or is no longer a portal.
+    */
+   const commitPortalShowTags = useCallback(
+      (itemId: string, value: boolean) => {
+         const live = store.getState().items[itemId];
+         if (!live || live.content.kind !== 'portal') return;
+         void actions.updateItemContent(itemId, { ...live.content, showTags: value });
+      },
+      [store, actions],
+   );
+
+   /**
     * Creates a fresh, game-agnostic tracker at `worldCenter`: a board-native COPY (no drawer source),
     * sized to the tracker's native footprint, then selects it. It renders through the interactive
     * embed host (a NEUTRAL synthetic character), so it's app-themed and editable with no extra wiring.
@@ -328,6 +342,7 @@ export function useBoardCreation({
       handlePortalPick,
       openPortalPickerAtViewCenter,
       commitPortalStyle,
+      commitPortalShowTags,
       saveSelectedItemToDrawer,
    };
 }

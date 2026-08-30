@@ -82,11 +82,13 @@ interface BoardPortalEditorProps {
    content: PortalBoardContent;
    /** Commits a style edit as one undoable command, read live-then-patched by the caller. */
    onCommitStyle: (updater: (style: PortalStyle) => PortalStyle) => void;
+   /** Toggles the target's tag-chip display (a content field, so it's committed apart from the style). */
+   onToggleShowTags: (value: boolean) => void;
    /** Reopens the shared target picker in retarget mode (keeps the current style). */
    onChangeTarget: () => void;
 }
 
-export function BoardPortalEditor({ content, onCommitStyle, onChangeTarget }: BoardPortalEditorProps) {
+export function BoardPortalEditor({ content, onCommitStyle, onToggleShowTags, onChangeTarget }: BoardPortalEditorProps) {
    const { t } = useTranslation();
    const { style, target } = content;
 
@@ -318,6 +320,14 @@ export function BoardPortalEditor({ content, onCommitStyle, onChangeTarget }: Bo
             <span className="text-xs font-medium text-muted-foreground">{t('BoardView.portalBackground')}</span>
             <Switch checked={style.background ?? true} onCheckedChange={setBackground} />
          </label>
+
+         {/* Show tags: the target's applied drawer tags as a chip row. Only drawer-backed targets carry tags. */}
+         {(target.kind === 'entity' || target.kind === 'element') && (
+            <label className="flex items-center justify-between gap-2">
+               <span className="text-xs font-medium text-muted-foreground">{t('BoardView.portalShowTags')}</span>
+               <Switch checked={content.showTags ?? false} onCheckedChange={onToggleShowTags} />
+            </label>
+         )}
       </div>
    );
 }

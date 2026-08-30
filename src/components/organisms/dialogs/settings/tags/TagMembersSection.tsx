@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Plus, X } from 'lucide-react';
 
 // -- Component Imports --
-import { DrawerListRow, DrawerListRowFrame } from '@/components/molecules/drawer/DrawerListRow';
+import { DrawerListRow } from '@/components/molecules/drawer/DrawerListRow';
 import { TagMemberPicker } from '@/components/molecules/tags/TagMemberPicker';
 
 // -- Hook Imports --
@@ -52,20 +52,10 @@ export function TagMembersSection({ tagId }: { tagId: string }) {
          ) : (
             <div className="flex flex-col gap-0.5">
                {members.map((member) => (
-                  <DrawerListRowFrame
-                     key={member.id}
-                     menu={
-                        <button
-                           type="button"
-                           aria-label={t('SettingsDialog.tags.removeMember')}
-                           onClick={() => void unassign('drawerItem', member.id, tagId)}
-                           className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/row:opacity-100 cursor-pointer"
-                        >
-                           <X className="h-4 w-4" />
-                        </button>
-                     }
-                  >
+                  // The remove sits in its own trailing column (not an overlay), so it never lands on the date.
+                  <div key={member.id} className="group/row flex items-center gap-1 rounded pr-1 hover:bg-muted">
                      <DrawerListRow
+                        className="min-w-0 flex-1"
                         type={member.type}
                         name={member.name}
                         game={member.game}
@@ -73,7 +63,15 @@ export function TagMembersSection({ tagId }: { tagId: string }) {
                         updatedAt={member.updatedAt}
                         cardTypeClass={member.cardTypeClass}
                      />
-                  </DrawerListRowFrame>
+                     <button
+                        type="button"
+                        aria-label={t('SettingsDialog.tags.removeMember')}
+                        onClick={() => void unassign('drawerItem', member.id, tagId)}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground group-hover/row:opacity-100 cursor-pointer"
+                     >
+                        <X className="h-4 w-4" />
+                     </button>
+                  </div>
                ))}
             </div>
          )}

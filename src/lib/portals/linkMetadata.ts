@@ -34,6 +34,8 @@ export interface LinkMetadata {
    displayName?: string;
    /** A tabless element's concrete type, so the chip can show its real drawer icon instead of the generic link glyph. */
    itemType?: GeneralItemType;
+   /** The resolved drawer item id backing this target (entity/element only), keying its applied tags. */
+   drawerItemId?: string;
 }
 
 /** Maps a linkable entity to the drawer item type that represents it, so a chip matches its drawer glyph. */
@@ -92,13 +94,13 @@ async function resolveDemoEntity(target: Extract<LinkTarget, { kind: 'entity' }>
 async function loadFromDrawer(target: LinkTarget): Promise<LinkMetadata> {
    if (target.kind === 'element') {
       const record = await getItem(target.drawerItemId);
-      return record ? { exists: true, displayName: record.name, itemType: record.type } : { exists: false };
+      return record ? { exists: true, displayName: record.name, itemType: record.type, drawerItemId: record.id } : { exists: false };
    }
    if (target.kind === 'entity') {
       const demo = await resolveDemoEntity(target);
       if (demo) return demo;
       const record = await findEntityDrawerItem(target.entity, target.id);
-      return record ? { exists: true, displayName: record.name, itemType: ENTITY_ITEM_TYPE[target.entity] } : { exists: false };
+      return record ? { exists: true, displayName: record.name, itemType: ENTITY_ITEM_TYPE[target.entity], drawerItemId: record.id } : { exists: false };
    }
    return { exists: false };
 }

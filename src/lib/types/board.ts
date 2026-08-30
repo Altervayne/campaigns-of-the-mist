@@ -440,6 +440,8 @@ export interface PortalBoardContent {
    target: PortalTarget;
    style: PortalStyle;
    lastKnownName?: string;
+   /** Displays the target's applied tags as a chip row (drawer-backed targets only). Absent reads as off. */
+   showTags?: boolean;
 }
 
 /**

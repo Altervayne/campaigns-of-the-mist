@@ -42,7 +42,7 @@ export function TagRow({ tag, dragHandle, onEdit, onDuplicate, onExport, onDelet
    return (
       <div
          onClick={() => onEdit(tag.id)}
-         className="group/row relative flex cursor-pointer items-center rounded-md hover:bg-muted"
+         className="group/row relative flex cursor-pointer items-center rounded-md py-1.5 hover:bg-muted"
       >
          {/* Hover-revealed grip carrying the drag listeners; its click is swallowed so a grip tap never edits. */}
          {dragHandle && (
@@ -62,7 +62,7 @@ export function TagRow({ tag, dragHandle, onEdit, onDuplicate, onExport, onDelet
          <TagGlyph tag={tag} className={cn('h-8 w-8', dragHandle ? 'ml-1' : 'ml-3')} />
 
          {/* Name over the description subtitle; both truncate so a long description never wraps the row. */}
-         <div className="flex min-w-0 flex-1 flex-col py-1.5 pl-2 pr-16">
+         <div className="flex min-w-0 flex-1 flex-col pl-2 pr-16">
             <span className="truncate text-sm text-foreground">{tag.name}</span>
             {tag.description && <span className="truncate text-xs text-muted-foreground">{tag.description}</span>}
          </div>

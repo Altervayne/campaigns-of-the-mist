@@ -49,12 +49,12 @@ describe('resolveLocalLinkMetadata', () => {
 });
 
 describe('loadLinkMetadata (entity)', () => {
-   it('names a present entity from its drawer item and marks it existing', async () => {
+   it('names a present entity from its drawer item, carrying its drawer item id', async () => {
       const note: Note = { id: 'ent-note-hit', title: 'Session Prep', body: '' };
-      await createItem({ name: 'Session Prep', game: 'NEUTRAL', type: 'NOTE', content: note, parentFolderId: null });
+      const record = await createItem({ name: 'Session Prep', game: 'NEUTRAL', type: 'NOTE', content: note, parentFolderId: null });
 
       const metadata = await loadLinkMetadata({ kind: 'entity', entity: 'note', id: 'ent-note-hit' });
-      expect(metadata).toEqual({ exists: true, displayName: 'Session Prep', itemType: 'NOTE' });
+      expect(metadata).toEqual({ exists: true, displayName: 'Session Prep', itemType: 'NOTE', drawerItemId: record.id });
    });
 
    it('marks an absent entity as a confirmed miss', async () => {
@@ -64,11 +64,11 @@ describe('loadLinkMetadata (entity)', () => {
 });
 
 describe('loadLinkMetadata (element)', () => {
-   it('names a present element and carries its concrete type', async () => {
+   it('names a present element, carrying its concrete type and drawer item id', async () => {
       const record = await createItem({ name: 'Danger', game: 'CITY_OF_MIST', type: 'CHALLENGE_CARD', content: { id: 'c' } as never, parentFolderId: null });
 
       const metadata = await loadLinkMetadata({ kind: 'element', drawerItemId: record.id });
-      expect(metadata).toEqual({ exists: true, displayName: 'Danger', itemType: 'CHALLENGE_CARD' });
+      expect(metadata).toEqual({ exists: true, displayName: 'Danger', itemType: 'CHALLENGE_CARD', drawerItemId: record.id });
    });
 
    it('marks an absent element as a confirmed miss', async () => {

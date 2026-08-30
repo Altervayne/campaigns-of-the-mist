@@ -13,12 +13,15 @@ import 'react-piqua-color/style.css';
  * under `.dark`, the picker follows all of it for free - no `pqc-dark` class needed.
  *
  * The `{ value, onChange }` contract is kept identical so ColorPopover and every consumer are
- * untouched. onChange fires continuously during a drag, exactly as before.
+ * untouched. onChange fires continuously during a drag; `onColorCommitted` fires once when a value
+ * settles (drag release, hex entry, swatch pick), for consumers that persist only on commit.
  */
 
 interface ColorPickerProps {
    value: string;
    onChange: (hex: string) => void;
+   /** Fires once a value settles (drag release / hex entry / swatch pick); use it to persist without churn. */
+   onColorCommitted?: (hex: string) => void;
    /** Enable the opacity channel: adds an alpha slider and widens the emitted hex to `#RRGGBBAA`. */
    alpha?: boolean;
 }
@@ -34,6 +37,14 @@ const APP_THEME_TOKENS = {
    '--pqc-accent': 'var(--ring)',
 } as CSSProperties;
 
-export function ColorPicker({ value, onChange, alpha }: ColorPickerProps) {
-   return <PiquaColorPicker value={value} onChange={onChange} alpha={alpha} style={APP_THEME_TOKENS} />;
+export function ColorPicker({ value, onChange, onColorCommitted, alpha }: ColorPickerProps) {
+   return (
+      <PiquaColorPicker
+         value={value}
+         onChange={onChange}
+         onColorCommitted={onColorCommitted ? (hex) => onColorCommitted(hex) : undefined}
+         alpha={alpha}
+         style={APP_THEME_TOKENS}
+      />
+   );
 }

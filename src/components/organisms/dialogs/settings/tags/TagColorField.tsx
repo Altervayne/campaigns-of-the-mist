@@ -16,28 +16,32 @@ const DEFAULT_PICK = '#6366f1';
 
 /*
  * The optional per-tag accent color: a swatch button opening the shared picker in a popover, plus a clear action.
- * A null color shows a hatched "no color" swatch; picking commits continuously while a clear resets to null.
+ * A null color shows a hatched "no color" swatch. The picker rides a local draft so the SV square stays smooth;
+ * the color only commits (one write) when a value settles - drag release, hex entry, or swatch pick.
  */
 export function TagColorField({ value, onChange }: { value: string | null; onChange: (color: string | null) => void }) {
    const { t } = useTranslation();
    const [open, setOpen] = useState(false);
+   // The live drag value, kept local so each SV move never round-trips through a store write.
+   const [draft, setDraft] = useState(value ?? DEFAULT_PICK);
+   const swatch = open ? draft : value;
 
    return (
       <div className="flex items-center gap-2">
-         <Popover open={open} onOpenChange={setOpen}>
+         <Popover open={open} onOpenChange={(next) => { if (next) setDraft(value ?? DEFAULT_PICK); setOpen(next); }}>
             <PopoverTrigger asChild>
                <button
                   type="button"
                   aria-label={t('SettingsDialog.tags.color')}
                   className={cn(
                      'h-8 w-8 shrink-0 cursor-pointer rounded-md border border-border',
-                     !value && 'bg-[repeating-conic-gradient(theme(colors.muted.foreground/30%)_0_25%,transparent_0_50%)] bg-[length:10px_10px]',
+                     !swatch && 'bg-[repeating-conic-gradient(theme(colors.muted.foreground/30%)_0_25%,transparent_0_50%)] bg-[length:10px_10px]',
                   )}
-                  style={value ? { backgroundColor: value } : undefined}
+                  style={swatch ? { backgroundColor: swatch } : undefined}
                />
             </PopoverTrigger>
             <PopoverContent align="start" className="w-auto p-2">
-               <ColorPicker value={value ?? DEFAULT_PICK} onChange={(hex) => onChange(hex)} />
+               <ColorPicker value={draft} onChange={setDraft} onColorCommitted={(hex) => onChange(hex)} />
                <button
                   type="button"
                   onClick={() => { onChange(null); setOpen(false); }}
@@ -47,7 +51,7 @@ export function TagColorField({ value, onChange }: { value: string | null; onCha
                </button>
             </PopoverContent>
          </Popover>
-         <span className="text-sm text-muted-foreground">{value ?? t('Common.none')}</span>
+         <span className="text-sm text-muted-foreground">{swatch ?? t('Common.none')}</span>
       </div>
    );
 }

@@ -17,6 +17,9 @@ import { usePortalActivation } from '@/hooks/usePortalActivation';
 import { useAssetObjectUrl } from '@/hooks/useAssetObjectUrl';
 import { useLinkMetadata } from '@/hooks/useLinkMetadata';
 
+// -- Component Imports --
+import { PortalTagChips } from './PortalTagChips';
+
 // -- Type Imports --
 import type { NoteHeading } from '@/lib/notes/noteOutline';
 import type { BoardItem, PortalAlign, PortalBoardContent, PortalStyle } from '@/lib/types/board';
@@ -75,6 +78,8 @@ export function BoardPortalItem({ item, content, isSelected, toolbarSlot, onRequ
    // live; dead only on a confirmed miss.
    const metadata = useLinkMetadata(portalLivenessTarget(target), NO_HEADINGS);
    const dead = isPortalDead(metadata);
+   // The target's drawer item id (entity/element only, resolved async) keys its applied tags for the chip row.
+   const drawerItemId = metadata?.drawerItemId;
 
    // Cache the live-resolved name into `lastKnownName` so a later deletion still has a name to strike. The store
    // action is a live-read-patch (never clobbers a concurrent edit) and change-gated (writes only a new name).
@@ -110,6 +115,9 @@ export function BoardPortalItem({ item, content, isSelected, toolbarSlot, onRequ
          className="group relative h-full w-full cursor-pointer select-none"
       >
          <PortalCard content={content} size={size} dead={dead} interactive />
+
+         {/* Applied-tag chips (opt-in, live targets only): a bottom strip keyed on the resolved drawer item. */}
+         {content.showTags && drawerItemId && <PortalTagChips drawerItemId={drawerItemId} />}
 
          {/* Hover-revealed launch affordance: a single-click here activates (stop-prop, so it never selects). A
              dead activation still fires - it toasts via the services' `onMissing`. */}

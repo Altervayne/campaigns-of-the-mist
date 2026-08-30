@@ -314,6 +314,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
       handlePortalPick,
       openPortalPickerAtViewCenter,
       commitPortalStyle,
+      commitPortalShowTags,
       saveSelectedItemToDrawer,
    } = useBoardCreation({ store, actions, items, zoneItems, selectedIds, viewCenter, currentViewCenter, clipRef, viewportRef, setEditingId });
 
@@ -889,6 +890,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
             <BoardPortalEditor
                content={items[portalEditor.itemId].content as PortalBoardContent}
                onCommitStyle={(updater) => commitPortalStyle(portalEditor.itemId, updater)}
+               onToggleShowTags={(value) => commitPortalShowTags(portalEditor.itemId, value)}
                onChangeTarget={() => setPortalPicker({ world: { x: 0, y: 0 }, screen: portalEditor.screen, retargetItemId: portalEditor.itemId })}
             />
          </BoardFloatingWindow>

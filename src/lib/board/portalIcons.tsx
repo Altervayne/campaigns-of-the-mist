@@ -45,9 +45,9 @@ import type { PortalTarget } from '@/lib/types/board';
  */
 
 /**
- * The curated icon set, keyed by lucide's kebab NAME. This is the single source of truth for both the picker
- * grid (it maps over {@link PORTAL_ICON_NAMES}) and the resolver, so the two can never drift. It covers every
- * smart-default destination glyph plus a broad TTRPG + general-purpose signpost vocabulary.
+ * The RESOLVER map, keyed by lucide's kebab NAME. Kept complete (a superset of the picker list) so any name a
+ * portal or tag stored still renders - trimming the picker never breaks existing data. {@link PORTAL_ICON_NAMES}
+ * is the curated subset the picker grid actually offers.
  */
 const PORTAL_ICONS: Record<string, LucideIcon> = {
    'link-2': Link2, link: Link, 'external-link': ExternalLink, globe: Globe, navigation: Navigation,
@@ -114,44 +114,57 @@ const PORTAL_ICONS: Record<string, LucideIcon> = {
    columns: Columns, rows: Rows,
 };
 
-/** The curated icon NAMES in catalog order (the picker grid iterates these). */
+/**
+ * The curated picker NAMES in grid order: a TTRPG signpost vocabulary. A deliberate subset of the resolver
+ * map above - the UI chrome, device/software, and modern-mundane glyphs are left resolvable but off the grid.
+ */
 export const PORTAL_ICON_NAMES: readonly string[] = [
-   'link-2', 'link', 'external-link', 'globe', 'navigation', 'navigation-2', 'map', 'map-pin', 'map-pinned',
-   'compass', 'milestone', 'signpost', 'signpost-big', 'route', 'waypoints', 'locate', 'crosshair', 'target',
-   'scan-eye', 'eye', 'eye-off', 'search', 'flag', 'flag-triangle-right', 'bookmark', 'tag', 'tags', 'pin',
-   'layout-grid', 'notebook-pen', 'notebook-text', 'book', 'book-open', 'book-open-text', 'book-marked', 'library',
-   'scroll', 'scroll-text', 'file-text', 'file-type', 'files', 'folder', 'folder-open', 'sticky-note', 'clipboard',
-   'clipboard-list', 'pencil', 'pen-tool', 'feather', 'quote', 'message-square', 'message-circle', 'mail', 'send',
-   'sword', 'swords', 'shield', 'shield-half', 'shield-alert', 'shield-check', 'axe', 'hammer', 'wand', 'wand-2',
-   'wand-sparkles', 'bomb', 'skull', 'ghost', 'drama', 'biohazard', 'radiation', 'flame', 'flame-kindling', 'zap',
-   'crown', 'gem', 'diamond', 'key', 'key-round', 'lock', 'lock-open', 'unlock', 'coins', 'hand-coins',
-   'piggy-bank', 'scale', 'trophy', 'award', 'medal', 'ribbon', 'star', 'sparkle', 'sparkles', 'castle', 'church',
-   'landmark', 'home', 'house', 'tent', 'tent-tree', 'warehouse', 'building', 'building-2', 'hotel', 'factory',
-   'store', 'fence', 'door-open', 'door-closed', 'mountain', 'mountain-snow', 'trees', 'tree-pine',
-   'tree-deciduous', 'palmtree', 'flower', 'flower-2', 'leaf', 'sprout', 'clover', 'wheat', 'cloud', 'cloud-rain',
-   'cloud-lightning', 'cloud-snow', 'sun', 'moon', 'moon-star', 'sunrise', 'sunset', 'wind', 'droplet', 'droplets',
-   'waves', 'anchor', 'ship', 'sailboat', 'user', 'users', 'user-round', 'user-circle', 'contact', 'venetian-mask',
-   'baby', 'person-standing', 'footprints', 'accessibility', 'heart', 'heart-pulse', 'heart-crack', 'brain',
-   'activity', 'pill', 'syringe', 'stethoscope', 'cross', 'bone', 'dna', 'hand', 'handshake', 'dice-1', 'dice-2',
-   'dice-3', 'dice-4', 'dice-5', 'dice-6', 'dices', 'hexagon', 'pentagon', 'triangle', 'square', 'circle', 'spade',
-   'club', 'gamepad', 'gamepad-2', 'puzzle', 'clock', 'timer', 'hourglass', 'calendar', 'calendar-days',
-   'alarm-clock', 'watch', 'history', 'rotate-cw', 'rotate-ccw', 'infinity', 'lightbulb', 'brain-circuit', 'cpu',
-   'bot', 'cog', 'settings', 'wrench', 'flask-conical', 'test-tube', 'atom', 'orbit', 'telescope', 'microscope',
-   'magnet', 'battery', 'plug', 'power', 'music', 'music-2', 'mic', 'mic-2', 'headphones', 'speaker', 'volume-2',
-   'bell', 'bell-ring', 'radio', 'disc', 'guitar', 'drum', 'piano', 'camera', 'image', 'images', 'film',
-   'clapperboard', 'video', 'palette', 'paintbrush', 'brush', 'pencil-ruler', 'ruler', 'pipette', 'scissors',
-   'stamp', 'shapes', 'shopping-bag', 'shopping-cart', 'package', 'package-open', 'gift', 'box', 'boxes',
-   'container', 'truck', 'plane', 'rocket', 'car', 'bike', 'train', 'fuel', 'utensils', 'coffee', 'beer', 'wine',
-   'martini', 'cup-soda', 'pizza', 'apple', 'cherry', 'carrot', 'cake', 'soup', 'drumstick', 'ham', 'egg', 'fish',
-   'phone', 'smartphone', 'laptop', 'monitor', 'tablet', 'keyboard', 'mouse', 'printer', 'hard-drive', 'database',
-   'server', 'wifi', 'bluetooth', 'cast', 'cctv', 'snowflake', 'thermometer', 'umbrella', 'rainbow', 'tornado',
-   'eclipse', 'alert-triangle', 'alert-circle', 'alert-octagon', 'info', 'help-circle', 'check', 'check-circle',
-   'circle-check', 'x', 'x-circle', 'ban', 'shield-x', 'arrow-up', 'arrow-down', 'arrow-left', 'arrow-right',
-   'arrow-up-right', 'corner-up-right', 'move', 'chevron-right', 'chevrons-right', 'refresh-cw', 'share', 'share-2',
-   'upload', 'download', 'log-in', 'log-out', 'bird', 'cat', 'dog', 'rabbit', 'rat', 'squirrel', 'turtle', 'snail',
-   'bug', 'worm', 'shell', 'paw-print', 'mouse-pointer', 'graduation-cap', 'backpack', 'briefcase', 'folder-heart',
-   'id-card', 'badge', 'fingerprint', 'qr-code', 'scan', 'barcode', 'octagon', 'cylinder', 'cone', 'pyramid',
-   'box-select', 'group', 'layers', 'grid-3x3', 'columns', 'rows',
+   // Navigation & markers
+   'link-2', 'globe', 'map', 'map-pin', 'map-pinned', 'compass', 'signpost', 'signpost-big', 'milestone', 'route',
+   'crosshair', 'target', 'flag', 'flag-triangle-right', 'bookmark', 'pin', 'tag', 'tags', 'eye',
+   // Lore & documents
+   'book', 'book-open', 'book-marked', 'library', 'scroll', 'scroll-text', 'feather', 'quote', 'notebook-pen',
+   'file-type',
+   // People, factions & roles
+   'user', 'users', 'user-round', 'crown', 'graduation-cap', 'handshake', 'hand', 'footprints', 'person-standing',
+   'id-card', 'venetian-mask', 'drama',
+   // Creatures
+   'bird', 'cat', 'dog', 'rabbit', 'rat', 'squirrel', 'turtle', 'snail', 'bug', 'worm', 'shell', 'paw-print',
+   'fish', 'bone', 'egg',
+   // Combat & defense
+   'sword', 'swords', 'shield', 'shield-half', 'shield-alert', 'shield-check', 'axe', 'hammer', 'bomb', 'skull',
+   // Magic & effects
+   'wand', 'wand-2', 'wand-sparkles', 'sparkle', 'sparkles', 'flame', 'flame-kindling', 'zap', 'star', 'ghost',
+   'biohazard', 'radiation',
+   // Body & conditions
+   'heart', 'heart-pulse', 'heart-crack', 'brain', 'pill', 'syringe', 'stethoscope', 'cross', 'thermometer', 'dna',
+   // Treasure & economy
+   'gem', 'diamond', 'key', 'key-round', 'lock', 'lock-open', 'coins', 'hand-coins', 'piggy-bank', 'scale',
+   'trophy', 'award', 'medal', 'ribbon', 'gift',
+   // Buildings & places
+   'castle', 'church', 'landmark', 'home', 'house', 'tent', 'tent-tree', 'warehouse', 'building', 'building-2',
+   'store', 'fence', 'door-open', 'door-closed',
+   // Terrain, plants & sea
+   'mountain', 'mountain-snow', 'trees', 'tree-pine', 'tree-deciduous', 'palmtree', 'flower', 'flower-2', 'leaf',
+   'sprout', 'clover', 'wheat', 'waves', 'anchor', 'ship', 'sailboat',
+   // Weather & sky
+   'cloud', 'cloud-rain', 'cloud-lightning', 'cloud-snow', 'sun', 'moon', 'moon-star', 'sunrise', 'sunset', 'wind',
+   'snowflake', 'rainbow', 'tornado', 'eclipse', 'droplet', 'droplets',
+   // Dice, cards & shapes
+   'dice-1', 'dice-2', 'dice-3', 'dice-4', 'dice-5', 'dice-6', 'dices', 'hexagon', 'triangle', 'square', 'circle',
+   'spade', 'club', 'pyramid',
+   // Time
+   'clock', 'hourglass', 'calendar', 'calendar-days', 'infinity',
+   // Science & arcane-tech
+   'flask-conical', 'test-tube', 'atom', 'orbit', 'telescope', 'microscope', 'rocket', 'cpu', 'brain-circuit',
+   // Tools, craft & art
+   'wrench', 'scissors', 'ruler', 'palette', 'paintbrush', 'stamp', 'shapes', 'layout-grid',
+   // Gear & containers
+   'backpack', 'briefcase', 'package', 'package-open', 'box', 'boxes', 'plane',
+   // Food & drink
+   'utensils', 'beer', 'wine', 'apple', 'carrot', 'cake', 'soup', 'drumstick', 'ham',
+   // Music & sound
+   'music', 'drum', 'guitar', 'piano', 'bell', 'bell-ring', 'lightbulb',
 ];
 
 /** Resolves a stored icon name to its lucide component, falling back to `Link2` for an unknown name. */

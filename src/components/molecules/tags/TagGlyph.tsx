@@ -1,6 +1,7 @@
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { resolvePortalIcon } from '@/lib/board/portalIcons';
+import { readableTextColor } from '@/lib/color';
 
 // -- Hook Imports --
 import { useAssetObjectUrl } from '@/hooks/useAssetObjectUrl';
@@ -18,23 +19,26 @@ interface TagGlyphProps {
 }
 
 /*
- * A tag's leading identity mark: its owned image when it has one, else its lucide icon glyph. Any accent color
- * tints the icon (an image shows as-is). Sized by the caller via `className`; the framed box is drawn here so
- * every surface (rows, editor, restore section) renders a tag identically. `bare` drops the frame for a mark that
- * sits directly inside a tinted chip.
+ * A tag's leading identity mark: its owned image when it has one, else its lucide icon glyph. A framed mark with
+ * an accent fills the box with that accent and flips the icon to a readable contrast; without one it rests on a
+ * neutral surface. Sized by the caller via `className`; the framed box is drawn here so every surface (rows,
+ * editor, restore section) renders a tag identically. `bare` drops the frame - the mark sits directly inside a
+ * host chip that owns the fill (icon color supplied via `iconColor`). An image ignores color entirely.
  */
 export function TagGlyph({ tag, className, bare = false, iconColor }: TagGlyphProps) {
    const { url } = useAssetObjectUrl(tag.imageAssetHash);
    const Icon = resolvePortalIcon(tag.icon);
-   const color = iconColor ?? tag.color ?? undefined;
+   const filled = !bare && !!tag.color;
+   const color = iconColor ?? (filled ? readableTextColor(tag.color as string) : tag.color ?? undefined);
 
    return (
       <span
          className={cn(
             'flex shrink-0 items-center justify-center overflow-hidden text-foreground',
-            bare ? 'rounded-sm' : 'rounded-md border border-border bg-muted',
+            bare ? 'rounded-sm' : filled ? 'rounded-md border' : 'rounded-md border border-border bg-muted',
             className,
          )}
+         style={filled ? { backgroundColor: tag.color as string, borderColor: tag.color as string } : undefined}
       >
          {tag.imageAssetHash && url ? (
             <img src={url} alt="" className="h-full w-full object-cover" />
