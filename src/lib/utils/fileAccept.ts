@@ -32,6 +32,9 @@ export const ACCEPT_CARD_PALETTE_IMPORT = COTM_ENVELOPE;
 /** Stencils imported into the mask library (the envelope embeds the mask bytes). */
 export const ACCEPT_STENCIL_IMPORT = COTM_ENVELOPE;
 
+/** Tags imported into the tag library (definition only; any image rides the envelope). */
+export const ACCEPT_TAG_IMPORT = COTM_ENVELOPE;
+
 /** Notes imported as new or picked to update an open one, as an envelope or as plain Markdown. */
 export const ACCEPT_NOTE_IMPORT = `${COTM_ENVELOPE},${MARKDOWN}`;
 

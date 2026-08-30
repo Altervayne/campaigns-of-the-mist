@@ -1,29 +1,22 @@
 // -- React Imports --
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Image as ImageIcon, Replace, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Replace } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-
-// -- Component Imports --
-import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
-import { resolvePortalIcon, portalDestinationIcon, smartPortalIconName, PORTAL_ICON_NAMES } from '@/lib/board/portalIcons';
+import { portalDestinationIcon, smartPortalIconName } from '@/lib/board/portalIcons';
 import { PORTAL_IMAGE_SIZE_DEFAULT, PORTAL_MIN_SIZE } from '@/lib/board/portalSizing';
-import { ACCEPT_IMAGE } from '@/lib/utils/fileAccept';
-
-// -- Pipeline / Asset Store --
-import { processImage } from '@/lib/assets/processImage';
-import { storeAsset } from '@/lib/assets/assetRepository';
 
 // -- Store and Hook Imports --
 import { useCommitOnUnmount } from '@/hooks/useCommitOnUnmount';
-import { useImageCropper } from '@/hooks/useImageCropper';
 
 // -- Component Imports --
+import { IconPicker } from '@/components/molecules/IconPicker';
+import { ImageUploadControl } from '@/components/molecules/ImageUploadControl';
 import { PortalCard } from './BoardPortalItem';
 import { Switch } from '@/components/ui/switch';
 
@@ -266,10 +259,10 @@ export function BoardPortalEditor({ content, onCommitStyle, onChangeTarget }: Bo
 
          {/* Conditional visual control: the curated icon grid (icon styles) or the image upload (image styles). */}
          {(mode === 'icon-text' || mode === 'icon-only') && (
-            <PortalIconPicker value={style.visual?.kind === 'icon' ? style.visual.icon : ''} onPick={pickIcon} />
+            <IconPicker value={style.visual?.kind === 'icon' ? style.visual.icon : ''} onPick={pickIcon} />
          )}
          {(mode === 'image-poster' || mode === 'image-composed') && (
-            <PortalImageControl assetId={style.visual?.kind === 'image' ? style.visual.assetId : ''} onUploaded={setAsset} />
+            <ImageUploadControl assetId={style.visual?.kind === 'image' ? style.visual.assetId : ''} onUploaded={setAsset} />
          )}
 
          {/* Composed image extras: the thumbnail's fill size + its background plate. The poster fills the box
@@ -338,56 +331,6 @@ function targetLabel(content: PortalBoardContent, t: (key: string) => string): s
 }
 
 /**
- * The curated icon picker: a searchable `grid-cols-8` grid over the ~300-name catalog (statically imported, so
- * the search is instant and the bundle never balloons). Stores the icon NAME string; the selected name rings.
- */
-function PortalIconPicker({ value, onPick }: { value: string; onPick: (name: string) => void }) {
-   const { t } = useTranslation();
-   const [search, setSearch] = useState('');
-   const filtered = useMemo(() => {
-      const term = search.trim().toLowerCase();
-      return term ? PORTAL_ICON_NAMES.filter((name) => name.includes(term)) : PORTAL_ICON_NAMES;
-   }, [search]);
-
-   return (
-      <div className="flex flex-col gap-1.5">
-         <input
-            type="text"
-            value={search}
-            placeholder={t('BoardView.portalIconSearch')}
-            onChange={(event) => setSearch(event.target.value)}
-            className="rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-         />
-         {filtered.length === 0 ? (
-            <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('BoardView.portalNoIcons')}</div>
-         ) : (
-            <div className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border p-1">
-               {filtered.map((name) => {
-                  const Icon = resolvePortalIcon(name);
-                  const selected = name === value;
-                  return (
-                     <button
-                        key={name}
-                        type="button"
-                        title={name}
-                        aria-label={name}
-                        onClick={() => onPick(name)}
-                        className={cn(
-                           'flex h-9 w-9 items-center justify-center rounded text-foreground hover:bg-muted cursor-pointer',
-                           selected && 'ring-1 ring-primary bg-primary/10',
-                        )}
-                     >
-                        <Icon className="h-4 w-4" />
-                     </button>
-                  );
-               })}
-            </div>
-         )}
-      </div>
-   );
-}
-
-/**
  * The label alignment pad: a cross of four directional buttons setting which side of the visual the label sits
  * on (top / bottom / left / right). Shown only for the composed visual+text styles; the arrow points the way
  * the label goes. The selected side rings.
@@ -425,52 +368,5 @@ function PortalAlignControl({ value, onChange }: { value: PortalAlign; onChange:
             <span />
          </div>
       </div>
-   );
-}
-
-/**
- * The image control: a free crop through `processImage -> storeAsset`, reporting the stored hash AND the
- * cropped image's aspect (width/height) so the portal can wear its shape. Shows Upload when empty, Change
- * once set. A failed crop/process leaves the current image untouched.
- */
-function PortalImageControl({ assetId, onUploaded }: { assetId: string; onUploaded: (assetId: string, aspect: number) => void }) {
-   const { t } = useTranslation();
-   const [isProcessing, setIsProcessing] = useState(false);
-   const fileInputRef = useRef<HTMLInputElement>(null);
-   const { open: openCropper, dialog: cropperDialog } = useImageCropper();
-
-   const handleFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      event.target.value = ''; // allow re-picking the same file
-      if (!file) return;
-      const cropped = await openCropper(file, { aspect: 'free' });
-      if (!cropped) return;
-      setIsProcessing(true);
-      try {
-         const processed = await processImage(cropped);
-         await storeAsset(processed);
-         const aspect = processed.height > 0 ? processed.width / processed.height : 1;
-         onUploaded(processed.hash, aspect);
-      } catch {
-         // Leaves the existing image untouched.
-      } finally {
-         setIsProcessing(false);
-      }
-   };
-
-   return (
-      <>
-         <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isProcessing}
-            className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground hover:border-foreground hover:text-foreground transition-colors cursor-pointer disabled:cursor-default"
-         >
-            {isProcessing ? <MistSpinner variant="disc" size={16} /> : assetId ? <ImageIcon className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
-            <span>{assetId ? t('BoardView.imageChange') : t('BoardView.imageUpload')}</span>
-         </button>
-         <input ref={fileInputRef} type="file" accept={ACCEPT_IMAGE} className="hidden" onChange={handleFileSelected} />
-         {cropperDialog}
-      </>
    );
 }

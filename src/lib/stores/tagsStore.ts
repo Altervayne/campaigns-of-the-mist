@@ -8,6 +8,7 @@ import {
    createTag,
    getTagsForEntity,
    listActiveTags,
+   listDeletedTags,
    purgeTag,
    reorderTag,
    restoreTag,
@@ -41,6 +42,8 @@ function entityKey(entityType: TaggableEntityType, entityId: string): string {
 export interface TagsState {
    /** Active tags, order-sorted (the manager, picker, and filter read this). */
    tags: TagRecord[];
+   /** Soft-deleted tags, most-recently-deleted first (the manager's restore section reads this). */
+   deletedTags: TagRecord[];
    /** True once the first library load has settled; gates the idempotent first-use load. */
    loaded: boolean;
    /** True while the library load is in flight. */
@@ -76,9 +79,10 @@ export interface TagsState {
 }
 
 export const useTagsStore = create<TagsState>()((set, get) => {
-   /** Re-reads the active library into memory, so the list matches persisted truth. */
+   /** Re-reads both the active library and the soft-deleted list into memory, so each matches persisted truth. */
    const reconcile = async (): Promise<void> => {
-      set({ tags: await listActiveTags() });
+      const [active, deleted] = await Promise.all([listActiveTags(), listDeletedTags()]);
+      set({ tags: active, deletedTags: deleted });
    };
 
    /** Re-reads one entity's applied active-tag ids into the cache. */
@@ -91,6 +95,7 @@ export const useTagsStore = create<TagsState>()((set, get) => {
 
    return {
       tags: [],
+      deletedTags: [],
       loaded: false,
       isLoading: false,
       entityTagCache: {},
@@ -99,7 +104,8 @@ export const useTagsStore = create<TagsState>()((set, get) => {
             if (get().loaded || get().isLoading) return;
             set({ isLoading: true });
             try {
-               set({ tags: await listActiveTags(), loaded: true });
+               const [active, deleted] = await Promise.all([listActiveTags(), listDeletedTags()]);
+               set({ tags: active, deletedTags: deleted, loaded: true });
             } finally {
                set({ isLoading: false });
             }

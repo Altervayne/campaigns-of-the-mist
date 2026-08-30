@@ -42,6 +42,7 @@ export type DragItemType =
    | 'theme'
    | 'card-palette'
    | 'stencil'
+   | 'tag'
    | 'journal-page';
 
 /**

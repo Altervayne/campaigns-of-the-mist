@@ -707,6 +707,11 @@
          "exported": "Pochoir exporté dans les téléchargements.",
          "imported": "Pochoir importé."
       },
+      "tag": {
+         "exported": "[TO COMPLETE]",
+         "imported": "[TO COMPLETE]",
+         "deleted": "[TO COMPLETE]"
+      },
       "card": {
          "created": "Carte créée avec succès.",
          "updated": "Carte mise à jour avec succès."
@@ -1146,6 +1151,7 @@
       "sections": {
          "cardPalettes": "Palettes de cartes",
          "stencils": "Pochoirs",
+         "tags": "[TO COMPLETE]",
          "data": "Données",
          "announcements": "Annonces",
          "about": "À Propos"
@@ -1182,6 +1188,38 @@
          "deleteConfirmButton": "Supprimer",
          "empty": "Aucun pochoir pour l'instant. Téléversez un masque pour réutiliser sa forme sur les images du tableau.",
          "noMatches": "Aucun pochoir ne correspond à votre recherche."
+      },
+      "tags": {
+         "description": "[TO COMPLETE]",
+         "newTag": "[TO COMPLETE]",
+         "createFirst": "[TO COMPLETE]",
+         "empty": "[TO COMPLETE]",
+         "import": "[TO COMPLETE]",
+         "actionsMenu": "[TO COMPLETE]",
+         "reorder": "[TO COMPLETE]",
+         "duplicate": "[TO COMPLETE]",
+         "export": "[TO COMPLETE]",
+         "delete": "[TO COMPLETE]",
+         "newTagName": "[TO COMPLETE]",
+         "copyName": "[TO COMPLETE]",
+         "namePlaceholder": "[TO COMPLETE]",
+         "icon": "[TO COMPLETE]",
+         "image": "[TO COMPLETE]",
+         "removeImage": "[TO COMPLETE]",
+         "descriptionLabel": "[TO COMPLETE]",
+         "descriptionPlaceholder": "[TO COMPLETE]",
+         "color": "[TO COMPLETE]",
+         "noColor": "[TO COMPLETE]",
+         "display": "[TO COMPLETE]",
+         "displayModeFull": "[TO COMPLETE]",
+         "displayModeLabel": "[TO COMPLETE]",
+         "displayModeIcon": "[TO COMPLETE]",
+         "restore": "[TO COMPLETE]",
+         "purge": "[TO COMPLETE]",
+         "deletedHeading": "[TO COMPLETE]",
+         "purgeConfirmTitle": "[TO COMPLETE]",
+         "purgeConfirmDescription": "[TO COMPLETE]",
+         "purgeConfirmButton": "[TO COMPLETE]"
       },
       "cardPalettes": {
          "game": "Jeu",
@@ -1695,6 +1733,7 @@
          "manageThemes": "Ouvrir : Gestionnaire de Thèmes",
          "openCardPalettes": "Ouvrir : Palettes de cartes",
          "openStencilLibrary": "Ouvrir : Bibliothèque de pochoirs",
+         "openTagLibrary": "[TO COMPLETE]",
          "viewFlipping": "Définir : Vue des Cartes : Recto/Verso",
          "viewSideBySide": "Définir : Vue des Cartes : Côte à Côte",
          "exportCharacter": "Exporter : Fiche de Personnage",

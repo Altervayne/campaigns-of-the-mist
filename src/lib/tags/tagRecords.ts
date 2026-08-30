@@ -7,6 +7,22 @@
  */
 
 /**
+ * How a tag renders on an element: an icon-only chip (name in a tooltip), a pill with both
+ * the icon and the label, or a label-only pill.
+ */
+export type TagDisplayMode = 'icon' | 'full' | 'label';
+
+/** The default a tag renders as, and the backfill for a stored row that predates the field. */
+export const DEFAULT_TAG_DISPLAY: TagDisplayMode = 'full';
+
+const TAG_DISPLAY_MODES: readonly TagDisplayMode[] = ['icon', 'full', 'label'];
+
+/** Fills a missing or invalid `display` on a stored row so a pre-`display` tag renders as a full pill, never broken. */
+export function normalizeTagRecord(row: TagRecord): TagRecord {
+   return TAG_DISPLAY_MODES.includes(row.display) ? row : { ...row, display: DEFAULT_TAG_DISPLAY };
+}
+
+/**
  * A tag definition in the `tags` store (Dexie `version(9)`) - a managed library entry
  * like a theme or card palette. The tag's identity and appearance only; membership
  * lives entirely in `tagAssignments`, so a tag row never lists what it is applied to.
@@ -24,6 +40,8 @@ export interface TagRecord {
    description: string;
    /** Optional accent color (any CSS color string), or `null` to inherit. */
    color: string | null;
+   /** How the tag renders on an element. */
+   display: TagDisplayMode;
    /** Fractional sort key; ordered lexicographically, generated between neighbors so a reorder rewrites no siblings. */
    order: string;
    /** Epoch ms the tag was soft-deleted, or `null` while active (assignments survive a soft-delete). */

@@ -22,6 +22,7 @@ export const DRAG_TYPES = {
    THEME: 'theme',
    CARD_PALETTE: 'card-palette',
    STENCIL: 'stencil',
+   TAG: 'tag',
    JOURNAL_PAGE: 'journal-page',
 } as const;
 

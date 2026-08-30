@@ -108,10 +108,11 @@ export function useDrawerFileImport(currentFolderId: string | null) {
             case 'CUSTOM_THEME':
             case 'CARD_PALETTE':
             case 'STENCIL':
+            case 'TAG':
             case 'PDF':
-               // Themes, card palettes, and stencils live in app settings (imported from their own manager),
-               // not the drawer. A PDF is not a `.cotm` type at all - it imports as a raw `.pdf` file (handled
-               // above). Reject all of them here.
+               // Themes, card palettes, stencils, and tags live in app settings (imported from their own
+               // manager), not the drawer. A PDF is not a `.cotm` type at all - it imports as a raw `.pdf` file
+               // (handled above). Reject all of them here.
                toast.error(tNotifications('Notifications.general.importFailed'));
                break;
 

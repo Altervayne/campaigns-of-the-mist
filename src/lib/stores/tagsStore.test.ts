@@ -16,7 +16,7 @@ import { useTagsStore } from './tagsStore';
 beforeEach(async () => {
    await drawerDatabase.tags.clear();
    await drawerDatabase.tagAssignments.clear();
-   useTagsStore.setState({ tags: [], loaded: false, isLoading: false, entityTagCache: {} });
+   useTagsStore.setState({ tags: [], deletedTags: [], loaded: false, isLoading: false, entityTagCache: {} });
 });
 
 /** The store's actions, fetched fresh each call (the object is stable across renders). */
@@ -52,6 +52,14 @@ describe('tags store - library', () => {
       expect(useTagsStore.getState().tags.map((tag) => tag.id)).toEqual([record.id]);
    });
 
+   it('threads the display mode through create and update', async () => {
+      const record = await actions().create({ name: 'NPC', icon: 'user' });
+      expect(record.display).toBe('full');
+
+      await actions().update(record.id, { display: 'icon' });
+      expect(useTagsStore.getState().tags.find((tag) => tag.id === record.id)?.display).toBe('icon');
+   });
+
    it('softDelete hides a tag from the active list; restore brings it back', async () => {
       const a = await actions().create({ name: 'A', icon: 'a' });
       const b = await actions().create({ name: 'B', icon: 'b' });
@@ -69,6 +77,50 @@ describe('tags store - library', () => {
 
       expect(useTagsStore.getState().tags).toHaveLength(0);
       expect(await repository.getTagById(a.id)).toBeUndefined();
+   });
+
+   it('softDelete moves a tag into the deleted list; restore takes it back out', async () => {
+      const a = await actions().create({ name: 'A', icon: 'a' });
+
+      await actions().softDelete(a.id);
+      let state = useTagsStore.getState();
+      expect(state.tags).toHaveLength(0);
+      expect(state.deletedTags.map((tag) => tag.id)).toEqual([a.id]);
+
+      await actions().restore(a.id);
+      state = useTagsStore.getState();
+      expect(state.tags.map((tag) => tag.id)).toEqual([a.id]);
+      expect(state.deletedTags).toHaveLength(0);
+   });
+
+   it('the deleted list is most-recently-deleted first', async () => {
+      const a = await actions().create({ name: 'A', icon: 'a' });
+      const b = await actions().create({ name: 'B', icon: 'b' });
+
+      await actions().softDelete(a.id);
+      await actions().softDelete(b.id);
+
+      expect(useTagsStore.getState().deletedTags.map((tag) => tag.id)).toEqual([b.id, a.id]);
+   });
+
+   it('purge drops a tag from the deleted list too', async () => {
+      const a = await actions().create({ name: 'A', icon: 'a' });
+      await actions().softDelete(a.id);
+      await actions().purge(a.id);
+
+      expect(useTagsStore.getState().deletedTags).toHaveLength(0);
+   });
+
+   it('load hydrates both the active and deleted lists', async () => {
+      const a = await repository.createTag({ name: 'A', icon: 'a' });
+      const b = await repository.createTag({ name: 'B', icon: 'b' });
+      await repository.softDeleteTag(b.id);
+
+      await actions().load();
+
+      const state = useTagsStore.getState();
+      expect(state.tags.map((tag) => tag.id)).toEqual([a.id]);
+      expect(state.deletedTags.map((tag) => tag.id)).toEqual([b.id]);
    });
 
    it('reorder moves a tag and rewrites only its own order key', async () => {

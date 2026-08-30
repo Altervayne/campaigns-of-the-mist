@@ -48,8 +48,26 @@ describe('tag definitions', () => {
       expect(tag.imageAssetHash).toBeNull();
       expect(tag.description).toBe('');
       expect(tag.color).toBeNull();
+      expect(tag.display).toBe('full');
       expect(tag.deletedAt).toBeNull();
       expect(tag.updatedAt).toBe(tag.createdAt);
+   });
+
+   it('creates with a supplied display mode, and updates it', async () => {
+      const tag = await repository.createTag({ name: 'NPC', icon: 'user', display: 'icon' });
+      expect(tag.display).toBe('icon');
+
+      await repository.updateTag(tag.id, { display: 'label' });
+      expect((await repository.getTagById(tag.id))?.display).toBe('label');
+   });
+
+   it('backfills a missing display to the default on read', async () => {
+      // A row that predates the field: written straight to Dexie without `display`.
+      const legacy = await repository.createTag({ name: 'Legacy', icon: 'i' });
+      await drawerDatabase.tags.update(legacy.id, { display: undefined });
+
+      expect((await repository.getTagById(legacy.id))?.display).toBe('full');
+      expect((await repository.listActiveTags())[0].display).toBe('full');
    });
 
    it('appends each new tag after the last active one (ascending order keys)', async () => {

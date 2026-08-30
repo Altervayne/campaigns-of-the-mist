@@ -6,6 +6,7 @@ import { CARD_PALETTE_GAMES } from '@/lib/theme/cardPalettes';
 import type { CardPalette } from '@/lib/theme/cardPalettes';
 import type { RollTableContent } from '@/lib/rolltable/types';
 import type { PdfDocument } from '@/lib/types/pdf';
+import type { TagDisplayMode } from '@/lib/tags/tagRecords';
 import { APP_VERSION } from '../config';
 import { getAsset, storeAsset } from '@/lib/assets/assetRepository';
 import { getPdfBlob } from '@/lib/pdf/pdfAssetRepository';
@@ -16,8 +17,8 @@ import { collectFromNote } from '@/lib/notes/noteAssets';
 // `CUSTOM_THEME` is a 2.0-native type (themes live in app settings, not the drawer); it rides the same
 // envelope as everything else. A board (`FULL_BOARD`) rides it too. `STENCIL` is a library entry (its mask
 // bytes ride the envelope's `assets` map, unlike the pure-JSON theme/palette exports).
-export type ExportableItemType = GeneralItemType | 'CUSTOM_THEME' | 'CARD_PALETTE' | 'STENCIL';
-export type ExportableContent = Card | Tracker | Character | Folder | Drawer | Board | CustomTheme | CardPalette | PostItNote | Journal | Note | RollTableContent | ExportedStencil;
+export type ExportableItemType = GeneralItemType | 'CUSTOM_THEME' | 'CARD_PALETTE' | 'STENCIL' | 'TAG';
+export type ExportableContent = Card | Tracker | Character | Folder | Drawer | Board | CustomTheme | CardPalette | PostItNote | Journal | Note | RollTableContent | ExportedStencil | ExportedTag;
 
 /**
  * The content of a stencil-library export: the entry's name plus the hash of its owned mask asset. Unlike a
@@ -28,6 +29,25 @@ export interface ExportedStencil {
    name: string;
    /** The owned alpha-mask asset's hash; its bytes are embedded in the envelope's `assets` map. */
    maskAssetId: string;
+}
+
+/**
+ * The content of a tag-library export: the tag's DEFINITION only (never its membership). An icon-only tag is
+ * pure config; a tag with an image carries `imageAssetHash` and its bytes ride the envelope's `assets` map,
+ * rehydrating through `storeAsset` on import (like a stencil). The tag's id/order/timestamps are local, so they
+ * never travel.
+ */
+export interface ExportedTag {
+   name: string;
+   /** Lucide icon id shown when the tag has no image. */
+   icon: string;
+   /** The owned image asset's hash (its bytes ride the envelope's `assets` map), or `null` for an icon-only tag. */
+   imageAssetHash: string | null;
+   description: string;
+   /** Optional accent color (any CSS color string), or `null`. */
+   color: string | null;
+   /** How the tag renders on an element; a file that predates the field imports as the default. */
+   display: TagDisplayMode;
 }
 
 /** One asset's bytes carried inside an exported file so the file is self-contained. */
@@ -177,6 +197,10 @@ export function generateExportFilename(game: GameSystem, type: ExportableItemTyp
       case "STENCIL":
          textType = "Stencil"
          break;
+
+      case "TAG":
+         textType = "Tag"
+         break;
    }
 
    const baseName = textGame ? `${textGame}_${textType}` : textType;
@@ -321,6 +345,8 @@ export function collectAssetIdsFromContent(content: ExportableContent): Set<stri
    if ('light' in content && 'dark' in content && 'radius' in content) return ids;
    // A stencil references its one owned mask asset, whose bytes ride the envelope.
    if ('maskAssetId' in content) { ids.add((content as ExportedStencil).maskAssetId); return ids; }
+   // A tag references its one optional owned image; an icon-only tag references nothing.
+   if ('imageAssetHash' in content) { const hash = (content as ExportedTag).imageAssetHash; if (hash) ids.add(hash); return ids; }
    if ('rootItems' in content) {
       // Drawer: root items + every folder subtree.
       for (const item of content.rootItems) collectFromItem(item, ids);
@@ -584,6 +610,35 @@ export function isExportedStencil(file: ExportFile): boolean {
       && typeof content.name === 'string'
       && typeof content.maskAssetId === 'string' && content.maskAssetId.length > 0
       && !!file.assets && !!file.assets[content.maskAssetId];
+}
+
+/**
+ * Exports a single tag DEFINITION to a .cotm file (never its membership). A tag is game-agnostic (NEUTRAL); an
+ * icon-only tag is pure config, while a tag with an image embeds that asset's bytes so the file is self-contained.
+ * On import the bytes rehydrate through `storeAsset` (dedup-aware) and a fresh library entry keeps them.
+ */
+export async function exportTag(tag: ExportedTag) {
+   const fileName = generateExportFilename('NEUTRAL', 'TAG', tag.name);
+   await exportToFile(tag, 'TAG', 'NEUTRAL', fileName);
+};
+
+/**
+ * Whether a parsed file is a tag export carrying the definition fields a tag needs - so a
+ * stencil/theme/malformed `.cotm` is rejected before it's added. When it carries an image, the image's bytes
+ * must be present in the `assets` map under the referenced hash (the import re-stores them and mints the entry).
+ */
+export function isExportedTag(file: ExportFile): boolean {
+   const content = file.content as Partial<ExportedTag>;
+   if (file.fileType !== 'TAG') return false;
+   if (typeof content.name !== 'string' || typeof content.icon !== 'string') return false;
+   if (typeof content.description !== 'string') return false;
+   // `display` is optional: a file predating the field imports as the default; a present one must be valid.
+   if (content.display !== undefined && !['icon', 'full', 'label'].includes(content.display)) return false;
+   const hash = content.imageAssetHash;
+   if (hash === undefined) return false;
+   // An image-bearing tag must ship its bytes; an icon-only tag (null hash) has nothing to check.
+   if (hash !== null && !(file.assets && file.assets[hash])) return false;
+   return true;
 }
 
 /**

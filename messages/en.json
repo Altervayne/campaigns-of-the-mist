@@ -707,6 +707,11 @@
          "exported": "Stencil exported to downloads.",
          "imported": "Stencil imported."
       },
+      "tag": {
+         "exported": "Tag exported to downloads.",
+         "imported": "Tag imported.",
+         "deleted": "Tag deleted. Restore it from the deleted tags section."
+      },
       "card": {
          "created": "Card created successfully.",
          "updated": "Card updated successfully."
@@ -1146,6 +1151,7 @@
       "sections": {
          "cardPalettes": "Card palettes",
          "stencils": "Stencils",
+         "tags": "Tags",
          "data": "Data and storage",
          "announcements": "Announcements",
          "about": "About"
@@ -1182,6 +1188,38 @@
          "deleteConfirmButton": "Delete",
          "empty": "No stencils yet. Upload a mask to reuse its shape across board images.",
          "noMatches": "No stencils match your search."
+      },
+      "tags": {
+         "description": "Reusable tags for organizing your library. Create them here, then apply and filter by them later.",
+         "newTag": "New tag",
+         "createFirst": "Create your first tag",
+         "empty": "No tags yet. Create one to start organizing your library.",
+         "import": "Import tag",
+         "actionsMenu": "Tag actions",
+         "reorder": "Reorder",
+         "duplicate": "Duplicate",
+         "export": "Export",
+         "delete": "Delete",
+         "newTagName": "New tag",
+         "copyName": "{{name}} copy",
+         "namePlaceholder": "Tag name",
+         "icon": "Icon",
+         "image": "Image",
+         "removeImage": "Remove image",
+         "descriptionLabel": "When should I use this tag?",
+         "descriptionPlaceholder": "Describe when this tag applies.",
+         "color": "Accent color",
+         "noColor": "No color",
+         "display": "Display",
+         "displayModeFull": "Icon and label",
+         "displayModeLabel": "Label only",
+         "displayModeIcon": "Icon only",
+         "restore": "Restore",
+         "purge": "Delete permanently",
+         "deletedHeading": "Deleted tags ({{count}})",
+         "purgeConfirmTitle": "Delete tag permanently?",
+         "purgeConfirmDescription": "\"{{name}}\" and its assignments will be removed for good. This cannot be undone.",
+         "purgeConfirmButton": "Delete permanently"
       },
       "cardPalettes": {
          "game": "Game",
@@ -1695,6 +1733,7 @@
          "manageThemes": "Open: Themes Manager",
          "openCardPalettes": "Open: Card Palettes",
          "openStencilLibrary": "Open: Stencil Library",
+         "openTagLibrary": "Open: Tag Library",
          "viewFlipping": "Set: Card View: Flipping",
          "viewSideBySide": "Set: Card View: Side-by-Side",
          "exportCharacter": "Export: Full Character Sheet",

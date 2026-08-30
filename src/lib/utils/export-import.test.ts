@@ -10,16 +10,18 @@ import {
    blobToBase64,
    collectAssetIdsFromContent,
    exportStencil,
+   exportTag,
    exportToFile,
    generateExportFilename,
    isExportedCustomTheme,
    isExportedStencil,
+   isExportedTag,
    rehydrateEmbeddedAssets,
 } from './export-import';
 import { addStencil, listStencils } from '@/lib/assets/stencilRepository';
 
 // -- Type Imports --
-import type { EmbeddedAsset, ExportFile, ExportedStencil } from './export-import';
+import type { EmbeddedAsset, ExportFile, ExportedStencil, ExportedTag } from './export-import';
 import type { Card, Character } from '@/lib/types/character';
 import type { Board } from '@/lib/types/board';
 import type { Drawer, DrawerItem } from '@/lib/types/drawer';
@@ -226,6 +228,67 @@ describe('STENCIL export/import', () => {
       const rows = await listStencils();
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ id: record.id, name: 'Torn edge', maskAssetId: 'mask-h' });
+   });
+});
+
+describe('TAG export/import', () => {
+   const tag = (over: Partial<ExportedTag> = {}): ExportedTag => ({ name: 'NPC', icon: 'user', imageAssetHash: null, description: 'People', color: null, display: 'full', ...over });
+
+   /** Stores a small image asset under `hash`, so an image-bearing tag can embed its bytes. */
+   async function storeImage(hash: string): Promise<void> {
+      const bytes = new Uint8Array([1, 3, 5, 7, 9, 11]);
+      await storeAsset({ hash, blob: new Blob([bytes], { type: 'image/webp' }), mimeType: 'image/webp', width: 8, height: 8, byteSize: bytes.length });
+   }
+
+   it('references its optional image, and nothing for an icon-only tag', () => {
+      expect([...collectAssetIdsFromContent(tag({ imageAssetHash: 'img-42' }))]).toEqual(['img-42']);
+      expect(collectAssetIdsFromContent(tag()).size).toBe(0);
+   });
+
+   it('names the file with a Tag label and no game prefix', () => {
+      const name = generateExportFilename('NEUTRAL', 'TAG', 'NPC');
+      expect(name).toContain('Tag');
+      expect(name).not.toMatch(/LitM|CoM|OS/);
+   });
+
+   it('isExportedTag accepts an icon-only envelope, an embedded-image envelope, and rejects others', async () => {
+      const iconOnly = await captureExport(() => exportTag(tag()));
+      expect(isExportedTag(iconOnly)).toBe(true);
+
+      await storeImage('img-h');
+      const withImage = await captureExport(() => exportTag(tag({ imageAssetHash: 'img-h' })));
+      expect(isExportedTag(withImage)).toBe(true);
+
+      // A stencil envelope, a theme, and junk are all rejected.
+      expect(isExportedTag({ fileType: 'STENCIL', game: 'NEUTRAL', content: { name: 'x', maskAssetId: 'm' } } as unknown as ExportFile)).toBe(false);
+      expect(isExportedTag({ fileType: 'CUSTOM_THEME', game: 'NEUTRAL', content: { light: {}, dark: {} } } as unknown as ExportFile)).toBe(false);
+      expect(isExportedTag({ fileType: 'TAG', game: 'NEUTRAL', content: {} } as unknown as ExportFile)).toBe(false);
+      // A TAG envelope claiming an image whose bytes are absent is rejected (the import needs them).
+      expect(isExportedTag({ fileType: 'TAG', game: 'NEUTRAL', content: tag({ imageAssetHash: 'img-h' }), assets: {} } as unknown as ExportFile)).toBe(false);
+   });
+
+   it('carries the DEFINITION only (name/icon/image/description/color), never membership', async () => {
+      await storeImage('img-h');
+      const file = await captureExport(() => exportTag(tag({ imageAssetHash: 'img-h', color: '#abcdef' })));
+
+      expect(file.fileType).toBe('TAG');
+      expect(file.content).toEqual({ name: 'NPC', icon: 'user', imageAssetHash: 'img-h', description: 'People', color: '#abcdef', display: 'full' });
+      expect(file.content).not.toHaveProperty('id');
+      expect(file.content).not.toHaveProperty('order');
+      expect(file.assets?.['img-h']).toMatchObject({ mimeType: 'image/webp', width: 8, height: 8 });
+   });
+
+   it('carries the display mode, and accepts a file that predates the field', async () => {
+      const file = await captureExport(() => exportTag(tag({ display: 'icon' })));
+      expect((file.content as ExportedTag).display).toBe('icon');
+      // An envelope with no display is still a valid tag (it imports as the default).
+      const legacy = { fileType: 'TAG', game: 'NEUTRAL', content: { name: 'NPC', icon: 'user', imageAssetHash: null, description: '' } } as unknown as ExportFile;
+      expect(isExportedTag(legacy)).toBe(true);
+   });
+
+   it('an icon-only tag exports as pure config (no assets map)', async () => {
+      const file = await captureExport(() => exportTag(tag()));
+      expect(file.assets).toBeUndefined();
    });
 });
 

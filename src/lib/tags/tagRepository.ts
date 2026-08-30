@@ -5,9 +5,10 @@ import cuid from 'cuid';
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { generateKeyBetween } from './fractionalIndex';
+import { DEFAULT_TAG_DISPLAY, normalizeTagRecord } from './tagRecords';
 
 // -- Type Imports --
-import type { TagRecord, TagAssignmentRecord, TaggableEntityType } from './tagRecords';
+import type { TagRecord, TagAssignmentRecord, TaggableEntityType, TagDisplayMode } from './tagRecords';
 
 /*
  * Framework-agnostic data-access layer for the tagging substrate. Pure persistence:
@@ -28,19 +29,27 @@ import type { TagRecord, TagAssignmentRecord, TaggableEntityType } from './tagRe
 // ==================
 
 /** Lists active tags (`deletedAt == null`), ordered by their fractional `order`. */
-export function listActiveTags(): Promise<TagRecord[]> {
+export async function listActiveTags(): Promise<TagRecord[]> {
    // `deletedAt: null` is not indexable, so sort by the `order` index and filter in memory.
-   return db.tags.orderBy('order').filter((tag) => tag.deletedAt === null).toArray();
+   const active = await db.tags.orderBy('order').filter((tag) => tag.deletedAt === null).toArray();
+   return active.map(normalizeTagRecord);
 }
 
 /** Every tag row, active and soft-deleted (the asset GC needs both so a deleted tag's image survives). */
-export function listAllTags(): Promise<TagRecord[]> {
-   return db.tags.toArray();
+export async function listAllTags(): Promise<TagRecord[]> {
+   return (await db.tags.toArray()).map(normalizeTagRecord);
+}
+
+/** Lists soft-deleted tags (`deletedAt != null`), most-recently-deleted first (the order the restore section shows). */
+export async function listDeletedTags(): Promise<TagRecord[]> {
+   const deleted = await db.tags.filter((tag) => tag.deletedAt !== null).toArray();
+   return deleted.sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)).map(normalizeTagRecord);
 }
 
 /** Loads a single tag by id, or `undefined` if it does not exist. */
-export function getTagById(id: string): Promise<TagRecord | undefined> {
-   return db.tags.get(id);
+export async function getTagById(id: string): Promise<TagRecord | undefined> {
+   const tag = await db.tags.get(id);
+   return tag ? normalizeTagRecord(tag) : undefined;
 }
 
 /** The fields a caller supplies when creating a tag; identity, order, and timestamps are assigned here. */
@@ -50,6 +59,7 @@ export interface CreateTagInput {
    imageAssetHash?: string | null;
    description?: string;
    color?: string | null;
+   display?: TagDisplayMode;
 }
 
 /**
@@ -69,6 +79,7 @@ export function createTag(input: CreateTagInput): Promise<TagRecord> {
          imageAssetHash: input.imageAssetHash ?? null,
          description: input.description ?? '',
          color: input.color ?? null,
+         display: input.display ?? DEFAULT_TAG_DISPLAY,
          order: generateKeyBetween(last?.order ?? null, null),
          deletedAt: null,
          createdAt: now,
@@ -80,7 +91,7 @@ export function createTag(input: CreateTagInput): Promise<TagRecord> {
 }
 
 /** The mutable appearance fields of a tag (identity, order, and lifecycle timestamps are managed elsewhere). */
-export type UpdateTagChanges = Partial<Pick<TagRecord, 'name' | 'icon' | 'imageAssetHash' | 'description' | 'color'>>;
+export type UpdateTagChanges = Partial<Pick<TagRecord, 'name' | 'icon' | 'imageAssetHash' | 'description' | 'color' | 'display'>>;
 
 /** Edits a tag's appearance, bumping `updatedAt`. A no-op when the id is absent. */
 export async function updateTag(id: string, changes: UpdateTagChanges): Promise<void> {
@@ -166,6 +177,7 @@ export function getTagsForEntity(entityType: TaggableEntityType, entityId: strin
       const tags = await db.tags.bulkGet(assignments.map((assignment) => assignment.tagId));
       return tags
          .filter((tag): tag is TagRecord => tag != null && tag.deletedAt === null)
+         .map(normalizeTagRecord)
          .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0));
    });
 }
