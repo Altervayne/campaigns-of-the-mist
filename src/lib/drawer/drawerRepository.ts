@@ -1101,3 +1101,16 @@ export function countItems(query: DrawerItemQuery): Promise<number> {
       return matched.length;
    });
 }
+
+/**
+ * Resolves drawer item ids to {@link DrawerItemSummary} rows, in the input order, dropping any id with no
+ * row (e.g. a since-deleted member). Backs the tag members view, which holds entity ids from the join.
+ */
+export function getItemSummariesByIds(ids: string[]): Promise<DrawerItemSummary[]> {
+   if (ids.length === 0) return Promise.resolve([]);
+   return runReadTransaction([db.items, db.tagAssignments], async () => {
+      const records = (await db.items.bulkGet(ids)).filter((record): record is DrawerItemRecord => !!record);
+      const tagIdsByItem = await collectDrawerItemTagIds();
+      return records.map((record) => toItemSummary(record, tagIdsByItem.get(record.id) ?? []));
+   });
+}

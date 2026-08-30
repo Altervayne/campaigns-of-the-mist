@@ -1231,6 +1231,15 @@
          "purgeConfirmTitle": "[TO COMPLETE]",
          "purgeConfirmDescription": "[TO COMPLETE]",
          "purgeConfirmButton": "[TO COMPLETE]",
+         "members": "[TO COMPLETE]",
+         "membersCount": "[TO COMPLETE]",
+         "addMembers": "[TO COMPLETE]",
+         "membersEmpty": "[TO COMPLETE]",
+         "removeMember": "[TO COMPLETE]",
+         "memberPicker": {
+            "placeholder": "[TO COMPLETE]",
+            "empty": "[TO COMPLETE]"
+         },
          "picker": {
             "placeholder": "[TO COMPLETE]",
             "empty": "[TO COMPLETE]",

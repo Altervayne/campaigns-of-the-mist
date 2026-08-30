@@ -675,3 +675,47 @@ describe('query API', () => {
       expect(await repository.countItems({ text: 'none' })).toBe(0);
    });
 });
+
+// ==================
+//  Batch id -> summary resolver
+// ==================
+
+describe('getItemSummariesByIds', () => {
+   const seed = (id: string, name: string): Promise<unknown> =>
+      drawerDatabase.items.add({
+         id,
+         name,
+         parentFolderId: DRAWER_ROOT_PARENT_ID,
+         order: 0,
+         game: 'CITY_OF_MIST',
+         type: 'CHARACTER_CARD',
+         createdAt: 1000,
+         updatedAt: 2000,
+         content: ITEM_CONTENT,
+      });
+
+   it('returns [] for an empty input without touching the database', async () => {
+      expect(await repository.getItemSummariesByIds([])).toEqual([]);
+   });
+
+   it('projects existing ids to summaries and carries applied tag ids', async () => {
+      await seed('a', 'Alpha');
+      await drawerDatabase.tagAssignments.add({ id: 't:a', tagId: 't', entityType: 'drawerItem', entityId: 'a', createdAt: 0 });
+
+      const [summary] = await repository.getItemSummariesByIds(['a']);
+      expect(summary.id).toBe('a');
+      expect(summary.name).toBe('Alpha');
+      expect(summary.type).toBe('CHARACTER_CARD');
+      expect(summary.game).toBe('CITY_OF_MIST');
+      expect(summary.parentFolderId).toBeNull();
+      expect(summary.tagIds).toEqual(['t']);
+   });
+
+   it('preserves input order and drops ids with no row', async () => {
+      await seed('a', 'Alpha');
+      await seed('b', 'Bravo');
+
+      const result = await repository.getItemSummariesByIds(['b', 'missing', 'a']);
+      expect(result.map((summary) => summary.id)).toEqual(['b', 'a']);
+   });
+});

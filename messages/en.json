@@ -1231,6 +1231,15 @@
          "purgeConfirmTitle": "Delete tag permanently?",
          "purgeConfirmDescription": "\"{{name}}\" and its assignments will be removed for good. This cannot be undone.",
          "purgeConfirmButton": "Delete permanently",
+         "members": "Members",
+         "membersCount": "Members ({{count}})",
+         "addMembers": "Add members",
+         "membersEmpty": "No items carry this tag yet.",
+         "removeMember": "Remove member",
+         "memberPicker": {
+            "placeholder": "Search items…",
+            "empty": "No items found."
+         },
          "picker": {
             "placeholder": "Search or create a tag…",
             "empty": "No tags yet. Type a name to create one.",

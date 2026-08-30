@@ -15,6 +15,7 @@ import { ImageUploadControl } from '@/components/molecules/ImageUploadControl';
 import { TagGlyph } from '@/components/molecules/tags/TagGlyph';
 import { TagColorField } from './TagColorField';
 import { TagDisplayField } from './TagDisplayField';
+import { TagMembersSection } from './TagMembersSection';
 
 // -- Hook Imports --
 import { useCommitOnUnmount } from '@/hooks/useCommitOnUnmount';
@@ -129,6 +130,9 @@ export function TagEditor({ tag, headerLeft, onChange }: TagEditorProps) {
                <span className="text-xs font-medium text-muted-foreground">{t('SettingsDialog.tags.display')}</span>
                <TagDisplayField tag={tag} onChange={(display) => onChange({ display })} />
             </div>
+
+            {/* Members: the drawer items carrying this tag, editable from the tag's side. */}
+            <TagMembersSection tagId={tag.id} />
          </div>
       </div>
    );
