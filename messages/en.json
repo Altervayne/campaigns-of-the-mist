@@ -200,7 +200,9 @@
             "pageLabel": "Page",
             "pagePlaceholder": "Page number",
             "ofCount": "of {{count}}",
-            "linkToPage": "Link to page"
+            "linkToPage": "Link to page",
+            "decrement": "Lower the page number",
+            "increment": "Raise the page number"
          }
       },
       "tableMenu": {

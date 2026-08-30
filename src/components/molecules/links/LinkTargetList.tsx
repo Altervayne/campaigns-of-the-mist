@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
 import { Command } from 'cmdk';
-import { Hash, Globe, ChevronLeft, FileType } from 'lucide-react';
+import { Hash, Globe, ChevronLeft, FileType, Minus, Plus } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -277,6 +277,17 @@ function PdfPageStep({
       else onWholeDocument();
    };
 
+   // Digits only, capped at the page count; empty stays empty (falls back to the whole document).
+   const setClampedPage = (raw: string): void => {
+      const digits = raw.replace(/\D/g, '');
+      setPageText(digits === '' ? '' : String(Math.min(Number.parseInt(digits, 10), step.pageCount)));
+   };
+   const stepPage = (delta: number): void => {
+      const current = Number.parseInt(pageText, 10);
+      const base = Number.isFinite(current) ? current : 0;
+      setPageText(String(Math.min(step.pageCount, Math.max(1, base + delta))));
+   };
+
    return (
       <div className={cn('flex flex-col', fill && 'min-h-0 flex-1')}>
          <button
@@ -294,21 +305,39 @@ function PdfPageStep({
             </button>
             <div className="flex items-center gap-2 px-2 py-1.5">
                <span className="shrink-0 text-xs font-medium text-muted-foreground">{t('NoteView.linkPicker.pdfPage.pageLabel')}</span>
-               <input
-                  type="number"
-                  min={1}
-                  max={step.pageCount}
-                  value={pageText}
-                  onChange={(event) => setPageText(event.target.value)}
-                  onKeyDown={(event) => {
-                     if (event.key === 'Enter') {
-                        event.preventDefault();
-                        confirm();
-                     }
-                  }}
-                  placeholder={t('NoteView.linkPicker.pdfPage.pagePlaceholder')}
-                  className="min-w-0 flex-1 rounded border border-border bg-transparent px-2 py-1 text-sm text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
-               />
+               {/* A bespoke stepper, not a native number input - no OS spinner chrome. */}
+               <div className="flex min-w-0 flex-1 items-center rounded-md border border-border focus-within:border-primary">
+                  <button
+                     type="button"
+                     aria-label={t('NoteView.linkPicker.pdfPage.decrement')}
+                     onClick={() => stepPage(-1)}
+                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-l-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                  >
+                     <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <input
+                     type="text"
+                     inputMode="numeric"
+                     value={pageText}
+                     onChange={(event) => setClampedPage(event.target.value)}
+                     onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                           event.preventDefault();
+                           confirm();
+                        }
+                     }}
+                     placeholder={t('NoteView.linkPicker.pdfPage.pagePlaceholder')}
+                     className="min-w-0 flex-1 border-x border-border bg-transparent px-2 py-1 text-center text-sm text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
+                  />
+                  <button
+                     type="button"
+                     aria-label={t('NoteView.linkPicker.pdfPage.increment')}
+                     onClick={() => stepPage(1)}
+                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                  >
+                     <Plus className="h-3.5 w-3.5" />
+                  </button>
+               </div>
                <span className="shrink-0 text-xs text-muted-foreground">{t('NoteView.linkPicker.pdfPage.ofCount', { count: step.pageCount })}</span>
             </div>
             <button type="button" onClick={confirm} className={STEP_ITEM_CLASS}>
