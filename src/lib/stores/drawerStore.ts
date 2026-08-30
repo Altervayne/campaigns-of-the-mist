@@ -28,6 +28,10 @@ import {
 
 // -- Store and Hook Imports --
 import { useAppGeneralStateStore } from './appGeneralStateStore';
+import { useTagsStore } from './tagsStore';
+
+// -- Tag Logic Imports --
+import { isTagFilterActive } from '@/lib/tags/tagFilter';
 
 // -- Type Imports --
 import type { DrawerCommand } from '@/lib/drawer/drawerCommandEngine';
@@ -229,6 +233,17 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
       }
    };
 
+   // A tag mutation (create/edit/delete/assign/...) can change what an active tag filter matches or which
+   // chips a result row shows, so re-run the active search whenever the tag library's revision advances.
+   // Read paths never bump the revision, so normal browsing does not trigger a re-query.
+   let lastTagRevision = useTagsStore.getState().revision;
+   useTagsStore.subscribe((state) => {
+      if (state.revision !== lastTagRevision) {
+         lastTagRevision = state.revision;
+         void refreshSearchIfActive();
+      }
+   });
+
    return {
       ...initialState,
       actions: {
@@ -415,14 +430,15 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
  * The active FILTER facets in a search query (text / types / games / created / updated). `sort` is NOT
  * a filter - it only orders results a filter produced - so a sort-only query is not "active".
  */
-export function activeSearchFilters(criteria: DrawerItemQuery | null): ('text' | 'types' | 'games' | 'createdBetween' | 'updatedBetween')[] {
+export function activeSearchFilters(criteria: DrawerItemQuery | null): ('text' | 'types' | 'games' | 'createdBetween' | 'updatedBetween' | 'tags')[] {
    if (!criteria) return [];
-   const active: ('text' | 'types' | 'games' | 'createdBetween' | 'updatedBetween')[] = [];
+   const active: ('text' | 'types' | 'games' | 'createdBetween' | 'updatedBetween' | 'tags')[] = [];
    if (criteria.text?.trim()) active.push('text');
    if (criteria.types?.length) active.push('types');
    if (criteria.games?.length) active.push('games');
    if (criteria.createdBetween) active.push('createdBetween');
    if (criteria.updatedBetween) active.push('updatedBetween');
+   if (criteria.tags && isTagFilterActive(criteria.tags)) active.push('tags');
    return active;
 }
 

@@ -113,6 +113,7 @@ const summary = (id: string, name: string): DrawerItemSummary => ({
    createdAt: 0,
    updatedAt: 0,
    cardTypeClass: 'card-type-hero',
+   tagIds: [],
 });
 
 const anchors = (name: string) => document.querySelectorAll(`[data-tutorial="${name}"]`);

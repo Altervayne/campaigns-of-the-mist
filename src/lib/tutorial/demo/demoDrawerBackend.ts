@@ -137,7 +137,10 @@ function toStoredParentId(parentFolderId: string | null): string {
    return parentFolderId ?? DRAWER_ROOT_PARENT_ID;
 }
 
-/** Drops the storage fields (`content`/`order`) and translates the root sentinel back to `null`. */
+/**
+ * Drops the storage fields (`content`/`order`) and translates the root sentinel back to `null`. The demo
+ * sandbox has no tag store, so `tagIds` is always empty and the query's tag facet does not apply here.
+ */
 function toItemSummary(record: DrawerItemRecord): DrawerItemSummary {
    return {
       id: record.id,
@@ -148,6 +151,7 @@ function toItemSummary(record: DrawerItemRecord): DrawerItemSummary {
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
       cardTypeClass: drawerItemCardTypeClass(record.type, record.game, record.content),
+      tagIds: [],
    };
 }
 

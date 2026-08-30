@@ -7,6 +7,9 @@ import {
    isTagFilterActive,
    matchesTagFilter,
    resolveTaggedCandidates,
+   withExcludeToggled,
+   withIncludeToggled,
+   withMode,
 } from './tagFilter';
 
 // -- Type Imports --
@@ -34,6 +37,45 @@ describe('emptyTagFilter / isTagFilterActive', () => {
       expect(isTagFilterActive(filter({ mode: 'all' }))).toBe(false);
       expect(isTagFilterActive(filter({ include: ['a'] }))).toBe(true);
       expect(isTagFilterActive(filter({ exclude: ['a'] }))).toBe(true);
+   });
+});
+
+describe('withIncludeToggled / withExcludeToggled / withMode', () => {
+   it('include toggles a tag on then off, keeping declared order', () => {
+      const once = withIncludeToggled(emptyTagFilter(), 'a');
+      expect(once.include).toEqual(['a']);
+      const twice = withIncludeToggled(withIncludeToggled(once, 'b'), 'a');
+      expect(twice.include).toEqual(['b']);
+   });
+
+   it('exclude toggles a tag on then off', () => {
+      const once = withExcludeToggled(emptyTagFilter(), 'a');
+      expect(once.exclude).toEqual(['a']);
+      expect(withExcludeToggled(once, 'a').exclude).toEqual([]);
+   });
+
+   it('toggling into include drops the tag from exclude', () => {
+      const next = withIncludeToggled(filter({ exclude: ['a'] }), 'a');
+      expect(next.include).toEqual(['a']);
+      expect(next.exclude).toEqual([]);
+   });
+
+   it('toggling into exclude drops the tag from include', () => {
+      const next = withExcludeToggled(filter({ include: ['a'] }), 'a');
+      expect(next.exclude).toEqual(['a']);
+      expect(next.include).toEqual([]);
+   });
+
+   it('does not mutate the input filter', () => {
+      const base = filter({ include: ['a'], exclude: ['b'] });
+      withIncludeToggled(base, 'c');
+      withExcludeToggled(base, 'a');
+      expect(base).toEqual({ include: ['a'], mode: 'any', exclude: ['b'] });
+   });
+
+   it('withMode sets the mode and leaves the lanes intact', () => {
+      const base = filter({ include: ['a', 'b'] });
+      expect(withMode(base, 'all')).toEqual({ include: ['a', 'b'], mode: 'all', exclude: [] });
    });
 });
 

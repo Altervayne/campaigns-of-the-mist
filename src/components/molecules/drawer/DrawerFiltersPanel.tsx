@@ -15,6 +15,12 @@ import { getGameVisual, GAME_CARD_OPTIONS } from '@/lib/constants/gameVisuals';
 // -- Hook Imports --
 import { useBreakpoint } from '@/hooks/useAdaptive';
 
+// -- Component Imports --
+import { TagFilterFacet } from '@/components/molecules/tags/TagFilterFacet';
+
+// -- Tag Logic Imports --
+import { emptyTagFilter, isTagFilterActive } from '@/lib/tags/tagFilter';
+
 // -- Store Imports --
 import { useDrawerActions, useDrawerStore } from '@/lib/stores/drawerStore';
 
@@ -169,6 +175,14 @@ export function DrawerFiltersPanel({ wide = false, isMobile = false }: { wide?: 
             <DateRangeRow label={t('Drawer.filters.created')} range={criteria?.createdBetween} onChange={(next) => void updateSearchCriteria({ createdBetween: next })} isMobile={touch} />
             <DateRangeRow label={t('Drawer.filters.updated')} range={criteria?.updatedBetween} onChange={(next) => void updateSearchCriteria({ updatedBetween: next })} isMobile={touch} />
          </div>
+
+         {/* Tags (cycling include/exclude). An inactive filter clears the criterion so a bare tag filter never counts. */}
+         <TagFilterFacet
+            filter={criteria?.tags ?? emptyTagFilter()}
+            onChange={(next) => void updateSearchCriteria({ tags: isTagFilterActive(next) ? next : undefined })}
+            wide={wide}
+            touch={touch}
+         />
       </div>
    );
 }

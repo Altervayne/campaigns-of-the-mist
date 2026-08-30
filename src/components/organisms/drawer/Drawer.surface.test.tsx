@@ -95,6 +95,7 @@ const summary = (parentFolderId: string | null): DrawerItemSummary => ({
    createdAt: 0,
    updatedAt: 0,
    cardTypeClass: 'card-type-hero',
+   tagIds: [],
 });
 
 const searchFor = (results: DrawerItemSummary[]) => {

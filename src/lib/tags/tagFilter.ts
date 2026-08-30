@@ -31,6 +31,34 @@ export function isTagFilterActive(filter: TagFilter): boolean {
    return filter.include.length > 0 || filter.exclude.length > 0;
 }
 
+/** Adds or removes `id` in `list` (add appends, keeping declared order). */
+function toggleMember(list: string[], id: string): string[] {
+   return list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id];
+}
+
+/** Toggles `id` in the include lane, dropping it from exclude so a tag is never both required and forbidden. */
+export function withIncludeToggled(filter: TagFilter, id: string): TagFilter {
+   return {
+      ...filter,
+      include: toggleMember(filter.include, id),
+      exclude: filter.exclude.filter((entry) => entry !== id),
+   };
+}
+
+/** Toggles `id` in the exclude lane, dropping it from include so a tag is never both required and forbidden. */
+export function withExcludeToggled(filter: TagFilter, id: string): TagFilter {
+   return {
+      ...filter,
+      exclude: toggleMember(filter.exclude, id),
+      include: filter.include.filter((entry) => entry !== id),
+   };
+}
+
+/** Sets how the include lane combines (`any`/`all`). */
+export function withMode(filter: TagFilter, mode: TagFilter['mode']): TagFilter {
+   return { ...filter, mode };
+}
+
 /**
  * Whether a candidate carrying `entityTags` passes `filter`: no excluded tag is present AND (no include
  * lane, or per `mode` some/every included tag is present). An inactive filter passes everything.

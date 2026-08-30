@@ -16,7 +16,7 @@ import { useTagsStore } from './tagsStore';
 beforeEach(async () => {
    await drawerDatabase.tags.clear();
    await drawerDatabase.tagAssignments.clear();
-   useTagsStore.setState({ tags: [], deletedTags: [], loaded: false, isLoading: false, entityTagCache: {} });
+   useTagsStore.setState({ tags: [], deletedTags: [], loaded: false, isLoading: false, entityTagCache: {}, revision: 0 });
 });
 
 /** The store's actions, fetched fresh each call (the object is stable across renders). */
@@ -184,6 +184,31 @@ describe('tags store - assignment cache', () => {
 
    it('getEntityTagIds returns [] for an entity never loaded', () => {
       expect(actions().getEntityTagIds(ENTITY.type, 'never-touched')).toEqual([]);
+   });
+
+   it('every write bumps the revision so dependent views can re-run', async () => {
+      const start = useTagsStore.getState().revision;
+      const a = await actions().create({ name: 'A', icon: 'a' });
+      const afterCreate = useTagsStore.getState().revision;
+      expect(afterCreate).toBeGreaterThan(start);
+
+      await actions().assign(ENTITY.type, ENTITY.id, a.id);
+      const afterAssign = useTagsStore.getState().revision;
+      expect(afterAssign).toBeGreaterThan(afterCreate);
+
+      // toggle delegates to unassign here, so it inherits the bump.
+      await actions().toggle(ENTITY.type, ENTITY.id, a.id);
+      expect(useTagsStore.getState().revision).toBeGreaterThan(afterAssign);
+   });
+
+   it('a read path (loadEntityTags) does not bump the revision', async () => {
+      const a = await actions().create({ name: 'A', icon: 'a' });
+      await actions().assign(ENTITY.type, ENTITY.id, a.id);
+      const before = useTagsStore.getState().revision;
+
+      await actions().loadEntityTags(ENTITY.type, ENTITY.id);
+
+      expect(useTagsStore.getState().revision).toBe(before);
    });
 
    it('a soft-deleted tag drops out of an entity cache reload', async () => {

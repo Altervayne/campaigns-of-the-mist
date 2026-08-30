@@ -13,6 +13,7 @@ import { useResultDraggable } from '@/hooks/drawer/useResultDraggable';
 // -- Component Imports --
 import { DrawerListRow, DrawerListRowFrame } from '@/components/molecules/drawer/DrawerListRow';
 import { DrawerResultMenu } from '@/components/molecules/drawer/DrawerResultMenu';
+import { SummaryTagChips } from '@/components/molecules/tags/SummaryTagChips';
 
 // -- Type Imports --
 import type { DrawerItemRecord } from '@/lib/drawer/drawerRecords';
@@ -72,6 +73,7 @@ function SummaryRow(props: DrawerSearchResultEntryProps) {
             createdAt={summary.createdAt}
             updatedAt={summary.updatedAt}
             cardTypeClass={summary.cardTypeClass}
+            tagRow={<SummaryTagChips tagIds={summary.tagIds} />}
          />
       </DrawerListRowFrame>
    );
@@ -101,6 +103,7 @@ function DraggableResultRow(props: DrawerSearchResultEntryProps & { item: Drawer
                   createdAt={summary.createdAt}
                   updatedAt={summary.updatedAt}
                   cardTypeClass={summary.cardTypeClass}
+                  tagRow={<SummaryTagChips tagIds={summary.tagIds} />}
                />
             </div>
          </DrawerListRowFrame>

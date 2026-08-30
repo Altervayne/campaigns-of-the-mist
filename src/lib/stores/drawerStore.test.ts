@@ -132,7 +132,7 @@ describe('drawerStore navigation clears the items view (item skeleton)', () => {
 
 describe('drawerStore search', () => {
    const summary = (id: string): DrawerItemSummary => ({
-      id, name: id, type: 'CHARACTER_CARD', game: 'LEGENDS', parentFolderId: null, createdAt: 0, updatedAt: 0, cardTypeClass: 'card-type-hero',
+      id, name: id, type: 'CHARACTER_CARD', game: 'LEGENDS', parentFolderId: null, createdAt: 0, updatedAt: 0, cardTypeClass: 'card-type-hero', tagIds: [],
    });
 
    beforeEach(() => {
@@ -200,10 +200,14 @@ describe('active-filter helpers', () => {
       expect(isSearchFilterActive({ games: ['LEGENDS'] })).toBe(true);
       expect(isSearchFilterActive({ createdBetween: [0, 1] })).toBe(true);
       expect(isSearchFilterActive({ updatedBetween: [0, 1] })).toBe(true);
+      expect(isSearchFilterActive({ tags: { include: [], mode: 'any', exclude: [] } })).toBe(false); // inert filter is not active
+      expect(isSearchFilterActive({ tags: { include: ['t'], mode: 'any', exclude: [] } })).toBe(true);
+      expect(isSearchFilterActive({ tags: { include: [], mode: 'any', exclude: ['t'] } })).toBe(true);
    });
 
    it('activeSearchFilters lists the active facets (for the count badge), excluding sort', () => {
       expect(activeSearchFilters({ text: 'a', games: ['LEGENDS'], sort: { by: 'name', direction: 'asc' } })).toEqual(['text', 'games']);
+      expect(activeSearchFilters({ tags: { include: ['t'], mode: 'any', exclude: [] } })).toEqual(['tags']);
       expect(activeSearchFilters(null)).toEqual([]);
    });
 });

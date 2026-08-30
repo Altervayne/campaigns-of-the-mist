@@ -50,6 +50,9 @@ export interface TagsState {
    isLoading: boolean;
    /** Applied-tag ids per entity, keyed `entityType:entityId`; the APPLY side's on-demand cache. */
    entityTagCache: Record<string, string[]>;
+   /** Bumped by every tag WRITE (definition or assignment), never by a read; lets dependent views (the drawer
+    *  search) re-run when tags change. */
+   revision: number;
    actions: {
       /** Reads the library into memory once; a no-op after the first successful load or while one runs. */
       load: () => Promise<void>;
@@ -85,6 +88,9 @@ export const useTagsStore = create<TagsState>()((set, get) => {
       set({ tags: active, deletedTags: deleted });
    };
 
+   /** Advances the write revision so dependent views re-run; called after each successful mutation. */
+   const bumpRevision = (): void => set((state) => ({ revision: state.revision + 1 }));
+
    /** Re-reads one entity's applied active-tag ids into the cache. */
    const reconcileEntity = async (entityType: TaggableEntityType, entityId: string): Promise<void> => {
       const applied = await getTagsForEntity(entityType, entityId);
@@ -99,6 +105,7 @@ export const useTagsStore = create<TagsState>()((set, get) => {
       loaded: false,
       isLoading: false,
       entityTagCache: {},
+      revision: 0,
       actions: {
          load: async () => {
             if (get().loaded || get().isLoading) return;
@@ -113,23 +120,28 @@ export const useTagsStore = create<TagsState>()((set, get) => {
          create: async (input) => {
             const record = await createTag(input);
             await reconcile();
+            bumpRevision();
             return record;
          },
          update: async (id, changes) => {
             await updateTag(id, changes);
             await reconcile();
+            bumpRevision();
          },
          softDelete: async (id) => {
             await softDeleteTag(id);
             await reconcile();
+            bumpRevision();
          },
          restore: async (id) => {
             await restoreTag(id);
             await reconcile();
+            bumpRevision();
          },
          purge: async (id) => {
             await purgeTag(id);
             await reconcile();
+            bumpRevision();
          },
          reorder: async (oldIndex, newIndex) => {
             const tags = get().tags;
@@ -140,6 +152,7 @@ export const useTagsStore = create<TagsState>()((set, get) => {
             const after = ordered[newIndex + 1]?.order ?? null;
             await reorderTag(ordered[newIndex].id, generateKeyBetween(before, after));
             await reconcile();
+            bumpRevision();
          },
          loadEntityTags: async (entityType, entityId) => {
             await reconcileEntity(entityType, entityId);
@@ -148,19 +161,21 @@ export const useTagsStore = create<TagsState>()((set, get) => {
          assign: async (entityType, entityId, tagId) => {
             await assignTag(entityType, entityId, tagId);
             await reconcileEntity(entityType, entityId);
+            bumpRevision();
          },
          unassign: async (entityType, entityId, tagId) => {
             await unassignTag(entityType, entityId, tagId);
             await reconcileEntity(entityType, entityId);
+            bumpRevision();
          },
          toggle: async (entityType, entityId, tagId) => {
+            // Delegate so the assign/unassign reconcile + revision bump apply.
             const applied = get().entityTagCache[entityKey(entityType, entityId)] ?? [];
             if (applied.includes(tagId)) {
-               await unassignTag(entityType, entityId, tagId);
+               await get().actions.unassign(entityType, entityId, tagId);
             } else {
-               await assignTag(entityType, entityId, tagId);
+               await get().actions.assign(entityType, entityId, tagId);
             }
-            await reconcileEntity(entityType, entityId);
          },
       },
    };

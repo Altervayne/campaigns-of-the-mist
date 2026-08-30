@@ -2,7 +2,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
 // -- Tag Logic Imports --
-import { emptyTagFilter } from '@/lib/tags/tagFilter';
+import { emptyTagFilter, withExcludeToggled, withIncludeToggled, withMode } from '@/lib/tags/tagFilter';
 
 // -- Type Imports --
 import type { TagFilter } from '@/lib/tags/tagFilter';
@@ -26,32 +26,19 @@ export interface TagFilterController {
    clear: () => void;
 }
 
-/** Adds or removes `id` in `list` (add appends, keeping declared order). */
-function toggleMember(list: string[], id: string): string[] {
-   return list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id];
-}
-
 export function useTagFilter(initial?: TagFilter): TagFilterController {
    const [filter, setFilter] = useState<TagFilter>(() => initial ?? emptyTagFilter());
 
    const toggleInclude = useCallback((tagId: string) => {
-      setFilter((current) => ({
-         ...current,
-         include: toggleMember(current.include, tagId),
-         exclude: current.exclude.filter((entry) => entry !== tagId),
-      }));
+      setFilter((current) => withIncludeToggled(current, tagId));
    }, []);
 
    const toggleExclude = useCallback((tagId: string) => {
-      setFilter((current) => ({
-         ...current,
-         exclude: toggleMember(current.exclude, tagId),
-         include: current.include.filter((entry) => entry !== tagId),
-      }));
+      setFilter((current) => withExcludeToggled(current, tagId));
    }, []);
 
    const setMode = useCallback((mode: TagFilter['mode']) => {
-      setFilter((current) => ({ ...current, mode }));
+      setFilter((current) => withMode(current, mode));
    }, []);
 
    const clear = useCallback(() => setFilter(emptyTagFilter()), []);

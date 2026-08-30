@@ -10,13 +10,15 @@ import { reIdImportedFolderTree } from './reIdImportedContent';
 // -- Local Imports --
 import { drawerDatabase as db } from './drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from './drawerRecords';
-import { reapEntityAssignments, reapEntityAssignmentsBulk, reapAllAssignmentsOfKind } from '@/lib/tags/tagRepository';
+import { listMembers, reapEntityAssignments, reapEntityAssignmentsBulk, reapAllAssignmentsOfKind } from '@/lib/tags/tagRepository';
+import { isTagFilterActive, resolveTaggedCandidates } from '@/lib/tags/tagFilter';
 import { DrawerInvalidOperationError, DrawerNotFoundError, DrawerTransactionError } from './drawerErrors';
 
 // -- Tutorial Demo Imports --
 import * as demoDrawerBackend from '@/lib/tutorial/demo/demoDrawerBackend';
 
 // -- Type Imports --
+import type { TagFilter } from '@/lib/tags/tagFilter';
 import type { DrawerFolderRecord, DrawerItemRecord } from './drawerRecords';
 import type { Drawer, DrawerItem, DrawerItemContent, Folder, GameSystem, GeneralItemType } from '@/lib/types/drawer';
 import type { Character } from '@/lib/types/character';
@@ -939,6 +941,8 @@ export interface DrawerItemQuery {
    updatedBetween?: [number, number];
    /** Limit to this folder's SUBTREE (the folder + every descendant); absent = whole drawer. */
    scope?: { folderId: string };
+   /** Two-lane tag filter (include/exclude); membership lives in `tagAssignments`, applied as a JS predicate. */
+   tags?: TagFilter;
    /** Sort key + direction; defaults to `updatedAt` descending ("last edited"). */
    sort?: { by: 'name' | 'createdAt' | 'updatedAt' | 'type'; direction: 'asc' | 'desc' };
 }
@@ -956,10 +960,13 @@ export interface DrawerItemSummary {
    /** The item's own `.card-type-*` palette class (card-bearing types only), so a content-free list/search
     *  row can tint its type badge with the card's header color; null for types with no card palette. */
    cardTypeClass: string | null;
+   /** Applied tag ids (raw assignments); the chip renderer intersects with the active library, so a
+    *  soft-deleted tag simply does not render. Empty when untagged. */
+   tagIds: string[];
 }
 
 /** Drops the storage fields (`content`/`order`) and translates the root sentinel back to `null`. */
-function toItemSummary(record: DrawerItemRecord): DrawerItemSummary {
+function toItemSummary(record: DrawerItemRecord, tagIds: string[]): DrawerItemSummary {
    return {
       id: record.id,
       name: record.name,
@@ -969,6 +976,7 @@ function toItemSummary(record: DrawerItemRecord): DrawerItemSummary {
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
       cardTypeClass: drawerItemCardTypeClass(record.type, record.game, record.content),
+      tagIds,
    };
 }
 
@@ -979,7 +987,7 @@ function toItemSummary(record: DrawerItemRecord): DrawerItemSummary {
  * an active read transaction (it reads `folders` for the scope subtree + `items`).
  */
 async function collectMatchingItemRecords(query: DrawerItemQuery): Promise<DrawerItemRecord[]> {
-   const { text, types, games, createdBetween, updatedBetween, scope } = query;
+   const { text, types, games, createdBetween, updatedBetween, scope, tags } = query;
 
    // Empty arrays read as "no constraint", not "match nothing" (the UI omits a cleared facet).
    const typeSet = types && types.length > 0 ? new Set(types) : null;
@@ -1020,6 +1028,20 @@ async function collectMatchingItemRecords(query: DrawerItemQuery): Promise<Drawe
    if (createdBetween && !primaryCreated) predicates.push((record) => record.createdAt >= createdBetween[0] && record.createdAt <= createdBetween[1]);
    if (updatedBetween && !primaryUpdated) predicates.push((record) => record.updatedAt >= updatedBetween[0] && record.updatedAt <= updatedBetween[1]);
 
+   // Tag membership lives in `tagAssignments`, off the item row, so it can't be a Dexie index - resolve the
+   // filtered tags to id sets and apply as a predicate. Only the tags named in the filter are read.
+   if (tags && isTagFilterActive(tags)) {
+      const membersByTag = new Map<string, Set<string>>();
+      for (const tagId of new Set([...tags.include, ...tags.exclude])) {
+         const members = await listMembers(tagId, 'drawerItem');
+         membersByTag.set(tagId, new Set(members.map((assignment) => assignment.entityId)));
+      }
+      const resolved = resolveTaggedCandidates(tags, membersByTag);
+      predicates.push((record) =>
+         (resolved.include === null || resolved.include.has(record.id)) && !resolved.exclude.has(record.id),
+      );
+   }
+
    if (predicates.length > 0) {
       collection = collection.filter((record) => predicates.every((matches) => matches(record)));
    }
@@ -1047,15 +1069,34 @@ function sortItemRecords(records: DrawerItemRecord[], sort: DrawerItemQuery['sor
  */
 export function queryItems(query: DrawerItemQuery): Promise<DrawerItemSummary[]> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.queryItems(query);
-   return runReadTransaction([db.folders, db.items], async () => {
+   return runReadTransaction([db.folders, db.items, db.tagAssignments], async () => {
       const matched = await collectMatchingItemRecords(query);
-      return sortItemRecords(matched, query.sort).map(toItemSummary);
+      const sorted = sortItemRecords(matched, query.sort);
+      // One bulk read of every drawer-item assignment, grouped by item, so each row's chips render from ids
+      // with no per-row DB call.
+      const tagIdsByItem = await collectDrawerItemTagIds();
+      return sorted.map((record) => toItemSummary(record, tagIdsByItem.get(record.id) ?? []));
    });
+}
+
+/** Groups every `drawerItem` tag assignment by entity id (index-backed range over the compound index). */
+async function collectDrawerItemTagIds(): Promise<Map<string, string[]>> {
+   const assignments = await db.tagAssignments
+      .where('[entityType+entityId]')
+      .between(['drawerItem', Dexie.minKey], ['drawerItem', Dexie.maxKey])
+      .toArray();
+   const byItem = new Map<string, string[]>();
+   for (const assignment of assignments) {
+      const ids = byItem.get(assignment.entityId);
+      if (ids) ids.push(assignment.tagId);
+      else byItem.set(assignment.entityId, [assignment.tagId]);
+   }
+   return byItem;
 }
 
 /** Counts the items matching `query` (same rules as {@link queryItems}), without materializing summaries. */
 export function countItems(query: DrawerItemQuery): Promise<number> {
-   return runReadTransaction([db.folders, db.items], async () => {
+   return runReadTransaction([db.folders, db.items, db.tagAssignments], async () => {
       const matched = await collectMatchingItemRecords(query);
       return matched.length;
    });

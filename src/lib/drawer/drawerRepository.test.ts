@@ -56,6 +56,8 @@ beforeEach(async () => {
    await drawerDatabase.folders.clear();
    await drawerDatabase.items.clear();
    await drawerDatabase.meta.clear();
+   await drawerDatabase.tags.clear();
+   await drawerDatabase.tagAssignments.clear();
 });
 
 afterEach(() => {
@@ -526,6 +528,10 @@ describe('query API', () => {
          content: ITEM_CONTENT,
       });
 
+   /** Applies `tagId` to a drawer item by inserting a raw assignment row (no tag definition needed for filtering). */
+   const assign = (itemId: string, tagId: string): Promise<unknown> =>
+      drawerDatabase.tagAssignments.add({ id: `${tagId}:${itemId}`, tagId, entityType: 'drawerItem', entityId: itemId, createdAt: 0 });
+
    const ids = (summaries: { id: string }[]): string[] => summaries.map((s) => s.id);
 
    it('matches text by case-insensitive name-contains', async () => {
@@ -602,6 +608,62 @@ describe('query API', () => {
       expect(byId.get('root')?.parentFolderId).toBeNull();
       expect(byId.get('nested')?.parentFolderId).toBe(folder.id);
       expect(byId.get('root')).not.toHaveProperty('content');
+   });
+
+   it('projects the applied tag ids onto each summary (empty when untagged)', async () => {
+      await seed({ id: 'tagged' });
+      await seed({ id: 'bare' });
+      await assign('tagged', 'red');
+      await assign('tagged', 'blue');
+      const byId = new Map((await repository.queryItems({})).map((s) => [s.id, s]));
+      expect(byId.get('tagged')?.tagIds.sort()).toEqual(['blue', 'red']);
+      expect(byId.get('bare')?.tagIds).toEqual([]);
+   });
+
+   it('tags include (any) returns items carrying at least one of the tags', async () => {
+      await seed({ id: 'red' });
+      await seed({ id: 'blue' });
+      await seed({ id: 'none' });
+      await assign('red', 'tRed');
+      await assign('blue', 'tBlue');
+      const result = await repository.queryItems({ tags: { include: ['tRed', 'tBlue'], mode: 'any', exclude: [] } });
+      expect(ids(result).sort()).toEqual(['blue', 'red']);
+   });
+
+   it('tags include (all) requires every listed tag', async () => {
+      await seed({ id: 'both' });
+      await seed({ id: 'oneOnly' });
+      await assign('both', 'tA');
+      await assign('both', 'tB');
+      await assign('oneOnly', 'tA');
+      const result = await repository.queryItems({ tags: { include: ['tA', 'tB'], mode: 'all', exclude: [] } });
+      expect(ids(result)).toEqual(['both']);
+   });
+
+   it('tags exclude removes items carrying an excluded tag, winning over include', async () => {
+      await seed({ id: 'keep' });
+      await seed({ id: 'drop' });
+      await assign('keep', 'tA');
+      await assign('drop', 'tA');
+      await assign('drop', 'tBad');
+      const result = await repository.queryItems({ tags: { include: ['tA'], mode: 'any', exclude: ['tBad'] } });
+      expect(ids(result)).toEqual(['keep']);
+   });
+
+   it('an inactive tag filter (both lanes empty) constrains nothing', async () => {
+      await seed({ id: 'a' });
+      await seed({ id: 'b' });
+      const result = await repository.queryItems({ tags: { include: [], mode: 'any', exclude: [] } });
+      expect(ids(result).sort()).toEqual(['a', 'b']);
+   });
+
+   it('ANDs the tag filter with another facet', async () => {
+      await seed({ id: 'hit', game: 'CITY_OF_MIST' });
+      await seed({ id: 'wrongGame', game: 'LEGENDS' });
+      await assign('hit', 'tA');
+      await assign('wrongGame', 'tA');
+      const result = await repository.queryItems({ games: ['CITY_OF_MIST'], tags: { include: ['tA'], mode: 'any', exclude: [] } });
+      expect(ids(result)).toEqual(['hit']);
    });
 
    it('countItems returns the match count under the same rules', async () => {
