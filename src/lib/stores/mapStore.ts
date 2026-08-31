@@ -4,31 +4,54 @@ import { create } from 'zustand';
 // -- Map Data Layer Imports --
 import { getMap, renameMap, setMapImage, setMapTilesetStatus, updateViewport } from '@/lib/maps/mapRepository';
 import { getMapBlob } from '@/lib/maps/mapAssetRepository';
+import { createRegionWithChild, listRegions } from '@/lib/maps/mapRegionRepository';
+import { deleteRegionAndChild } from '@/lib/maps/mapCascade';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
+import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
 
 // -- Type Imports --
-import type { MapDims, MapNode, MapTileset } from '@/lib/types/map';
+import type { MapDims, MapNode, MapRegion, MapRegionBounds, MapTileset } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
- * The React-facing view of the ACTIVE map, fronting the Dexie `mapRepository`. A module-level singleton
- * (per the locked decision - a bespoke store, NOT a specialized board): exactly one map is resident at a
- * time, because only the active map tab's surface is mounted (desktop-only). Switching map tabs re-loads
- * this one store; parking to another tab kind clears it.
+ * The React-facing view of the active map TAB, fronting the Dexie map repositories. A module-level
+ * singleton (a bespoke store, NOT a specialized board): exactly one map tab is resident at a time,
+ * because only the active tab's surface is mounted (desktop-only).
  *
- * The TabManager owns the tab lifecycle and drives `point()` on activate/park; the workspace surface reads
- * `map`/`status` and drives image import + viewport saves. Live pan/zoom state lives in the surface's own
- * React state (smooth, per-frame), not here - this store persists only the debounced result. `revision`
- * bumps on every aggregate mutation so a non-hook reader can react without dexie-react-hooks (mirrors
- * `tagsStore`).
+ * A map tab is a WORKSPACE over a tree of nodes. `activeMapId` is the tab's ROOT; `nav` is the descent
+ * marker (root -> current) and `map` is the currently displayed node. Entering a region descends into a
+ * child node WITHIN the same tab; the breadcrumb walks back out. Live pan/zoom lives in the surface's own
+ * React state; this store persists the debounced result per node. Every async load carries a `navRunId`
+ * token so a fast enter -> back -> enter can never render a stale node. `revision` bumps on aggregate
+ * writes for non-hook readers (mirrors `tagsStore`).
  */
 
-/** Trailing-edge viewport persistence, keyed by map id, with an immediate flush for unmount/park. */
+/** Trailing-edge viewport persistence, keyed by node id, with an immediate flush for unmount/park. */
 const VIEWPORT_SAVE_DEBOUNCE_MS = 300;
 
 export type MapStatus = 'idle' | 'loading' | 'ready';
+
+/** The active authoring tool: pan the map, or drag out a new region. */
+export type MapTool = 'pan' | 'region';
+
+/** A rectangle in the surface's screen (client) space; the region's on-screen box at enter time. */
+export interface ScreenRect {
+   x: number;
+   y: number;
+   width: number;
+   height: number;
+}
+
+/** A running node transition, gated by `runId` so a superseding move cancels it cleanly. */
+export interface MapTransition {
+   runId: number;
+   /** `enter` descends (grow from the region), `back` ascends (settle in). */
+   kind: 'enter' | 'back';
+   /** The entered region's on-screen box, so the child can grow from it. Null for a back/keyboard move. */
+   fromRect: ScreenRect | null;
+}
 
 /** Full-res tile generation progress for the sharpening chip (oversized maps only). */
 export interface TilingProgress {
@@ -37,30 +60,48 @@ export interface TilingProgress {
 }
 
 export interface MapStoreState {
-   /** The active map tab's id, or `null` when no map tab is active. Set synchronously by {@link point}. */
+   /** The active map tab's ROOT id, or `null` when no map tab is active. Drives the workspace surface switch. */
    activeMapId: string | null;
-   /** The loaded active map aggregate, or `null` while loading or when no map is active. */
+   /** The descent marker: the ancestor trail (root -> current) and the displayed node id. */
+   nav: MapNavState;
+   /** The currently displayed node aggregate, or `null` while loading / when no map is active. */
    map: MapNode | null;
-   /** Load state of {@link map}: `loading` between an activate and its resolved node, `ready` once loaded. */
+   /** The displayed node's child-regions. */
+   regions: MapRegion[];
+   /** Load state of {@link map}. */
    status: MapStatus;
+   /** The active authoring tool. */
+   tool: MapTool;
+   /** A running node transition (fly-in / settle), or `null`. */
+   transition: MapTransition | null;
    /** True while an image import is decoding/storing (and, for an oversized image, generating the overview). */
    importing: boolean;
    /** Full-res tile progress while an oversized map's tiles stream in the background, else `null`. */
    tiling: TilingProgress | null;
-   /** Bumped by every aggregate WRITE (image, rename), never by a viewport save; lets non-hook readers react. */
+   /** Bumped by every aggregate WRITE (image, rename, region), never by a viewport save. */
    revision: number;
    actions: {
-      /**
-       * Points the store at map `id` (or clears it with `null`), SYNCHRONOUSLY flipping the active pointer
-       * and kicking an async load. Flushes any pending viewport save for the outgoing map first. A no-op when
-       * `id` is already the loaded active map.
-       */
+      /** Points the store at the ROOT map `id` (or clears it with `null`), initializing the descent at the root. */
       point: (id: string | null) => void;
-      /** Imports an image onto the active map: decode + store + point the node at it. Shows the importing overlay. */
+      /** Descends into `region`'s child node within the same tab, running the fly-in from `fromRect`. */
+      enterRegion: (region: MapRegion, fromRect?: ScreenRect) => void;
+      /** Ascends (or descends) to the trail entry at `index`, restoring that node's saved viewport. */
+      goToTrailNode: (index: number) => void;
+      /** Ascends one level (breadcrumb up / Esc). A no-op at the root. */
+      goUp: () => void;
+      /** Ends the transition with `runId` (called by the fly-in controller when its animation settles). */
+      endTransition: (runId: number) => void;
+      /** Sets the active authoring tool. */
+      setTool: (tool: MapTool) => void;
+      /** Creates an empty child map + a region over `bounds` on the current node, then refreshes regions. */
+      createRegion: (bounds: MapRegionBounds) => Promise<void>;
+      /** Deletes a region and its whole child subtree, then refreshes regions. */
+      deleteRegion: (regionId: string) => Promise<void>;
+      /** Imports an image onto the CURRENT node: decode + store + point the node at it. Shows the overlay. */
       setImage: (file: File) => Promise<void>;
-      /** Renames the active map. */
+      /** Renames the current node. */
       rename: (name: string) => Promise<void>;
-      /** Queues a debounced persist of the active map's camera. View state: never bumps `revision`. */
+      /** Queues a debounced persist of a node's camera (also cached in-session for instant restore). */
       saveViewport: (mapId: string, viewport: Viewport) => void;
       /** Immediately persists any pending viewport save (called on surface unmount and on park). */
       flushViewport: () => void;
@@ -68,9 +109,15 @@ export interface MapStoreState {
 }
 
 export const useMapStore = create<MapStoreState>()((set, get) => {
-   // Pending viewport save, held so a park/unmount can flush it before the pointer moves.
+   // In-session per-node camera cache: freshest viewport for instant ascend-restore, kept out of store
+   // state so per-frame pan never triggers a render. Cleared when the tab's root changes.
+   let viewportCache: Record<string, Viewport> = {};
+   // Pending viewport save, held so a park/unmount/descent can flush it before the marker moves.
    let pendingViewport: { mapId: string; viewport: Viewport } | null = null;
    let viewportTimer: ReturnType<typeof setTimeout> | null = null;
+   // Monotonic tokens: `navRunId` guards async node loads; `transitionCounter` mints transition run ids.
+   let navRunId = 0;
+   let transitionCounter = 0;
 
    /** Persists the pending viewport now (best-effort), clearing the pending slot and timer. */
    const flushPendingViewport = (): void => {
@@ -90,7 +137,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    /** Advances the write revision so dependent views re-run; called after each aggregate mutation. */
    const bumpRevision = (): void => set((state) => ({ revision: state.revision + 1 }));
 
-   // The in-flight tile generation for the resident oversized map, cancelled on supersede/switch/close.
+   // The in-flight tile generation for the resident oversized node, cancelled on supersede/switch/close.
    let activeTiler: { mapId: string; handle: TileGenerationHandle } | null = null;
 
    /** Cancels any in-flight tile generation and clears the progress chip. */
@@ -101,35 +148,32 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    };
 
    /**
-    * Marks the resident map's tileset `status` and mirrors it into the in-memory node, but only while it
-    * is still the active map (a switch-away must not resurrect its state).
+    * Marks a node's tileset `status` and mirrors it into the in-memory node, but only while it is still the
+    * displayed node (a descent/switch must not resurrect its state).
     */
    const applyTilesetStatus = async (mapId: string, status: MapTileset['status']): Promise<void> => {
       await setMapTilesetStatus(mapId, status);
-      if (get().activeMapId !== mapId) return;
+      if (get().nav.currentNodeId !== mapId) return;
       set((state) => (state.map?.tileset ? { map: { ...state.map, tileset: { ...state.map.tileset, status } } } : {}));
    };
 
-   /**
-    * Launches tile generation for map `mapId`, wiring the worker's progress/ready/error into the store and
-    * recording the handle for cancellation. Returns the handle so the import path can await its overview.
-    */
+   /** Launches tile generation for node `mapId`, wiring progress/ready/error into the store. Returns its handle. */
    const launchTiling = (mapId: string, sourceHash: string, blob: Blob, dims: MapDims, tileset: MapTileset): TileGenerationHandle => {
       cancelActiveTiler();
       const handle = startTileGeneration(
          { sourceHash, blob, dims, tileset },
          {
             onProgress: (done, total) => {
-               if (get().activeMapId === mapId) set({ tiling: { done, total } });
+               if (get().nav.currentNodeId === mapId) set({ tiling: { done, total } });
             },
             onReady: () => {
                void applyTilesetStatus(mapId, 'ready');
-               if (get().activeMapId === mapId) set({ tiling: null });
+               if (get().nav.currentNodeId === mapId) set({ tiling: null });
                if (activeTiler?.mapId === mapId) activeTiler = null;
             },
             onError: () => {
                void applyTilesetStatus(mapId, 'error');
-               if (get().activeMapId === mapId) set({ tiling: null });
+               if (get().nav.currentNodeId === mapId) set({ tiling: null });
                if (activeTiler?.mapId === mapId) activeTiler = null;
             },
          },
@@ -141,53 +185,133 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    /** Resumes an interrupted generation on load (a `pending` tileset with tiles never finished). Best-effort. */
    const resumeTilingIfNeeded = async (node: MapNode): Promise<void> => {
       if (!node.imageAssetHash || !node.dims || node.tileset?.status !== 'pending') return;
-      if (activeTiler?.mapId === node.id) return; // already running for this map
+      if (activeTiler?.mapId === node.id) return; // already running for this node
       const blob = await getMapBlob(node.imageAssetHash);
-      if (!blob || get().activeMapId !== node.id) return;
+      if (!blob || get().nav.currentNodeId !== node.id) return;
       launchTiling(node.id, node.imageAssetHash, blob, node.dims, node.tileset);
    };
 
    /**
-    * Loads map `id` into the store. Guards against a superseding switch: if the active pointer moved on
-    * while the read was in flight, or the row is gone, it leaves the newer state alone. Resumes an
-    * interrupted tile generation for a still-pending oversized map.
+    * Loads node `nodeId` (aggregate + its regions) into the store, seeded with its cached-or-saved viewport.
+    * Guarded by `runId` + the current marker: a superseding move (a newer enter/back/switch) leaves the
+    * newer state untouched, so a fast toggle never renders a stale node.
     */
-   const load = async (id: string): Promise<void> => {
-      const node = await getMap(id);
-      if (get().activeMapId !== id) return; // a newer point() won; leave its state
+   const loadNode = async (nodeId: string, runId: number): Promise<void> => {
+      const superseded = () => runId !== navRunId || get().nav.currentNodeId !== nodeId;
+      const node = await getMap(nodeId);
+      if (superseded()) return;
       if (!node) {
-         set({ map: null, status: 'idle' });
+         set({ map: null, status: 'idle', regions: [] });
          return;
       }
-      set({ map: node, status: 'ready' });
+      const regions = await listRegions(nodeId);
+      if (superseded()) return;
+      const cached = viewportCache[nodeId];
+      set((state) => ({
+         map: cached ? { ...node, viewport: cached } : node,
+         status: 'ready',
+         regions,
+         nav: renameTrailNode(state.nav, nodeId, node.name),
+      }));
       void resumeTilingIfNeeded(node);
+   };
+
+   /** Begins a node transition, returning its run id (the fly-in controller ends it). */
+   const beginTransition = (kind: MapTransition['kind'], fromRect: ScreenRect | null): number => {
+      const runId = ++transitionCounter;
+      set({ transition: { runId, kind, fromRect } });
+      return runId;
    };
 
    return {
       activeMapId: null,
+      nav: EMPTY_NAV,
       map: null,
+      regions: [],
       status: 'idle',
+      tool: 'pan',
+      transition: null,
       importing: false,
       tiling: null,
       revision: 0,
       actions: {
          point: (id) => {
-            const { activeMapId, map } = get();
-            if (id === activeMapId && (id === null || map?.id === id)) return; // already resident
+            const { activeMapId, nav } = get();
+            // Same tab, descent already initialized: keep where the user is (don't reset to root on re-activate).
+            if (id !== null && id === activeMapId && nav.currentNodeId !== null) return;
+            if (id === null && activeMapId === null) return;
 
-            // Leaving this map: persist its camera and stop any tile generation before the pointer moves.
             flushPendingViewport();
-            if (activeTiler && activeTiler.mapId !== id) cancelActiveTiler();
+            if (get().transition) set({ transition: null });
+            cancelActiveTiler();
+            viewportCache = {};
+            const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, map: null, status: 'idle', importing: false });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], status: 'idle', tool: 'pan', transition: null, importing: false, tiling: null });
                return;
             }
-            set({ activeMapId: id, map: map?.id === id ? map : null, status: map?.id === id ? 'ready' : 'loading' });
-            if (get().map?.id !== id) void load(id);
+            set({
+               activeMapId: id,
+               nav: { trail: [{ id, name: '' }], currentNodeId: id },
+               map: null,
+               regions: [],
+               status: 'loading',
+               tool: 'pan',
+               transition: null,
+               importing: false,
+               tiling: null,
+            });
+            void loadNode(id, runId);
+         },
+         enterRegion: (region, fromRect) => {
+            const currentNodeId = get().nav.currentNodeId;
+            if (!currentNodeId || currentNodeId !== region.parentMapId) return; // stale region
+            flushPendingViewport(); // persist the outgoing node's camera before the marker moves
+            const runId = ++navRunId;
+            beginTransition('enter', fromRect ?? null);
+            set((state) => ({
+               nav: descend(state.nav, { id: region.childMapId, name: region.label }),
+               map: null,
+               regions: [],
+               status: 'loading',
+               tool: 'pan',
+            }));
+            void loadNode(region.childMapId, runId);
+         },
+         goToTrailNode: (index) => {
+            const nav = get().nav;
+            const target = nav.trail[index];
+            if (!target || target.id === nav.currentNodeId) return;
+            flushPendingViewport();
+            const runId = ++navRunId;
+            beginTransition('back', null);
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], status: 'loading', tool: 'pan' }));
+            void loadNode(target.id, runId);
+         },
+         goUp: () => {
+            const index = parentIndex(get().nav);
+            if (index !== null) get().actions.goToTrailNode(index);
+         },
+         endTransition: (runId) => {
+            if (get().transition?.runId === runId) set({ transition: null });
+         },
+         setTool: (tool) => set({ tool }),
+         createRegion: async (bounds) => {
+            const parentId = get().nav.currentNodeId;
+            if (!parentId) return;
+            const { region } = await createRegionWithChild(parentId, bounds);
+            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'pan' }));
+            bumpRevision();
+         },
+         deleteRegion: async (regionId) => {
+            const parentId = get().nav.currentNodeId;
+            await deleteRegionAndChild(regionId);
+            if (parentId && get().nav.currentNodeId === parentId) set((state) => ({ regions: state.regions.filter((region) => region.id !== regionId) }));
+            bumpRevision();
          },
          setImage: async (file) => {
-            const id = get().activeMapId;
+            const id = get().nav.currentNodeId;
             if (!id) return;
             cancelActiveTiler(); // a re-import supersedes any in-flight generation
             set({ importing: true, tiling: null });
@@ -196,11 +320,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                const oversized = isOversized(decoded.dims);
                const tileset = oversized ? buildTileset(decoded.dims) : null;
                const node = await setMapImage(id, { hash: decoded.hash, blob: decoded.blob, mime: decoded.mime, dims: decoded.dims, tileset });
-               // A concurrent switch may have moved the pointer; only adopt if this is still the active map.
-               if (node && get().activeMapId === id) set({ map: node, status: 'ready' });
+               // A concurrent descent may have moved the marker; only adopt if this is still the displayed node.
+               if (node && get().nav.currentNodeId === id) set({ map: node, status: 'ready' });
                bumpRevision();
-               // Oversized: generate the overview + tiles. Keep the overlay up until the overview lands
-               // (the map is then viewable); full-res tiles keep streaming behind the progress chip.
+               // Oversized: generate the overview + tiles. Keep the overlay up until the overview lands (the
+               // map is then viewable); full-res tiles keep streaming behind the progress chip.
                if (oversized && tileset) {
                   const handle = launchTiling(id, decoded.hash, decoded.blob, decoded.dims, tileset);
                   await handle.overviewReady;
@@ -210,13 +334,19 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }
          },
          rename: async (name) => {
-            const id = get().activeMapId;
+            const id = get().nav.currentNodeId;
             if (!id) return;
             await renameMap(id, name);
-            if (get().activeMapId === id) set((state) => (state.map ? { map: { ...state.map, name } } : {}));
+            if (get().nav.currentNodeId === id) {
+               set((state) => ({
+                  map: state.map ? { ...state.map, name } : state.map,
+                  nav: renameTrailNode(state.nav, id, name),
+               }));
+            }
             bumpRevision();
          },
          saveViewport: (mapId, viewport) => {
+            viewportCache[mapId] = viewport; // immediate in-session cache, no render
             pendingViewport = { mapId, viewport };
             if (viewportTimer) clearTimeout(viewportTimer);
             viewportTimer = setTimeout(flushPendingViewport, VIEWPORT_SAVE_DEBOUNCE_MS);
@@ -229,5 +359,5 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
 /** Selector for the map action bag (stable reference). */
 export const useMapActions = () => useMapStore((state) => state.actions);
 
-/** The active map id, reactive - drives the workspace surface switch. */
+/** The active map tab's root id, reactive - drives the workspace surface switch. */
 export const useActiveMapId = (): string | null => useMapStore((state) => state.activeMapId);

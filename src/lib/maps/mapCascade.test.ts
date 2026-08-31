@@ -1,0 +1,69 @@
+// -- Library Imports --
+import { beforeEach, describe, expect, it } from 'vitest';
+
+// -- Local Imports --
+import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
+import { createMap } from './mapRepository';
+import { createRegionWithChild } from './mapRegionRepository';
+import { collectSubtreeMapIds, deleteMapSubtree, deleteRegionAndChild } from './mapCascade';
+import { collectReferencedMapHashes } from './collectReferencedMapHashes';
+
+/*
+ * Subtree cascade against fake-indexeddb. A region's child is a normal `maps` row, so the reference-counted
+ * GC reclaims its image the moment the row is deleted - these tests prove the whole subtree (nodes +
+ * regions) is removed and its hashes fall out of the referenced set.
+ */
+
+beforeEach(async () => {
+   await Promise.all([drawerDatabase.maps.clear(), drawerDatabase.mapRegions.clear()]);
+});
+
+/** Builds root -> child -> grandchild, each region-linked, with each node carrying a distinct image hash. */
+async function seedTree() {
+   const root = await createMap({ name: 'Kingdom' });
+   const { child } = await createRegionWithChild(root.id, { x: 0, y: 0, width: 100, height: 100 }, 'Duchy');
+   const { child: grandchild, region: deepRegion } = await createRegionWithChild(child.id, { x: 10, y: 10, width: 50, height: 50 }, 'Town');
+   await drawerDatabase.maps.update(root.id, { imageAssetHash: 'h-root' });
+   await drawerDatabase.maps.update(child.id, { imageAssetHash: 'h-child' });
+   await drawerDatabase.maps.update(grandchild.id, { imageAssetHash: 'h-grand' });
+   return { rootId: root.id, childId: child.id, grandchildId: grandchild.id, deepRegionId: deepRegion.id };
+}
+
+describe('collectSubtreeMapIds', () => {
+   it('gathers the root and every descendant', async () => {
+      const { rootId, childId, grandchildId } = await seedTree();
+      const ids = await collectSubtreeMapIds(rootId);
+      expect(new Set(ids)).toEqual(new Set([rootId, childId, grandchildId]));
+   });
+});
+
+describe('deleteMapSubtree', () => {
+   it('removes every node and region in the subtree and drops their hashes from the referenced set', async () => {
+      const { rootId } = await seedTree();
+      expect(await drawerDatabase.maps.count()).toBe(3);
+      expect(await drawerDatabase.mapRegions.count()).toBe(2);
+      expect(await collectReferencedMapHashes()).toEqual(new Set(['h-root', 'h-child', 'h-grand']));
+
+      await deleteMapSubtree(rootId);
+
+      expect(await drawerDatabase.maps.count()).toBe(0);
+      expect(await drawerDatabase.mapRegions.count()).toBe(0);
+      expect(await collectReferencedMapHashes()).toEqual(new Set());
+   });
+});
+
+describe('deleteRegionAndChild', () => {
+   it('deletes only the child subtree and its region, leaving the ancestor intact', async () => {
+      const root = await createMap({ name: 'Kingdom' });
+      const { region, child } = await createRegionWithChild(root.id, { x: 0, y: 0, width: 100, height: 100 }, 'Duchy');
+      await createRegionWithChild(child.id, { x: 0, y: 0, width: 10, height: 10 }, 'Deep');
+      await drawerDatabase.maps.update(root.id, { imageAssetHash: 'h-root' });
+
+      await deleteRegionAndChild(region.id);
+
+      // Root survives; the child, its grandchild, and both regions are gone.
+      expect(await drawerDatabase.maps.count()).toBe(1);
+      expect((await drawerDatabase.maps.toArray())[0].id).toBe(root.id);
+      expect(await drawerDatabase.mapRegions.count()).toBe(0);
+   });
+});

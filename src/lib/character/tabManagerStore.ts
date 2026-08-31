@@ -31,7 +31,8 @@ import { createNote, deleteNote, getNote } from '@/lib/notes/noteRepository';
 import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { deletePdf, getPdf } from '@/lib/pdf/pdfRepository';
 import { useMapStore } from '@/lib/stores/mapStore';
-import { createMap, deleteMap, getMap } from '@/lib/maps/mapRepository';
+import { createMap, getMap } from '@/lib/maps/mapRepository';
+import { deleteMapSubtree } from '@/lib/maps/mapCascade';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -739,11 +740,12 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
                .then(() => deletePdf(id))
                .catch((error) => { console.error('Failed to flush/reap closed pdf record:', error); });
          } else if (closing.type === 'map') {
-            // Clear the singleton if it holds this map (flushes its pending viewport), then reap the row.
-            // A map is not yet a drawer aggregate, so closing is "for good"; its image is left for the GC.
+            // Clear the singleton if it holds this map (flushes its pending viewport), then reap the whole
+            // tree: the root plus every descendant node and their regions. Images/tiles are left for the
+            // reference-counted GC. A map is not yet a drawer aggregate, so closing is "for good".
             if (useMapStore.getState().activeMapId === id) pointActiveMap(null);
-            void deleteMap(id).catch((error) => {
-               console.error('Failed to delete closed map record:', error);
+            void deleteMapSubtree(id).catch((error) => {
+               console.error('Failed to delete closed map subtree:', error);
             });
          } else {
             // Discard the handle WITHOUT flushing (no point saving what we delete).

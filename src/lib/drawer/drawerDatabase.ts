@@ -13,7 +13,7 @@ import type { PdfRecord } from '@/lib/pdf/pdfRecords';
 import type { TagRecord, TagAssignmentRecord } from '@/lib/tags/tagRecords';
 import type { MapAssetRecord } from '@/lib/maps/mapAssetRecords';
 import type { MapTileRecord } from '@/lib/maps/mapTileRecords';
-import type { MapNode } from '@/lib/types/map';
+import type { MapNode, MapRegion } from '@/lib/types/map';
 
 /**
  * The Dexie database for the normalized drawer.
@@ -59,6 +59,8 @@ import type { MapNode } from '@/lib/types/map';
  * - `mapTiles`: one row per generated map tile (oversized maps only), keyed by a source-namespaced
  *   string key, indexed on `sourceHash` (the GC retention root) and `createdAt` (the grace window); the
  *   webp blob stored inline (added in `version(11)`).
+ * - `mapRegions`: one row per region (a rectangle on a parent map that opens a child map), keyed by `id`,
+ *   indexed on `parentMapId` (a node's regions); bounds/label stored inline (added in `version(12)`).
  *
  * Despite the database name, it holds both the drawer and the character domains:
  * keeping them in one database lets a save-character-to-drawer update both the
@@ -102,6 +104,8 @@ export class DrawerDatabase extends Dexie {
    mapAssets!: EntityTable<MapAssetRecord, 'hash'>;
    /** One row per generated map tile, keyed by a source-namespaced string key (version(11)). */
    mapTiles!: EntityTable<MapTileRecord, 'key'>;
+   /** One row per region (opens a child map), keyed by `id`, indexed on `parentMapId` (version(12)). */
+   mapRegions!: EntityTable<MapRegion, 'id'>;
 
    constructor() {
       super('CharactersOfTheMistDrawerDatabase');
@@ -207,6 +211,13 @@ export class DrawerDatabase extends Dexie {
       // upgrades by creating one empty store with no transform of existing data.
       this.version(11).stores({
          mapTiles: 'key, sourceHash, createdAt',
+      });
+
+      // version(12): purely additive - declares only the NEW `mapRegions` store. `id` (primary key) and
+      // `parentMapId` (a node's regions) are indexed; bounds/label are stored unindexed. An existing
+      // database upgrades by creating one empty store with no transform of existing data.
+      this.version(12).stores({
+         mapRegions: 'id, parentMapId',
       });
    }
 }

@@ -12,7 +12,7 @@ import { useDeviceType } from '@/hooks/useDeviceType';
 import toast from 'react-hot-toast';
 
 // -- Icon Imports --
-import { FileUp, FileText, Import, Save, SaveAll, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeft, PanelLeftOpen, BookOpen, FlipHorizontal, Type, Sun, Moon, Palette, SwatchBook, Undo2, Redo2, FilePlus, ListPlus, ListTree, Dices, UserPlus, LayoutGrid, Layers, Combine, Link, X, ChevronRight, ChevronLeft, Skull, NotebookText, NotebookPen, MousePointer2, Pen, Slash, Waypoints, Pentagon, Shapes, BoxSelect, Eraser, Brush, Highlighter, MessagesSquare, Square, Grip, Grid3x3, Rows3, Columns3, Hexagon, LocateFixed, FolderSearch, DatabaseBackup, ZoomIn, ZoomOut, RotateCcw, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Search, Image as ImageIcon, Tag, Map as MapIcon } from 'lucide-react';
+import { FileUp, FileText, Import, Save, SaveAll, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeft, PanelLeftOpen, BookOpen, FlipHorizontal, Type, Sun, Moon, Palette, SwatchBook, Undo2, Redo2, FilePlus, ListPlus, ListTree, Dices, UserPlus, LayoutGrid, Layers, Combine, Link, X, ChevronRight, ChevronLeft, Skull, NotebookText, NotebookPen, MousePointer2, Pen, Slash, Waypoints, Pentagon, Shapes, BoxSelect, Eraser, Brush, Highlighter, MessagesSquare, Square, Grip, Grid3x3, Rows3, Columns3, Hexagon, LocateFixed, FolderSearch, DatabaseBackup, ZoomIn, ZoomOut, RotateCcw, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Search, Image as ImageIcon, Tag, Map as MapIcon, SquareDashedMousePointer, CornerLeftUp } from 'lucide-react';
 
 // -- Utils Imports --
 import { exportCharacterSheet, exportDrawer, exportToFile, generateExportFilename } from '@/lib/utils/export-import';
@@ -22,6 +22,7 @@ import { hasAnnotations } from '@/lib/pdf/annotations';
 
 // -- Store and Hook Imports --
 import { useCharacterStore, useCharacterActions } from '@/lib/stores/characterStore';
+import { useMapStore } from '@/lib/stores/mapStore';
 import { useAppSettingsActions } from '@/lib/stores/appSettingsStore';
 import { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
 import { getActiveSheetZoom, useTabManagerStore, useTabManagerActions } from '@/lib/character/tabManagerStore';
@@ -65,8 +66,8 @@ export interface CommandAction {
    pageId?: string;
 }
 
-/** The workspace a command applies to. `global` shows everywhere; `character`/`board`/`note`/`pdf` only on that tab kind. */
-type CommandScope = 'global' | 'character' | 'board' | 'note' | 'pdf';
+/** The workspace a command applies to. `global` shows everywhere; the rest only on that tab kind. */
+type CommandScope = 'global' | 'character' | 'board' | 'note' | 'pdf' | 'map';
 
 type ScopedCommand = CommandAction & { scope: CommandScope };
 
@@ -307,6 +308,14 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
             { id: 'pdfExportMarkup', scope: 'pdf' as const, label: t('CommandPalette.commands.pdfExportMarkup'), keywords: ['pdf', 'export', 'markup', 'annotations', 'share', 'marks'], icon: Highlighter, group: t('CommandPalette.groups.pdf'), action: handleExportPdfMarkup },
          ] : []),
       ] : []),
+
+      // #####################
+      // ###   MAP GROUP   ###
+      // #####################
+      // Map-tab scoped (shown only on a map tab). They drive the singleton map store non-reactively: the
+      // region tool arms a drag-to-draw, and up-one-level ascends (a no-op at the root).
+      { id: 'mapRegionTool', scope: 'map', label: t('CommandPalette.commands.mapRegionTool'), keywords: ['region', 'area', 'nest', 'child', 'draw', 'map'], icon: SquareDashedMousePointer, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.setTool('region') },
+      { id: 'mapGoUp', scope: 'map', label: t('CommandPalette.commands.mapGoUp'), keywords: ['up', 'back', 'parent', 'ascend', 'level', 'map'], icon: CornerLeftUp, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.goUp() },
 
       // #################################
       // ###   CHARACTER SHEET GROUP   ###

@@ -18,6 +18,19 @@
       "fitToView": "Fit to view",
       "sharpening": "Sharpening… {{done}}/{{total}}",
       "tilingFailed": "Couldn't sharpen this map — the overview is still usable.",
+      "region": {
+         "enter": "Enter",
+         "enterNamed": "Enter {{name}}"
+      },
+      "breadcrumb": {
+         "up": "Up one level",
+         "root": "Map",
+         "area": "Area"
+      },
+      "tool": {
+         "pan": "Pan",
+         "region": "Region"
+      },
       "empty": {
          "title": "Import a map image",
          "subtitle": "Drop an image here, or browse for one.",
@@ -1743,6 +1756,7 @@
          "creation": "Creation",
          "note": "Note",
          "pdf": "PDF",
+         "map": "Map",
          "tools": "Tools",
          "chooseThemeType": "Choose a Theme Type",
          "chooseThemebook": "Choose a Themebook"
@@ -1777,6 +1791,8 @@
          "newBoard": "New: Board",
          "newNote": "New: Note",
          "newMap": "New: Map",
+         "mapRegionTool": "Draw region",
+         "mapGoUp": "Up one level",
          "toggleNoteOutline": "Toggle: Note Outline",
          "jumpToSection": "Jump: Section...",
          "insertLink": "Insert: Link...",

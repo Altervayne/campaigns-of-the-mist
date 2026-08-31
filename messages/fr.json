@@ -18,6 +18,19 @@
       "fitToView": "[TO COMPLETE]",
       "sharpening": "[TO COMPLETE]",
       "tilingFailed": "[TO COMPLETE]",
+      "region": {
+         "enter": "[TO COMPLETE]",
+         "enterNamed": "[TO COMPLETE]"
+      },
+      "breadcrumb": {
+         "up": "[TO COMPLETE]",
+         "root": "[TO COMPLETE]",
+         "area": "[TO COMPLETE]"
+      },
+      "tool": {
+         "pan": "[TO COMPLETE]",
+         "region": "[TO COMPLETE]"
+      },
       "empty": {
          "title": "[TO COMPLETE]",
          "subtitle": "[TO COMPLETE]",
@@ -1743,6 +1756,7 @@
          "creation": "Création",
          "note": "Note",
          "pdf": "PDF",
+         "map": "[TO COMPLETE]",
          "tools": "Outils",
          "chooseThemeType": "Choisissez un Type",
          "chooseThemebook": "Choisissez un Thème"
@@ -1777,6 +1791,8 @@
          "newBoard": "Nouveau : Tableau",
          "newNote": "Nouvelle : Note",
          "newMap": "[TO COMPLETE]",
+         "mapRegionTool": "[TO COMPLETE]",
+         "mapGoUp": "[TO COMPLETE]",
          "toggleNoteOutline": "Basculer le plan de la note",
          "jumpToSection": "Aller à la section...",
          "insertLink": "Insérer un lien...",
