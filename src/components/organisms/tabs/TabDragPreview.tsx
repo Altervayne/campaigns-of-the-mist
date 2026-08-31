@@ -15,9 +15,10 @@ import { cn } from '@/lib/utils';
 import { getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
+import { useMapStore } from '@/lib/stores/mapStore';
 
 // -- Constants --
-import { getGameVisual, BOARD_VISUAL, NOTE_VISUAL } from '@/lib/constants/gameVisuals';
+import { getGameVisual, BOARD_VISUAL, NOTE_VISUAL, MAP_VISUAL } from '@/lib/constants/gameVisuals';
 
 // -- Type Imports --
 import type { OpenTab } from '@/lib/character/tabManagerStore';
@@ -35,6 +36,7 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
 export function TabDragPreview({ tab }: { tab: OpenTab }) {
    if (tab.type === 'board') return <BoardTabPreview tab={tab} />;
    if (tab.type === 'note') return <NoteTabPreview tab={tab} />;
+   if (tab.type === 'map') return <MapTabPreview tab={tab} />;
    return <CharacterTabPreview tab={tab} />;
 }
 
@@ -95,6 +97,29 @@ function BoardTabPreview({ tab }: { tab: OpenTab }) {
                className={cn('ml-2 my-1.5 flex size-7 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-white/25', BOARD_VISUAL.gradient)}
             >
                <BoardIcon className="h-4 w-4 text-white" />
+            </div>
+         }
+      />
+   );
+}
+
+function MapTabPreview({ tab }: { tab: OpenTab }) {
+   const { t } = useTranslation();
+   // The map store holds only the active map; a cold tab falls back to its denormalized title.
+   const liveName = useMapStore((state) => (state.activeMapId === tab.id ? state.map?.name : undefined));
+   const name = liveName ?? tab.title;
+   const label = name && name.trim().length > 0 ? name : t('Tabs.untitledMap');
+   const MapIcon = MAP_VISUAL.Icon;
+
+   return (
+      <TabPreviewChip
+         label={label}
+         icon={
+            <div
+               aria-hidden
+               className={cn('ml-2 my-1.5 flex size-7 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-white/25', MAP_VISUAL.gradient)}
+            >
+               <MapIcon className="h-4 w-4 text-white" />
             </div>
          }
       />

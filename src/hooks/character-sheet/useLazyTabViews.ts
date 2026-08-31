@@ -12,6 +12,8 @@ export const importBoardView = () => import('@/components/organisms/board/BoardV
 // The PDF surface pulls in the whole pdf.js stack (the `pdf-vendor` chunk + the worker), so it is
 // deferred like the note/board views and warmed on idle below.
 export const importPdfView = () => import('@/components/organisms/pdf/PdfView');
+// The map surface is deferred like the others and warmed on idle below.
+export const importMapView = () => import('@/components/organisms/map/MapWorkspace');
 
 /**
  * Prefetches the note + board lazy chunks once the app is idle after boot, so the first open of either
@@ -21,7 +23,7 @@ export const importPdfView = () => import('@/components/organisms/pdf/PdfView');
  */
 export function usePrefetchTabChunks(): void {
    useEffect(() => {
-      const prefetch = () => { void importNoteView(); void importBoardView(); void importPdfView(); };
+      const prefetch = () => { void importNoteView(); void importBoardView(); void importPdfView(); void importMapView(); };
       const w = window as Window & {
          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
          cancelIdleCallback?: (id: number) => void;

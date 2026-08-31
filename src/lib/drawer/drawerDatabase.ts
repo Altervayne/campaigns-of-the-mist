@@ -11,6 +11,8 @@ import type { StencilRecord } from '@/lib/assets/stencilRecords';
 import type { PdfAssetRecord } from '@/lib/pdf/pdfAssetRecords';
 import type { PdfRecord } from '@/lib/pdf/pdfRecords';
 import type { TagRecord, TagAssignmentRecord } from '@/lib/tags/tagRecords';
+import type { MapAssetRecord } from '@/lib/maps/mapAssetRecords';
+import type { MapNode } from '@/lib/types/map';
 
 /**
  * The Dexie database for the normalized drawer.
@@ -48,6 +50,11 @@ import type { TagRecord, TagAssignmentRecord } from '@/lib/tags/tagRecords';
  *   compound `[entityType+entityId]` (an entity's tags) / `[tagId+entityType]` (a tag's
  *   members of a kind), with a unique `&[tagId+entityType+entityId]` enforcing at most one
  *   application per triple (added in `version(9)`).
+ * - `maps`: one row per map node, keyed by `id`, indexed on `parentMapId` (child lookups) and
+ *   `order` (sibling sort); the node stored inline (added in `version(10)`).
+ * - `mapAssets`: one row per content-addressed map image, keyed by `hash` (the SHA-256 of the raw
+ *   image bytes), indexed on `createdAt` for the GC grace window; the blob and metadata stored inline
+ *   (added in `version(10)`).
  *
  * Despite the database name, it holds both the drawer and the character domains:
  * keeping them in one database lets a save-character-to-drawer update both the
@@ -85,6 +92,10 @@ export class DrawerDatabase extends Dexie {
    tags!: EntityTable<TagRecord, 'id'>;
    /** Flat tag-membership join rows (version(9)). */
    tagAssignments!: EntityTable<TagAssignmentRecord, 'id'>;
+   /** One row per map node, the node stored inline (version(10)). */
+   maps!: EntityTable<MapNode, 'id'>;
+   /** One row per content-addressed map image asset, keyed by `hash` (version(10)). */
+   mapAssets!: EntityTable<MapAssetRecord, 'hash'>;
 
    constructor() {
       super('CharactersOfTheMistDrawerDatabase');
@@ -171,6 +182,17 @@ export class DrawerDatabase extends Dexie {
       this.version(9).stores({
          tags: 'id, order, updatedAt, deletedAt',
          tagAssignments: 'id, tagId, [entityType+entityId], [tagId+entityType], &[tagId+entityType+entityId]',
+      });
+
+      // version(10): purely additive - declares only the NEW `maps` + `mapAssets` stores. `maps` indexes
+      // `id` (primary key), `parentMapId` (child lookups; a null-parent root is absent from the index, so
+      // roots are filtered from a full read), and `order` (sibling sort). `mapAssets` indexes `hash`
+      // (primary key) and `createdAt` (the GC grace window). The node, blobs, and the rest are stored
+      // unindexed. An existing database upgrades by creating two empty stores with no transform of
+      // existing data.
+      this.version(10).stores({
+         maps: 'id, parentMapId, order',
+         mapAssets: 'hash, createdAt',
       });
    }
 }

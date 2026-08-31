@@ -11,22 +11,26 @@ import { resolveActiveWindow } from './activeWindow';
 
 describe('resolveActiveWindow', () => {
    it('falls back to the main menu when nothing is active', () => {
-      expect(resolveActiveWindow({ hasPdf: false, hasNote: false, hasBoard: false, hasCharacter: false })).toBe('MAIN_MENU');
+      expect(resolveActiveWindow({ hasPdf: false, hasNote: false, hasBoard: false, hasMap: false, hasCharacter: false })).toBe('MAIN_MENU');
    });
 
    it('resolves the play area for a character alone', () => {
-      expect(resolveActiveWindow({ hasPdf: false, hasNote: false, hasBoard: false, hasCharacter: true })).toBe('PLAY_AREA');
+      expect(resolveActiveWindow({ hasPdf: false, hasNote: false, hasBoard: false, hasMap: false, hasCharacter: true })).toBe('PLAY_AREA');
    });
 
-   it('puts a board over a loaded character', () => {
-      expect(resolveActiveWindow({ hasPdf: false, hasNote: false, hasBoard: true, hasCharacter: true })).toBe('BOARD');
+   it('puts a map over a loaded character', () => {
+      expect(resolveActiveWindow({ hasPdf: false, hasNote: false, hasBoard: false, hasMap: true, hasCharacter: true })).toBe('MAP');
+   });
+
+   it('puts a board over a map and a loaded character', () => {
+      expect(resolveActiveWindow({ hasPdf: false, hasNote: false, hasBoard: true, hasMap: true, hasCharacter: true })).toBe('BOARD');
    });
 
    it('puts a note over both a board and a loaded character', () => {
-      expect(resolveActiveWindow({ hasPdf: false, hasNote: true, hasBoard: true, hasCharacter: true })).toBe('NOTE');
+      expect(resolveActiveWindow({ hasPdf: false, hasNote: true, hasBoard: true, hasMap: true, hasCharacter: true })).toBe('NOTE');
    });
 
    it('puts a pdf over every other surface', () => {
-      expect(resolveActiveWindow({ hasPdf: true, hasNote: true, hasBoard: true, hasCharacter: true })).toBe('PDF');
+      expect(resolveActiveWindow({ hasPdf: true, hasNote: true, hasBoard: true, hasMap: true, hasCharacter: true })).toBe('PDF');
    });
 });

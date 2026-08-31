@@ -1,0 +1,112 @@
+// -- Library Imports --
+import cuid from 'cuid';
+
+// -- Local Imports --
+import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
+import { storeMapAsset } from './mapAssetRepository';
+
+// -- Type Imports --
+import type { MapDims, MapNode } from '@/lib/types/map';
+import type { Viewport } from '@/lib/types/board';
+
+/*
+ * Framework-agnostic data-access layer for map nodes. Pure persistence: no React, no zustand, no
+ * toasts, no console. A node persists inline in one `maps` row (no sub-tables yet); nothing outside
+ * this module touches `db.maps`. Mirrors the pdf/note repositories' create / load / patch / delete
+ * surface. Image bytes are content-addressed in `mapAssets`; a node holds only the hash + dims.
+ */
+
+/** Default name for a freshly created map, until a rename UI exists. */
+const DEFAULT_MAP_NAME = 'New map';
+
+/** Creates a fresh root map row and returns it. `parentMapId` is null in B1 (every map is a root). */
+export async function createMap(input?: { name?: string; parentMapId?: string | null }): Promise<MapNode> {
+   const now = Date.now();
+   const node: MapNode = {
+      id: cuid(),
+      parentMapId: input?.parentMapId ?? null,
+      name: input?.name ?? DEFAULT_MAP_NAME,
+      imageAssetHash: null,
+      dims: null,
+      viewport: null,
+      order: now,
+      createdAt: now,
+      updatedAt: now,
+   };
+   await db.maps.add(node);
+   return node;
+}
+
+/** Loads a map node by id, or `undefined` when it does not exist. */
+export function getMap(id: string): Promise<MapNode | undefined> {
+   return db.maps.get(id);
+}
+
+/**
+ * Lists every root map (no parent), ordered by `order` ascending. Filters the full table rather than
+ * an index query: IndexedDB cannot index a `null` key, so root rows are absent from the `parentMapId`
+ * index (which still serves child lookups by a real parent id). Runs rarely, so the full read is fine.
+ */
+export async function listRootMaps(): Promise<MapNode[]> {
+   const all = await db.maps.toArray();
+   return all.filter((node) => node.parentMapId === null).sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Imports an image onto a map: stores the raw bytes in `mapAssets` (dedup-aware) and points the node
+ * at the resulting hash with its natural dimensions, clearing any saved viewport so the next open
+ * fits the new image. A no-op when the row is absent (idempotent). Returns the updated node.
+ */
+export async function setMapImage(
+   id: string,
+   input: { hash: string; blob: Blob; mime: string; dims: MapDims },
+): Promise<MapNode | undefined> {
+   await storeMapAsset({
+      hash: input.hash,
+      blob: input.blob,
+      mime: input.mime,
+      width: input.dims.width,
+      height: input.dims.height,
+      byteSize: input.blob.size,
+   });
+   await db.maps.update(id, {
+      imageAssetHash: input.hash,
+      dims: input.dims,
+      viewport: null,
+      updatedAt: Date.now(),
+   });
+   return db.maps.get(id);
+}
+
+/**
+ * Persists the camera onto a map row, out of band from any other edit. View state, so it leaves
+ * `updatedAt` alone (mirrors the board's viewport save). A missing row is a no-op (a close may have
+ * reaped it).
+ */
+export async function updateViewport(id: string, viewport: Viewport): Promise<void> {
+   await db.maps.update(id, { viewport });
+}
+
+/** Renames a map, refreshing `updatedAt`. A no-op when the row is absent. */
+export async function renameMap(id: string, name: string): Promise<void> {
+   await db.maps.update(id, { name, updatedAt: Date.now() });
+}
+
+/** Deletes a map. Idempotent: deleting an absent id is a no-op. */
+export async function deleteMap(id: string): Promise<void> {
+   await db.maps.delete(id);
+}
+
+/**
+ * Lists EVERY map node, for the asset GC's reference scan (a map's image would be reclaimed if the
+ * sweep never saw its `imageAssetHash`). Reads the whole `maps` table; the sweep runs rarely, so the
+ * full read is fine.
+ */
+export function listAllMaps(): Promise<MapNode[]> {
+   return db.maps.toArray();
+}
+
+/** Deletes every map row (powers "Reset app"), mirroring `clearAllPdfs`. */
+export async function clearAllMaps(): Promise<void> {
+   await db.maps.clear();
+}

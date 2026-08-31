@@ -30,6 +30,8 @@ import { disposeNoteInstance, getNoteInstanceIds, getOrCreateNoteInstance, peekN
 import { createNote, deleteNote, getNote } from '@/lib/notes/noteRepository';
 import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { deletePdf, getPdf } from '@/lib/pdf/pdfRepository';
+import { useMapStore } from '@/lib/stores/mapStore';
+import { createMap, deleteMap, getMap } from '@/lib/maps/mapRepository';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -64,12 +66,12 @@ import type { JourneyEntry, JourneySlice } from './journey';
  * Boot is platform-aware (`runCharacterBoot`): desktop hydrates all tabs (active
  * first), mobile hydrates only the active one.
  *
- * TAB KINDS: tabs are characters, boards, notes, or pdfs. The four kinds live in separate
- * registries (character + board + note + pdf), but the TabManager owns the single active pointer
- * across all four: exactly one tab is active, and activating one kind PARKS the other three
- * (a board/note/pdf tab parks the character registry on the menu fallback, so no sheet
- * shows; and clears whichever of the board/note/pdf pointers it isn't). Boards, notes, and pdfs
- * are desktop-only; the `mobile*` actions and `bootMobile` never make them resident.
+ * TAB KINDS: tabs are characters, boards, notes, pdfs, or maps. Character/board/note/pdf live in
+ * separate registries; a map uses the singleton `mapStore` (only the active map is ever resident).
+ * The TabManager owns the single active pointer across all kinds: exactly one tab is active, and
+ * activating one kind PARKS the others (a board/note/pdf/map tab parks the character registry on the
+ * menu fallback, so no sheet shows; and clears whichever pointers it isn't). Boards, notes, pdfs, and
+ * maps are desktop-only; the `mobile*` actions and `bootMobile` never make them resident.
  *
  * PORTAL TRAIL: the TabManager also owns the `journey` slice - an EPHEMERAL back-stack of portal navigations
  * (see `journey.ts`). It lives here because the TabManager is the ONE place that knows the active pointer moved
@@ -78,8 +80,8 @@ import type { JourneyEntry, JourneySlice } from './journey';
  * `{openTabs, activeId}`, so the trail is simply never serialized and dies on reload.
  */
 
-/** The kind of a tab. Boards, notes, and pdfs are desktop-only. */
-export type TabType = 'character' | 'board' | 'note' | 'pdf';
+/** The kind of a tab. Boards, notes, pdfs, and maps are desktop-only. */
+export type TabType = 'character' | 'board' | 'note' | 'pdf' | 'map';
 
 /** Default name for a freshly created board, until the board UI lets the user rename it. */
 const DEFAULT_BOARD_NAME = 'New Board';
@@ -131,6 +133,10 @@ interface TabManagerState {
       openNoteTab: (noteId: string) => Promise<void>;
       /** Opens pdf `pdfId`; focuses its tab if already open, else hydrates + appends + activates. Read-only, desktop-only. */
       openPdfTab: (pdfId: string) => Promise<void>;
+      /** Creates a brand-new map, appends it as a tab, and activates it. Desktop-only. */
+      createMapTab: () => Promise<void>;
+      /** Opens map `mapId`; focuses its tab if already open, else appends + activates (the store hydrates it). Desktop-only. */
+      openMapTab: (mapId: string) => Promise<void>;
       /** Closes tab `id` (dispose + delete its record) and activates a neighbour, or the menu when none remain. */
       closeTab: (id: string) => void;
       /** Convenience: closes the currently active tab. */
@@ -217,24 +223,31 @@ function persistWorkspace(): void {
 // ==================
 
 /*
- * Active-pointer coordination is a FOUR-way park: exactly one of the character / board / note /
- * pdf registries is pointed at a real instance, and the other three are cleared (board/note/pdf
- * to `null`, character to its menu fallback so no sheet shows). Every activate-function below sets
- * ALL FOUR pointers, so activating any kind can never leave a stale surface from another kind
- * still pointed at.
+ * Active-pointer coordination is a FIVE-way park: exactly one of the character / board / note /
+ * pdf registries (or the singleton map store) is pointed at a real instance, and the others are
+ * cleared (board/note/pdf to `null`, character to its menu fallback so no sheet shows, the map store
+ * to `null`). Every activate-function below sets ALL FIVE pointers, so activating any kind can never
+ * leave a stale surface from another kind still pointed at. Maps use a singleton store rather than a
+ * registry, so its pointer is `useMapStore`'s `point()`.
  */
 
-/** Activates a character: point the character registry at it, clear the board, note, AND pdf pointers. Pointer-only. */
+/** Points the singleton map store at `id`, or clears it with `null`. */
+function pointActiveMap(id: string | null): void {
+   useMapStore.getState().actions.point(id);
+}
+
+/** Activates a character: point the character registry at it, clear the board, note, pdf, AND map pointers. Pointer-only. */
 function activateCharacterPointers(id: string): void {
    setActiveInstance(id);
    setActiveBoardInstance(null);
    setActiveNoteInstance(null);
    setActivePdfInstance(null);
+   pointActiveMap(null);
 }
 
 /**
  * Activates a board: park the character registry on the menu fallback (so no sheet shows),
- * point the board registry at the board, and clear the note + pdf pointers. Pointer-only.
+ * point the board registry at the board, and clear the note + pdf + map pointers. Pointer-only.
  */
 function activateBoardPointers(id: string): void {
    getMenuFallbackInstance();
@@ -242,11 +255,12 @@ function activateBoardPointers(id: string): void {
    setActiveBoardInstance(id);
    setActiveNoteInstance(null);
    setActivePdfInstance(null);
+   pointActiveMap(null);
 }
 
 /**
  * Activates a note: park the character registry on the menu fallback (so no sheet shows),
- * clear the board + pdf pointers, and point the note registry at the note. Pointer-only.
+ * clear the board + pdf + map pointers, and point the note registry at the note. Pointer-only.
  */
 function activateNotePointers(id: string): void {
    getMenuFallbackInstance();
@@ -254,11 +268,12 @@ function activateNotePointers(id: string): void {
    setActiveBoardInstance(null);
    setActiveNoteInstance(id);
    setActivePdfInstance(null);
+   pointActiveMap(null);
 }
 
 /**
  * Activates a pdf: park the character registry on the menu fallback (so no sheet shows),
- * clear the board + note pointers, and point the pdf registry at the pdf. Pointer-only.
+ * clear the board + note + map pointers, and point the pdf registry at the pdf. Pointer-only.
  */
 function activatePdfPointers(id: string): void {
    getMenuFallbackInstance();
@@ -266,15 +281,30 @@ function activatePdfPointers(id: string): void {
    setActiveBoardInstance(null);
    setActiveNoteInstance(null);
    setActivePdfInstance(id);
+   pointActiveMap(null);
 }
 
-/** Points every registry at the menu: character fallback, no board, no note, no pdf. Pointer-only. */
+/**
+ * Activates a map: park the character registry on the menu fallback (so no sheet shows), clear the
+ * board + note + pdf pointers, and point the singleton map store at the map. Pointer-only.
+ */
+function activateMapPointers(id: string): void {
+   getMenuFallbackInstance();
+   setActiveInstance(SINGLE_ACTIVE_INSTANCE_ID);
+   setActiveBoardInstance(null);
+   setActiveNoteInstance(null);
+   setActivePdfInstance(null);
+   pointActiveMap(id);
+}
+
+/** Points every registry at the menu: character fallback, no board, no note, no pdf, no map. Pointer-only. */
 function activateMenuPointers(): void {
    getMenuFallbackInstance();
    setActiveInstance(SINGLE_ACTIVE_INSTANCE_ID);
    setActiveBoardInstance(null);
    setActiveNoteInstance(null);
    setActivePdfInstance(null);
+   pointActiveMap(null);
 }
 
 /** Applies the coordination rule for whichever kind `tab` is. Pointer-only. */
@@ -282,6 +312,7 @@ function activatePointersForTab(tab: OpenTab): void {
    if (tab.type === 'board') activateBoardPointers(tab.id);
    else if (tab.type === 'note') activateNotePointers(tab.id);
    else if (tab.type === 'pdf') activatePdfPointers(tab.id);
+   else if (tab.type === 'map') activateMapPointers(tab.id);
    else activateCharacterPointers(tab.id);
 }
 
@@ -342,6 +373,22 @@ function appendAndActivatePdf(id: string): void {
       openTabs: state.openTabs.some((tab) => tab.id === id)
          ? state.openTabs
          : [...state.openTabs, { id, type: 'pdf' }],
+      activeTabId: id,
+   }));
+   persistWorkspace();
+}
+
+/**
+ * Map counterpart of {@link appendAndActivate}: appends/focuses a map tab and activates it. The name is
+ * denormalized onto the tab (`title`) so the tab strip can label a cold or not-yet-loaded map without a
+ * per-tab live instance (the map store holds only the active map).
+ */
+function appendAndActivateMap(id: string, name: string): void {
+   activateMapPointers(id);
+   useTabManagerStore.setState((state) => ({
+      openTabs: state.openTabs.some((tab) => tab.id === id)
+         ? state.openTabs
+         : [...state.openTabs, { id, type: 'map', title: name }],
       activeTabId: id,
    }));
    persistWorkspace();
@@ -629,6 +676,22 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          appendAndActivatePdf(pdfId);
          await instance.getState().actions.hydrate(pdfId);
       },
+      createMapTab: async () => {
+         // The map row must exist before we can key a tab by its id.
+         const map = await createMap();
+         // Activating the tab points the singleton map store at the id, which loads the (empty) node.
+         appendAndActivateMap(map.id, map.name);
+      },
+      openMapTab: async (mapId) => {
+         // Focus-or-add: an already-open map is focused, never re-pointed (a re-point would flush + reload).
+         if (useTabManagerStore.getState().openTabs.some((tab) => tab.id === mapId)) {
+            useTabManagerStore.getState().actions.setActiveTab(mapId);
+            return;
+         }
+         const map = await getMap(mapId);
+         if (!map) return; // stale id: nothing to open
+         appendAndActivateMap(mapId, map.name);
+      },
       closeTab: (id) => {
          const { openTabs, activeTabId } = useTabManagerStore.getState();
          const index = openTabs.findIndex((tab) => tab.id === id);
@@ -675,6 +738,13 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             void Promise.resolve(flushed)
                .then(() => deletePdf(id))
                .catch((error) => { console.error('Failed to flush/reap closed pdf record:', error); });
+         } else if (closing.type === 'map') {
+            // Clear the singleton if it holds this map (flushes its pending viewport), then reap the row.
+            // A map is not yet a drawer aggregate, so closing is "for good"; its image is left for the GC.
+            if (useMapStore.getState().activeMapId === id) pointActiveMap(null);
+            void deleteMap(id).catch((error) => {
+               console.error('Failed to delete closed map record:', error);
+            });
          } else {
             // Discard the handle WITHOUT flushing (no point saving what we delete).
             discardPersistenceHandle(id);
@@ -748,6 +818,14 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             if (instance.getState().pdfId === null) {
                void hydratePdfInstanceFromStorage(id);
             }
+            return;
+         }
+
+         if (tab.type === 'map') {
+            // The singleton map store loads on point(); no per-tab instance to keep alive.
+            activateMapPointers(id);
+            useTabManagerStore.setState({ activeTabId: id });
+            persistWorkspace();
             return;
          }
 
@@ -862,7 +940,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
       mobileSetActiveTab: async (id) => {
          const { openTabs, activeTabId } = useTabManagerStore.getState();
          const tab = openTabs.find((openTab) => openTab.id === id);
-         if (!tab || tab.type === 'board' || tab.type === 'pdf') return; // boards + pdfs can't host on mobile yet (later seam)
+         if (!tab || tab.type === 'board' || tab.type === 'pdf' || tab.type === 'map') return; // boards + pdfs + maps can't host on mobile yet (later seam)
          if (activeTabId === id) return; // already active (the UI handles a pure dismiss)
 
          const token = ++mobileSwitchToken;
@@ -962,7 +1040,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // Landing neighbour picked BEFORE removal: nearest HOSTABLE tab (right then left), skipping the
          // desktop-only board + pdf tabs a mobile workspace can't host. A note neighbour is a valid landing.
          const neighbour =
-            [...openTabs.slice(index + 1), ...openTabs.slice(0, index).reverse()].find((tab) => tab.type !== 'board' && tab.type !== 'pdf') ?? null;
+            [...openTabs.slice(index + 1), ...openTabs.slice(0, index).reverse()].find((tab) => tab.type !== 'board' && tab.type !== 'pdf' && tab.type !== 'map') ?? null;
 
          // Tear down the closing tab for good, by kind. Never flushes a character (no point saving what we
          // delete). For a note, copy the desktop split: a DRAWER-BACKED note's row just reaps (the drawer item
@@ -1051,6 +1129,11 @@ function resolveTabName(tab: OpenTab): string {
    if (tab.type === 'board') return getOrCreateBoardInstance(tab.id).getState().name ?? '';
    if (tab.type === 'note') return getOrCreateNoteInstance(tab.id).getState().note?.title ?? '';
    if (tab.type === 'pdf') return getOrCreatePdfInstance(tab.id).getState().doc?.title ?? '';
+   // The map store holds only the active map; a cold tab falls back to its denormalized title.
+   if (tab.type === 'map') {
+      const store = useMapStore.getState();
+      return (store.activeMapId === tab.id ? store.map?.name : tab.title) ?? '';
+   }
    return getOrCreateInstance(tab.id).getState().character?.name ?? '';
 }
 
@@ -1109,11 +1192,21 @@ async function hydratePdfInstanceFromStorage(id: string): Promise<boolean> {
    return true;
 }
 
+/**
+ * Map counterpart of {@link hydratePdfInstanceFromStorage}: a pure existence check, so boot can prune a
+ * stale map tab. It does NOT load the node - the singleton map store holds only ONE map and loads on
+ * activation (`activateMapPointers`), so only the intended-active map tab pulls its data.
+ */
+async function hydrateMapInstanceFromStorage(id: string): Promise<boolean> {
+   return (await getMap(id)) !== undefined;
+}
+
 /** Hydrates `tab` from storage by kind. Returns `false` when its record is missing. */
 function hydrateTabFromStorage(tab: OpenTab): Promise<boolean> {
    if (tab.type === 'board') return hydrateBoardInstanceFromStorage(tab.id);
    if (tab.type === 'note') return hydrateNoteInstanceFromStorage(tab.id);
    if (tab.type === 'pdf') return hydratePdfInstanceFromStorage(tab.id);
+   if (tab.type === 'map') return hydrateMapInstanceFromStorage(tab.id);
    return hydrateInstanceFromStorage(tab.id);
 }
 
@@ -1182,9 +1275,9 @@ async function bootMobile(workspace: Workspace): Promise<void> {
    const intendedActiveTab = intendedActiveId !== null ? tabs.find((tab) => tab.id === intendedActiveId) ?? null : null;
 
    let activeId: string | null = null;
-   // Boards + pdfs can't host on mobile yet: never hydrate or activate one (it stays a dormant id in
-   // `openTabs`, and one intended-active lands on the menu). A character or note intended-active hydrates
-   // and activates via the shared per-kind dispatch.
+   // Boards + pdfs + maps can't host on mobile yet: never hydrate or activate one (it stays a dormant id
+   // in `openTabs`, and one intended-active lands on the menu). A character or note intended-active
+   // hydrates and activates via the shared per-kind dispatch.
    if (
       (intendedActiveTab?.type === 'character' || intendedActiveTab?.type === 'note') &&
       (await hydrateTabFromStorage(intendedActiveTab))

@@ -9,7 +9,26 @@
       "boot": "Chargement de l'espace de travail...",
       "note": "Chargement de la note...",
       "board": "Chargement du tableau...",
-      "pdf": "Chargement du PDF..."
+      "pdf": "Chargement du PDF...",
+      "map": "[TO COMPLETE]"
+   },
+   "MapView": {
+      "loading": "[TO COMPLETE]",
+      "loadingImage": "[TO COMPLETE]",
+      "fitToView": "[TO COMPLETE]",
+      "empty": {
+         "title": "[TO COMPLETE]",
+         "subtitle": "[TO COMPLETE]",
+         "importButton": "[TO COMPLETE]"
+      },
+      "quips": {
+         "unrolling": "[TO COMPLETE]",
+         "surveying": "[TO COMPLETE]",
+         "inking": "[TO COMPLETE]",
+         "naming": "[TO COMPLETE]",
+         "marking": "[TO COMPLETE]",
+         "folding": "[TO COMPLETE]"
+      }
    },
    "PdfView": {
       "loading": "Chargement du PDF...",
@@ -103,6 +122,7 @@
       "untitled": "Personnage sans nom",
       "untitledBoard": "Tableau sans titre",
       "untitledPdf": "PDF sans titre",
+      "untitledMap": "[TO COMPLETE]",
       "closeTab": "Fermer l'onglet",
       "newTab": "Nouvel onglet",
       "scrollLeft": "Défiler les onglets vers la gauche",
@@ -120,6 +140,8 @@
          "newNoteSubtitle": "Un document markdown",
          "newPdfTitle": "Ouvrir un PDF",
          "newPdfSubtitle": "Déposez un fichier, ou parcourez",
+         "newMapTitle": "[TO COMPLETE]",
+         "newMapSubtitle": "[TO COMPLETE]",
          "imagePlaceholder": "Importer une image"
       },
       "closeTabDialog": {
@@ -695,6 +717,11 @@
          "markupPageOverflow": "Cette annotation référence la page {{page}}, mais le PDF ne compte que {{count}} pages.",
          "repairSuccess": "Fichier ajouté — {{title}} est prêt.",
          "textCopied": "Copié dans le presse-papiers"
+      },
+      "map": {
+         "importing": "[TO COMPLETE]",
+         "imported": "[TO COMPLETE]",
+         "storageHigh": "[TO COMPLETE]"
       },
       "link": {
          "targetNotFound": "La cible de ce lien n'existe plus.",
@@ -1747,6 +1774,7 @@
          "newCharacter": "Nouveau : Personnage",
          "newBoard": "Nouveau : Tableau",
          "newNote": "Nouvelle : Note",
+         "newMap": "[TO COMPLETE]",
          "toggleNoteOutline": "Basculer le plan de la note",
          "jumpToSection": "Aller à la section...",
          "insertLink": "Insérer un lien...",

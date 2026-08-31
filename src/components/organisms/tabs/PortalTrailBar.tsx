@@ -7,7 +7,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import toast from 'react-hot-toast';
 
 // -- Icon Imports --
-import { ArrowLeft, ChevronRight, FileType, LayoutGrid, NotebookPen, User, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FileType, LayoutGrid, Map as MapIcon, NotebookPen, User, X, type LucideIcon } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -36,8 +36,9 @@ import type { TabType } from '@/lib/character/tabManagerStore';
  * stepping over it. Desktop-only (it mounts in the desktop workspace; boards/portals never render on mobile).
  */
 
-/** The crumb glyph per tab kind (mirrors the tab strip's own icons). */
-const KIND_ICON: Record<TabType, LucideIcon> = { board: LayoutGrid, note: NotebookPen, character: User, pdf: FileType };
+/** The crumb glyph per tab kind (mirrors the tab strip's own icons). Maps are not portal targets yet, but
+ *  the record stays exhaustive over {@link TabType}. */
+const KIND_ICON: Record<TabType, LucideIcon> = { board: LayoutGrid, note: NotebookPen, character: User, pdf: FileType, map: MapIcon };
 
 /** The untitled fallback key per tab kind, for a crumb whose snapshot name was empty. */
 const KIND_UNTITLED: Record<TabType, string> = {
@@ -45,6 +46,7 @@ const KIND_UNTITLED: Record<TabType, string> = {
    note: 'Common.untitledNote',
    character: 'Tabs.untitled',
    pdf: 'Tabs.untitledPdf',
+   map: 'Tabs.untitledMap',
 };
 
 export function PortalTrailBar() {
@@ -65,6 +67,8 @@ export function PortalTrailBar() {
    /** Reactivates one entry; on a dead target toasts + drops it. Returns whether the tab opened. */
    const reactivate = useCallback(
       async (tabKind: TabType, entityId: string): Promise<boolean> => {
+         // Maps are not portal targets yet, so a map crumb can never enter the trail; guard narrows the kind.
+         if (tabKind === 'map') return false;
          // A pdf reopens at page 1 (the trail records no page); `openEntityTab` focuses-or-imports it by id.
          let missed = false;
          await openEntityTab(tabKind, entityId, { actions, onMissing: () => { missed = true; } });

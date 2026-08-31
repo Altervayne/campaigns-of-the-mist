@@ -11,7 +11,7 @@ import { useCharacterSheetFileImport } from '@/hooks/character-sheet/useCharacte
 import { useCharacterSheetExport } from '@/hooks/character-sheet/useCharacterSheetExport';
 import { useCharacterSheetUndoRedo } from '@/hooks/character-sheet/useCharacterSheetUndoRedo';
 import { useCardDialogState } from '@/hooks/character-sheet/useCardDialogState';
-import { importBoardView, importNoteView, importPdfView, usePrefetchTabChunks } from '@/hooks/character-sheet/useLazyTabViews';
+import { importBoardView, importNoteView, importPdfView, importMapView, usePrefetchTabChunks } from '@/hooks/character-sheet/useLazyTabViews';
 import { useNavigatorShortcut } from '@/hooks/character-sheet/useNavigatorShortcut';
 import { useSheetChromeState } from '@/hooks/character-sheet/useSheetChromeState';
 
@@ -45,6 +45,7 @@ import { useActiveWorkspaceDrawerItemId } from '@/hooks/useActiveWorkspaceDrawer
 import { useActiveBoardInstance } from '@/lib/board/ActiveBoardStoreContext';
 import { useActiveNoteInstance } from '@/lib/notes/ActiveNoteStoreContext';
 import { useActivePdfInstance } from '@/lib/pdf/ActivePdfStoreContext';
+import { useActiveMapId } from '@/lib/stores/mapStore';
 import { useIsBootHydrating } from '@/lib/character/characterPersistence';
 import { useActiveSheetZoom, useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { useCommandPaletteActions } from '@/hooks/useCommandPaletteActions';
@@ -55,6 +56,7 @@ import { useNoteMarkdownIO } from '@/hooks/useNoteMarkdownIO';
 const NoteView = lazy(() => importNoteView().then((m) => ({ default: m.NoteView })));
 const BoardView = lazy(() => importBoardView().then((m) => ({ default: m.BoardView })));
 const PdfView = lazy(() => importPdfView().then((m) => ({ default: m.PdfView })));
+const MapWorkspace = lazy(() => importMapView().then((m) => ({ default: m.MapWorkspace })));
 
 function DesktopWorkspacePage() {
    // ==================
@@ -74,6 +76,8 @@ function DesktopWorkspacePage() {
    const activeBoard = useActiveBoardInstance();
    const activeNote = useActiveNoteInstance();
    const activePdf = useActivePdfInstance();
+   // Maps use a singleton store rather than a per-tab context; a non-null active id means a map tab is active.
+   const activeMapId = useActiveMapId();
    // The active workspace's saved drawer item, if any - drives the sidebar's single Find-in-Drawer button.
    const findInDrawerItemId = useActiveWorkspaceDrawerItemId({ note: activeNote, pdf: activePdf, board: activeBoard });
    const isBootHydrating = useIsBootHydrating();
@@ -217,7 +221,7 @@ function DesktopWorkspacePage() {
    // The one copy of the surface precedence: the sidebar's action set and the surface switch below both
    // dispatch on it, so they can never disagree about which surface is showing. The switch re-tests
    // `character` on the play-area branch only to narrow it non-null for the sheet.
-   const activeWindow = resolveActiveWindow({ hasPdf: !!activePdf, hasNote: !!activeNote, hasBoard: !!activeBoard, hasCharacter: !!character });
+   const activeWindow = resolveActiveWindow({ hasPdf: !!activePdf, hasNote: !!activeNote, hasBoard: !!activeBoard, hasMap: activeMapId !== null, hasCharacter: !!character });
 
    return (
       <DndContext sensors={sensors} onDragOver={handleDragOver} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={customCollisionDetection} measuring={{ droppable: { strategy: droppableMeasuringStrategy } }}>
@@ -287,6 +291,10 @@ function DesktopWorkspacePage() {
                      <Suspense fallback={<TabViewLoading kind="board" />}>
                         <BoardView />
                      </Suspense>
+                  ) : activeWindow === 'MAP' ? (
+                     <Suspense fallback={<TabViewLoading kind="map" />}>
+                        <MapWorkspace />
+                     </Suspense>
                   ) : activeWindow === 'PLAY_AREA' && character ? (
                      <CharacterSheetSurface
                         scrollRef={sheetScrollRef}
@@ -316,7 +324,7 @@ function DesktopWorkspacePage() {
 
                   <WorkspaceContentOverlays
                      activeDragItem={activeDragItem}
-                     isBoardActive={!!activeBoard || !!activeNote || !!activePdf}
+                     isBoardActive={!!activeBoard || !!activeNote || !!activePdf || activeMapId !== null}
                      isIncompatibleComponentDrag={isIncompatibleComponentDrag}
                      isFileDragActive={isFileDragActive}
                      hasCharacter={!!character}

@@ -9,7 +9,26 @@
       "boot": "Loading your workspace...",
       "note": "Loading note...",
       "board": "Loading board...",
-      "pdf": "Loading PDF..."
+      "pdf": "Loading PDF...",
+      "map": "Loading map..."
+   },
+   "MapView": {
+      "loading": "Loading map...",
+      "loadingImage": "Loading image...",
+      "fitToView": "Fit to view",
+      "empty": {
+         "title": "Import a map image",
+         "subtitle": "Drop an image here, or browse for one.",
+         "importButton": "Import image"
+      },
+      "quips": {
+         "unrolling": "Unrolling the map...",
+         "surveying": "Surveying the terrain...",
+         "inking": "Inking the coastlines...",
+         "naming": "Naming the rivers...",
+         "marking": "Marking the roads...",
+         "folding": "Folding it just right..."
+      }
    },
    "PdfView": {
       "loading": "Loading PDF...",
@@ -103,6 +122,7 @@
       "untitled": "Untitled character",
       "untitledBoard": "Untitled board",
       "untitledPdf": "Untitled PDF",
+      "untitledMap": "Untitled map",
       "closeTab": "Close tab",
       "newTab": "New tab",
       "scrollLeft": "Scroll tabs left",
@@ -120,6 +140,8 @@
          "newNoteSubtitle": "A markdown document",
          "newPdfTitle": "Open a PDF",
          "newPdfSubtitle": "Drop a file, or browse",
+         "newMapTitle": "New map",
+         "newMapSubtitle": "A territory to explore",
          "imagePlaceholder": "Import an image"
       },
       "closeTabDialog": {
@@ -695,6 +717,11 @@
          "markupPageOverflow": "This markup references page {{page}}, but the PDF has only {{count}} pages.",
          "repairSuccess": "File added — {{title}} is ready.",
          "textCopied": "Copied to clipboard"
+      },
+      "map": {
+         "importing": "Importing image…",
+         "imported": "Image added to the map.",
+         "storageHigh": "Storage is getting full. You can free space from Reclaim space in Settings."
       },
       "link": {
          "targetNotFound": "That link's target no longer exists.",
@@ -1747,6 +1774,7 @@
          "newCharacter": "New: Character",
          "newBoard": "New: Board",
          "newNote": "New: Note",
+         "newMap": "New: Map",
          "toggleNoteOutline": "Toggle: Note Outline",
          "jumpToSection": "Jump: Section...",
          "insertLink": "Insert: Link...",

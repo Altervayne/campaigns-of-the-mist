@@ -7,6 +7,7 @@ import { WorkspaceCard } from '@/components/molecules/workspace-picker/Workspace
 import { BoardVignette } from '@/components/molecules/workspace-picker/BoardVignette';
 import { NoteVignette } from '@/components/molecules/workspace-picker/NoteVignette';
 import { PdfWorkspaceCard } from '@/components/molecules/workspace-picker/PdfWorkspaceCard';
+import { MapWorkspaceCard } from '@/components/molecules/workspace-picker/MapWorkspaceCard';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -22,10 +23,9 @@ import type { GameSystem } from '@/lib/types/drawer';
 
 /*
  * The shared tab-TYPE chooser: a Character Sheet section (one card per game, on `GameCard`) and a Workspaces
- * section of premium full-bleed vignette cards (board, note, and a PDF import card). One click creates AND
+ * section of premium full-bleed vignette cards (board, note, PDF import, and map). One click creates AND
  * activates that tab - no select step, no separate commit. Used by both the landing MainMenu and the New
- * Tab dialog, so the two surfaces never drift. A Maps card slots in beside board/note as a new entry once
- * the workspace exists.
+ * Tab dialog, so the two surfaces never drift.
  */
 
 interface TabTypeChooserProps {
@@ -101,6 +101,7 @@ export function TabTypeChooser({ onChoose }: TabTypeChooserProps) {
                   vignette={<NoteVignette />}
                />
                <PdfWorkspaceCard onChoose={onChoose} />
+               <MapWorkspaceCard onChoose={onChoose} />
             </div>
          </section>
       </div>

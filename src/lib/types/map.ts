@@ -1,0 +1,37 @@
+// -- Type Imports --
+import type { Viewport } from '@/lib/types/board';
+
+/*
+ * A Map is a tree of nodes; each node is one authored image plus its own camera. The tree edge is
+ * `parentMapId` (null = a root map). B1 renders every image as a single texture, so a node needs
+ * only its source-image pointer, natural dimensions, and a saved viewport - descent, scale, and pins
+ * arrive in later slices. The whole node persists inline in the `maps` store (no sub-tables yet).
+ */
+
+/** A source image's natural pixel dimensions, measured at import. */
+export interface MapDims {
+   width: number;
+   height: number;
+}
+
+/** One map node: an image and the camera onto it, positioned in a tree by {@link MapNode.parentMapId}. */
+export interface MapNode {
+   /** Stable node id (cuid). */
+   id: string;
+   /** Parent node id, or `null` for a root map. Every B1 map is a root. */
+   parentMapId: string | null;
+   /** Display name, shown on the tab. */
+   name: string;
+   /** Content-addressed `mapAssets` hash of the source image, or `null` before one is imported. */
+   imageAssetHash: string | null;
+   /** The source image's natural dimensions, or `null` before one is imported. */
+   dims: MapDims | null;
+   /** Last saved camera, or `null` to fit-on-open. */
+   viewport: Viewport | null;
+   /** Sibling sort key among nodes sharing a parent. */
+   order: number;
+   /** Epoch ms the node was created. */
+   createdAt: number;
+   /** Epoch ms of the last mutation. */
+   updatedAt: number;
+}

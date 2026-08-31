@@ -1,5 +1,5 @@
 // -- Icon Imports --
-import { ScrollText, Building2, CircuitBoard, Dices, LayoutGrid, NotebookPen, FileType } from 'lucide-react';
+import { ScrollText, Building2, CircuitBoard, Dices, LayoutGrid, NotebookPen, FileType, Map as MapIcon } from 'lucide-react';
 
 // -- Type Imports --
 import type { LucideIcon } from 'lucide-react';
@@ -110,6 +110,24 @@ export const PDF_VISUAL = {
    gradient: 'bg-gradient-to-br from-red-600 to-rose-700',
    /** Space-separated RGB triple (a soft rose/red) for the workspace card's `--accent`. */
    accentRgb: '224 90 90',
+} as const;
+
+/**
+ * The Map's fixed identity accent - a cartographer's warm sandy ochre, deliberately outside the games'
+ * palette (Legends amber, City purple, Otherscape cyan), the board's emerald, the note's slate, and the
+ * pdf's red-rose, so a map tab never reads as another kind. A feature-identity colour like the ones
+ * above, NOT a theme token. Shared by the map tab badge, its drag clone, and the New Tab "New map" card
+ * so the three can't drift.
+ */
+export const MAP_VISUAL = {
+   /** The map's glyph, shared by the tab badge, drag clone, and the picker card so they can't drift. */
+   Icon: MapIcon,
+   /** Coloured icon on a card. */
+   accentText: 'text-amber-400',
+   /** The solid wash behind a white map glyph (the tab badge + its drag clone, the chooser card). */
+   gradient: 'bg-gradient-to-br from-amber-500 to-yellow-700',
+   /** Space-separated RGB triple (a warm sandy ochre) for the workspace card's `--accent`. */
+   accentRgb: '224 168 107',
 } as const;
 
 /** A selectable game in the MainMenu / New Tab pickers, with its translation keys. */
