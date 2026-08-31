@@ -14,6 +14,25 @@ export interface MapDims {
    height: number;
 }
 
+/**
+ * The tile plan for an oversized map (source long edge over the single-image cap). A small overview
+ * texture is always resident; full-res tiles cover the visible region only once zoomed past overview
+ * resolution. Present only on oversized nodes - a common-case map leaves this null and renders one
+ * `<img>`.
+ */
+export interface MapTileset {
+   /** Full-res tile edge in source pixels. */
+   tileSize: number;
+   /** Tile columns across the source ({@link MapNode.dims} width / {@link tileSize}, rounded up). */
+   cols: number;
+   /** Tile rows down the source. */
+   rows: number;
+   /** The downscaled overview's dimensions (the always-resident base texture). */
+   overview: MapDims;
+   /** Generation state: `pending` while the worker runs, `ready` once every tile is stored, `error` on failure. */
+   status: 'pending' | 'ready' | 'error';
+}
+
 /** One map node: an image and the camera onto it, positioned in a tree by {@link MapNode.parentMapId}. */
 export interface MapNode {
    /** Stable node id (cuid). */
@@ -26,6 +45,8 @@ export interface MapNode {
    imageAssetHash: string | null;
    /** The source image's natural dimensions, or `null` before one is imported. */
    dims: MapDims | null;
+   /** The tile plan for an oversized image, or `null`/absent for a common-case single-texture map. */
+   tileset?: MapTileset | null;
    /** Last saved camera, or `null` to fit-on-open. */
    viewport: Viewport | null;
    /** Sibling sort key among nodes sharing a parent. */

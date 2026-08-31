@@ -1,26 +1,28 @@
 // -- React Imports --
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
 import { Maximize } from 'lucide-react';
 
 // -- Component Imports --
+import { MapTiles } from './MapTiles';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Hook Imports --
 import { useMapCamera } from './useMapCamera';
-import { useMapImageUrl } from './useMapImageUrl';
+import { useMapBaseTexture } from './useMapBaseTexture';
 
 // -- Type Imports --
 import type { MapNode } from '@/lib/types/map';
 
 /*
- * The map render surface: a single `<img>` in a CSS-transform world layer, panned by drag and zoomed to
- * the cursor by wheel. The image lives at world (0,0) sized to its natural dimensions; `max-w-none` keeps
- * it from being clamped inside the zero-size transform container. The camera hook seeds from the map's
- * saved viewport (or a fit) and debounce-persists changes. No tiling in B1 - one GPU texture for the
- * whole image.
+ * The map render surface: a CSS-transform world layer panned by drag and zoomed to the cursor by wheel.
+ * The base texture sits at world (0,0) sized to the SOURCE dimensions - for a common-case map that is the
+ * whole source `<img>`; for an oversized map it is the small overview stretched up, with full-res tiles
+ * mounted over it (in the same world space) once zoomed in. `max-w-none` keeps the image from being
+ * clamped inside the zero-size transform container. The camera hook seeds from the map's saved viewport
+ * (or a fit) and debounce-persists changes.
  */
 
 export function MapImageLayer({ map }: { map: MapNode }) {
@@ -28,7 +30,20 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const surfaceRef = useRef<HTMLDivElement>(null);
    const dims = map.dims!; // rendered only when an image (and thus dims) is present
    const { viewport, onPointerDown, onPointerMove, onPointerUp, onWheel, fitToView } = useMapCamera(surfaceRef, map.id, dims, map.viewport);
-   const url = useMapImageUrl(map.imageAssetHash);
+   const baseUrl = useMapBaseTexture(map);
+
+   // Clip size for tile culling; measured synchronously so the first frame is correct, then kept current.
+   const [clip, setClip] = useState(() => ({ width: 0, height: 0 }));
+   useEffect(() => {
+      const el = surfaceRef.current;
+      if (!el) return;
+      setClip({ width: el.clientWidth, height: el.clientHeight });
+      const observer = new ResizeObserver(() => setClip({ width: el.clientWidth, height: el.clientHeight }));
+      observer.observe(el);
+      return () => observer.disconnect();
+   }, []);
+
+   const tiled = !!map.tileset && !!map.imageAssetHash;
 
    return (
       <div className="absolute inset-0 overflow-hidden bg-muted/30">
@@ -40,18 +55,26 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             onPointerUp={onPointerUp}
             onWheel={onWheel}
          >
-            {url ? (
+            {baseUrl ? (
                <div
                   className="absolute left-0 top-0 origin-top-left"
                   style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`, willChange: 'transform' }}
                >
+                  {/* Base texture: the whole source (single) or the overview stretched to source size (tiled). */}
                   <img
-                     src={url}
+                     src={baseUrl}
                      alt={map.name}
                      draggable={false}
                      className="pointer-events-none absolute left-0 top-0 max-w-none select-none"
                      style={{ width: dims.width, height: dims.height }}
                   />
+                  {tiled ? (
+                     <MapTiles
+                        map={map as MapNode & { dims: NonNullable<MapNode['dims']>; tileset: NonNullable<MapNode['tileset']>; imageAssetHash: string }}
+                        viewport={viewport}
+                        clip={clip}
+                     />
+                  ) : null}
                </div>
             ) : (
                <div className="flex h-full items-center justify-center text-muted-foreground">

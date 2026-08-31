@@ -36,6 +36,7 @@ import { ensureMenuFallbackInstance } from '@/lib/character/characterStoreRegist
 import { runSweep } from '@/lib/assets/assetGarbageCollector';
 import { runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
 import { runMapSweep } from '@/lib/maps/mapGarbageCollector';
+import { runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
 import { useAssetGarbageCollection } from '@/hooks/useAssetGarbageCollection';
 import { runWhenIdle } from '@/lib/utils/idle';
 
@@ -127,6 +128,7 @@ export const AppStartManagerProvider = ({ children }: { children: React.ReactNod
             void runSweep('startup').catch(() => {});
             void runPdfSweep('startup').catch(() => {});
             void runMapSweep('startup').catch(() => {});
+            void runMapTileSweep('startup').catch(() => {});
          });
 
          // One-time transparency notice: shown only when data was actually moved

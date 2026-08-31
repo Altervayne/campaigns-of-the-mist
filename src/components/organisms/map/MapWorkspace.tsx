@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { MapEmptyState } from './MapEmptyState';
 import { MapImageLayer } from './MapImageLayer';
 import { MapImportOverlay } from './MapImportOverlay';
+import { MapTileProgressChip } from './MapTileProgressChip';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Store Imports --
@@ -57,8 +58,16 @@ export function MapWorkspace() {
                <MistSpinner variant="disc" size={32} label={t('MapView.loading')} />
             </div>
          ) : map.imageAssetHash ? (
-            // Key by id so switching between two map tabs remounts the layer (fresh camera seed + image URL).
-            <MapImageLayer key={map.id} map={map} />
+            <>
+               {/* Key by id so switching between two map tabs remounts the layer (fresh camera seed + textures). */}
+               <MapImageLayer key={map.id} map={map} />
+               <MapTileProgressChip />
+               {map.tileset?.status === 'error' ? (
+                  <div className="absolute bottom-4 left-4 z-10 rounded-lg border border-border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
+                     {t('MapView.tilingFailed')}
+                  </div>
+               ) : null}
+            </>
          ) : (
             <MapEmptyState onImport={(file) => void handleImport(file)} />
          )}

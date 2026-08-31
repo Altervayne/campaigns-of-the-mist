@@ -100,7 +100,8 @@ export interface DrawerMetaRecord {
       | 'characterLegacyBlobRetainedUntil'
       | 'assetsLastSwept'
       | 'pdfAssetsLastSwept'
-      | 'mapAssetsLastSwept';
+      | 'mapAssetsLastSwept'
+      | 'mapTilesLastSwept';
    /** The stored value for `key`. */
    value: unknown;
 }

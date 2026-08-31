@@ -2,11 +2,14 @@
 import { create } from 'zustand';
 
 // -- Map Data Layer Imports --
-import { getMap, renameMap, setMapImage, updateViewport } from '@/lib/maps/mapRepository';
+import { getMap, renameMap, setMapImage, setMapTilesetStatus, updateViewport } from '@/lib/maps/mapRepository';
+import { getMapBlob } from '@/lib/maps/mapAssetRepository';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
+import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
+import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
 
 // -- Type Imports --
-import type { MapNode } from '@/lib/types/map';
+import type { MapDims, MapNode, MapTileset } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -27,6 +30,12 @@ const VIEWPORT_SAVE_DEBOUNCE_MS = 300;
 
 export type MapStatus = 'idle' | 'loading' | 'ready';
 
+/** Full-res tile generation progress for the sharpening chip (oversized maps only). */
+export interface TilingProgress {
+   done: number;
+   total: number;
+}
+
 export interface MapStoreState {
    /** The active map tab's id, or `null` when no map tab is active. Set synchronously by {@link point}. */
    activeMapId: string | null;
@@ -34,8 +43,10 @@ export interface MapStoreState {
    map: MapNode | null;
    /** Load state of {@link map}: `loading` between an activate and its resolved node, `ready` once loaded. */
    status: MapStatus;
-   /** True while an image import is decoding/storing, so the surface can show its overlay. */
+   /** True while an image import is decoding/storing (and, for an oversized image, generating the overview). */
    importing: boolean;
+   /** Full-res tile progress while an oversized map's tiles stream in the background, else `null`. */
+   tiling: TilingProgress | null;
    /** Bumped by every aggregate WRITE (image, rename), never by a viewport save; lets non-hook readers react. */
    revision: number;
    actions: {
@@ -79,9 +90,67 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    /** Advances the write revision so dependent views re-run; called after each aggregate mutation. */
    const bumpRevision = (): void => set((state) => ({ revision: state.revision + 1 }));
 
+   // The in-flight tile generation for the resident oversized map, cancelled on supersede/switch/close.
+   let activeTiler: { mapId: string; handle: TileGenerationHandle } | null = null;
+
+   /** Cancels any in-flight tile generation and clears the progress chip. */
+   const cancelActiveTiler = (): void => {
+      activeTiler?.handle.cancel();
+      activeTiler = null;
+      if (get().tiling) set({ tiling: null });
+   };
+
+   /**
+    * Marks the resident map's tileset `status` and mirrors it into the in-memory node, but only while it
+    * is still the active map (a switch-away must not resurrect its state).
+    */
+   const applyTilesetStatus = async (mapId: string, status: MapTileset['status']): Promise<void> => {
+      await setMapTilesetStatus(mapId, status);
+      if (get().activeMapId !== mapId) return;
+      set((state) => (state.map?.tileset ? { map: { ...state.map, tileset: { ...state.map.tileset, status } } } : {}));
+   };
+
+   /**
+    * Launches tile generation for map `mapId`, wiring the worker's progress/ready/error into the store and
+    * recording the handle for cancellation. Returns the handle so the import path can await its overview.
+    */
+   const launchTiling = (mapId: string, sourceHash: string, blob: Blob, dims: MapDims, tileset: MapTileset): TileGenerationHandle => {
+      cancelActiveTiler();
+      const handle = startTileGeneration(
+         { sourceHash, blob, dims, tileset },
+         {
+            onProgress: (done, total) => {
+               if (get().activeMapId === mapId) set({ tiling: { done, total } });
+            },
+            onReady: () => {
+               void applyTilesetStatus(mapId, 'ready');
+               if (get().activeMapId === mapId) set({ tiling: null });
+               if (activeTiler?.mapId === mapId) activeTiler = null;
+            },
+            onError: () => {
+               void applyTilesetStatus(mapId, 'error');
+               if (get().activeMapId === mapId) set({ tiling: null });
+               if (activeTiler?.mapId === mapId) activeTiler = null;
+            },
+         },
+      );
+      activeTiler = { mapId, handle };
+      return handle;
+   };
+
+   /** Resumes an interrupted generation on load (a `pending` tileset with tiles never finished). Best-effort. */
+   const resumeTilingIfNeeded = async (node: MapNode): Promise<void> => {
+      if (!node.imageAssetHash || !node.dims || node.tileset?.status !== 'pending') return;
+      if (activeTiler?.mapId === node.id) return; // already running for this map
+      const blob = await getMapBlob(node.imageAssetHash);
+      if (!blob || get().activeMapId !== node.id) return;
+      launchTiling(node.id, node.imageAssetHash, blob, node.dims, node.tileset);
+   };
+
    /**
     * Loads map `id` into the store. Guards against a superseding switch: if the active pointer moved on
-    * while the read was in flight, or the row is gone, it leaves the newer state alone.
+    * while the read was in flight, or the row is gone, it leaves the newer state alone. Resumes an
+    * interrupted tile generation for a still-pending oversized map.
     */
    const load = async (id: string): Promise<void> => {
       const node = await getMap(id);
@@ -91,6 +160,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          return;
       }
       set({ map: node, status: 'ready' });
+      void resumeTilingIfNeeded(node);
    };
 
    return {
@@ -98,14 +168,16 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       map: null,
       status: 'idle',
       importing: false,
+      tiling: null,
       revision: 0,
       actions: {
          point: (id) => {
             const { activeMapId, map } = get();
             if (id === activeMapId && (id === null || map?.id === id)) return; // already resident
 
-            // Persist the outgoing map's camera before the pointer moves.
+            // Leaving this map: persist its camera and stop any tile generation before the pointer moves.
             flushPendingViewport();
+            if (activeTiler && activeTiler.mapId !== id) cancelActiveTiler();
 
             if (id === null) {
                set({ activeMapId: null, map: null, status: 'idle', importing: false });
@@ -117,13 +189,22 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          setImage: async (file) => {
             const id = get().activeMapId;
             if (!id) return;
-            set({ importing: true });
+            cancelActiveTiler(); // a re-import supersedes any in-flight generation
+            set({ importing: true, tiling: null });
             try {
                const decoded = await decodeMapImage(file);
-               const node = await setMapImage(id, { hash: decoded.hash, blob: decoded.blob, mime: decoded.mime, dims: decoded.dims });
+               const oversized = isOversized(decoded.dims);
+               const tileset = oversized ? buildTileset(decoded.dims) : null;
+               const node = await setMapImage(id, { hash: decoded.hash, blob: decoded.blob, mime: decoded.mime, dims: decoded.dims, tileset });
                // A concurrent switch may have moved the pointer; only adopt if this is still the active map.
                if (node && get().activeMapId === id) set({ map: node, status: 'ready' });
                bumpRevision();
+               // Oversized: generate the overview + tiles. Keep the overlay up until the overview lands
+               // (the map is then viewable); full-res tiles keep streaming behind the progress chip.
+               if (oversized && tileset) {
+                  const handle = launchTiling(id, decoded.hash, decoded.blob, decoded.dims, tileset);
+                  await handle.overviewReady;
+               }
             } finally {
                set({ importing: false });
             }

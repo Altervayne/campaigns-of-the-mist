@@ -6,7 +6,7 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { storeMapAsset } from './mapAssetRepository';
 
 // -- Type Imports --
-import type { MapDims, MapNode } from '@/lib/types/map';
+import type { MapDims, MapNode, MapTileset } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -55,11 +55,12 @@ export async function listRootMaps(): Promise<MapNode[]> {
 /**
  * Imports an image onto a map: stores the raw bytes in `mapAssets` (dedup-aware) and points the node
  * at the resulting hash with its natural dimensions, clearing any saved viewport so the next open
- * fits the new image. A no-op when the row is absent (idempotent). Returns the updated node.
+ * fits the new image. `tileset` is the pending tile plan for an oversized image, or `null` for a
+ * common-case single-texture map. A no-op when the row is absent (idempotent). Returns the updated node.
  */
 export async function setMapImage(
    id: string,
-   input: { hash: string; blob: Blob; mime: string; dims: MapDims },
+   input: { hash: string; blob: Blob; mime: string; dims: MapDims; tileset: MapTileset | null },
 ): Promise<MapNode | undefined> {
    await storeMapAsset({
       hash: input.hash,
@@ -72,10 +73,21 @@ export async function setMapImage(
    await db.maps.update(id, {
       imageAssetHash: input.hash,
       dims: input.dims,
+      tileset: input.tileset,
       viewport: null,
       updatedAt: Date.now(),
    });
    return db.maps.get(id);
+}
+
+/**
+ * Updates an oversized map's tile-generation status. View/derived state, so it leaves `updatedAt` alone.
+ * A no-op when the row is absent, or when it carries no tileset (a single-image map).
+ */
+export async function setMapTilesetStatus(id: string, status: MapTileset['status']): Promise<void> {
+   const node = await db.maps.get(id);
+   if (!node?.tileset) return;
+   await db.maps.update(id, { tileset: { ...node.tileset, status } });
 }
 
 /**

@@ -16,6 +16,8 @@
       "loading": "Loading map...",
       "loadingImage": "Loading image...",
       "fitToView": "Fit to view",
+      "sharpening": "Sharpening… {{done}}/{{total}}",
+      "tilingFailed": "Couldn't sharpen this map — the overview is still usable.",
       "empty": {
          "title": "Import a map image",
          "subtitle": "Drop an image here, or browse for one.",

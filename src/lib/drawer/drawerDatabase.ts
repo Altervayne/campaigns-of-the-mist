@@ -12,6 +12,7 @@ import type { PdfAssetRecord } from '@/lib/pdf/pdfAssetRecords';
 import type { PdfRecord } from '@/lib/pdf/pdfRecords';
 import type { TagRecord, TagAssignmentRecord } from '@/lib/tags/tagRecords';
 import type { MapAssetRecord } from '@/lib/maps/mapAssetRecords';
+import type { MapTileRecord } from '@/lib/maps/mapTileRecords';
 import type { MapNode } from '@/lib/types/map';
 
 /**
@@ -55,6 +56,9 @@ import type { MapNode } from '@/lib/types/map';
  * - `mapAssets`: one row per content-addressed map image, keyed by `hash` (the SHA-256 of the raw
  *   image bytes), indexed on `createdAt` for the GC grace window; the blob and metadata stored inline
  *   (added in `version(10)`).
+ * - `mapTiles`: one row per generated map tile (oversized maps only), keyed by a source-namespaced
+ *   string key, indexed on `sourceHash` (the GC retention root) and `createdAt` (the grace window); the
+ *   webp blob stored inline (added in `version(11)`).
  *
  * Despite the database name, it holds both the drawer and the character domains:
  * keeping them in one database lets a save-character-to-drawer update both the
@@ -96,6 +100,8 @@ export class DrawerDatabase extends Dexie {
    maps!: EntityTable<MapNode, 'id'>;
    /** One row per content-addressed map image asset, keyed by `hash` (version(10)). */
    mapAssets!: EntityTable<MapAssetRecord, 'hash'>;
+   /** One row per generated map tile, keyed by a source-namespaced string key (version(11)). */
+   mapTiles!: EntityTable<MapTileRecord, 'key'>;
 
    constructor() {
       super('CharactersOfTheMistDrawerDatabase');
@@ -193,6 +199,14 @@ export class DrawerDatabase extends Dexie {
       this.version(10).stores({
          maps: 'id, parentMapId, order',
          mapAssets: 'hash, createdAt',
+      });
+
+      // version(11): purely additive - declares only the NEW `mapTiles` store. `key` (primary key,
+      // source-namespaced), `sourceHash` (retain tiles whose source is still referenced), and `createdAt`
+      // (the GC grace window) are indexed; the webp blob is stored unindexed. An existing database
+      // upgrades by creating one empty store with no transform of existing data.
+      this.version(11).stores({
+         mapTiles: 'key, sourceHash, createdAt',
       });
    }
 }

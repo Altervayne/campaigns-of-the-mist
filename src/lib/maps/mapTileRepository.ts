@@ -1,0 +1,107 @@
+// -- Library Imports --
+import { type Table } from 'dexie';
+
+// -- Local Imports --
+import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
+import { MapRepositoryError } from './mapErrors';
+
+// -- Type Imports --
+import type { MapTileRecord } from './mapTileRecords';
+
+/*
+ * Framework-agnostic data-access layer for generated map tiles. Pure persistence: no React, no zustand,
+ * no toasts, no console. Lives in the same Dexie database as the drawer; nothing outside this module
+ * touches `db.mapTiles`. Rows are keyed by a source-namespaced string key and indexed on `sourceHash`
+ * (the GC retention root) and `createdAt` (the grace window). Mirrors `mapAssetRepository`.
+ */
+
+async function runWriteTransaction<T>(tables: Table[], work: () => Promise<T>): Promise<T> {
+   try {
+      return await db.transaction('rw', tables, work);
+   } catch (error) {
+      throw new MapRepositoryError(
+         `Map tile write transaction failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+         { cause: error },
+      );
+   }
+}
+
+/**
+ * Stores one tile, dedup-aware: a row already present under `key` is left untouched (content-addressed,
+ * so identical bytes are an identical row). Lets an interrupted generation resume by re-running the
+ * worker and writing only the missing tiles.
+ */
+export function storeMapTile(input: { key: string; sourceHash: string; blob: Blob }): Promise<void> {
+   return runWriteTransaction([db.mapTiles], async () => {
+      const alreadyStored = await db.mapTiles.where('key').equals(input.key).count();
+      if (alreadyStored > 0) return;
+      const record: MapTileRecord = {
+         key: input.key,
+         sourceHash: input.sourceHash,
+         blob: input.blob,
+         byteSize: input.blob.size,
+         createdAt: Date.now(),
+      };
+      await db.mapTiles.add(record);
+   });
+}
+
+/** Returns a tile's blob for `key`, or `undefined` when absent. */
+export async function getMapTileBlob(key: string): Promise<Blob | undefined> {
+   const record = await db.mapTiles.get(key);
+   return record?.blob;
+}
+
+/** Whether a tile row exists for `key` (primary-key count; never loads the blob). */
+export async function hasMapTile(key: string): Promise<boolean> {
+   return (await db.mapTiles.where('key').equals(key).count()) > 0;
+}
+
+/**
+ * Lists every tile's `key` + `sourceHash` + `createdAt`, never the blobs - the GC's "what exists" side.
+ * Reads only the `createdAt` index and the keys it traverses.
+ */
+export async function listMapTileMeta(): Promise<{ key: string; sourceHash: string; createdAt: number }[]> {
+   const rows = await db.mapTiles.orderBy('createdAt').toArray();
+   return rows.map((row) => ({ key: row.key, sourceHash: row.sourceHash, createdAt: row.createdAt }));
+}
+
+/** Bulk-deletes tiles by key. Idempotent. Used only by the GC sweep. */
+export function deleteMapTiles(keys: string[]): Promise<void> {
+   return runWriteTransaction([db.mapTiles], async () => {
+      await db.mapTiles.bulkDelete(keys);
+   });
+}
+
+/** Sums the `byteSize` of the given tiles, for reporting how much a sweep reclaimed. */
+export async function getMapTileByteSizes(keys: string[]): Promise<number> {
+   if (keys.length === 0) return 0;
+   const rows = await db.mapTiles.bulkGet(keys);
+   return rows.reduce((total, row) => total + (row?.byteSize ?? 0), 0);
+}
+
+/** Deletes all tile rows (powers "Reset app"). */
+export function clearAllMapTiles(): Promise<void> {
+   return runWriteTransaction([db.mapTiles], async () => {
+      await db.mapTiles.clear();
+   });
+}
+
+/** Bookkeeping written after each tile sweep; gates the periodic check. Twin of `MapAssetSweepRecord`. */
+export interface MapTileSweepRecord {
+   at: number;
+   /** Tile count remaining after the sweep; the periodic gate compares the live count against this. */
+   tileCount: number;
+   reason: 'startup' | 'manual' | 'periodic';
+}
+
+/** Reads the last tile sweep bookkeeping from the `meta` store, or `undefined` if never swept. */
+export async function readLastMapTileSweep(): Promise<MapTileSweepRecord | undefined> {
+   const row = await db.meta.get('mapTilesLastSwept');
+   return row?.value as MapTileSweepRecord | undefined;
+}
+
+/** Records the outcome of a tile sweep in the `meta` store, for the periodic pressure gate. */
+export async function writeLastMapTileSweep(record: MapTileSweepRecord): Promise<void> {
+   await db.meta.put({ key: 'mapTilesLastSwept', value: record });
+}

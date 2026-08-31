@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { isPeriodicSweepWarranted, runSweep, PERIODIC_INTERVAL_MS } from '@/lib/assets/assetGarbageCollector';
 import { isPeriodicPdfSweepWarranted, runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
 import { isPeriodicMapSweepWarranted, runMapSweep } from '@/lib/maps/mapGarbageCollector';
+import { isPeriodicMapTileSweepWarranted, runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
 import { runWhenIdle } from '@/lib/utils/idle';
 
 /*
@@ -26,6 +27,7 @@ export function useAssetGarbageCollection(): void {
                   if (await isPeriodicSweepWarranted()) await runSweep('periodic');
                   if (await isPeriodicPdfSweepWarranted()) await runPdfSweep('periodic');
                   if (await isPeriodicMapSweepWarranted()) await runMapSweep('periodic');
+                  if (await isPeriodicMapTileSweepWarranted()) await runMapTileSweep('periodic');
                } catch {
                   // Swallowed: GC must never surface into the session; the next tick retries.
                }
