@@ -46,16 +46,17 @@ function regionFill(region: MapRegion): { fill: string; fillOpacity: number } {
 }
 
 /** The sized shape for a region, centered at the local origin (size from the transform's scale). rect + ellipse today. */
-function RegionShapeEl({ shape, transform, region, interactive }: { shape: RegionShape; transform: RegionTransform; region: MapRegion; interactive: boolean }) {
+function RegionShapeEl({ shape, transform, region, interactive, selected }: { shape: RegionShape; transform: RegionTransform; region: MapRegion; interactive: boolean; selected: boolean }) {
    const w = transform.scaleX;
    const h = transform.scaleY;
    const { fill, fillOpacity } = regionFill(region);
    const common = {
       fill,
       fillOpacity,
-      stroke: region.color ?? REGION_DEFAULT_COLOR,
-      strokeWidth: STROKE_WIDTH,
-      strokeDasharray: DASH,
+      // A selected region wears a solid, thicker highlight in the theme ring; otherwise its dashed colour outline.
+      stroke: selected ? 'rgb(var(--ring))' : (region.color ?? REGION_DEFAULT_COLOR),
+      strokeWidth: selected ? STROKE_WIDTH + 1 : STROKE_WIDTH,
+      strokeDasharray: selected ? undefined : DASH,
       vectorEffect: 'non-scaling-stroke' as const,
       // The interior is the hit-target even when unfilled; inert when a tool is armed.
       pointerEvents: (interactive ? 'all' : 'none') as 'all' | 'none',
@@ -105,11 +106,16 @@ interface MapRegionShapesProps {
    dims: MapDims;
    /** When false (a placement/draw tool active), shapes are inert so a draw never opens/enters. */
    interactive: boolean;
+   /** The select tool is active: a click selects the region instead of opening/entering it. */
+   selecting: boolean;
+   /** The currently-selected region id (a highlight), or `null`. */
+   selectedId: string | null;
+   onSelect: (region: MapRegion) => void;
    onOpen: (region: MapRegion) => void;
    onEnter: (region: MapRegion) => void;
 }
 
-export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, interactive, onOpen, onEnter }: MapRegionShapesProps) {
+export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, interactive, selecting, selectedId, onSelect, onOpen, onEnter }: MapRegionShapesProps) {
    // Keep the pointer-down from reaching the surface (which would start a pan) when clicking a shape.
    const stop = (event: ReactPointerEvent) => event.stopPropagation();
    const activation = useRegionActivation(onOpen, onEnter);
@@ -133,7 +139,8 @@ export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, in
          ) : null}
 
          {regions.map((region) => {
-            const handlers = interactive ? activation(region) : undefined;
+            // Select tool: a click selects. Otherwise: single-click opens, double-click enters.
+            const handlers = !interactive ? undefined : selecting ? { onClick: () => onSelect(region), onDoubleClick: undefined } : activation(region);
             return (
                <g
                   key={region.id}
@@ -143,7 +150,7 @@ export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, in
                   onClick={handlers?.onClick}
                   onDoubleClick={handlers?.onDoubleClick}
                >
-                  <RegionShapeEl shape={region.shape} transform={region.transform} region={region} interactive={interactive} />
+                  <RegionShapeEl shape={region.shape} transform={region.transform} region={region} interactive={interactive} selected={selectedId === region.id} />
                </g>
             );
          })}

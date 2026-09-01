@@ -36,7 +36,7 @@ const VIEWPORT_SAVE_DEBOUNCE_MS = 300;
 export type MapStatus = 'idle' | 'loading' | 'ready';
 
 /** The active authoring tool: pan the map, drag out a region, drop a POI, or stamp a quick-pin. */
-export type MapTool = 'pan' | 'region' | 'poi' | 'quick';
+export type MapTool = 'pan' | 'select' | 'region' | 'poi' | 'quick';
 
 /** Default name for a freshly placed POI, until the user renames it. */
 export const DEFAULT_POI_NAME = 'New point';
@@ -80,6 +80,8 @@ export interface MapStoreState {
    pins: MapPin[];
    /** The ephemerally-selected pin id (a ring), or `null`. */
    selectedPinId: string | null;
+   /** The ephemerally-selected region id (a highlight), or `null`. At most one of pin/region is selected. */
+   selectedRegionId: string | null;
    /** The POI whose detail window is open, or `null`. At most one place window (POI or region) is open. */
    openPoiId: string | null;
    /** The region whose detail window is open, or `null`. At most one place window (POI or region) is open. */
@@ -141,8 +143,14 @@ export interface MapStoreState {
       updatePoi: (id: string, patch: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body' | 'coverAssetHash'>>) => Promise<void>;
       /** Deletes a pin and (for a POI) its tag assignments, then refreshes pins. */
       deletePin: (id: string) => Promise<void>;
-      /** Sets the ephemerally-selected pin (a ring), or clears it with `null`. */
+      /** Sets the ephemerally-selected pin (a ring), or clears it with `null`. Clears any region selection. */
       selectPin: (id: string | null) => void;
+      /** Sets the ephemerally-selected region (a highlight), or clears it with `null`. Clears any pin selection. */
+      selectRegion: (id: string | null) => void;
+      /** Clears any pin/region selection. */
+      clearSelection: () => void;
+      /** Deletes the selected region or pin (whichever is set), then clears the selection. */
+      deleteSelection: () => Promise<void>;
       /** Opens the detail window for POI `id`, or closes it with `null`. */
       openPoi: (id: string | null) => void;
       /** Creates a legend TYPE on the tree's root, arms it for stamping, and persists. Returns its key. */
@@ -319,6 +327,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       regions: [],
       pins: [],
       selectedPinId: null,
+      selectedRegionId: null,
       openPoiId: null,
       openRegionId: null,
       legend: [],
@@ -407,7 +416,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          endTransition: (runId) => {
             if (get().transition?.runId === runId) set({ transition: null });
          },
-         setTool: (tool) => set({ tool }),
+         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null }),
          setRegionKind: (regionKind) => set({ regionKind }),
          createRegion: async (bounds) => {
             const parentId = get().nav.currentNodeId;
@@ -435,6 +444,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                set((state) => ({
                   regions: state.regions.filter((region) => region.id !== regionId),
                   openRegionId: state.openRegionId === regionId ? null : state.openRegionId,
+                  selectedRegionId: state.selectedRegionId === regionId ? null : state.selectedRegionId,
                }));
             }
             bumpRevision();
@@ -480,7 +490,15 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }));
             bumpRevision();
          },
-         selectPin: (id) => set({ selectedPinId: id }),
+         selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null }),
+         selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null }),
+         clearSelection: () => set({ selectedPinId: null, selectedRegionId: null }),
+         deleteSelection: async () => {
+            const { selectedRegionId, selectedPinId, actions } = get();
+            if (selectedRegionId) await actions.deleteRegion(selectedRegionId);
+            else if (selectedPinId) await actions.deletePin(selectedPinId);
+            set({ selectedPinId: null, selectedRegionId: null });
+         },
          openPoi: (id) => set({ openPoiId: id, openRegionId: null, ...(id ? { selectedPinId: id } : {}) }),
          createQuickPinType: async (input) => {
             const type: QuickPinType = { key: cuid(), shape: input.shape, color: input.color, label: input.label, ...(input.icon ? { icon: input.icon } : {}) };

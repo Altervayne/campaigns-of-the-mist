@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Circle, Hand, MapPin, Maximize, Square, SquareDashedMousePointer, Stamp } from 'lucide-react';
+import { Circle, Hand, MapPin, Maximize, MousePointer2, Square, SquareDashedMousePointer, Stamp, Trash2 } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -24,7 +24,8 @@ export function MapToolbar() {
    const tool = useMapStore((state) => state.tool);
    const regionKind = useMapStore((state) => state.regionKind);
    const liveZoom = useMapStore((state) => state.liveZoom);
-   const { setTool, setRegionKind, requestFit } = useMapActions();
+   const hasSelection = useMapStore((state) => state.selectedPinId !== null || state.selectedRegionId !== null);
+   const { setTool, setRegionKind, requestFit, deleteSelection } = useMapActions();
 
    const seg = (active: boolean) =>
       cn(
@@ -38,6 +39,9 @@ export function MapToolbar() {
          <button type="button" onClick={() => setTool('pan')} className={seg(tool === 'pan')} aria-pressed={tool === 'pan'} title={t('MapView.tool.pan')} aria-label={t('MapView.tool.pan')}>
             <Hand className="h-4 w-4" />
          </button>
+         <button type="button" onClick={() => setTool('select')} className={seg(tool === 'select')} aria-pressed={tool === 'select'} title={t('MapView.tool.select')} aria-label={t('MapView.tool.select')}>
+            <MousePointer2 className="h-4 w-4" />
+         </button>
          <button type="button" onClick={() => setTool('poi')} className={seg(tool === 'poi')} aria-pressed={tool === 'poi'} title={t('MapView.tool.poi')} aria-label={t('MapView.tool.poi')}>
             <MapPin className="h-4 w-4" />
          </button>
@@ -47,6 +51,23 @@ export function MapToolbar() {
          <button type="button" onClick={() => setTool('region')} className={seg(tool === 'region')} aria-pressed={tool === 'region'} title={t('MapView.tool.region')} aria-label={t('MapView.tool.region')}>
             <SquareDashedMousePointer className="h-4 w-4" />
          </button>
+
+         {/* Delete (contextual): armed only while the select tool holds a selection. */}
+         {tool === 'select' ? (
+            <>
+               <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+               <button
+                  type="button"
+                  onClick={() => void deleteSelection()}
+                  disabled={!hasSelection}
+                  className={cn(seg(false), 'hover:text-destructive disabled:pointer-events-none disabled:opacity-40')}
+                  title={t('MapView.tool.deleteSelection')}
+                  aria-label={t('MapView.tool.deleteSelection')}
+               >
+                  <Trash2 className="h-4 w-4" />
+               </button>
+            </>
+         ) : null}
 
          {/* Region shape sub-toggle (contextual). */}
          {tool === 'region' ? (

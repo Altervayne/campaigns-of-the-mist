@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
@@ -49,9 +49,10 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const tool = useMapStore((state) => state.tool);
    const regions = useMapStore((state) => state.regions);
    const pins = useMapStore((state) => state.pins);
+   const selectedRegionId = useMapStore((state) => state.selectedRegionId);
    const openPoiId = useMapStore((state) => state.openPoiId);
    const openRegionId = useMapStore((state) => state.openRegionId);
-   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin } = useMapActions();
+   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection } = useMapActions();
    const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
    const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y));
    // The quick tool reuses the click-to-place gesture: a click stamps the armed legend type at that world point.
@@ -68,6 +69,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       });
    }, [enterRegion, viewport]);
    const handleOpenRegion = useCallback((region: MapRegion) => openRegion(region.id), [openRegion]);
+   const handleSelectRegion = useCallback((region: MapRegion) => selectRegion(region.id), [selectRegion]);
 
    // The surface rect (screen coords): tile culling reads its size, the POI window clamps to it. The map
    // surface is fixed in the layout, so a resize is the only thing that moves it.
@@ -89,16 +91,36 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const drawing = tool === 'region';
    const placing = tool === 'poi';
    const stamping = tool === 'quick';
-   const interactive = tool === 'pan'; // regions + pins are only interactive while panning
+   const selecting = tool === 'select';
+   const interactive = tool === 'pan' || selecting; // regions + pins respond while panning or selecting
 
-   // The surface pointer handlers switch by tool: pan (camera), drag-out a region, drop a POI, or stamp a quick-pin.
+   // The surface pointer handlers switch by tool: pan (camera), drag-out a region, drop a POI, stamp a quick-pin,
+   // or select (camera pan + a press on empty space clears the selection).
    const surfaceHandlers = drawing
       ? { onPointerDown: regionDraw.onPointerDown, onPointerMove: regionDraw.onPointerMove, onPointerUp: regionDraw.onPointerUp }
       : placing
         ? { onPointerDown: poiPlace.onPointerDown, onPointerUp: poiPlace.onPointerUp }
         : stamping
           ? { onPointerDown: quickPlace.onPointerDown, onPointerUp: quickPlace.onPointerUp }
-          : { onPointerDown, onPointerMove, onPointerUp, onWheel };
+          : selecting
+            ? { onPointerDown: (event: ReactPointerEvent) => { clearSelection(); onPointerDown(event); }, onPointerMove, onPointerUp, onWheel }
+            : { onPointerDown, onPointerMove, onPointerUp, onWheel };
+
+   // Delete/Backspace removes the current selection while the select tool is active (ignored while typing).
+   useEffect(() => {
+      if (!selecting) return;
+      const onKey = (event: KeyboardEvent) => {
+         if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+         const el = document.activeElement as HTMLElement | null;
+         if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+         const { selectedPinId, selectedRegionId } = useMapStore.getState();
+         if (!selectedPinId && !selectedRegionId) return;
+         event.preventDefault();
+         void deleteSelection();
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+   }, [selecting, deleteSelection]);
 
    const openPoi = openPoiId ? (pins.find((pin) => pin.id === openPoiId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
    const openRegionEntry = openRegionId ? regions.find((region) => region.id === openRegionId) : undefined;
@@ -107,7 +129,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       <div className="absolute inset-0 overflow-hidden bg-muted/30">
          <div
             ref={surfaceRef}
-            className={cn('absolute inset-0 touch-none select-none', drawing || placing || stamping ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing')}
+            className={cn('absolute inset-0 touch-none select-none', drawing || placing || stamping ? 'cursor-crosshair' : selecting ? 'cursor-default' : 'cursor-grab active:cursor-grabbing')}
             // Drag pans the camera; suppress the browser's native image-drag and the right-click menu so a
             // left- or right-drag never starts a ghost image or pops a context menu over the map.
             onDragStart={(event) => event.preventDefault()}
@@ -135,8 +157,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                      />
                   ) : null}
 
-                  {/* Region shapes (SVG, in the world layer): single-click opens detail, double-click enters. */}
-                  <MapRegionShapes regions={regions} dims={dims} interactive={interactive} onOpen={handleOpenRegion} onEnter={handleEnter} />
+                  {/* Region shapes (SVG, in the world layer): single-click opens detail, double-click enters;
+                      the select tool makes a click select the region instead. */}
+                  <MapRegionShapes regions={regions} dims={dims} interactive={interactive} selecting={selecting} selectedId={selectedRegionId} onSelect={handleSelectRegion} onOpen={handleOpenRegion} onEnter={handleEnter} />
                </div>
             ) : (
                <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -145,10 +168,10 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             )}
 
             {/* Region chrome (screen-space, upright): glyph + name; single-click opens detail, double-click enters. */}
-            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} interactive={interactive} onOpen={handleOpenRegion} onEnter={handleEnter} /> : null}
+            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} interactive={interactive} selecting={selecting} selectedId={selectedRegionId} onSelect={handleSelectRegion} onOpen={handleOpenRegion} onEnter={handleEnter} /> : null}
 
             {/* POI markers (screen-space): select/drag/open while panning, inert while a placement tool is armed. */}
-            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} /> : null}
+            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} selecting={selecting} /> : null}
 
             {/* Live region-draw preview. */}
             {regionDraw.preview ? (

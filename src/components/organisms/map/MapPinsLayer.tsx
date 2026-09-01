@@ -18,7 +18,7 @@ import type { Viewport } from '@/lib/types/board';
  * while the pan tool is active, so placing a POI / stamping / drawing a region never disturbs an existing pin.
  */
 
-export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive }: { viewport: Viewport; interactive: boolean }) {
+export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive, selecting }: { viewport: Viewport; interactive: boolean; selecting: boolean }) {
    const pins = useMapStore((state) => state.pins);
    const legend = useMapStore((state) => state.legend);
    const dimmedLegendKeys = useMapStore((state) => state.dimmedLegendKeys);
@@ -36,6 +36,7 @@ export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive }
                      viewport={viewport}
                      selected={selectedPinId === pin.id}
                      interactive={interactive}
+                     selecting={selecting}
                      onSelect={selectPin}
                      onOpen={openPoi}
                      onMove={movePin}
@@ -52,7 +53,10 @@ export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive }
                   type={type}
                   viewport={viewport}
                   interactive={interactive}
+                  selecting={selecting}
+                  selected={selectedPinId === pin.id}
                   dimmed={dimmedLegendKeys.includes(pin.legendKey)}
+                  onSelect={selectPin}
                   onMove={movePin}
                   onDelete={(id) => void deletePin(id)}
                />

@@ -39,12 +39,14 @@ interface MapPinMarkerProps {
    selected: boolean;
    /** When false (a placement tool is armed), the marker is inert so a drag never selects/opens. */
    interactive: boolean;
+   /** The select tool is active: a click selects only (no detail window opens). */
+   selecting: boolean;
    onSelect: (id: string) => void;
    onOpen: (id: string) => void;
    onMove: (id: string, x: number, y: number) => void;
 }
 
-export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, onOpen, onMove }: MapPinMarkerProps) {
+export function MapPinMarker({ poi, viewport, selected, interactive, selecting, onSelect, onOpen, onMove }: MapPinMarkerProps) {
    const { t } = useTranslation();
    const dragRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
 
@@ -76,7 +78,8 @@ export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, o
          dragRef.current = null;
          if (drag && !drag.moved) {
             onSelect(poi.id);
-            onOpen(poi.id);
+            // The select tool selects only; panning selects AND opens the detail window.
+            if (!selecting) onOpen(poi.id);
          }
       };
       window.addEventListener('pointermove', onMoveEvent);

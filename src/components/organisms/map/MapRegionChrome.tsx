@@ -35,11 +35,16 @@ interface MapRegionChromeProps {
    viewport: Viewport;
    /** When false (a placement/draw tool active), the chrome is inert. */
    interactive: boolean;
+   /** The select tool is active: a click selects the region instead of opening/entering it. */
+   selecting: boolean;
+   /** The currently-selected region id (a highlight), or `null`. */
+   selectedId: string | null;
+   onSelect: (region: MapRegion) => void;
    onOpen: (region: MapRegion) => void;
    onEnter: (region: MapRegion) => void;
 }
 
-export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport, interactive, onOpen, onEnter }: MapRegionChromeProps) {
+export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport, interactive, selecting, selectedId, onSelect, onOpen, onEnter }: MapRegionChromeProps) {
    const { t } = useTranslation();
    const activation = useRegionActivation(onOpen, onEnter);
 
@@ -52,7 +57,8 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
             const aabb = regionWorldAABB(region);
             const left = viewport.x + aabb.x * viewport.zoom + CORNER_INSET;
             const top = viewport.y + aabb.y * viewport.zoom + CORNER_INSET;
-            const handlers = interactive ? activation(region) : undefined;
+            // Select tool: a click selects. Otherwise: single-click opens, double-click enters.
+            const handlers = !interactive ? undefined : selecting ? { onClick: () => onSelect(region), onDoubleClick: undefined } : activation(region);
             const label = region.label.trim() || t('MapView.region.untitled');
             return (
                <button
@@ -69,6 +75,7 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
                      interactive
                         ? 'cursor-pointer hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                         : 'pointer-events-none opacity-80',
+                     selectedId === region.id && 'border-ring ring-2 ring-ring',
                   )}
                   style={{ left, top }}
                >

@@ -51,11 +51,13 @@
       },
       "tool": {
          "pan": "Pan",
+         "select": "Select",
          "region": "Region",
          "poi": "Point",
          "quick": "Quick",
          "shapeRect": "Rectangle",
-         "shapeEllipse": "Ellipse"
+         "shapeEllipse": "Ellipse",
+         "deleteSelection": "Delete selection"
       },
       "quickPin": {
          "choose": "Choose a quick pin",

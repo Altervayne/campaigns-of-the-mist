@@ -51,11 +51,13 @@
       },
       "tool": {
          "pan": "[TO COMPLETE]",
+         "select": "[TO COMPLETE]",
          "region": "[TO COMPLETE]",
          "poi": "[TO COMPLETE]",
          "quick": "[TO COMPLETE]",
          "shapeRect": "[TO COMPLETE]",
-         "shapeEllipse": "[TO COMPLETE]"
+         "shapeEllipse": "[TO COMPLETE]",
+         "deleteSelection": "[TO COMPLETE]"
       },
       "quickPin": {
          "choose": "[TO COMPLETE]",

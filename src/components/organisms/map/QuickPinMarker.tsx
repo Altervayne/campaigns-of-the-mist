@@ -35,13 +35,18 @@ interface QuickPinMarkerProps {
    viewport: Viewport;
    /** When false (a placement tool is armed), the stamp is inert. */
    interactive: boolean;
+   /** The select tool is active: a click selects the stamp. */
+   selecting: boolean;
+   /** Whether this stamp is the current selection (a ring-coloured halo). */
+   selected: boolean;
    /** When true (its legend type is filtered out), the stamp fades and stops responding. */
    dimmed: boolean;
+   onSelect: (id: string) => void;
    onMove: (id: string, x: number, y: number) => void;
    onDelete: (id: string) => void;
 }
 
-export function QuickPinMarker({ pin, type, viewport, interactive, dimmed, onMove, onDelete }: QuickPinMarkerProps) {
+export function QuickPinMarker({ pin, type, viewport, interactive, selecting, selected, dimmed, onSelect, onMove, onDelete }: QuickPinMarkerProps) {
    const { t } = useTranslation();
    const dragRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
 
@@ -63,7 +68,10 @@ export function QuickPinMarker({ pin, type, viewport, interactive, dimmed, onMov
       const onUp = () => {
          window.removeEventListener('pointermove', onMoveEvent);
          window.removeEventListener('pointerup', onUp);
+         const drag = dragRef.current;
          dragRef.current = null;
+         // A click (no drag) with the select tool active selects the stamp so it can be deleted.
+         if (drag && !drag.moved && selecting) onSelect(pin.id);
       };
       window.addEventListener('pointermove', onMoveEvent);
       window.addEventListener('pointerup', onUp);
@@ -82,7 +90,10 @@ export function QuickPinMarker({ pin, type, viewport, interactive, dimmed, onMov
             </span>
          ) : null}
 
-         <QuickPinShape shape={type.shape} color={type.color} icon={type.icon} size={STAMP_SIZE} />
+         {/* Selection halo (ring-coloured glow following the stamp's silhouette). */}
+         <span style={selected ? { filter: 'drop-shadow(0 0 2px rgb(var(--ring))) drop-shadow(0 0 3px rgb(var(--ring)))' } : undefined}>
+            <QuickPinShape shape={type.shape} color={type.color} icon={type.icon} size={STAMP_SIZE} />
+         </span>
 
          {/* Delete affordance, revealed on hover. */}
          {live ? (
