@@ -2,10 +2,11 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ChevronsRight } from 'lucide-react';
 
 // -- Component Imports --
 import { MapPlaceWindow } from './MapPlaceWindow';
+import { MapRegionEditExtras } from './MapRegionEditExtras';
 
 // -- Geometry Imports --
 import { regionCentroidWorld, regionWorldAABB } from '@/lib/maps/regionGeometry';
@@ -55,6 +56,8 @@ export function MapRegionWindow({ region, clipRect, viewport }: MapRegionWindowP
          name={region.label}
          body={region.body}
          coverAssetHash={region.coverAssetHash}
+         headerIcon={ChevronsRight}
+         headerColor={region.color}
          clipRect={clipRect}
          initialScreen={initialScreen}
          initialEditing={!region.label.trim() && !region.body}
@@ -66,14 +69,15 @@ export function MapRegionWindow({ region, clipRect, viewport }: MapRegionWindowP
          onEditBody={(body) => void updateRegionDetail(region.id, { body })}
          onSetCover={(coverAssetHash) => void updateRegionDetail(region.id, { coverAssetHash })}
          onRemoveCover={() => void updateRegionDetail(region.id, { coverAssetHash: undefined })}
+         editExtras={<MapRegionEditExtras region={region} />}
          actionSlot={
             <button
                type="button"
                onClick={enter}
-               className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:border-primary/50 hover:bg-primary/5"
+               className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
             >
                {t('MapView.region.enter')}
-               <ChevronRight className="h-4 w-4 text-primary" />
+               <ChevronRight className="h-4 w-4" />
             </button>
          }
       />

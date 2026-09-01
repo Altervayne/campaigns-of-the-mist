@@ -9,6 +9,7 @@ import { ArrowUpRight, MapPin as MapPinIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { resolvePortalIcon } from '@/lib/board/portalIcons';
 import { readableTextColor } from '@/lib/color';
+import { MAP_VISUAL } from '@/lib/constants/gameVisuals';
 
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
@@ -29,6 +30,9 @@ const CLICK_SLOP_PX = 4;
 /** A classic teardrop, 24 wide x 32 tall, tip at (12,32); the head circle centers near (12,12). */
 const TEARDROP_PATH = 'M12 0.5C5.6 0.5 0.5 5.6 0.5 12C0.5 20.5 12 31.5 12 31.5C12 31.5 23.5 20.5 23.5 12C23.5 5.6 18.4 0.5 12 0.5Z';
 
+/** The map's identity accent (from {@link MAP_VISUAL}) as a hex, so a colourless POI still reads as a map pin. */
+const MAP_ACCENT_HEX = `#${MAP_VISUAL.accentRgb.split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+
 interface MapPinMarkerProps {
    poi: MapPoi;
    viewport: Viewport;
@@ -47,10 +51,11 @@ export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, o
    const screenX = viewport.x + poi.x * viewport.zoom;
    const screenY = viewport.y + poi.y * viewport.zoom;
 
-   const color = poi.color || undefined;
-   // The head glyph: the POI's chosen icon, else a generic pin dot. Tinted for contrast on a filled head.
+   // A fresh POI wears the map's identity accent; a user-chosen colour overrides it (per-pin content).
+   const fill = poi.color || MAP_ACCENT_HEX;
+   // The head glyph: the POI's chosen icon, else a generic pin dot. Tinted for contrast on the filled head.
    const Icon = poi.icon ? resolvePortalIcon(poi.icon) : MapPinIcon;
-   const iconColor = color ? readableTextColor(color) : undefined;
+   const iconColor = readableTextColor(fill);
 
    const handlePointerDown = (event: ReactPointerEvent) => {
       if (!interactive || event.button !== 0) return;
@@ -94,7 +99,7 @@ export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, o
          {/* The teardrop head. */}
          <span className="relative block" style={{ width: 24, height: 32 }}>
             <svg viewBox="0 0 24 32" width={24} height={32} className={cn('drop-shadow', selected && 'drop-shadow-md')} aria-hidden>
-               <path d={TEARDROP_PATH} fill={color ?? 'rgb(var(--primary))'} stroke="white" strokeWidth={1.5} />
+               <path d={TEARDROP_PATH} fill={fill} stroke="white" strokeWidth={1.5} />
             </svg>
             {/* Selection ring around the head. */}
             {selected ? <span className="pointer-events-none absolute left-1/2 top-[12px] h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-ring" /> : null}
@@ -102,7 +107,7 @@ export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, o
             <span className="pointer-events-none absolute left-1/2 top-[12px] flex h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center">
                {/* Dynamically resolved icon (static-components is a false positive). */}
                {/* eslint-disable-next-line react-hooks/static-components */}
-               <Icon className="h-full w-full" style={{ color: iconColor ?? 'white' }} />
+               <Icon className="h-full w-full" style={{ color: iconColor }} />
             </span>
             {/* Outbound-target corner glyph (this POI opens something). */}
             {poi.target ? (

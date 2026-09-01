@@ -11,13 +11,14 @@ import { QuickPinTypeEditor } from './QuickPinTypeEditor';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 /*
  * The "choose a quick pin" strip, shown while the quick tool is armed: pick which legend type the next
- * stamp wears (arming it), or create a new type inline. Sits just below the toolbar. An empty legend opens
+ * stamp wears (arming it), or create a new type inline. Pops above the bottom toolbar. An empty legend opens
  * straight into the creator. The armed type is kept selected for rapid repeat stamping.
  */
 
@@ -31,7 +32,7 @@ export function QuickPinPicker() {
    const showEditor = creating || legend.length === 0;
 
    return (
-      <div className="absolute left-4 top-14 z-20 w-72 rounded-lg border border-border bg-card/95 p-2 shadow-md backdrop-blur-sm">
+      <div className={cn('absolute bottom-20 left-1/2 z-20 w-72 -translate-x-1/2 rounded-lg p-2', MAP_FROST)}>
          {showEditor ? (
             <>
                <p className="mb-2 px-0.5 text-xs font-medium text-muted-foreground">{t('MapView.quickPin.newType')}</p>

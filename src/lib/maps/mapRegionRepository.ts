@@ -3,6 +3,7 @@ import cuid from 'cuid';
 
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
+import { clampTextureScale } from '@/lib/maps/regionTexture';
 
 // -- Type Imports --
 import type { MapNode, MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
@@ -82,9 +83,11 @@ export async function listRegions(parentMapId: string): Promise<MapRegion[]> {
    return regions.filter(hasValidGeometry);
 }
 
-/** Patches a region's editable fields (name/description/cover/geometry), refreshing `updatedAt`. A no-op when absent. */
-export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash' | 'shape' | 'transform'>>): Promise<void> {
-   await db.mapRegions.update(id, { ...patch, updatedAt: Date.now() });
+/** Patches a region's editable fields (name/description/cover/colour/texture/geometry), refreshing `updatedAt`. A no-op when absent. */
+export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash' | 'color' | 'texture' | 'textureScale' | 'shape' | 'transform'>>): Promise<void> {
+   // Clamp the texture scale to its valid range on the way in.
+   const clamped = patch.textureScale === undefined ? patch : { ...patch, textureScale: clampTextureScale(patch.textureScale) };
+   await db.mapRegions.update(id, { ...clamped, updatedAt: Date.now() });
 }
 
 /** Lists EVERY region, for the reference scan / cascade collection. Reads the whole table (rare path). */

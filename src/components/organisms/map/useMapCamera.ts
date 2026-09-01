@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { fitViewport, zoomToCursor } from '@/lib/maps/mapCamera';
 
 // -- Store Imports --
-import { useMapActions } from '@/lib/stores/mapStore';
+import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
@@ -29,7 +29,7 @@ interface UseMapCameraResult {
 }
 
 export function useMapCamera(surfaceRef: RefObject<HTMLElement | null>, mapId: string, dims: MapDims, saved: Viewport | null): UseMapCameraResult {
-   const { saveViewport } = useMapActions();
+   const { saveViewport, setLiveZoom } = useMapActions();
    const [viewport, setViewport] = useState<Viewport>(saved ?? { x: 0, y: 0, zoom: 1 });
 
    /** Synchronous surface measure, so a fit works on the first frame without waiting for a ResizeObserver. */
@@ -49,6 +49,20 @@ export function useMapCamera(surfaceRef: RefObject<HTMLElement | null>, mapId: s
       // Re-seed only on identity/dimension change, not on every saved-object identity flip during panning.
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [mapId, dims.width, dims.height]);
+
+   // Publish the live zoom for the chrome toolbar readout (fires on zoom only - pan keeps zoom, so no churn).
+   useEffect(() => {
+      setLiveZoom(viewport.zoom);
+   }, [viewport.zoom, setLiveZoom]);
+
+   // Honor the toolbar's Fit request: re-frame when the store's fit nonce advances past the mount value.
+   const fitNonce = useMapStore((state) => state.fitNonce);
+   const seenFitNonce = useRef(fitNonce);
+   useEffect(() => {
+      if (fitNonce === seenFitNonce.current) return;
+      seenFitNonce.current = fitNonce;
+      fitToView();
+   }, [fitNonce, fitToView]);
 
    const dragging = useRef<{ x: number; y: number } | null>(null);
 

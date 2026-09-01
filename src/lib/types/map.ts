@@ -72,6 +72,21 @@ export type RegionShape =
    | { kind: 'polygon'; points: Vec2[] }
    | { kind: 'path'; points: Vec2[]; closed: boolean };
 
+/**
+ * A region's fill style. `none` is outline-only (the default); `solid` is a translucent flat fill; the rest
+ * are SVG `<pattern>` fills (stripes / dots) tinted by the region's colour. Additive only - a value is never
+ * renamed or reused.
+ */
+export type RegionTexture =
+   | 'none'
+   | 'solid'
+   | 'stripes-vertical'
+   | 'stripes-horizontal'
+   | 'stripes-diagonal-down'
+   | 'stripes-diagonal-up'
+   | 'dots'
+   | 'cross-dots';
+
 /** The placement of a region's shape in the parent's source (level-0) space; applied as T . R . S. */
 export interface RegionTransform {
    /** Translate: the shape's origin in parent level-0 px. */
@@ -106,6 +121,12 @@ export interface MapRegion {
    body?: string;
    /** Optional cover image, content-addressed in the shared `assets` store (shown in the detail window). */
    coverAssetHash?: string;
+   /** Optional hex tint for the shape's fill + outline (content colour, not a theme token). */
+   color?: string;
+   /** Optional fill style; absent/`none` renders outline-only. */
+   texture?: RegionTexture;
+   /** Optional pattern-tile scale (coarser/finer); default 1, clamped on write. Ignored by `none`/`solid`. */
+   textureScale?: number;
    /** Epoch ms the region was created. */
    createdAt: number;
    /** Epoch ms of the last mutation. */

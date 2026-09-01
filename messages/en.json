@@ -21,10 +21,17 @@
       "region": {
          "enter": "Enter",
          "enterNamed": "Enter {{name}}",
+         "enterLabel": "Enter · {{name}}",
          "untitled": "Untitled area",
          "delete": "Delete area",
          "open": "Open area",
-         "openNamed": "Open {{name}}"
+         "openNamed": "Open {{name}}",
+         "colorLabel": "Colour",
+         "colorClear": "Default colour",
+         "textureLabel": "Fill",
+         "textureScaleLabel": "Scale",
+         "textureScaleFiner": "Finer",
+         "textureScaleCoarser": "Coarser"
       },
       "place": {
          "nameLabel": "Name",

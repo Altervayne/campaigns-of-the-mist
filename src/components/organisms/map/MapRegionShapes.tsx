@@ -4,46 +4,100 @@ import { memo, type PointerEvent as ReactPointerEvent } from 'react';
 // -- Hook Imports --
 import { useRegionActivation } from './useRegionActivation';
 
+// -- Texture Imports --
+import {
+   REGION_DEFAULT_COLOR,
+   REGION_PATTERN_INK_OPACITY,
+   REGION_SOLID_FILL_OPACITY,
+   patternGeometry,
+   regionPatternId,
+   regionPatternTilePx,
+   textureNeedsPattern,
+} from '@/lib/maps/regionTexture';
+
 // -- Type Imports --
 import type { MapDims, MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
 
 /*
  * The region shapes, rendered as SVG INSIDE the world-transform (level-0 coordinates), so they scale and
- * position with the map. Each shape is a UNIT primitive in a `<g translate rotate scale>` - the frozen
- * T.R.S order - so rect + ellipse render today and polygon/path/regularPolygon slot in as more `<g>`
- * children with zero pipeline change. The dashed outline uses `non-scaling-stroke` so a non-uniform
- * scaleX/scaleY never stretches the dashes. Colour rides `currentColor` (theme `--ring`). The fill is the
- * hit-target (exact to the shape, not its bbox): single-click opens the region's detail, double-click
- * enters the child. Inert while a placement/draw tool is armed.
+ * position with the map. Size rides the shape GEOMETRY (from the transform's scaleX/scaleY) and the enclosing
+ * `<g>` carries only translate + rotate - the frozen T.R.S with scale baked in - so a `<pattern>` fill tiles
+ * in square, undistorted cells even under a non-uniform region. rect + ellipse render today; polygon/path/
+ * regularPolygon slot in as more cases. The dashed outline uses `non-scaling-stroke` so it stays crisp at any
+ * zoom. Colour + texture are content: the fill is a tinted pattern (or a translucent solid, or nothing for
+ * `none`); the outline picks up the region colour, falling back to the theme ring. The shape is the exact
+ * hit-target: single-click opens the region's detail, double-click enters the child. Inert while a tool is armed.
  */
 
-/** The SVG transform for a region's placement (frozen T.R.S order). */
-function regionSvgTransform(t: RegionTransform): string {
-   return `translate(${t.x} ${t.y}) rotate(${t.rotation}) scale(${t.scaleX} ${t.scaleY})`;
+/** The SVG transform for a region's placement: translate + rotate only (scale is baked into the geometry). */
+function regionPlacement(t: RegionTransform): string {
+   return `translate(${t.x} ${t.y}) rotate(${t.rotation})`;
 }
 
 const STROKE_WIDTH = 2;
 const DASH = '6 4';
 
-/** The unit primitive for a shape, centered at the local origin. Only rect + ellipse are authored today. */
-function UnitShape({ shape }: { shape: RegionShape }) {
+/** A region's fill: a pattern url, a translucent solid, or none. */
+function regionFill(region: MapRegion): { fill: string; fillOpacity: number } {
+   const texture = region.texture ?? 'none';
+   if (textureNeedsPattern(texture)) return { fill: `url(#${regionPatternId(region.id, texture, region.textureScale)})`, fillOpacity: 1 };
+   if (texture === 'solid') return { fill: region.color ?? REGION_DEFAULT_COLOR, fillOpacity: REGION_SOLID_FILL_OPACITY };
+   return { fill: 'none', fillOpacity: 0 };
+}
+
+/** The sized shape for a region, centered at the local origin (size from the transform's scale). rect + ellipse today. */
+function RegionShapeEl({ shape, transform, region, interactive }: { shape: RegionShape; transform: RegionTransform; region: MapRegion; interactive: boolean }) {
+   const w = transform.scaleX;
+   const h = transform.scaleY;
+   const { fill, fillOpacity } = regionFill(region);
    const common = {
-      fill: 'currentColor',
-      fillOpacity: 0.08,
-      stroke: 'currentColor',
+      fill,
+      fillOpacity,
+      stroke: region.color ?? REGION_DEFAULT_COLOR,
       strokeWidth: STROKE_WIDTH,
       strokeDasharray: DASH,
       vectorEffect: 'non-scaling-stroke' as const,
+      // The interior is the hit-target even when unfilled; inert when a tool is armed.
+      pointerEvents: (interactive ? 'all' : 'none') as 'all' | 'none',
    };
    switch (shape.kind) {
       case 'rect':
-         return <rect x={-0.5} y={-0.5} width={1} height={1} {...common} />;
+         return <rect x={-w / 2} y={-h / 2} width={w} height={h} {...common} />;
       case 'ellipse':
-         return <ellipse cx={0} cy={0} rx={0.5} ry={0.5} {...common} />;
+         return <ellipse cx={0} cy={0} rx={w / 2} ry={h / 2} {...common} />;
       default:
          // regularPolygon / polygon / path are reserved; nothing authors them yet.
          return null;
    }
+}
+
+/** The `<pattern>` def for one textured region, tinted by its colour and tiled in square level-0 cells. */
+function RegionPatternDef({ region }: { region: MapRegion }) {
+   const texture = region.texture ?? 'none';
+   const geometry = patternGeometry(texture);
+   if (!geometry) return null;
+   const tile = regionPatternTilePx(region.textureScale);
+   const ink = region.color ?? REGION_DEFAULT_COLOR;
+   return (
+      <pattern id={regionPatternId(region.id, texture, region.textureScale)} patternUnits="userSpaceOnUse" width={tile} height={tile}>
+         {geometry.lines.map((line, i) => (
+            <line
+               key={`l${i}`}
+               x1={line.x1 * tile}
+               y1={line.y1 * tile}
+               x2={line.x2 * tile}
+               y2={line.y2 * tile}
+               stroke={ink}
+               strokeOpacity={REGION_PATTERN_INK_OPACITY}
+               strokeWidth={geometry.strokeWidth * tile}
+               strokeLinecap="round"
+            />
+         ))}
+         {geometry.dots.map((dot, i) => (
+            <circle key={`d${i}`} cx={dot.cx * tile} cy={dot.cy * tile} r={dot.r * tile} fill={ink} fillOpacity={REGION_PATTERN_INK_OPACITY} />
+         ))}
+      </pattern>
+   );
 }
 
 interface MapRegionShapesProps {
@@ -59,6 +113,7 @@ export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, in
    // Keep the pointer-down from reaching the surface (which would start a pan) when clicking a shape.
    const stop = (event: ReactPointerEvent) => event.stopPropagation();
    const activation = useRegionActivation(onOpen, onEnter);
+   const textured = regions.filter((region) => textureNeedsPattern(region.texture));
 
    return (
       <svg
@@ -68,18 +123,27 @@ export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, in
          viewBox={`0 0 ${dims.width} ${dims.height}`}
          aria-hidden
       >
+         {/* One shared defs block: a tinted pattern per currently-shown textured region (unique ids, no leak). */}
+         {textured.length ? (
+            <defs>
+               {textured.map((region) => (
+                  <RegionPatternDef key={region.id} region={region} />
+               ))}
+            </defs>
+         ) : null}
+
          {regions.map((region) => {
             const handlers = interactive ? activation(region) : undefined;
             return (
                <g
                   key={region.id}
-                  transform={regionSvgTransform(region.transform)}
+                  transform={regionPlacement(region.transform)}
                   className={interactive ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}
                   onPointerDown={interactive ? stop : undefined}
                   onClick={handlers?.onClick}
                   onDoubleClick={handlers?.onDoubleClick}
                >
-                  <UnitShape shape={region.shape} />
+                  <RegionShapeEl shape={region.shape} transform={region.transform} region={region} interactive={interactive} />
                </g>
             );
          })}

@@ -16,6 +16,10 @@ import { MapLegendPanel } from './MapLegendPanel';
 import { QuickPinPicker } from './QuickPinPicker';
 import { MapTransitionController } from './MapTransitionController';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
+import { MAP_FROST } from './mapChrome';
+
+// -- Utils Imports --
+import { cn } from '@/lib/utils';
 
 // -- Store Imports --
 import { useMapStore } from '@/lib/stores/mapStore';
@@ -100,7 +104,7 @@ export function MapWorkspace() {
          {map?.imageAssetHash && hasLegend ? <MapLegendPanel /> : null}
          <MapTileProgressChip />
          {tilesetStatus === 'error' ? (
-            <div className="absolute bottom-4 left-4 z-10 rounded-lg border border-border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
+            <div className={cn('absolute bottom-4 left-4 z-10 rounded-lg px-3 py-1.5 text-xs text-muted-foreground', MAP_FROST)}>
                {t('MapView.tilingFailed')}
             </div>
          ) : null}

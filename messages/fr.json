@@ -21,10 +21,17 @@
       "region": {
          "enter": "[TO COMPLETE]",
          "enterNamed": "[TO COMPLETE]",
+         "enterLabel": "[TO COMPLETE]",
          "untitled": "[TO COMPLETE]",
          "delete": "[TO COMPLETE]",
          "open": "[TO COMPLETE]",
-         "openNamed": "[TO COMPLETE]"
+         "openNamed": "[TO COMPLETE]",
+         "colorLabel": "[TO COMPLETE]",
+         "colorClear": "[TO COMPLETE]",
+         "textureLabel": "[TO COMPLETE]",
+         "textureScaleLabel": "[TO COMPLETE]",
+         "textureScaleFiner": "[TO COMPLETE]",
+         "textureScaleCoarser": "[TO COMPLETE]"
       },
       "place": {
          "nameLabel": "[TO COMPLETE]",

@@ -98,6 +98,10 @@ export interface MapStoreState {
    regionKind: RegionKind;
    /** A running node transition (fly-in / settle), or `null`. */
    transition: MapTransition | null;
+   /** Live camera zoom of the resident surface, published for the chrome toolbar's readout (1 = 100%). */
+   liveZoom: number;
+   /** Bumped by the toolbar's Fit control; the surface watches it and re-frames (a one-way request signal). */
+   fitNonce: number;
    /** True while an image import is decoding/storing (and, for an oversized image, generating the overview). */
    importing: boolean;
    /** Full-res tile progress while an oversized map's tiles stream in the background, else `null`. */
@@ -123,8 +127,8 @@ export interface MapStoreState {
       createRegion: (bounds: MapRegionBounds) => Promise<void>;
       /** Deletes a region and its whole child subtree (+ its tag assignments), then refreshes regions. */
       deleteRegion: (regionId: string) => Promise<void>;
-      /** Patches a region's detail fields (name/description/cover), then persists. */
-      updateRegionDetail: (id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash'>>) => Promise<void>;
+      /** Patches a region's detail fields (name/description/cover/colour/texture/scale), then persists. */
+      updateRegionDetail: (id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash' | 'color' | 'texture' | 'textureScale'>>) => Promise<void>;
       /** Opens the detail window for region `id`, or closes it with `null` (closes any open POI window too). */
       openRegion: (id: string | null) => void;
       /** Places a POI at (x, y) on the current node, selects it, and opens its detail window for editing. */
@@ -163,6 +167,10 @@ export interface MapStoreState {
       saveViewport: (mapId: string, viewport: Viewport) => void;
       /** Immediately persists any pending viewport save (called on surface unmount and on park). */
       flushViewport: () => void;
+      /** Publishes the surface's live zoom for the toolbar readout. */
+      setLiveZoom: (zoom: number) => void;
+      /** Requests a fit-to-view on the resident surface (from the toolbar's Fit control). */
+      requestFit: () => void;
    };
 }
 
@@ -318,6 +326,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       tool: 'pan',
       regionKind: 'rect',
       transition: null,
+      liveZoom: 1,
+      fitNonce: 0,
       importing: false,
       tiling: null,
       revision: 0,
@@ -559,6 +569,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             viewportTimer = setTimeout(flushPendingViewport, VIEWPORT_SAVE_DEBOUNCE_MS);
          },
          flushViewport: () => flushPendingViewport(),
+         setLiveZoom: (zoom) => { if (get().liveZoom !== zoom) set({ liveZoom: zoom }); },
+         requestFit: () => set((state) => ({ fitNonce: state.fitNonce + 1 })),
       },
    };
 });

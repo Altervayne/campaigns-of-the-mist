@@ -28,6 +28,7 @@ export function BoardFloatingWindow({
    clipRect,
    width,
    title,
+   leading,
    onClose,
    children,
 }: {
@@ -35,6 +36,8 @@ export function BoardFloatingWindow({
    clipRect: { left: number; top: number; width: number; height: number };
    width: number;
    title: string;
+   /** Optional accessory rendered before the title (e.g. a coloured type glyph). */
+   leading?: ReactNode;
    onClose: () => void;
    children: ReactNode;
 }) {
@@ -103,9 +106,10 @@ export function BoardFloatingWindow({
          {/* Header doubles as the drag handle. Styled from app tokens only, so it follows the chosen theme palette. */}
          <div
             onPointerDown={handleHeaderPointerDown}
-            className="flex shrink-0 cursor-move select-none items-center justify-between border-b border-border bg-muted/40 px-4 py-2.5"
+            className="flex shrink-0 cursor-move select-none items-center gap-2 border-b border-border bg-muted/40 px-4 py-2.5"
          >
-            <span className="text-sm font-semibold text-foreground">{title}</span>
+            {leading}
+            <span className="flex-1 truncate text-sm font-semibold text-foreground">{title}</span>
             <button
                type="button"
                title={t('Common.close')}

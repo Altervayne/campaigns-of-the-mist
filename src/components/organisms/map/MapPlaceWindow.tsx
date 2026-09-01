@@ -16,6 +16,13 @@ import { useEntityTags } from '@/hooks/tags/useEntityTags';
 import { useAssetObjectUrl } from '@/hooks/useAssetObjectUrl';
 import { useImageUpload } from '@/hooks/useImageUpload';
 
+// -- Utils Imports --
+import { cn } from '@/lib/utils';
+import { readableTextColor } from '@/lib/color';
+
+// -- Type Imports --
+import type { LucideIcon } from 'lucide-react';
+
 /*
  * The shared "map place" detail window for both POIs and regions - a place has a name, tags, a markdown
  * description, and an optional cover image; it differs only in its ACTION (a POI opens its target, a region
@@ -33,6 +40,10 @@ interface MapPlaceWindowProps {
    name: string;
    body: string | undefined;
    coverAssetHash: string | undefined;
+   /** The place's type glyph for the header square (a POI's icon, or the region's enter chevron). */
+   headerIcon: LucideIcon;
+   /** The place's colour, tinting the header square (falls back to a neutral surface). */
+   headerColor: string | undefined;
    clipRect: { left: number; top: number; width: number; height: number };
    /** Absolute screen anchor near the place; the window clamps itself to `clipRect`. */
    initialScreen: { x: number; y: number };
@@ -55,7 +66,7 @@ const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
 const FIELD = 'w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none';
 
 export function MapPlaceWindow(props: MapPlaceWindowProps) {
-   const { placeId, name, body, coverAssetHash, clipRect, initialScreen, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras } = props;
+   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras } = props;
    const { t } = useTranslation();
    const { tags } = useEntityTags('mapLocation', placeId);
    const { url: coverUrl } = useAssetObjectUrl(coverAssetHash ?? null);
@@ -71,6 +82,14 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
          clipRect={clipRect}
          width={WINDOW_WIDTH}
          title={name.trim() || untitledLabel}
+         leading={
+            <span
+               className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded', !headerColor && 'bg-muted')}
+               style={headerColor ? { backgroundColor: headerColor } : undefined}
+            >
+               <HeaderIcon className={cn('h-3 w-3', !headerColor && 'text-muted-foreground')} style={headerColor ? { color: readableTextColor(headerColor) } : undefined} />
+            </span>
+         }
          onClose={onClose}
       >
          {editing ? (

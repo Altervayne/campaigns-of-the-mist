@@ -7,14 +7,16 @@ import { ChevronRight, CornerLeftUp } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 /*
- * The depth-trail breadcrumb: a top-center pill showing Root -> ... -> Current, each crumb a click-to-fly-back
- * button, plus an up-one-level control (mirrors Esc). Shows the tree position so a GM never feels lost; hidden
- * at a lone root with no descent, where there is nothing to navigate. Theme-tokened.
+ * The depth-trail breadcrumb: a top-center bar showing Root -> ... -> Current, each crumb a click-to-fly-back
+ * button, plus an up-one-level control (mirrors Esc). Centering is nudged right to clear the left legend rail.
+ * Shows the tree position so a GM never feels lost; hidden at a lone root with no descent, where there is
+ * nothing to navigate. Theme-tokened.
  */
 
 export function MapBreadcrumb() {
@@ -27,7 +29,7 @@ export function MapBreadcrumb() {
    const currentIndex = trail.length - 1;
 
    return (
-      <div className="pointer-events-auto absolute left-1/2 top-3 z-20 flex max-w-[80%] -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-card/90 px-2 py-1 shadow-sm backdrop-blur-sm">
+      <div className={cn('pointer-events-auto absolute left-[calc(50%+24px)] top-3 z-20 flex max-w-[80%] -translate-x-1/2 items-center gap-1 rounded-lg px-2 py-1', MAP_FROST)}>
          <button
             type="button"
             onClick={goUp}

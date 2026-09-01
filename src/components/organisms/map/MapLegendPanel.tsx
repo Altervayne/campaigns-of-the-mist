@@ -11,15 +11,17 @@ import { QuickPinTypeEditor } from './QuickPinTypeEditor';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 /*
- * The map legend: tree-wide quick-pin types with a dim-not-hide filter (an eye toggle fades a type's stamps
- * on the map rather than removing them) plus add/edit/delete. Top-right, collapsible. Deleting a type also
- * removes its stamps across the whole tree, so it confirms first with the live stamp count. Rendered only
- * once the tree has at least one type (the first type is minted from the quick tool's picker).
+ * The map legend: a left rail of tree-wide quick-pin types, each with a dim-not-hide toggle (an eye that
+ * fades a type's stamps on the map rather than removing them). Reads as a legend first; add/edit/delete are
+ * demoted to hover/secondary. Collapsible. Deleting a type also removes its stamps across the whole tree, so
+ * it confirms first with the live stamp count. Rendered only once the tree has at least one type (the first
+ * type is minted from the quick tool's picker).
  */
 
 export function MapLegendPanel() {
@@ -41,12 +43,12 @@ export function MapLegendPanel() {
    const anyDimmed = dimmedLegendKeys.length > 0;
 
    return (
-      <div className="absolute right-4 top-3 z-20 w-64 rounded-lg border border-border bg-card/95 shadow-md backdrop-blur-sm">
+      <div className={cn('absolute left-4 top-16 z-20 w-52 rounded-lg', MAP_FROST)}>
          <div className="flex items-center justify-between px-2.5 py-1.5">
-            <button type="button" onClick={() => setExpanded((v) => !v)} className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <button type="button" onClick={() => setExpanded((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform', !expanded && '-rotate-90')} />
                {t('MapView.legend.title')}
-               <span className="text-muted-foreground">({legend.length})</span>
+               <span className="font-normal text-muted-foreground">({legend.length})</span>
             </button>
             {anyDimmed ? (
                <button type="button" onClick={clearLegendDim} className="text-xs text-muted-foreground hover:text-foreground">

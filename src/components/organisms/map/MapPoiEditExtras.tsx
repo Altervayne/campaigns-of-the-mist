@@ -44,9 +44,11 @@ export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
    const IconPreview = resolvePortalIcon(poi.icon || 'map-pin');
    const swatch = poi.color;
 
-   const commitColor = () => {
-      void updatePoi(poi.id, { color: pendingColor });
-      if (pendingColor && !(POI_PALETTE as readonly string[]).includes(pendingColor)) pushRecentColor(pendingColor);
+   // Persist on the picker's COMMIT (drag release / swatch / hex / remove), never per-mousemove or on close.
+   const commitColor = (color: string | undefined) => {
+      setPendingColor(color);
+      void updatePoi(poi.id, { color });
+      if (color && !(POI_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
    };
 
    return (
@@ -57,15 +59,16 @@ export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
             <div className="flex items-center gap-2">
                <ColorPickerPopover
                   open={colorOpen}
-                  onOpenChange={(next) => { if (!next) commitColor(); setColorOpen(next); }}
+                  onOpenChange={(next) => { if (next) setPendingColor(poi.color); setColorOpen(next); }}
                   activeColor={swatch}
                   palette={POI_PALETTE}
                   recent={readRecentColors()}
                   recentLabel={t('BoardView.recentColors')}
                   removeLabel={t('MapView.poi.colorClear')}
                   onApply={(color) => setPendingColor(color)}
+                  onCommit={commitColor}
                   trigger={
-                     <button type="button" title={t('MapView.poi.colorLabel')} aria-label={t('MapView.poi.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: swatch ?? 'rgb(var(--primary))' }} />
+                     <button type="button" title={t('MapView.poi.colorLabel')} aria-label={t('MapView.poi.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : swatch) ?? 'rgb(var(--primary))' }} />
                   }
                />
                <Popover open={iconOpen} onOpenChange={setIconOpen}>

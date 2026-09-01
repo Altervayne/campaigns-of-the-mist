@@ -2,9 +2,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-// -- Icon Imports --
-import { Maximize } from 'lucide-react';
-
 // -- Component Imports --
 import { MapTiles } from './MapTiles';
 import { MapRegionShapes } from './MapRegionShapes';
@@ -46,7 +43,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const { t } = useTranslation();
    const surfaceRef = useRef<HTMLDivElement>(null);
    const dims = map.dims!; // rendered only when an image (and thus dims) is present
-   const { viewport, onPointerDown, onPointerMove, onPointerUp, onWheel, fitToView } = useMapCamera(surfaceRef, map.id, dims, map.viewport);
+   const { viewport, onPointerDown, onPointerMove, onPointerUp, onWheel } = useMapCamera(surfaceRef, map.id, dims, map.viewport);
    const baseUrl = useMapBaseTexture(map);
 
    const tool = useMapStore((state) => state.tool);
@@ -161,17 +158,6 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                />
             ) : null}
          </div>
-
-         {/* Fit-to-view: re-frames the whole image, escaping a lost or over-zoomed camera. */}
-         <button
-            type="button"
-            onClick={fitToView}
-            title={t('MapView.fitToView')}
-            aria-label={t('MapView.fitToView')}
-            className="absolute bottom-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-         >
-            <Maximize className="h-4 w-4" />
-         </button>
 
          {/* Place detail windows: draggable, non-modal, clamped to the surface rect. At most one is open. */}
          {openPoi ? <MapPoiWindow poi={openPoi} clipRect={clipRect} viewport={viewport} /> : null}

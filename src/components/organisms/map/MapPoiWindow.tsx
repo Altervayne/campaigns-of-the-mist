@@ -8,6 +8,9 @@ import { ArrowUpRight, Link2Off } from 'lucide-react';
 import { MapPlaceWindow } from './MapPlaceWindow';
 import { MapPoiEditExtras } from './MapPoiEditExtras';
 
+// -- Icon Resolver Imports --
+import { resolvePortalIcon } from '@/lib/board/portalIcons';
+
 // -- Hook / Portal Imports --
 import { useLinkMetadata } from '@/hooks/useLinkMetadata';
 import { parseLinkHref } from '@/lib/portals/linkTarget';
@@ -60,6 +63,8 @@ export function MapPoiWindow({ poi, clipRect, viewport }: MapPoiWindowProps) {
          name={poi.name}
          body={poi.body}
          coverAssetHash={poi.coverAssetHash}
+         headerIcon={resolvePortalIcon(poi.icon || 'map-pin')}
+         headerColor={poi.color}
          clipRect={clipRect}
          initialScreen={initialScreen}
          initialEditing={poi.name === DEFAULT_POI_NAME && !poi.target && !poi.body}
@@ -74,16 +79,25 @@ export function MapPoiWindow({ poi, clipRect, viewport }: MapPoiWindowProps) {
          editExtras={<MapPoiEditExtras poi={poi} />}
          actionSlot={
             linkTarget ? (
-               <button
-                  type="button"
-                  onClick={openTarget}
-                  className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:border-primary/50 hover:bg-primary/5"
-               >
-                  {targetDead ? <Link2Off className="h-4 w-4 text-muted-foreground" /> : <ArrowUpRight className="h-4 w-4 text-primary" />}
-                  <span className="truncate">
-                     {targetDead ? t('MapView.poi.targetMissing') : metadata?.exists ? t('MapView.poi.openNamed', { name: metadata.displayName }) : t('MapView.poi.open')}
-                  </span>
-               </button>
+               targetDead ? (
+                  <button
+                     type="button"
+                     onClick={openTarget}
+                     className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent"
+                  >
+                     <Link2Off className="h-4 w-4" />
+                     <span className="truncate">{t('MapView.poi.targetMissing')}</span>
+                  </button>
+               ) : (
+                  <button
+                     type="button"
+                     onClick={openTarget}
+                     className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+                  >
+                     <ArrowUpRight className="h-4 w-4" />
+                     <span className="truncate">{metadata?.exists ? t('MapView.poi.openNamed', { name: metadata.displayName }) : t('MapView.poi.open')}</span>
+                  </button>
+               )
             ) : null
          }
       />
