@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { getMap, renameMap, setMapImage, setMapTilesetStatus, updateViewport } from '@/lib/maps/mapRepository';
 import { getMapBlob } from '@/lib/maps/mapAssetRepository';
 import { createRegionWithChild, listRegions } from '@/lib/maps/mapRegionRepository';
+import { createPoi, deletePin, listPins, movePin, updatePoi } from '@/lib/maps/mapPinRepository';
 import { deleteRegionAndChild } from '@/lib/maps/mapCascade';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
@@ -12,7 +13,7 @@ import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTi
 import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
 
 // -- Type Imports --
-import type { MapDims, MapNode, MapRegion, MapRegionBounds, MapTileset, RegionShape } from '@/lib/types/map';
+import type { MapDims, MapNode, MapPin, MapPoi, MapRegion, MapRegionBounds, MapTileset, RegionShape } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -33,8 +34,11 @@ const VIEWPORT_SAVE_DEBOUNCE_MS = 300;
 
 export type MapStatus = 'idle' | 'loading' | 'ready';
 
-/** The active authoring tool: pan the map, or drag out a new region. */
-export type MapTool = 'pan' | 'region';
+/** The active authoring tool: pan the map, drag out a region, or drop a POI. */
+export type MapTool = 'pan' | 'region' | 'poi';
+
+/** Default name for a freshly placed POI, until the user renames it. */
+export const DEFAULT_POI_NAME = 'New point';
 
 /** The primitive the region tool draws. Only rect + ellipse are authored today. */
 export type RegionKind = 'rect' | 'ellipse';
@@ -71,6 +75,12 @@ export interface MapStoreState {
    map: MapNode | null;
    /** The displayed node's child-regions. */
    regions: MapRegion[];
+   /** The displayed node's pins. */
+   pins: MapPin[];
+   /** The ephemerally-selected pin id (a ring), or `null`. */
+   selectedPinId: string | null;
+   /** The POI whose detail window is open, or `null`. */
+   openPoiId: string | null;
    /** Load state of {@link map}. */
    status: MapStatus;
    /** The active authoring tool. */
@@ -104,6 +114,18 @@ export interface MapStoreState {
       createRegion: (bounds: MapRegionBounds) => Promise<void>;
       /** Deletes a region and its whole child subtree, then refreshes regions. */
       deleteRegion: (regionId: string) => Promise<void>;
+      /** Places a POI at (x, y) on the current node, selects it, and opens its detail window for editing. */
+      placePoi: (x: number, y: number) => Promise<void>;
+      /** Moves a pin to (x, y): optimistic in-memory update + debounced-free persist. */
+      movePin: (id: string, x: number, y: number) => void;
+      /** Patches a POI's editable fields (name/icon/color/target/body), then persists. */
+      updatePoi: (id: string, patch: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body'>>) => Promise<void>;
+      /** Deletes a pin and (for a POI) its tag assignments, then refreshes pins. */
+      deletePin: (id: string) => Promise<void>;
+      /** Sets the ephemerally-selected pin (a ring), or clears it with `null`. */
+      selectPin: (id: string | null) => void;
+      /** Opens the detail window for POI `id`, or closes it with `null`. */
+      openPoi: (id: string | null) => void;
       /** Imports an image onto the CURRENT node: decode + store + point the node at it. Shows the overlay. */
       setImage: (file: File) => Promise<void>;
       /** Renames the current node. */
@@ -211,13 +233,14 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          set({ map: null, status: 'idle', regions: [] });
          return;
       }
-      const regions = await listRegions(nodeId);
+      const [regions, pins] = await Promise.all([listRegions(nodeId), listPins(nodeId)]);
       if (superseded()) return;
       const cached = viewportCache[nodeId];
       set((state) => ({
          map: cached ? { ...node, viewport: cached } : node,
          status: 'ready',
          regions,
+         pins,
          nav: renameTrailNode(state.nav, nodeId, node.name),
       }));
       void resumeTilingIfNeeded(node);
@@ -235,6 +258,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       nav: EMPTY_NAV,
       map: null,
       regions: [],
+      pins: [],
+      selectedPinId: null,
+      openPoiId: null,
       status: 'idle',
       tool: 'pan',
       regionKind: 'rect',
@@ -256,7 +282,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], status: 'idle', tool: 'pan', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, status: 'idle', tool: 'pan', transition: null, importing: false, tiling: null });
                return;
             }
             set({
@@ -264,6 +290,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                nav: { trail: [{ id, name: '' }], currentNodeId: id },
                map: null,
                regions: [],
+               pins: [],
+               selectedPinId: null,
+               openPoiId: null,
                status: 'loading',
                tool: 'pan',
                transition: null,
@@ -282,6 +311,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                nav: descend(state.nav, { id: region.childMapId, name: region.label }),
                map: null,
                regions: [],
+               pins: [],
+               selectedPinId: null,
+               openPoiId: null,
                status: 'loading',
                tool: 'pan',
             }));
@@ -294,7 +326,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             flushPendingViewport();
             const runId = ++navRunId;
             beginTransition('back', null);
-            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], status: 'loading', tool: 'pan' }));
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, status: 'loading', tool: 'pan' }));
             void loadNode(target.id, runId);
          },
          goUp: () => {
@@ -329,6 +361,38 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (parentId && get().nav.currentNodeId === parentId) set((state) => ({ regions: state.regions.filter((region) => region.id !== regionId) }));
             bumpRevision();
          },
+         placePoi: async (x, y) => {
+            const mapId = get().nav.currentNodeId;
+            if (!mapId) return;
+            const poi = await createPoi({ mapId, x, y, name: DEFAULT_POI_NAME });
+            if (get().nav.currentNodeId === mapId) {
+               set((state) => ({ pins: [...state.pins, poi], selectedPinId: poi.id, openPoiId: poi.id, tool: 'pan' }));
+            }
+            bumpRevision();
+         },
+         movePin: (id, x, y) => {
+            // Optimistic in-memory move; persisted best-effort (a drag is frequent but small).
+            set((state) => ({ pins: state.pins.map((pin) => (pin.id === id ? { ...pin, x, y } : pin)) }));
+            void movePin(id, x, y).catch((error) => {
+               console.error('Map pin move save failed:', error);
+            });
+         },
+         updatePoi: async (id, patch) => {
+            await updatePoi(id, patch);
+            set((state) => ({ pins: state.pins.map((pin) => (pin.id === id && pin.kind === 'poi' ? { ...pin, ...patch } : pin)) }));
+            bumpRevision();
+         },
+         deletePin: async (id) => {
+            await deletePin(id);
+            set((state) => ({
+               pins: state.pins.filter((pin) => pin.id !== id),
+               selectedPinId: state.selectedPinId === id ? null : state.selectedPinId,
+               openPoiId: state.openPoiId === id ? null : state.openPoiId,
+            }));
+            bumpRevision();
+         },
+         selectPin: (id) => set({ selectedPinId: id }),
+         openPoi: (id) => set({ openPoiId: id, ...(id ? { selectedPinId: id } : {}) }),
          setImage: async (file) => {
             const id = get().nav.currentNodeId;
             if (!id) return;

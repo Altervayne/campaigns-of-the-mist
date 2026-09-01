@@ -108,6 +108,55 @@ export interface MapRegion {
    updatedAt: number;
 }
 
+/*
+ * PINS - a `kind`-discriminated marker on a map node (mirrors `boardItems`). Two kinds share the store:
+ *   - `poi` (built now): a named Point of Interest that OPENS something (a board/note/pdf page via a
+ *     `cotm://` link). Carries optional icon/color + a markdown body, and rides the global tag join
+ *     (`tagAssignments`, `entityType: 'mapLocation'`, `entityId` = the pin id).
+ *   - `quick` (reserved for B5b): a lightweight stamp referencing a map-local legend entry by `legendKey`.
+ * Only `poi` is authored today; `quick` is reserved so it slots in with no migration.
+ */
+
+/** Fields every pin carries, keyed by `mapId` and positioned in the node's source (level-0) px. */
+interface MapPinBase {
+   /** Stable pin id (cuid); also the `tagAssignments` entityId for a POI. */
+   id: string;
+   /** The node this pin sits on. */
+   mapId: string;
+   /** Position in the node's source (level-0) pixel space. */
+   x: number;
+   y: number;
+   /** Sort key among a node's pins. */
+   order: number;
+   createdAt: number;
+   updatedAt: number;
+}
+
+/** A Point of Interest: named, opens a target, tagged, with an optional icon/color and markdown body. */
+export interface MapPoi extends MapPinBase {
+   kind: 'poi';
+   /** Display name (shown on hover + in the detail window). */
+   name: string;
+   /** Optional glyph name from the shared portal icon catalog (a name, never an asset hash). */
+   icon?: string;
+   /** Optional hex tint for the marker (content colour, not a theme token). */
+   color?: string;
+   /** Optional `cotm://` link the Open button runs (a board/note/pdf page). */
+   target?: string;
+   /** Optional markdown blurb. */
+   body?: string;
+}
+
+/** A quick-pin stamp (reserved for B5b): a lightweight marker styled by a map-local legend entry. */
+export interface MapQuickPin extends MapPinBase {
+   kind: 'quick';
+   /** References the map-local legend entry that owns this stamp's shape/icon/colour. */
+   legendKey: string;
+}
+
+/** A pin on a map node: a Point of Interest, or (reserved) a quick-pin stamp. */
+export type MapPin = MapPoi | MapQuickPin;
+
 /** One map node: an image and the camera onto it, positioned in a tree by {@link MapNode.parentMapId}. */
 export interface MapNode {
    /** Stable node id (cuid). */

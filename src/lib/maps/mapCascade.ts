@@ -1,12 +1,14 @@
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { getRegion } from './mapRegionRepository';
+import { reapEntityAssignmentsBulk } from '@/lib/tags/tagRepository';
 
 /*
  * Subtree cascade for the map tree. Deleting a node deletes its whole descendant subtree - every child
- * map plus the regions authored on any node in it - so no orphaned child rows or dangling regions survive.
- * Assets and tiles are NOT touched here: they garbage-collect by reference (a hash referenced by no
- * surviving `maps` row is reclaimed by the existing sweeps), so removing the rows is enough.
+ * map, the regions authored on any node in it, AND every pin on those nodes plus the pins' tag assignments
+ * (the `mapLocation` join rows) - so no orphaned child rows, dangling regions, orphaned pins, or dangling
+ * tag links survive. Assets and tiles are NOT touched here: they garbage-collect by reference (a hash
+ * referenced by no surviving `maps` row is reclaimed by the existing sweeps), so removing the rows is enough.
  */
 
 /**
@@ -31,7 +33,11 @@ export async function collectSubtreeMapIds(rootId: string): Promise<string[]> {
  */
 export async function deleteMapSubtree(rootId: string): Promise<void> {
    const ids = await collectSubtreeMapIds(rootId);
-   await db.transaction('rw', [db.maps, db.mapRegions], async () => {
+   await db.transaction('rw', [db.maps, db.mapRegions, db.mapPins, db.tagAssignments], async () => {
+      // Reap the pins' tag assignments before the pins themselves (a POI id is a `mapLocation` entityId).
+      const pinIds = (await db.mapPins.where('mapId').anyOf(ids).primaryKeys()) as string[];
+      await reapEntityAssignmentsBulk('mapLocation', pinIds);
+      await db.mapPins.where('mapId').anyOf(ids).delete();
       await db.mapRegions.where('parentMapId').anyOf(ids).delete();
       await db.maps.bulkDelete(ids);
    });

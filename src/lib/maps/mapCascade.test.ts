@@ -5,17 +5,25 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { createMap } from './mapRepository';
 import { createRegionWithChild } from './mapRegionRepository';
+import { createPoi } from './mapPinRepository';
 import { collectSubtreeMapIds, deleteMapSubtree, deleteRegionAndChild } from './mapCascade';
 import { collectReferencedMapHashes } from './collectReferencedMapHashes';
+import { assignTag, createTag } from '@/lib/tags/tagRepository';
 
 /*
  * Subtree cascade against fake-indexeddb. A region's child is a normal `maps` row, so the reference-counted
  * GC reclaims its image the moment the row is deleted - these tests prove the whole subtree (nodes +
- * regions) is removed and its hashes fall out of the referenced set.
+ * regions + pins + the pins' tag assignments) is removed and its hashes fall out of the referenced set.
  */
 
 beforeEach(async () => {
-   await Promise.all([drawerDatabase.maps.clear(), drawerDatabase.mapRegions.clear()]);
+   await Promise.all([
+      drawerDatabase.maps.clear(),
+      drawerDatabase.mapRegions.clear(),
+      drawerDatabase.mapPins.clear(),
+      drawerDatabase.tags.clear(),
+      drawerDatabase.tagAssignments.clear(),
+   ]);
 });
 
 /** A rect shape + a plain translate/scale transform, for seeding regions in these structural tests. */
@@ -53,6 +61,25 @@ describe('deleteMapSubtree', () => {
       expect(await drawerDatabase.maps.count()).toBe(0);
       expect(await drawerDatabase.mapRegions.count()).toBe(0);
       expect(await collectReferencedMapHashes()).toEqual(new Set());
+   });
+
+   it('reaps pins on subtree nodes AND their tag assignments', async () => {
+      const root = await createMap({ name: 'Kingdom' });
+      const { child } = await createRegionWithChild(root.id, RECT, xf(50, 50, 100, 100), 'Duchy');
+      // A POI on the root and one on the child, each tagged (mapLocation join).
+      const rootPoi = await createPoi({ mapId: root.id, x: 10, y: 10, name: 'Gate' });
+      const childPoi = await createPoi({ mapId: child.id, x: 20, y: 20, name: 'Vault' });
+      const tag = await createTag({ name: 'Faction', icon: 'tag' });
+      await assignTag('mapLocation', rootPoi.id, tag.id);
+      await assignTag('mapLocation', childPoi.id, tag.id);
+      expect(await drawerDatabase.mapPins.count()).toBe(2);
+      expect(await drawerDatabase.tagAssignments.count()).toBe(2);
+
+      await deleteMapSubtree(root.id);
+
+      expect(await drawerDatabase.mapPins.count()).toBe(0);
+      expect(await drawerDatabase.tagAssignments.count()).toBe(0); // no dangling mapLocation links
+      expect(await drawerDatabase.tags.count()).toBe(1); // the tag DEFINITION survives (it's library-global)
    });
 });
 

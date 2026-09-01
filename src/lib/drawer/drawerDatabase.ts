@@ -13,7 +13,7 @@ import type { PdfRecord } from '@/lib/pdf/pdfRecords';
 import type { TagRecord, TagAssignmentRecord } from '@/lib/tags/tagRecords';
 import type { MapAssetRecord } from '@/lib/maps/mapAssetRecords';
 import type { MapTileRecord } from '@/lib/maps/mapTileRecords';
-import type { MapNode, MapRegion } from '@/lib/types/map';
+import type { MapNode, MapRegion, MapPin } from '@/lib/types/map';
 
 /**
  * The Dexie database for the normalized drawer.
@@ -62,6 +62,8 @@ import type { MapNode, MapRegion } from '@/lib/types/map';
  * - `mapRegions`: one row per region (a shape on a parent map that opens a child map), keyed by `id`,
  *   indexed on `parentMapId` (a node's regions); shape/transform/label stored inline (added in `version(12)`
  *   as a `bounds` rect, migrated to `shape`+`transform` in `version(13)`).
+ * - `mapPins`: one row per pin (a `kind`-discriminated POI / quick-pin), keyed by `id`, indexed on `mapId`
+ *   (a node's pins); position + POI fields stored inline (added in `version(14)`).
  *
  * Despite the database name, it holds both the drawer and the character domains:
  * keeping them in one database lets a save-character-to-drawer update both the
@@ -107,6 +109,8 @@ export class DrawerDatabase extends Dexie {
    mapTiles!: EntityTable<MapTileRecord, 'key'>;
    /** One row per region (opens a child map), keyed by `id`, indexed on `parentMapId` (version(12)). */
    mapRegions!: EntityTable<MapRegion, 'id'>;
+   /** One row per pin (POI / quick-pin), keyed by `id`, indexed on `mapId` (version(14)). */
+   mapPins!: EntityTable<MapPin, 'id'>;
 
    constructor() {
       super('CharactersOfTheMistDrawerDatabase');
@@ -226,6 +230,13 @@ export class DrawerDatabase extends Dexie {
       // valid shape/transform is ignored on read (see `mapRegionRepository`), never converted.
       this.version(13).stores({
          mapRegions: 'id, parentMapId',
+      });
+
+      // version(14): purely additive - declares only the NEW `mapPins` store. `id` (primary key) and `mapId`
+      // (a node's pins) are indexed; position + POI fields are stored unindexed. A POI's tags live in the
+      // shared `tagAssignments` join, not here. An existing database upgrades by creating one empty store.
+      this.version(14).stores({
+         mapPins: 'id, mapId',
       });
    }
 }

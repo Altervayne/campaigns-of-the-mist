@@ -9,12 +9,15 @@ import { Maximize } from 'lucide-react';
 import { MapTiles } from './MapTiles';
 import { MapRegionShapes } from './MapRegionShapes';
 import { MapRegionChrome } from './MapRegionChrome';
+import { MapPinsLayer } from './MapPinsLayer';
+import { MapPoiWindow } from './MapPoiWindow';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Hook Imports --
 import { useMapCamera } from './useMapCamera';
 import { useMapBaseTexture } from './useMapBaseTexture';
 import { useMapRegionDraw } from './useMapRegionDraw';
+import { useMapPoiPlace } from './useMapPoiPlace';
 
 // -- Geometry Imports --
 import { regionWorldAABB } from '@/lib/maps/regionGeometry';
@@ -26,15 +29,15 @@ import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 import { cn } from '@/lib/utils';
 
 // -- Type Imports --
-import type { MapNode, MapRegion } from '@/lib/types/map';
+import type { MapNode, MapPoi, MapRegion } from '@/lib/types/map';
 
 /*
  * The map render surface: a CSS-transform world layer panned by drag and zoomed to the cursor by wheel. The
  * base texture sits at world (0,0) sized to the SOURCE dimensions - the whole source `<img>` for a
  * common-case map, or the overview stretched up (with full-res tiles) for an oversized one. Regions render
- * as SVG shapes INSIDE the world layer (exact-shape enter hit) with UPRIGHT HTML chrome projected over it.
- * The active tool switches the surface between panning and dragging out a new region; entering a region
- * seeds the fly-in with the shape's projected bounding box. `max-w-none` keeps the image from being clamped
+ * as SVG shapes INSIDE the world layer (exact-shape enter hit) with UPRIGHT HTML chrome projected over it;
+ * POIs render as screen-space markers, with a draggable detail window. The active tool switches the surface
+ * between panning, drawing a region, and dropping a POI. `max-w-none` keeps the image from being clamped
  * inside the zero-size transform container.
  */
 
@@ -47,8 +50,11 @@ export function MapImageLayer({ map }: { map: MapNode }) {
 
    const tool = useMapStore((state) => state.tool);
    const regions = useMapStore((state) => state.regions);
-   const { enterRegion, createRegion } = useMapActions();
+   const pins = useMapStore((state) => state.pins);
+   const openPoiId = useMapStore((state) => state.openPoiId);
+   const { enterRegion, createRegion, placePoi } = useMapActions();
    const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
+   const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y));
 
    // Enter a region, seeding the fly-in with the shape's on-screen bounding box (projected from its world AABB).
    const handleEnter = useCallback((region: MapRegion) => {
@@ -61,30 +67,41 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       });
    }, [enterRegion, viewport]);
 
-   // Clip size for tile culling; measured synchronously so the first frame is correct, then kept current.
-   const [clip, setClip] = useState(() => ({ width: 0, height: 0 }));
+   // The surface rect (screen coords): tile culling reads its size, the POI window clamps to it. The map
+   // surface is fixed in the layout, so a resize is the only thing that moves it.
+   const [clipRect, setClipRect] = useState(() => ({ left: 0, top: 0, width: 0, height: 0 }));
    useEffect(() => {
       const el = surfaceRef.current;
       if (!el) return;
-      setClip({ width: el.clientWidth, height: el.clientHeight });
-      const observer = new ResizeObserver(() => setClip({ width: el.clientWidth, height: el.clientHeight }));
+      const measure = () => {
+         const rect = el.getBoundingClientRect();
+         setClipRect({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      };
+      measure();
+      const observer = new ResizeObserver(measure);
       observer.observe(el);
       return () => observer.disconnect();
    }, []);
 
    const tiled = !!map.tileset && !!map.imageAssetHash;
    const drawing = tool === 'region';
+   const placing = tool === 'poi';
+   const interactive = tool === 'pan'; // regions + pins are only interactive while panning
 
-   // The surface pointer handlers switch by tool: pan (camera) vs drag-out a region.
+   // The surface pointer handlers switch by tool: pan (camera), drag-out a region, or drop a POI on click.
    const surfaceHandlers = drawing
       ? { onPointerDown: regionDraw.onPointerDown, onPointerMove: regionDraw.onPointerMove, onPointerUp: regionDraw.onPointerUp }
-      : { onPointerDown, onPointerMove, onPointerUp, onWheel };
+      : placing
+        ? { onPointerDown: poiPlace.onPointerDown, onPointerUp: poiPlace.onPointerUp }
+        : { onPointerDown, onPointerMove, onPointerUp, onWheel };
+
+   const openPoi = openPoiId ? (pins.find((pin) => pin.id === openPoiId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
 
    return (
       <div className="absolute inset-0 overflow-hidden bg-muted/30">
          <div
             ref={surfaceRef}
-            className={cn('absolute inset-0 touch-none select-none', drawing ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing')}
+            className={cn('absolute inset-0 touch-none select-none', drawing || placing ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing')}
             // Drag pans the camera; suppress the browser's native image-drag and the right-click menu so a
             // left- or right-drag never starts a ghost image or pops a context menu over the map.
             onDragStart={(event) => event.preventDefault()}
@@ -108,12 +125,12 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                      <MapTiles
                         map={map as MapNode & { dims: NonNullable<MapNode['dims']>; tileset: NonNullable<MapNode['tileset']>; imageAssetHash: string }}
                         viewport={viewport}
-                        clip={clip}
+                        clip={clipRect}
                      />
                   ) : null}
 
-                  {/* Region shapes (SVG, in the world layer): the exact-shape enter hit-target, inert while drawing. */}
-                  <MapRegionShapes regions={regions} dims={dims} interactive={!drawing} onEnter={handleEnter} />
+                  {/* Region shapes (SVG, in the world layer): the exact-shape enter hit-target. */}
+                  <MapRegionShapes regions={regions} dims={dims} interactive={interactive} onEnter={handleEnter} />
                </div>
             ) : (
                <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -121,8 +138,11 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                </div>
             )}
 
-            {/* Region chrome (screen-space, upright): glyph / label / Enter, enterable while panning. */}
-            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} interactive={!drawing} onEnter={handleEnter} /> : null}
+            {/* Region chrome (screen-space, upright): glyph / label / Enter. */}
+            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} interactive={interactive} onEnter={handleEnter} /> : null}
+
+            {/* POI markers (screen-space): select/drag/open while panning, inert while a placement tool is armed. */}
+            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} /> : null}
 
             {/* Live region-draw preview. */}
             {regionDraw.preview ? (
@@ -143,6 +163,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
          >
             <Maximize className="h-4 w-4" />
          </button>
+
+         {/* POI detail window: draggable, non-modal, clamped to the surface rect. */}
+         {openPoi ? <MapPoiWindow poi={openPoi} clipRect={clipRect} viewport={viewport} /> : null}
       </div>
    );
 }
