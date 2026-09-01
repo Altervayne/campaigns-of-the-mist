@@ -5,7 +5,7 @@ import cuid from 'cuid';
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 
 // -- Type Imports --
-import type { MapNode, MapRegion, MapRegionBounds } from '@/lib/types/map';
+import type { MapNode, MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
 
 /*
  * Framework-agnostic data-access layer for map regions and the child maps they open. Pure persistence:
@@ -24,7 +24,8 @@ const DEFAULT_CHILD_NAME = 'New area';
  */
 export function createRegionWithChild(
    parentMapId: string,
-   bounds: MapRegionBounds,
+   shape: RegionShape,
+   transform: RegionTransform,
    label = '',
 ): Promise<{ region: MapRegion; child: MapNode }> {
    return db.transaction('rw', [db.maps, db.mapRegions], async () => {
@@ -45,7 +46,8 @@ export function createRegionWithChild(
          id: cuid(),
          parentMapId,
          childMapId: child.id,
-         bounds,
+         shape,
+         transform,
          label,
          createdAt: now,
          updatedAt: now,
@@ -56,18 +58,32 @@ export function createRegionWithChild(
    });
 }
 
-/** Loads a region by id, or `undefined` when absent. */
-export function getRegion(id: string): Promise<MapRegion | undefined> {
-   return db.mapRegions.get(id);
+/**
+ * Whether a stored region carries a usable `shape` + `transform`. Regions are native shape/transform now;
+ * any row lacking valid geometry (e.g. a disposable pre-shape test row) is ignored on read, not converted.
+ */
+function hasValidGeometry(region: MapRegion): boolean {
+   const t = region.transform;
+   return (
+      !!region.shape && typeof region.shape.kind === 'string' &&
+      !!t && Number.isFinite(t.x) && Number.isFinite(t.y) && t.scaleX > 0 && t.scaleY > 0 && Number.isFinite(t.rotation)
+   );
 }
 
-/** Lists every region drawn on `parentMapId`, oldest first. */
-export function listRegions(parentMapId: string): Promise<MapRegion[]> {
-   return db.mapRegions.where('parentMapId').equals(parentMapId).sortBy('createdAt');
+/** Loads a region by id, or `undefined` when absent or lacking valid geometry. */
+export async function getRegion(id: string): Promise<MapRegion | undefined> {
+   const region = await db.mapRegions.get(id);
+   return region && hasValidGeometry(region) ? region : undefined;
 }
 
-/** Patches a region's label and/or bounds, refreshing `updatedAt`. A no-op when absent. */
-export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'label' | 'bounds'>>): Promise<void> {
+/** Lists the geometry-valid regions drawn on `parentMapId`, oldest first (invalid rows are ignored). */
+export async function listRegions(parentMapId: string): Promise<MapRegion[]> {
+   const regions = await db.mapRegions.where('parentMapId').equals(parentMapId).sortBy('createdAt');
+   return regions.filter(hasValidGeometry);
+}
+
+/** Patches a region's label, shape, and/or transform, refreshing `updatedAt`. A no-op when absent. */
+export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'label' | 'shape' | 'transform'>>): Promise<void> {
    await db.mapRegions.update(id, { ...patch, updatedAt: Date.now() });
 }
 

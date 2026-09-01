@@ -59,8 +59,9 @@ import type { MapNode, MapRegion } from '@/lib/types/map';
  * - `mapTiles`: one row per generated map tile (oversized maps only), keyed by a source-namespaced
  *   string key, indexed on `sourceHash` (the GC retention root) and `createdAt` (the grace window); the
  *   webp blob stored inline (added in `version(11)`).
- * - `mapRegions`: one row per region (a rectangle on a parent map that opens a child map), keyed by `id`,
- *   indexed on `parentMapId` (a node's regions); bounds/label stored inline (added in `version(12)`).
+ * - `mapRegions`: one row per region (a shape on a parent map that opens a child map), keyed by `id`,
+ *   indexed on `parentMapId` (a node's regions); shape/transform/label stored inline (added in `version(12)`
+ *   as a `bounds` rect, migrated to `shape`+`transform` in `version(13)`).
  *
  * Despite the database name, it holds both the drawer and the character domains:
  * keeping them in one database lets a save-character-to-drawer update both the
@@ -217,6 +218,13 @@ export class DrawerDatabase extends Dexie {
       // `parentMapId` (a node's regions) are indexed; bounds/label are stored unindexed. An existing
       // database upgrades by creating one empty store with no transform of existing data.
       this.version(12).stores({
+         mapRegions: 'id, parentMapId',
+      });
+
+      // version(13): schema-only, kept so a local dev DB already at this version still opens. Regions are
+      // `shape`+`transform` natively (both non-indexed, so the schema string is unchanged); a row lacking a
+      // valid shape/transform is ignored on read (see `mapRegionRepository`), never converted.
+      this.version(13).stores({
          mapRegions: 'id, parentMapId',
       });
    }

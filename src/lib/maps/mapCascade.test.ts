@@ -18,11 +18,15 @@ beforeEach(async () => {
    await Promise.all([drawerDatabase.maps.clear(), drawerDatabase.mapRegions.clear()]);
 });
 
+/** A rect shape + a plain translate/scale transform, for seeding regions in these structural tests. */
+const RECT = { kind: 'rect' } as const;
+const xf = (x: number, y: number, w: number, h: number) => ({ x, y, scaleX: w, scaleY: h, rotation: 0 });
+
 /** Builds root -> child -> grandchild, each region-linked, with each node carrying a distinct image hash. */
 async function seedTree() {
    const root = await createMap({ name: 'Kingdom' });
-   const { child } = await createRegionWithChild(root.id, { x: 0, y: 0, width: 100, height: 100 }, 'Duchy');
-   const { child: grandchild, region: deepRegion } = await createRegionWithChild(child.id, { x: 10, y: 10, width: 50, height: 50 }, 'Town');
+   const { child } = await createRegionWithChild(root.id, RECT, xf(50, 50, 100, 100), 'Duchy');
+   const { child: grandchild, region: deepRegion } = await createRegionWithChild(child.id, RECT, xf(35, 35, 50, 50), 'Town');
    await drawerDatabase.maps.update(root.id, { imageAssetHash: 'h-root' });
    await drawerDatabase.maps.update(child.id, { imageAssetHash: 'h-child' });
    await drawerDatabase.maps.update(grandchild.id, { imageAssetHash: 'h-grand' });
@@ -55,8 +59,8 @@ describe('deleteMapSubtree', () => {
 describe('deleteRegionAndChild', () => {
    it('deletes only the child subtree and its region, leaving the ancestor intact', async () => {
       const root = await createMap({ name: 'Kingdom' });
-      const { region, child } = await createRegionWithChild(root.id, { x: 0, y: 0, width: 100, height: 100 }, 'Duchy');
-      await createRegionWithChild(child.id, { x: 0, y: 0, width: 10, height: 10 }, 'Deep');
+      const { region, child } = await createRegionWithChild(root.id, RECT, xf(50, 50, 100, 100), 'Duchy');
+      await createRegionWithChild(child.id, RECT, xf(5, 5, 10, 10), 'Deep');
       await drawerDatabase.maps.update(root.id, { imageAssetHash: 'h-root' });
 
       await deleteRegionAndChild(region.id);

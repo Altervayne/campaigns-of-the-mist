@@ -29,7 +29,9 @@
       },
       "tool": {
          "pan": "Pan",
-         "region": "Region"
+         "region": "Region",
+         "shapeRect": "Rectangle",
+         "shapeEllipse": "Ellipse"
       },
       "empty": {
          "title": "Import a map image",

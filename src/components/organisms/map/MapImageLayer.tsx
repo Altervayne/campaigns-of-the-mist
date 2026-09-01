@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
@@ -7,13 +7,17 @@ import { Maximize } from 'lucide-react';
 
 // -- Component Imports --
 import { MapTiles } from './MapTiles';
-import { MapRegionsLayer } from './MapRegionsLayer';
+import { MapRegionShapes } from './MapRegionShapes';
+import { MapRegionChrome } from './MapRegionChrome';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Hook Imports --
 import { useMapCamera } from './useMapCamera';
 import { useMapBaseTexture } from './useMapBaseTexture';
 import { useMapRegionDraw } from './useMapRegionDraw';
+
+// -- Geometry Imports --
+import { regionWorldAABB } from '@/lib/maps/regionGeometry';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
@@ -22,15 +26,16 @@ import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 import { cn } from '@/lib/utils';
 
 // -- Type Imports --
-import type { MapNode } from '@/lib/types/map';
+import type { MapNode, MapRegion } from '@/lib/types/map';
 
 /*
- * The map render surface: a CSS-transform world layer panned by drag and zoomed to the cursor by wheel, with
- * region overlays projected over it. The base texture sits at world (0,0) sized to the SOURCE dimensions -
- * the whole source `<img>` for a common-case map, or the overview stretched up (with full-res tiles) for an
- * oversized one. The active tool switches the surface between panning and dragging out a new region. Region
- * overlays are entered on click (seeding the fly-in with their on-screen box). `max-w-none` keeps the image
- * from being clamped inside the zero-size transform container.
+ * The map render surface: a CSS-transform world layer panned by drag and zoomed to the cursor by wheel. The
+ * base texture sits at world (0,0) sized to the SOURCE dimensions - the whole source `<img>` for a
+ * common-case map, or the overview stretched up (with full-res tiles) for an oversized one. Regions render
+ * as SVG shapes INSIDE the world layer (exact-shape enter hit) with UPRIGHT HTML chrome projected over it.
+ * The active tool switches the surface between panning and dragging out a new region; entering a region
+ * seeds the fly-in with the shape's projected bounding box. `max-w-none` keeps the image from being clamped
+ * inside the zero-size transform container.
  */
 
 export function MapImageLayer({ map }: { map: MapNode }) {
@@ -44,6 +49,17 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const regions = useMapStore((state) => state.regions);
    const { enterRegion, createRegion } = useMapActions();
    const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
+
+   // Enter a region, seeding the fly-in with the shape's on-screen bounding box (projected from its world AABB).
+   const handleEnter = useCallback((region: MapRegion) => {
+      const aabb = regionWorldAABB(region);
+      enterRegion(region, {
+         x: viewport.x + aabb.x * viewport.zoom,
+         y: viewport.y + aabb.y * viewport.zoom,
+         width: aabb.width * viewport.zoom,
+         height: aabb.height * viewport.zoom,
+      });
+   }, [enterRegion, viewport]);
 
    // Clip size for tile culling; measured synchronously so the first frame is correct, then kept current.
    const [clip, setClip] = useState(() => ({ width: 0, height: 0 }));
@@ -95,6 +111,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                         clip={clip}
                      />
                   ) : null}
+
+                  {/* Region shapes (SVG, in the world layer): the exact-shape enter hit-target, inert while drawing. */}
+                  <MapRegionShapes regions={regions} dims={dims} interactive={!drawing} onEnter={handleEnter} />
                </div>
             ) : (
                <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -102,8 +121,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                </div>
             )}
 
-            {/* Region overlays (screen-space): enterable while panning, inert while drawing. */}
-            {baseUrl ? <MapRegionsLayer regions={regions} viewport={viewport} interactive={!drawing} onEnter={enterRegion} /> : null}
+            {/* Region chrome (screen-space, upright): glyph / label / Enter, enterable while panning. */}
+            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} interactive={!drawing} onEnter={handleEnter} /> : null}
 
             {/* Live region-draw preview. */}
             {regionDraw.preview ? (

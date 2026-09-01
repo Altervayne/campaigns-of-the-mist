@@ -12,7 +12,7 @@ import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTi
 import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
 
 // -- Type Imports --
-import type { MapDims, MapNode, MapRegion, MapRegionBounds, MapTileset } from '@/lib/types/map';
+import type { MapDims, MapNode, MapRegion, MapRegionBounds, MapTileset, RegionShape } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -35,6 +35,9 @@ export type MapStatus = 'idle' | 'loading' | 'ready';
 
 /** The active authoring tool: pan the map, or drag out a new region. */
 export type MapTool = 'pan' | 'region';
+
+/** The primitive the region tool draws. Only rect + ellipse are authored today. */
+export type RegionKind = 'rect' | 'ellipse';
 
 /** A rectangle in the surface's screen (client) space; the region's on-screen box at enter time. */
 export interface ScreenRect {
@@ -72,6 +75,8 @@ export interface MapStoreState {
    status: MapStatus;
    /** The active authoring tool. */
    tool: MapTool;
+   /** The primitive the region tool draws (rect | ellipse). */
+   regionKind: RegionKind;
    /** A running node transition (fly-in / settle), or `null`. */
    transition: MapTransition | null;
    /** True while an image import is decoding/storing (and, for an oversized image, generating the overview). */
@@ -93,7 +98,9 @@ export interface MapStoreState {
       endTransition: (runId: number) => void;
       /** Sets the active authoring tool. */
       setTool: (tool: MapTool) => void;
-      /** Creates an empty child map + a region over `bounds` on the current node, then refreshes regions. */
+      /** Sets the primitive the region tool draws (rect | ellipse). */
+      setRegionKind: (kind: RegionKind) => void;
+      /** Creates an empty child map + a region on the current node from a drawn `bounds` bbox, then refreshes. */
       createRegion: (bounds: MapRegionBounds) => Promise<void>;
       /** Deletes a region and its whole child subtree, then refreshes regions. */
       deleteRegion: (regionId: string) => Promise<void>;
@@ -230,6 +237,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       regions: [],
       status: 'idle',
       tool: 'pan',
+      regionKind: 'rect',
       transition: null,
       importing: false,
       tiling: null,
@@ -297,10 +305,21 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (get().transition?.runId === runId) set({ transition: null });
          },
          setTool: (tool) => set({ tool }),
+         setRegionKind: (regionKind) => set({ regionKind }),
          createRegion: async (bounds) => {
             const parentId = get().nav.currentNodeId;
             if (!parentId) return;
-            const { region } = await createRegionWithChild(parentId, bounds);
+            // A drawn bbox becomes a unit shape carried by the transform: center = bbox center, scale = bbox
+            // size (rect) or inscribed ellipse (same scale, unit circle). Rotation 0 (no gizmo yet).
+            const shape: RegionShape = { kind: get().regionKind };
+            const transform = {
+               x: bounds.x + bounds.width / 2,
+               y: bounds.y + bounds.height / 2,
+               scaleX: bounds.width,
+               scaleY: bounds.height,
+               rotation: 0,
+            };
+            const { region } = await createRegionWithChild(parentId, shape, transform);
             if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'pan' }));
             bumpRevision();
          },

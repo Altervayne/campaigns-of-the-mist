@@ -29,7 +29,9 @@
       },
       "tool": {
          "pan": "[TO COMPLETE]",
-         "region": "[TO COMPLETE]"
+         "region": "[TO COMPLETE]",
+         "shapeRect": "[TO COMPLETE]",
+         "shapeEllipse": "[TO COMPLETE]"
       },
       "empty": {
          "title": "[TO COMPLETE]",

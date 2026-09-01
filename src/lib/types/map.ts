@@ -1,5 +1,6 @@
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
+import type { Vec2 } from '@/lib/geometry/vector';
 
 /*
  * A Map is a tree of nodes; each node is one authored image plus its own camera. The tree edge is
@@ -33,7 +34,7 @@ export interface MapTileset {
    status: 'pending' | 'ready' | 'error';
 }
 
-/** An axis-aligned rectangle in the parent node's source (level-0) pixel space. */
+/** An axis-aligned rectangle in the parent node's source (level-0) pixel space (a bbox / AABB). */
 export interface MapRegionBounds {
    x: number;
    y: number;
@@ -41,8 +42,50 @@ export interface MapRegionBounds {
    height: number;
 }
 
+/*
+ * REGION GEOMETRY - FROZEN CONVENTIONS (load-bearing; changing any one is a real migration):
+ *
+ *   - Unit rect     = [-0.5, 0.5]^2 (centered at the origin, edge length 1).
+ *   - Unit ellipse  = circle of radius 0.5 (x^2 + y^2 = 0.25).
+ *   - regularPolygon= circumradius 0.5, FIRST vertex at -90deg (straight up, y-down CSS frame).
+ *   - Transform order = T . R . S : scale in LOCAL space FIRST, THEN rotate, THEN translate.
+ *   - HYBRID storage:
+ *       * parametric kinds (rect / ellipse / regularPolygon) store the UNIT shape; the transform's
+ *         scaleX / scaleY carry the real size. Non-uniform scale is MANDATORY (a rect needs sx != sy).
+ *       * point kinds (polygon / path) store RAW LOCAL-px vertices, authored at scale 1 / rotation 0;
+ *         their transform starts a pure translate. A future scale/rotate gizmo moves them via the
+ *         transform WITHOUT rewriting the points. Points are NOT normalized to 0..1.
+ *   - `transform` is present on EVERY kind (never optional-per-kind). Decomposed {scaleX, scaleY,
+ *     rotation}, never a raw matrix - there is no shear field, ever. New shape kinds are additive only;
+ *     a `kind` string is never renamed or reused.
+ */
+
 /**
- * A region: a rectangle on a PARENT node that opens a CHILD map when entered. The child is a full
+ * A region's shape, in its own unit/local space (the {@link RegionTransform} places it in the world).
+ * Only `rect` and `ellipse` are authored today; the other kinds are the reserved substrate so a future
+ * tool slots in with zero migration.
+ */
+export type RegionShape =
+   | { kind: 'rect' }
+   | { kind: 'ellipse' }
+   | { kind: 'regularPolygon'; sides: number }
+   | { kind: 'polygon'; points: Vec2[] }
+   | { kind: 'path'; points: Vec2[]; closed: boolean };
+
+/** The placement of a region's shape in the parent's source (level-0) space; applied as T . R . S. */
+export interface RegionTransform {
+   /** Translate: the shape's origin in parent level-0 px. */
+   x: number;
+   y: number;
+   /** Local-space scale (> 0); for parametric kinds this carries the shape's size. Non-uniform allowed. */
+   scaleX: number;
+   scaleY: number;
+   /** Rotation in degrees, normalized to [0, 360), applied about the local origin (center-origin CSS rotate). */
+   rotation: number;
+}
+
+/**
+ * A region: a SHAPE on a PARENT node that opens a CHILD map when entered. The child is a full
  * {@link MapNode} in its own right (its own image, tileset, regions), linked back by `parentMapId`.
  * Entering a region is navigation within the same map tab - descending the tree - not a new tab.
  */
@@ -53,8 +96,10 @@ export interface MapRegion {
    parentMapId: string;
    /** The child node this region opens. */
    childMapId: string;
-   /** The region's rectangle in the parent's source (level-0) pixel space. */
-   bounds: MapRegionBounds;
+   /** The region's primitive shape, in unit/local space. */
+   shape: RegionShape;
+   /** Where the shape sits in the parent's source (level-0) space. */
+   transform: RegionTransform;
    /** Optional label shown on the region and in the breadcrumb crumb. */
    label: string;
    /** Epoch ms the region was created. */
