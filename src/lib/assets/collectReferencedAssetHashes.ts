@@ -8,6 +8,8 @@ import { listAllPdfs } from '@/lib/pdf/pdfRepository';
 import { isPdfContent } from '@/lib/pdf/collectReferencedPdfHashes';
 import { collectFromNote } from '@/lib/notes/noteAssets';
 import { listAllTags } from '@/lib/tags/tagRepository';
+import { listAllRegions } from '@/lib/maps/mapRegionRepository';
+import { listAllPins } from '@/lib/maps/mapPinRepository';
 
 // -- Type Imports --
 import type { Card, Character } from '@/lib/types/character';
@@ -126,7 +128,7 @@ function collectFromTag(tag: TagRecord, into: Set<string>): void {
 export async function collectReferencedAssetHashes(): Promise<Set<string>> {
    const referenced = new Set<string>();
 
-   const [characterRecords, itemContents, boardItems, notes, stencils, workingPdfs, tags] = await Promise.all([
+   const [characterRecords, itemContents, boardItems, notes, stencils, workingPdfs, tags, regions, pins] = await Promise.all([
       listCharacters(),
       listAllItemContents(),
       listAllBoardItems(),
@@ -134,6 +136,8 @@ export async function collectReferencedAssetHashes(): Promise<Set<string>> {
       listStencils(),
       listAllPdfs(),
       listAllTags(),
+      listAllRegions(),
+      listAllPins(),
    ]);
 
    for (const record of characterRecords) collectFromCharacter(record.character, referenced);
@@ -144,6 +148,9 @@ export async function collectReferencedAssetHashes(): Promise<Set<string>> {
    for (const tag of tags) collectFromTag(tag, referenced);
    // A working pdf's cover isn't reachable through the drawer item until saved, so walk the `pdfDocs` rows.
    for (const pdf of workingPdfs) if (pdf.coverAssetHash) referenced.add(pdf.coverAssetHash);
+   // Map places (regions + POIs) can carry a cover image; keep it while the place references it.
+   for (const region of regions) if (region.coverAssetHash) referenced.add(region.coverAssetHash);
+   for (const pin of pins) if (pin.kind === 'poi' && pin.coverAssetHash) referenced.add(pin.coverAssetHash);
 
    return referenced;
 }

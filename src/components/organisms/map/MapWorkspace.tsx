@@ -12,6 +12,8 @@ import { MapImportOverlay } from './MapImportOverlay';
 import { MapTileProgressChip } from './MapTileProgressChip';
 import { MapBreadcrumb } from './MapBreadcrumb';
 import { MapToolbar } from './MapToolbar';
+import { MapLegendPanel } from './MapLegendPanel';
+import { QuickPinPicker } from './QuickPinPicker';
 import { MapTransitionController } from './MapTransitionController';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
@@ -35,6 +37,8 @@ export function MapWorkspace() {
    const map = useMapStore((state) => state.map);
    const status = useMapStore((state) => state.status);
    const importing = useMapStore((state) => state.importing);
+   const tool = useMapStore((state) => state.tool);
+   const hasLegend = useMapStore((state) => state.legend.length > 0);
    const tilesetStatus = useMapStore((state) => state.map?.tileset?.status);
    const { setImage, flushViewport, goUp, setTool } = useMapStore((state) => state.actions);
 
@@ -48,7 +52,7 @@ export function MapWorkspace() {
          const target = event.target as HTMLElement | null;
          if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
          const state = useMapStore.getState();
-         if (state.tool === 'region') setTool('pan');
+         if (state.tool !== 'pan') setTool('pan');
          else if (state.nav.trail.length > 1) goUp();
       };
       window.addEventListener('keydown', onKeyDown);
@@ -92,6 +96,8 @@ export function MapWorkspace() {
          {/* Chrome over the node content. */}
          <MapBreadcrumb />
          {map?.imageAssetHash ? <MapToolbar /> : null}
+         {map?.imageAssetHash && tool === 'quick' ? <QuickPinPicker /> : null}
+         {map?.imageAssetHash && hasLegend ? <MapLegendPanel /> : null}
          <MapTileProgressChip />
          {tilesetStatus === 'error' ? (
             <div className="absolute bottom-4 left-4 z-10 rounded-lg border border-border bg-card/90 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur-sm">

@@ -82,8 +82,8 @@ export async function listRegions(parentMapId: string): Promise<MapRegion[]> {
    return regions.filter(hasValidGeometry);
 }
 
-/** Patches a region's label, shape, and/or transform, refreshing `updatedAt`. A no-op when absent. */
-export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'label' | 'shape' | 'transform'>>): Promise<void> {
+/** Patches a region's editable fields (name/description/cover/geometry), refreshing `updatedAt`. A no-op when absent. */
+export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash' | 'shape' | 'transform'>>): Promise<void> {
    await db.mapRegions.update(id, { ...patch, updatedAt: Date.now() });
 }
 

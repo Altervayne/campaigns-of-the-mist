@@ -10,6 +10,7 @@ import { collectReferencedAssetHashes } from './collectReferencedAssetHashes';
 // -- Type Imports --
 import type { Card, Character } from '@/lib/types/character';
 import type { DrawerItemContent } from '@/lib/types/drawer';
+import type { MapPoi } from '@/lib/types/map';
 
 /*
  * Unit tests for the reference collector against fake-indexeddb with synthetic
@@ -179,6 +180,8 @@ beforeEach(async () => {
    await drawerDatabase.notes.clear();
    await drawerDatabase.stencils.clear();
    await drawerDatabase.pdfDocs.clear();
+   await drawerDatabase.mapRegions.clear();
+   await drawerDatabase.mapPins.clear();
 });
 
 describe('collectReferencedAssetHashes', () => {
@@ -392,5 +395,28 @@ describe('collectReferencedAssetHashes', () => {
       const referenced = await collectReferencedAssetHashes();
 
       expect(referenced.size).toBe(0);
+   });
+
+   it('finds a map region\'s and a POI\'s cover image, and drops them once the place rows are gone', async () => {
+      await drawerDatabase.mapRegions.add({
+         id: 'region-1', parentMapId: 'map-1', childMapId: 'child-1',
+         shape: { kind: 'rect' }, transform: { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 },
+         label: 'Duchy', coverAssetHash: 'cover-region', createdAt: 0, updatedAt: 0,
+      });
+      await drawerDatabase.mapPins.add({
+         id: 'poi-1', mapId: 'map-1', kind: 'poi', x: 5, y: 5, name: 'Keep',
+         coverAssetHash: 'cover-poi', order: 0, createdAt: 0, updatedAt: 0,
+      } as MapPoi);
+
+      const referenced = await collectReferencedAssetHashes();
+      expect(referenced.has('cover-region')).toBe(true);
+      expect(referenced.has('cover-poi')).toBe(true);
+
+      // Deleting the place rows drops their covers from the referenced set (the sweep then reclaims them).
+      await drawerDatabase.mapRegions.clear();
+      await drawerDatabase.mapPins.clear();
+      const after = await collectReferencedAssetHashes();
+      expect(after.has('cover-region')).toBe(false);
+      expect(after.has('cover-poi')).toBe(false);
    });
 });

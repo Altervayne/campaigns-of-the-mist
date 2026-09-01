@@ -1,6 +1,9 @@
 // -- React Imports --
 import { memo, type PointerEvent as ReactPointerEvent } from 'react';
 
+// -- Hook Imports --
+import { useRegionActivation } from './useRegionActivation';
+
 // -- Type Imports --
 import type { MapDims, MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
 
@@ -9,9 +12,9 @@ import type { MapDims, MapRegion, RegionShape, RegionTransform } from '@/lib/typ
  * position with the map. Each shape is a UNIT primitive in a `<g translate rotate scale>` - the frozen
  * T.R.S order - so rect + ellipse render today and polygon/path/regularPolygon slot in as more `<g>`
  * children with zero pipeline change. The dashed outline uses `non-scaling-stroke` so a non-uniform
- * scaleX/scaleY never stretches the dashes. Colour rides `currentColor` (theme `--ring`). Shapes are the
- * primary enter hit-target: clicking the FILL enters (exact to the shape, not its bbox), and they go inert
- * while the region-draw tool is armed.
+ * scaleX/scaleY never stretches the dashes. Colour rides `currentColor` (theme `--ring`). The fill is the
+ * hit-target (exact to the shape, not its bbox): single-click opens the region's detail, double-click
+ * enters the child. Inert while a placement/draw tool is armed.
  */
 
 /** The SVG transform for a region's placement (frozen T.R.S order). */
@@ -46,14 +49,16 @@ function UnitShape({ shape }: { shape: RegionShape }) {
 interface MapRegionShapesProps {
    regions: MapRegion[];
    dims: MapDims;
-   /** When false (region-draw tool active), shapes are inert so a draw never enters. */
+   /** When false (a placement/draw tool active), shapes are inert so a draw never opens/enters. */
    interactive: boolean;
+   onOpen: (region: MapRegion) => void;
    onEnter: (region: MapRegion) => void;
 }
 
-export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, interactive, onEnter }: MapRegionShapesProps) {
+export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, interactive, onOpen, onEnter }: MapRegionShapesProps) {
    // Keep the pointer-down from reaching the surface (which would start a pan) when clicking a shape.
    const stop = (event: ReactPointerEvent) => event.stopPropagation();
+   const activation = useRegionActivation(onOpen, onEnter);
 
    return (
       <svg
@@ -63,17 +68,21 @@ export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, in
          viewBox={`0 0 ${dims.width} ${dims.height}`}
          aria-hidden
       >
-         {regions.map((region) => (
-            <g
-               key={region.id}
-               transform={regionSvgTransform(region.transform)}
-               className={interactive ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}
-               onPointerDown={interactive ? stop : undefined}
-               onClick={interactive ? () => onEnter(region) : undefined}
-            >
-               <UnitShape shape={region.shape} />
-            </g>
-         ))}
+         {regions.map((region) => {
+            const handlers = interactive ? activation(region) : undefined;
+            return (
+               <g
+                  key={region.id}
+                  transform={regionSvgTransform(region.transform)}
+                  className={interactive ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}
+                  onPointerDown={interactive ? stop : undefined}
+                  onClick={handlers?.onClick}
+                  onDoubleClick={handlers?.onDoubleClick}
+               >
+                  <UnitShape shape={region.shape} />
+               </g>
+            );
+         })}
       </svg>
    );
 });

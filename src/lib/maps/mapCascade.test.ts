@@ -63,38 +63,45 @@ describe('deleteMapSubtree', () => {
       expect(await collectReferencedMapHashes()).toEqual(new Set());
    });
 
-   it('reaps pins on subtree nodes AND their tag assignments', async () => {
+   it('reaps pins AND regions on subtree nodes plus their tag assignments', async () => {
       const root = await createMap({ name: 'Kingdom' });
-      const { child } = await createRegionWithChild(root.id, RECT, xf(50, 50, 100, 100), 'Duchy');
-      // A POI on the root and one on the child, each tagged (mapLocation join).
+      const { region, child } = await createRegionWithChild(root.id, RECT, xf(50, 50, 100, 100), 'Duchy');
+      // A POI on the root and one on the child, plus the region itself - each tagged (mapLocation join).
       const rootPoi = await createPoi({ mapId: root.id, x: 10, y: 10, name: 'Gate' });
       const childPoi = await createPoi({ mapId: child.id, x: 20, y: 20, name: 'Vault' });
       const tag = await createTag({ name: 'Faction', icon: 'tag' });
       await assignTag('mapLocation', rootPoi.id, tag.id);
       await assignTag('mapLocation', childPoi.id, tag.id);
+      await assignTag('mapLocation', region.id, tag.id); // a REGION is a place too
       expect(await drawerDatabase.mapPins.count()).toBe(2);
-      expect(await drawerDatabase.tagAssignments.count()).toBe(2);
+      expect(await drawerDatabase.tagAssignments.count()).toBe(3);
 
       await deleteMapSubtree(root.id);
 
       expect(await drawerDatabase.mapPins.count()).toBe(0);
-      expect(await drawerDatabase.tagAssignments.count()).toBe(0); // no dangling mapLocation links
+      expect(await drawerDatabase.mapRegions.count()).toBe(0);
+      expect(await drawerDatabase.tagAssignments.count()).toBe(0); // no dangling mapLocation links (pins OR regions)
       expect(await drawerDatabase.tags.count()).toBe(1); // the tag DEFINITION survives (it's library-global)
    });
 });
 
 describe('deleteRegionAndChild', () => {
-   it('deletes only the child subtree and its region, leaving the ancestor intact', async () => {
+   it('deletes only the child subtree and its region (+ the region\'s tag assignments), leaving the ancestor intact', async () => {
       const root = await createMap({ name: 'Kingdom' });
       const { region, child } = await createRegionWithChild(root.id, RECT, xf(50, 50, 100, 100), 'Duchy');
       await createRegionWithChild(child.id, RECT, xf(5, 5, 10, 10), 'Deep');
       await drawerDatabase.maps.update(root.id, { imageAssetHash: 'h-root' });
+      const tag = await createTag({ name: 'Faction', icon: 'tag' });
+      await assignTag('mapLocation', region.id, tag.id); // the deleted region carries a tag
+      expect(await drawerDatabase.tagAssignments.count()).toBe(1);
 
       await deleteRegionAndChild(region.id);
 
-      // Root survives; the child, its grandchild, and both regions are gone.
+      // Root survives; the child, its grandchild, both regions, and the region's tag assignment are gone.
       expect(await drawerDatabase.maps.count()).toBe(1);
       expect((await drawerDatabase.maps.toArray())[0].id).toBe(root.id);
       expect(await drawerDatabase.mapRegions.count()).toBe(0);
+      expect(await drawerDatabase.tagAssignments.count()).toBe(0); // region's mapLocation link reaped
+      expect(await drawerDatabase.tags.count()).toBe(1); // definition survives
    });
 });

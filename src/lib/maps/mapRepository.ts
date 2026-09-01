@@ -6,7 +6,7 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { storeMapAsset } from './mapAssetRepository';
 
 // -- Type Imports --
-import type { MapDims, MapNode, MapTileset } from '@/lib/types/map';
+import type { MapDims, MapNode, MapTileset, QuickPinType } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -102,6 +102,14 @@ export async function updateViewport(id: string, viewport: Viewport): Promise<vo
 /** Renames a map, refreshing `updatedAt`. A no-op when the row is absent. */
 export async function renameMap(id: string, name: string): Promise<void> {
    await db.maps.update(id, { name, updatedAt: Date.now() });
+}
+
+/**
+ * Writes the quick-pin legend onto a tree's ROOT node (the one node that holds it). View/library state, so
+ * it leaves `updatedAt` alone. A no-op when the row is absent.
+ */
+export async function updateRootLegend(rootId: string, legend: QuickPinType[]): Promise<void> {
+   await db.maps.update(rootId, { legend });
 }
 
 /** Deletes a map. Idempotent: deleting an absent id is a no-op. */

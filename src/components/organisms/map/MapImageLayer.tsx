@@ -11,6 +11,7 @@ import { MapRegionShapes } from './MapRegionShapes';
 import { MapRegionChrome } from './MapRegionChrome';
 import { MapPinsLayer } from './MapPinsLayer';
 import { MapPoiWindow } from './MapPoiWindow';
+import { MapRegionWindow } from './MapRegionWindow';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Hook Imports --
@@ -52,9 +53,12 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const regions = useMapStore((state) => state.regions);
    const pins = useMapStore((state) => state.pins);
    const openPoiId = useMapStore((state) => state.openPoiId);
-   const { enterRegion, createRegion, placePoi } = useMapActions();
+   const openRegionId = useMapStore((state) => state.openRegionId);
+   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin } = useMapActions();
    const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
    const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y));
+   // The quick tool reuses the click-to-place gesture: a click stamps the armed legend type at that world point.
+   const quickPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void stampQuickPin(x, y));
 
    // Enter a region, seeding the fly-in with the shape's on-screen bounding box (projected from its world AABB).
    const handleEnter = useCallback((region: MapRegion) => {
@@ -66,6 +70,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
          height: aabb.height * viewport.zoom,
       });
    }, [enterRegion, viewport]);
+   const handleOpenRegion = useCallback((region: MapRegion) => openRegion(region.id), [openRegion]);
 
    // The surface rect (screen coords): tile culling reads its size, the POI window clamps to it. The map
    // surface is fixed in the layout, so a resize is the only thing that moves it.
@@ -86,22 +91,26 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const tiled = !!map.tileset && !!map.imageAssetHash;
    const drawing = tool === 'region';
    const placing = tool === 'poi';
+   const stamping = tool === 'quick';
    const interactive = tool === 'pan'; // regions + pins are only interactive while panning
 
-   // The surface pointer handlers switch by tool: pan (camera), drag-out a region, or drop a POI on click.
+   // The surface pointer handlers switch by tool: pan (camera), drag-out a region, drop a POI, or stamp a quick-pin.
    const surfaceHandlers = drawing
       ? { onPointerDown: regionDraw.onPointerDown, onPointerMove: regionDraw.onPointerMove, onPointerUp: regionDraw.onPointerUp }
       : placing
         ? { onPointerDown: poiPlace.onPointerDown, onPointerUp: poiPlace.onPointerUp }
-        : { onPointerDown, onPointerMove, onPointerUp, onWheel };
+        : stamping
+          ? { onPointerDown: quickPlace.onPointerDown, onPointerUp: quickPlace.onPointerUp }
+          : { onPointerDown, onPointerMove, onPointerUp, onWheel };
 
    const openPoi = openPoiId ? (pins.find((pin) => pin.id === openPoiId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
+   const openRegionEntry = openRegionId ? regions.find((region) => region.id === openRegionId) : undefined;
 
    return (
       <div className="absolute inset-0 overflow-hidden bg-muted/30">
          <div
             ref={surfaceRef}
-            className={cn('absolute inset-0 touch-none select-none', drawing || placing ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing')}
+            className={cn('absolute inset-0 touch-none select-none', drawing || placing || stamping ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing')}
             // Drag pans the camera; suppress the browser's native image-drag and the right-click menu so a
             // left- or right-drag never starts a ghost image or pops a context menu over the map.
             onDragStart={(event) => event.preventDefault()}
@@ -129,8 +138,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                      />
                   ) : null}
 
-                  {/* Region shapes (SVG, in the world layer): the exact-shape enter hit-target. */}
-                  <MapRegionShapes regions={regions} dims={dims} interactive={interactive} onEnter={handleEnter} />
+                  {/* Region shapes (SVG, in the world layer): single-click opens detail, double-click enters. */}
+                  <MapRegionShapes regions={regions} dims={dims} interactive={interactive} onOpen={handleOpenRegion} onEnter={handleEnter} />
                </div>
             ) : (
                <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -138,8 +147,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                </div>
             )}
 
-            {/* Region chrome (screen-space, upright): glyph / label / Enter. */}
-            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} interactive={interactive} onEnter={handleEnter} /> : null}
+            {/* Region chrome (screen-space, upright): glyph + name; single-click opens detail, double-click enters. */}
+            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} interactive={interactive} onOpen={handleOpenRegion} onEnter={handleEnter} /> : null}
 
             {/* POI markers (screen-space): select/drag/open while panning, inert while a placement tool is armed. */}
             {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} /> : null}
@@ -164,8 +173,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             <Maximize className="h-4 w-4" />
          </button>
 
-         {/* POI detail window: draggable, non-modal, clamped to the surface rect. */}
+         {/* Place detail windows: draggable, non-modal, clamped to the surface rect. At most one is open. */}
          {openPoi ? <MapPoiWindow poi={openPoi} clipRect={clipRect} viewport={viewport} /> : null}
+         {openRegionEntry ? <MapRegionWindow region={openRegionEntry} clipRect={clipRect} viewport={viewport} /> : null}
       </div>
    );
 }

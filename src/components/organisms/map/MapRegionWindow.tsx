@@ -1,0 +1,81 @@
+// -- React Imports --
+import { useTranslation } from 'react-i18next';
+
+// -- Icon Imports --
+import { ChevronRight } from 'lucide-react';
+
+// -- Component Imports --
+import { MapPlaceWindow } from './MapPlaceWindow';
+
+// -- Geometry Imports --
+import { regionCentroidWorld, regionWorldAABB } from '@/lib/maps/regionGeometry';
+
+// -- Store Imports --
+import { useMapActions } from '@/lib/stores/mapStore';
+
+// -- Type Imports --
+import type { MapRegion } from '@/lib/types/map';
+
+/*
+ * The region detail window: a thin wrapper over the shared `MapPlaceWindow`. A region is a place whose
+ * ACTION is Enter (descends into its child map via the fly-in, seeded with the region's projected bbox);
+ * it has no target/appearance edit extras (its geometry is the shape, edited by the region tool). A
+ * freshly-drawn region (no name yet) opens straight in edit so it can be named.
+ */
+
+interface MapRegionWindowProps {
+   region: MapRegion;
+   clipRect: { left: number; top: number; width: number; height: number };
+   viewport: { x: number; y: number; zoom: number };
+}
+
+export function MapRegionWindow({ region, clipRect, viewport }: MapRegionWindowProps) {
+   const { t } = useTranslation();
+   const { openRegion, deleteRegion, updateRegionDetail, enterRegion } = useMapActions();
+
+   const enter = () => {
+      const aabb = regionWorldAABB(region);
+      enterRegion(region, {
+         x: viewport.x + aabb.x * viewport.zoom,
+         y: viewport.y + aabb.y * viewport.zoom,
+         width: aabb.width * viewport.zoom,
+         height: aabb.height * viewport.zoom,
+      });
+   };
+
+   const centroid = regionCentroidWorld(region);
+   const initialScreen = {
+      x: clipRect.left + viewport.x + centroid.x * viewport.zoom + 16,
+      y: clipRect.top + viewport.y + centroid.y * viewport.zoom - 24,
+   };
+
+   return (
+      <MapPlaceWindow
+         placeId={region.id}
+         name={region.label}
+         body={region.body}
+         coverAssetHash={region.coverAssetHash}
+         clipRect={clipRect}
+         initialScreen={initialScreen}
+         initialEditing={!region.label.trim() && !region.body}
+         untitledLabel={t('MapView.region.untitled')}
+         deleteLabel={t('MapView.region.delete')}
+         onClose={() => openRegion(null)}
+         onDelete={() => void deleteRegion(region.id)}
+         onRename={(name) => void updateRegionDetail(region.id, { label: name })}
+         onEditBody={(body) => void updateRegionDetail(region.id, { body })}
+         onSetCover={(coverAssetHash) => void updateRegionDetail(region.id, { coverAssetHash })}
+         onRemoveCover={() => void updateRegionDetail(region.id, { coverAssetHash: undefined })}
+         actionSlot={
+            <button
+               type="button"
+               onClick={enter}
+               className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:border-primary/50 hover:bg-primary/5"
+            >
+               {t('MapView.region.enter')}
+               <ChevronRight className="h-4 w-4 text-primary" />
+            </button>
+         }
+      />
+   );
+}

@@ -20,7 +20,24 @@
       "tilingFailed": "Couldn't sharpen this map — the overview is still usable.",
       "region": {
          "enter": "Enter",
-         "enterNamed": "Enter {{name}}"
+         "enterNamed": "Enter {{name}}",
+         "untitled": "Untitled area",
+         "delete": "Delete area",
+         "open": "Open area",
+         "openNamed": "Open {{name}}"
+      },
+      "place": {
+         "nameLabel": "Name",
+         "namePlaceholder": "Name this place",
+         "descriptionLabel": "Description",
+         "descriptionPlaceholder": "Description (Markdown)…",
+         "tagsLabel": "Tags",
+         "coverLabel": "Cover image",
+         "coverSet": "Set cover",
+         "coverReplace": "Replace cover",
+         "coverRemove": "Remove cover",
+         "done": "Done",
+         "emptyBody": "No description yet."
       },
       "breadcrumb": {
          "up": "Up one level",
@@ -31,8 +48,31 @@
          "pan": "Pan",
          "region": "Region",
          "poi": "Point",
+         "quick": "Quick",
          "shapeRect": "Rectangle",
          "shapeEllipse": "Ellipse"
+      },
+      "quickPin": {
+         "choose": "Choose a quick pin",
+         "newType": "New type",
+         "create": "Create",
+         "nameLabel": "Name",
+         "namePlaceholder": "Name this type",
+         "colorLabel": "Colour",
+         "iconSet": "Add icon",
+         "iconChange": "Change icon",
+         "iconClear": "Remove icon",
+         "deleteStamp": "Remove stamp"
+      },
+      "legend": {
+         "title": "Legend",
+         "addType": "Add a type",
+         "show": "Show",
+         "dim": "Dim",
+         "showAll": "Show all",
+         "deleteAction": "Delete",
+         "deleteConfirm": "Delete \"{{label}}\"?",
+         "deleteConfirmStamps": "Delete \"{{label}}\" and its {{count}} stamp(s)?"
       },
       "poi": {
          "untitled": "Untitled point",
@@ -1819,6 +1859,7 @@
          "newMap": "New: Map",
          "mapRegionTool": "Draw region",
          "mapPoiTool": "Place point of interest",
+         "mapQuickTool": "Stamp quick pin",
          "mapGoUp": "Up one level",
          "toggleNoteOutline": "Toggle: Note Outline",
          "jumpToSection": "Jump: Section...",

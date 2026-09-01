@@ -6,7 +6,7 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { reapEntityAssignments } from '@/lib/tags/tagRepository';
 
 // -- Type Imports --
-import type { MapPin, MapPoi } from '@/lib/types/map';
+import type { MapPin, MapPoi, MapQuickPin } from '@/lib/types/map';
 
 /*
  * Framework-agnostic data-access layer for map pins. Pure persistence: no React, no zustand, no toasts, no
@@ -39,6 +39,41 @@ export async function createPoi(input: { mapId: string; x: number; y: number; na
    return poi;
 }
 
+/** Creates a quick-pin stamp on `mapId` at (x, y) referencing legend type `legendKey`, and returns it. */
+export async function createQuickPin(input: { mapId: string; legendKey: string; x: number; y: number }): Promise<MapQuickPin> {
+   const now = Date.now();
+   const pin: MapQuickPin = {
+      id: cuid(),
+      mapId: input.mapId,
+      kind: 'quick',
+      legendKey: input.legendKey,
+      x: input.x,
+      y: input.y,
+      order: now,
+      createdAt: now,
+      updatedAt: now,
+   };
+   await db.mapPins.add(pin);
+   return pin;
+}
+
+/**
+ * Deletes every quick-pin stamp of legend type `legendKey` across the given node ids (a tree's nodes).
+ * Used when a legend type is deleted, so no stamp is left referencing a gone type. Returns the count removed.
+ */
+export async function deleteQuickPinsByLegendKey(mapIds: string[], legendKey: string): Promise<number> {
+   const stamps = await db.mapPins.where('mapId').anyOf(mapIds).toArray();
+   const doomed = stamps.filter((pin) => pin.kind === 'quick' && pin.legendKey === legendKey).map((pin) => pin.id);
+   await db.mapPins.bulkDelete(doomed);
+   return doomed.length;
+}
+
+/** Counts the quick-pin stamps of legend type `legendKey` across the given node ids (for a delete confirm). */
+export async function countQuickPinsByLegendKey(mapIds: string[], legendKey: string): Promise<number> {
+   const stamps = await db.mapPins.where('mapId').anyOf(mapIds).toArray();
+   return stamps.filter((pin) => pin.kind === 'quick' && pin.legendKey === legendKey).length;
+}
+
 /** Loads a pin by id, or `undefined` when absent or invalid. */
 export async function getPin(id: string): Promise<MapPin | undefined> {
    const pin = await db.mapPins.get(id);
@@ -52,7 +87,7 @@ export async function listPins(mapId: string): Promise<MapPin[]> {
 }
 
 /** Patches a POI's editable fields, refreshing `updatedAt`. A no-op when absent. */
-export async function updatePoi(id: string, patch: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body'>>): Promise<void> {
+export async function updatePoi(id: string, patch: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body' | 'coverAssetHash'>>): Promise<void> {
    await db.mapPins.update(id, { ...patch, updatedAt: Date.now() });
 }
 
@@ -70,6 +105,11 @@ export function deletePin(id: string): Promise<void> {
       await db.mapPins.delete(id);
       await reapEntityAssignments('mapLocation', id);
    });
+}
+
+/** Lists EVERY pin, for the asset GC's cover-reference scan. Reads the whole table (rare path). */
+export function listAllPins(): Promise<MapPin[]> {
+   return db.mapPins.toArray();
 }
 
 /** Deletes every pin row (powers "Reset app"). Tag assignments are reaped by the tag layer's own clear. */

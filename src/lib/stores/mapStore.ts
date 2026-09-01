@@ -1,19 +1,20 @@
 // -- Library Imports --
 import { create } from 'zustand';
+import cuid from 'cuid';
 
 // -- Map Data Layer Imports --
-import { getMap, renameMap, setMapImage, setMapTilesetStatus, updateViewport } from '@/lib/maps/mapRepository';
+import { getMap, renameMap, setMapImage, setMapTilesetStatus, updateRootLegend, updateViewport } from '@/lib/maps/mapRepository';
 import { getMapBlob } from '@/lib/maps/mapAssetRepository';
-import { createRegionWithChild, listRegions } from '@/lib/maps/mapRegionRepository';
-import { createPoi, deletePin, listPins, movePin, updatePoi } from '@/lib/maps/mapPinRepository';
-import { deleteRegionAndChild } from '@/lib/maps/mapCascade';
+import { createRegionWithChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
+import { countQuickPinsByLegendKey, createPoi, createQuickPin, deletePin, deleteQuickPinsByLegendKey, listPins, movePin, updatePoi } from '@/lib/maps/mapPinRepository';
+import { collectSubtreeMapIds, deleteRegionAndChild } from '@/lib/maps/mapCascade';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
 import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
 
 // -- Type Imports --
-import type { MapDims, MapNode, MapPin, MapPoi, MapRegion, MapRegionBounds, MapTileset, RegionShape } from '@/lib/types/map';
+import type { MapDims, MapNode, MapPin, MapPoi, MapRegion, MapRegionBounds, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -34,8 +35,8 @@ const VIEWPORT_SAVE_DEBOUNCE_MS = 300;
 
 export type MapStatus = 'idle' | 'loading' | 'ready';
 
-/** The active authoring tool: pan the map, drag out a region, or drop a POI. */
-export type MapTool = 'pan' | 'region' | 'poi';
+/** The active authoring tool: pan the map, drag out a region, drop a POI, or stamp a quick-pin. */
+export type MapTool = 'pan' | 'region' | 'poi' | 'quick';
 
 /** Default name for a freshly placed POI, until the user renames it. */
 export const DEFAULT_POI_NAME = 'New point';
@@ -79,8 +80,16 @@ export interface MapStoreState {
    pins: MapPin[];
    /** The ephemerally-selected pin id (a ring), or `null`. */
    selectedPinId: string | null;
-   /** The POI whose detail window is open, or `null`. */
+   /** The POI whose detail window is open, or `null`. At most one place window (POI or region) is open. */
    openPoiId: string | null;
+   /** The region whose detail window is open, or `null`. At most one place window (POI or region) is open. */
+   openRegionId: string | null;
+   /** The tree's quick-pin legend (loaded from the ROOT node, shared across every node of the tab). */
+   legend: QuickPinType[];
+   /** Legend keys the user has DIMMED (an ephemeral filter - dim-not-hide; stamps stay, just faded). */
+   dimmedLegendKeys: string[];
+   /** The legend type the quick tool stamps, or `null`. Set by the picker, kept armed for rapid stamping. */
+   armedLegendKey: string | null;
    /** Load state of {@link map}. */
    status: MapStatus;
    /** The active authoring tool. */
@@ -110,22 +119,42 @@ export interface MapStoreState {
       setTool: (tool: MapTool) => void;
       /** Sets the primitive the region tool draws (rect | ellipse). */
       setRegionKind: (kind: RegionKind) => void;
-      /** Creates an empty child map + a region on the current node from a drawn `bounds` bbox, then refreshes. */
+      /** Creates an empty child map + a region on the current node from a drawn `bounds` bbox, then opens its detail in edit. */
       createRegion: (bounds: MapRegionBounds) => Promise<void>;
-      /** Deletes a region and its whole child subtree, then refreshes regions. */
+      /** Deletes a region and its whole child subtree (+ its tag assignments), then refreshes regions. */
       deleteRegion: (regionId: string) => Promise<void>;
+      /** Patches a region's detail fields (name/description/cover), then persists. */
+      updateRegionDetail: (id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash'>>) => Promise<void>;
+      /** Opens the detail window for region `id`, or closes it with `null` (closes any open POI window too). */
+      openRegion: (id: string | null) => void;
       /** Places a POI at (x, y) on the current node, selects it, and opens its detail window for editing. */
       placePoi: (x: number, y: number) => Promise<void>;
       /** Moves a pin to (x, y): optimistic in-memory update + debounced-free persist. */
       movePin: (id: string, x: number, y: number) => void;
-      /** Patches a POI's editable fields (name/icon/color/target/body), then persists. */
-      updatePoi: (id: string, patch: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body'>>) => Promise<void>;
+      /** Patches a POI's editable fields (name/icon/color/target/body/cover), then persists. */
+      updatePoi: (id: string, patch: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body' | 'coverAssetHash'>>) => Promise<void>;
       /** Deletes a pin and (for a POI) its tag assignments, then refreshes pins. */
       deletePin: (id: string) => Promise<void>;
       /** Sets the ephemerally-selected pin (a ring), or clears it with `null`. */
       selectPin: (id: string | null) => void;
       /** Opens the detail window for POI `id`, or closes it with `null`. */
       openPoi: (id: string | null) => void;
+      /** Creates a legend TYPE on the tree's root, arms it for stamping, and persists. Returns its key. */
+      createQuickPinType: (input: { shape: QuickPinType['shape']; icon?: string; color: string; label: string }) => Promise<string>;
+      /** Patches a legend type's style/label (re-skins all its stamps at once), then persists. */
+      updateQuickPinType: (key: string, patch: Partial<Pick<QuickPinType, 'shape' | 'icon' | 'color' | 'label'>>) => Promise<void>;
+      /** Counts a legend type's stamps across the whole tree (for the delete confirm). */
+      countStampsOfType: (key: string) => Promise<number>;
+      /** Deletes a legend type AND every stamp of it across the tree, then persists (dangling stamps have no style). */
+      deleteQuickPinType: (key: string) => Promise<void>;
+      /** Arms a legend type for the quick tool, or clears the armed type with `null`. */
+      armLegendKey: (key: string | null) => void;
+      /** Stamps a quick-pin of the armed legend type at (x, y) on the current node. A no-op with nothing armed. */
+      stampQuickPin: (x: number, y: number) => Promise<void>;
+      /** Toggles a legend key's DIMMED filter state (dim-not-hide). */
+      toggleLegendDim: (key: string) => void;
+      /** Clears the dimmed-legend filter (shows every type at full strength). */
+      clearLegendDim: () => void;
       /** Imports an image onto the CURRENT node: decode + store + point the node at it. Shows the overlay. */
       setImage: (file: File) => Promise<void>;
       /** Renames the current node. */
@@ -246,6 +275,26 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       void resumeTilingIfNeeded(node);
    };
 
+   /**
+    * Loads the tree's quick-pin legend from its ROOT node into the store. The legend lives on the root only
+    * but is shared tree-wide, so it loads once per tab (at `point`) and survives descent/ascent. Guarded by
+    * `runId` + the active root so a superseding tab switch never adopts a stale legend.
+    */
+   const loadLegend = async (rootId: string, runId: number): Promise<void> => {
+      const root = await getMap(rootId);
+      if (runId !== navRunId || get().activeMapId !== rootId) return;
+      set({ legend: root?.legend ?? [] });
+   };
+
+   /** Persists the current in-memory legend onto the active tree's ROOT node (best-effort). */
+   const persistLegend = (legend: QuickPinType[]): void => {
+      const rootId = get().activeMapId;
+      if (!rootId) return;
+      void updateRootLegend(rootId, legend).catch((error) => {
+         console.error('Map legend save failed:', error);
+      });
+   };
+
    /** Begins a node transition, returning its run id (the fly-in controller ends it). */
    const beginTransition = (kind: MapTransition['kind'], fromRect: ScreenRect | null): number => {
       const runId = ++transitionCounter;
@@ -261,6 +310,10 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       pins: [],
       selectedPinId: null,
       openPoiId: null,
+      openRegionId: null,
+      legend: [],
+      dimmedLegendKeys: [],
+      armedLegendKey: null,
       status: 'idle',
       tool: 'pan',
       regionKind: 'rect',
@@ -282,7 +335,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, status: 'idle', tool: 'pan', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, openRegionId: null, legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'pan', transition: null, importing: false, tiling: null });
                return;
             }
             set({
@@ -293,6 +346,10 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                pins: [],
                selectedPinId: null,
                openPoiId: null,
+               openRegionId: null,
+               legend: [],
+               dimmedLegendKeys: [],
+               armedLegendKey: null,
                status: 'loading',
                tool: 'pan',
                transition: null,
@@ -300,6 +357,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                tiling: null,
             });
             void loadNode(id, runId);
+            void loadLegend(id, runId);
          },
          enterRegion: (region, fromRect) => {
             const currentNodeId = get().nav.currentNodeId;
@@ -314,6 +372,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                pins: [],
                selectedPinId: null,
                openPoiId: null,
+               openRegionId: null,
                status: 'loading',
                tool: 'pan',
             }));
@@ -326,7 +385,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             flushPendingViewport();
             const runId = ++navRunId;
             beginTransition('back', null);
-            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, status: 'loading', tool: 'pan' }));
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'pan' }));
             void loadNode(target.id, runId);
          },
          goUp: () => {
@@ -352,21 +411,34 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                rotation: 0,
             };
             const { region } = await createRegionWithChild(parentId, shape, transform);
-            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'pan' }));
+            // A fresh region opens its detail window (in edit, via the window's default-name heuristic) so it
+            // can be named, mirroring a freshly-placed POI. Closes any open POI window (one place window at a time).
+            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'pan', openRegionId: region.id, openPoiId: null }));
             bumpRevision();
          },
          deleteRegion: async (regionId) => {
             const parentId = get().nav.currentNodeId;
             await deleteRegionAndChild(regionId);
-            if (parentId && get().nav.currentNodeId === parentId) set((state) => ({ regions: state.regions.filter((region) => region.id !== regionId) }));
+            if (parentId && get().nav.currentNodeId === parentId) {
+               set((state) => ({
+                  regions: state.regions.filter((region) => region.id !== regionId),
+                  openRegionId: state.openRegionId === regionId ? null : state.openRegionId,
+               }));
+            }
             bumpRevision();
          },
+         updateRegionDetail: async (id, patch) => {
+            await updateRegion(id, patch);
+            set((state) => ({ regions: state.regions.map((region) => (region.id === id ? { ...region, ...patch } : region)) }));
+            bumpRevision();
+         },
+         openRegion: (id) => set({ openRegionId: id, openPoiId: null }),
          placePoi: async (x, y) => {
             const mapId = get().nav.currentNodeId;
             if (!mapId) return;
             const poi = await createPoi({ mapId, x, y, name: DEFAULT_POI_NAME });
             if (get().nav.currentNodeId === mapId) {
-               set((state) => ({ pins: [...state.pins, poi], selectedPinId: poi.id, openPoiId: poi.id, tool: 'pan' }));
+               set((state) => ({ pins: [...state.pins, poi], selectedPinId: poi.id, openPoiId: poi.id, openRegionId: null, tool: 'pan' }));
             }
             bumpRevision();
          },
@@ -392,7 +464,59 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             bumpRevision();
          },
          selectPin: (id) => set({ selectedPinId: id }),
-         openPoi: (id) => set({ openPoiId: id, ...(id ? { selectedPinId: id } : {}) }),
+         openPoi: (id) => set({ openPoiId: id, openRegionId: null, ...(id ? { selectedPinId: id } : {}) }),
+         createQuickPinType: async (input) => {
+            const type: QuickPinType = { key: cuid(), shape: input.shape, color: input.color, label: input.label, ...(input.icon ? { icon: input.icon } : {}) };
+            const legend = [...get().legend, type];
+            set({ legend, armedLegendKey: type.key });
+            persistLegend(legend);
+            return type.key;
+         },
+         updateQuickPinType: async (key, patch) => {
+            // A stamp carries only its `legendKey`, so patching the type re-skins every stamp of it at once.
+            const legend = get().legend.map((type) => (type.key === key ? { ...type, ...patch } : type));
+            set({ legend });
+            persistLegend(legend);
+         },
+         countStampsOfType: async (key) => {
+            const rootId = get().activeMapId;
+            if (!rootId) return 0;
+            const mapIds = await collectSubtreeMapIds(rootId);
+            return countQuickPinsByLegendKey(mapIds, key);
+         },
+         deleteQuickPinType: async (key) => {
+            const rootId = get().activeMapId;
+            const legend = get().legend.filter((type) => type.key !== key);
+            // Delete the type's stamps across the WHOLE tree: a stamp with no backing type has no style at all.
+            if (rootId) {
+               const mapIds = await collectSubtreeMapIds(rootId);
+               await deleteQuickPinsByLegendKey(mapIds, key);
+            }
+            set((state) => ({
+               legend,
+               pins: state.pins.filter((pin) => !(pin.kind === 'quick' && pin.legendKey === key)),
+               dimmedLegendKeys: state.dimmedLegendKeys.filter((dimmed) => dimmed !== key),
+               armedLegendKey: state.armedLegendKey === key ? null : state.armedLegendKey,
+            }));
+            persistLegend(legend);
+            bumpRevision();
+         },
+         armLegendKey: (key) => set({ armedLegendKey: key }),
+         stampQuickPin: async (x, y) => {
+            const mapId = get().nav.currentNodeId;
+            const legendKey = get().armedLegendKey;
+            if (!mapId || !legendKey) return;
+            const pin = await createQuickPin({ mapId, legendKey, x, y });
+            if (get().nav.currentNodeId === mapId) set((state) => ({ pins: [...state.pins, pin] }));
+            bumpRevision();
+         },
+         toggleLegendDim: (key) =>
+            set((state) => ({
+               dimmedLegendKeys: state.dimmedLegendKeys.includes(key)
+                  ? state.dimmedLegendKeys.filter((dimmed) => dimmed !== key)
+                  : [...state.dimmedLegendKeys, key],
+            })),
+         clearLegendDim: () => set({ dimmedLegendKeys: [] }),
          setImage: async (file) => {
             const id = get().nav.currentNodeId;
             if (!id) return;

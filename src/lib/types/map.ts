@@ -100,8 +100,12 @@ export interface MapRegion {
    shape: RegionShape;
    /** Where the shape sits in the parent's source (level-0) space. */
    transform: RegionTransform;
-   /** Optional label shown on the region and in the breadcrumb crumb. */
+   /** Optional label shown on the region and in the breadcrumb crumb (the place's name). */
    label: string;
+   /** Optional markdown description, shown in the shared detail window. */
+   body?: string;
+   /** Optional cover image, content-addressed in the shared `assets` store (shown in the detail window). */
+   coverAssetHash?: string;
    /** Epoch ms the region was created. */
    createdAt: number;
    /** Epoch ms of the last mutation. */
@@ -145,6 +149,8 @@ export interface MapPoi extends MapPinBase {
    target?: string;
    /** Optional markdown blurb. */
    body?: string;
+   /** Optional cover image, content-addressed in the shared `assets` store (shown in the detail window). */
+   coverAssetHash?: string;
 }
 
 /** A quick-pin stamp (reserved for B5b): a lightweight marker styled by a map-local legend entry. */
@@ -154,8 +160,30 @@ export interface MapQuickPin extends MapPinBase {
    legendKey: string;
 }
 
-/** A pin on a map node: a Point of Interest, or (reserved) a quick-pin stamp. */
+/** A pin on a map node: a Point of Interest, or a quick-pin stamp. */
 export type MapPin = MapPoi | MapQuickPin;
+
+/** The marker forms a quick-pin type can take (rendered by the shared `QuickPinShape`). */
+export type QuickPinShapeKind = 'dot' | 'ring' | 'teardrop' | 'square' | 'diamond' | 'triangle' | 'star' | 'banner';
+
+/**
+ * A quick-pin TYPE: a map-local (tree-wide) legend entry owning the style every stamp of it wears.
+ * Restyling the type re-skins all its stamps at once; a {@link MapQuickPin} row only references it by
+ * `key`. Stored on the ROOT node's {@link MapNode.legend} and shared across the whole map tree - these
+ * are per-dungeon and disposable, deliberately NOT global tags.
+ */
+export interface QuickPinType {
+   /** Stable key (cuid); the {@link MapQuickPin.legendKey} that stamps reference. */
+   key: string;
+   /** The marker form. */
+   shape: QuickPinShapeKind;
+   /** Optional glyph inside the shape, from the shared portal icon catalog (a name, never an asset hash). */
+   icon?: string;
+   /** Hex fill colour (content, not a theme token). */
+   color: string;
+   /** Display label (shown in the legend + picker). */
+   label: string;
+}
 
 /** One map node: an image and the camera onto it, positioned in a tree by {@link MapNode.parentMapId}. */
 export interface MapNode {
@@ -171,6 +199,8 @@ export interface MapNode {
    dims: MapDims | null;
    /** The tile plan for an oversized image, or `null`/absent for a common-case single-texture map. */
    tileset?: MapTileset | null;
+   /** The tree's quick-pin legend, stored on the ROOT node only (shared across every node of the tree). */
+   legend?: QuickPinType[];
    /** Last saved camera, or `null` to fit-on-open. */
    viewport: Viewport | null;
    /** Sibling sort key among nodes sharing a parent. */

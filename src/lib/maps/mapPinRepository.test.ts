@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
-import { createPoi, deletePin, getPin, listPins, movePin, updatePoi } from './mapPinRepository';
+import { countQuickPinsByLegendKey, createPoi, createQuickPin, deletePin, deleteQuickPinsByLegendKey, getPin, listPins, movePin, updatePoi } from './mapPinRepository';
 import { assignTag, createTag } from '@/lib/tags/tagRepository';
 
 /*
@@ -46,6 +46,29 @@ describe('mapPinRepository', () => {
       expect(pins).toHaveLength(1);
       expect(pins[0].id).not.toBe('bad');
       expect(await getPin('bad')).toBeUndefined();
+   });
+
+   it('creates a quick-pin stamp referencing a legend key', async () => {
+      const stamp = await createQuickPin({ mapId: 'm1', legendKey: 'trap', x: 12, y: 34 });
+      expect(stamp.kind).toBe('quick');
+      expect(stamp.legendKey).toBe('trap');
+      const [reloaded] = await listPins('m1');
+      expect(reloaded.kind === 'quick' && reloaded.legendKey).toBe('trap');
+   });
+
+   it('counts and bulk-deletes quick-pins of a legend key across a tree, sparing others', async () => {
+      await createQuickPin({ mapId: 'm1', legendKey: 'trap', x: 0, y: 0 });
+      await createQuickPin({ mapId: 'm2', legendKey: 'trap', x: 0, y: 0 }); // a child node of the tree
+      await createQuickPin({ mapId: 'm1', legendKey: 'chest', x: 0, y: 0 }); // a different type
+      await createPoi({ mapId: 'm1', x: 0, y: 0, name: 'Keep' }); // a POI, never touched
+
+      expect(await countQuickPinsByLegendKey(['m1', 'm2'], 'trap')).toBe(2);
+
+      const removed = await deleteQuickPinsByLegendKey(['m1', 'm2'], 'trap');
+      expect(removed).toBe(2);
+      expect(await countQuickPinsByLegendKey(['m1', 'm2'], 'trap')).toBe(0);
+      expect(await countQuickPinsByLegendKey(['m1', 'm2'], 'chest')).toBe(1); // other type spared
+      expect(await drawerDatabase.mapPins.count()).toBe(2); // chest stamp + the POI survive
    });
 
    it('reaps a POI\'s tag assignments when the pin is deleted', async () => {

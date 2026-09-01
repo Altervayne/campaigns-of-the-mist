@@ -3,41 +3,61 @@ import { memo } from 'react';
 
 // -- Component Imports --
 import { MapPinMarker } from './MapPinMarker';
+import { QuickPinMarker } from './QuickPinMarker';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
-import type { MapPoi } from '@/lib/types/map';
 
 /*
- * The pin overlay: projects the current node's POIs into screen space over the world layer. Only `poi` pins
- * render today (quick pins are reserved for B5b). Interactive only while the pan tool is active, so placing
- * a POI / drawing a region never selects an existing pin.
+ * The pin overlay: projects the current node's pins into screen space over the world layer. POIs render as
+ * teardrop markers (select/drag/open); quick stamps render as legend-styled glyphs (drag/delete), looked up
+ * by `legendKey` against the tree-wide legend and faded when their type is filtered out. Interactive only
+ * while the pan tool is active, so placing a POI / stamping / drawing a region never disturbs an existing pin.
  */
 
 export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive }: { viewport: Viewport; interactive: boolean }) {
    const pins = useMapStore((state) => state.pins);
+   const legend = useMapStore((state) => state.legend);
+   const dimmedLegendKeys = useMapStore((state) => state.dimmedLegendKeys);
    const selectedPinId = useMapStore((state) => state.selectedPinId);
-   const { selectPin, openPoi, movePin } = useMapActions();
+   const { selectPin, openPoi, movePin, deletePin } = useMapActions();
 
    return (
       <>
-         {pins.map((pin) =>
-            pin.kind === 'poi' ? (
-               <MapPinMarker
+         {pins.map((pin) => {
+            if (pin.kind === 'poi') {
+               return (
+                  <MapPinMarker
+                     key={pin.id}
+                     poi={pin}
+                     viewport={viewport}
+                     selected={selectedPinId === pin.id}
+                     interactive={interactive}
+                     onSelect={selectPin}
+                     onOpen={openPoi}
+                     onMove={movePin}
+                  />
+               );
+            }
+            // A quick stamp with no backing legend type is skipped (a type delete reaps its stamps, so rare).
+            const type = legend.find((entry) => entry.key === pin.legendKey);
+            if (!type) return null;
+            return (
+               <QuickPinMarker
                   key={pin.id}
-                  poi={pin as MapPoi}
+                  pin={pin}
+                  type={type}
                   viewport={viewport}
-                  selected={selectedPinId === pin.id}
                   interactive={interactive}
-                  onSelect={selectPin}
-                  onOpen={openPoi}
+                  dimmed={dimmedLegendKeys.includes(pin.legendKey)}
                   onMove={movePin}
+                  onDelete={(id) => void deletePin(id)}
                />
-            ) : null,
-         )}
+            );
+         })}
       </>
    );
 });

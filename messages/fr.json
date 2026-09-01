@@ -20,7 +20,24 @@
       "tilingFailed": "[TO COMPLETE]",
       "region": {
          "enter": "[TO COMPLETE]",
-         "enterNamed": "[TO COMPLETE]"
+         "enterNamed": "[TO COMPLETE]",
+         "untitled": "[TO COMPLETE]",
+         "delete": "[TO COMPLETE]",
+         "open": "[TO COMPLETE]",
+         "openNamed": "[TO COMPLETE]"
+      },
+      "place": {
+         "nameLabel": "[TO COMPLETE]",
+         "namePlaceholder": "[TO COMPLETE]",
+         "descriptionLabel": "[TO COMPLETE]",
+         "descriptionPlaceholder": "[TO COMPLETE]",
+         "tagsLabel": "[TO COMPLETE]",
+         "coverLabel": "[TO COMPLETE]",
+         "coverSet": "[TO COMPLETE]",
+         "coverReplace": "[TO COMPLETE]",
+         "coverRemove": "[TO COMPLETE]",
+         "done": "[TO COMPLETE]",
+         "emptyBody": "[TO COMPLETE]"
       },
       "breadcrumb": {
          "up": "[TO COMPLETE]",
@@ -31,8 +48,31 @@
          "pan": "[TO COMPLETE]",
          "region": "[TO COMPLETE]",
          "poi": "[TO COMPLETE]",
+         "quick": "[TO COMPLETE]",
          "shapeRect": "[TO COMPLETE]",
          "shapeEllipse": "[TO COMPLETE]"
+      },
+      "quickPin": {
+         "choose": "[TO COMPLETE]",
+         "newType": "[TO COMPLETE]",
+         "create": "[TO COMPLETE]",
+         "nameLabel": "[TO COMPLETE]",
+         "namePlaceholder": "[TO COMPLETE]",
+         "colorLabel": "[TO COMPLETE]",
+         "iconSet": "[TO COMPLETE]",
+         "iconChange": "[TO COMPLETE]",
+         "iconClear": "[TO COMPLETE]",
+         "deleteStamp": "[TO COMPLETE]"
+      },
+      "legend": {
+         "title": "[TO COMPLETE]",
+         "addType": "[TO COMPLETE]",
+         "show": "[TO COMPLETE]",
+         "dim": "[TO COMPLETE]",
+         "showAll": "[TO COMPLETE]",
+         "deleteAction": "[TO COMPLETE]",
+         "deleteConfirm": "[TO COMPLETE]",
+         "deleteConfirmStamps": "[TO COMPLETE]"
       },
       "poi": {
          "untitled": "[TO COMPLETE]",
@@ -1819,6 +1859,7 @@
          "newMap": "[TO COMPLETE]",
          "mapRegionTool": "[TO COMPLETE]",
          "mapPoiTool": "[TO COMPLETE]",
+         "mapQuickTool": "[TO COMPLETE]",
          "mapGoUp": "[TO COMPLETE]",
          "toggleNoteOutline": "Basculer le plan de la note",
          "jumpToSection": "Aller à la section...",

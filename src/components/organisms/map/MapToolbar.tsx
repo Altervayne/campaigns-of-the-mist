@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Circle, Hand, MapPin, Square, SquareDashedMousePointer } from 'lucide-react';
+import { Circle, Hand, MapPin, Square, SquareDashedMousePointer, Stamp } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -48,6 +48,10 @@ export function MapToolbar() {
          <button type="button" onClick={() => setTool('poi')} className={buttonClass(tool === 'poi')} aria-pressed={tool === 'poi'}>
             <MapPin className="h-4 w-4" />
             {t('MapView.tool.poi')}
+         </button>
+         <button type="button" onClick={() => setTool('quick')} className={buttonClass(tool === 'quick')} aria-pressed={tool === 'quick'}>
+            <Stamp className="h-4 w-4" />
+            {t('MapView.tool.quick')}
          </button>
 
          {tool === 'region' ? (
