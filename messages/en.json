@@ -29,9 +29,7 @@
          "colorLabel": "Colour",
          "colorClear": "Default colour",
          "textureLabel": "Fill",
-         "textureScaleLabel": "Scale",
-         "textureScaleFiner": "Finer",
-         "textureScaleCoarser": "Coarser"
+         "textureScaleLabel": "Scale"
       },
       "place": {
          "nameLabel": "Name",

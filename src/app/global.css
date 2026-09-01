@@ -612,6 +612,20 @@ body {
    -moz-osx-font-smoothing: grayscale;
 }
 
+/* No native form chrome. The app renders its own controls; the browser's default widgets never show.
+   Strip number-input spin buttons app-wide (WebKit/Blink + Firefox). New controls follow the same rule -
+   style them, never ship a raw system widget. */
+input[type='number'] {
+   appearance: textfield;
+   -moz-appearance: textfield;
+}
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+   appearance: none;
+   -webkit-appearance: none;
+   margin: 0;
+}
+
 /* Hide scrollbar utility for mobile toolbelt */
 .scrollbar-hide {
    -ms-overflow-style: none;  /* IE and Edge */

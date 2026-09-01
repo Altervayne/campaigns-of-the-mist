@@ -7,11 +7,14 @@ import {
    REGION_TEXTURE_SCALE_MAX,
    REGION_TEXTURE_SCALE_MIN,
    REGION_TEXTURES,
+   REGION_TEXTURE_SCALE_DEFAULT,
    clampTextureScale,
    patternGeometry,
    regionPatternId,
    regionPatternTilePx,
+   sliderPosToTextureScale,
    textureNeedsPattern,
+   textureScaleToSliderPos,
 } from './regionTexture';
 
 // -- Type Imports --
@@ -90,6 +93,30 @@ describe('regionTexture', () => {
       expect(regionPatternTilePx(2)).toBe(REGION_PATTERN_TILE_PX * 2);
       expect(regionPatternTilePx(0.5)).toBe(REGION_PATTERN_TILE_PX * 0.5);
       expect(regionPatternTilePx(2)).toBeGreaterThan(regionPatternTilePx(1)); // coarser
+   });
+
+   it('maps the scale slider on a log axis (endpoints, geometric-mean midpoint, monotonic)', () => {
+      expect(textureScaleToSliderPos(REGION_TEXTURE_SCALE_MIN)).toBeCloseTo(0);
+      expect(textureScaleToSliderPos(REGION_TEXTURE_SCALE_MAX)).toBeCloseTo(1);
+      // Midpoint travel lands on the geometric mean of the bounds, not their average.
+      const geoMean = Math.sqrt(REGION_TEXTURE_SCALE_MIN * REGION_TEXTURE_SCALE_MAX);
+      expect(sliderPosToTextureScale(0.5)).toBeCloseTo(geoMean);
+      expect(textureScaleToSliderPos(geoMean)).toBeCloseTo(0.5);
+      // Equal slider steps multiply scale by a constant factor.
+      const a = sliderPosToTextureScale(0.25);
+      const b = sliderPosToTextureScale(0.5);
+      const c = sliderPosToTextureScale(0.75);
+      expect(b / a).toBeCloseTo(c / b);
+   });
+
+   it('round-trips scale through the slider position and clamps out-of-range positions', () => {
+      for (const s of [0.25, 0.5, 1, 2, 4, 8]) {
+         expect(sliderPosToTextureScale(textureScaleToSliderPos(s))).toBeCloseTo(s);
+      }
+      expect(sliderPosToTextureScale(-1)).toBe(REGION_TEXTURE_SCALE_MIN);
+      expect(sliderPosToTextureScale(2)).toBe(REGION_TEXTURE_SCALE_MAX);
+      // A bad scale collapses to the default's position (clamped inside the helper).
+      expect(textureScaleToSliderPos(undefined)).toBeCloseTo(textureScaleToSliderPos(REGION_TEXTURE_SCALE_DEFAULT));
    });
 
    it('clamps the texture scale to its range, defaulting a bad value to 1', () => {

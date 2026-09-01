@@ -96,13 +96,20 @@ export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, o
             </span>
          ) : null}
 
-         {/* The teardrop head. */}
+         {/* The teardrop head. Selection is a ring-coloured halo that follows the outline (a glow, so it
+             never draws a circle inside the teardrop). */}
          <span className="relative block" style={{ width: 24, height: 32 }}>
-            <svg viewBox="0 0 24 32" width={24} height={32} className={cn('drop-shadow', selected && 'drop-shadow-md')} aria-hidden>
-               <path d={TEARDROP_PATH} fill={fill} stroke="white" strokeWidth={1.5} />
+            <svg
+               viewBox="0 0 24 32"
+               width={24}
+               height={32}
+               className="drop-shadow"
+               style={selected ? { filter: 'drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)) drop-shadow(0 0 2px rgb(var(--ring))) drop-shadow(0 0 3px rgb(var(--ring)))' } : undefined}
+               aria-hidden
+            >
+               {/* paint-order:stroke keeps the outline outside the fill, so the head is one solid teardrop. */}
+               <path d={TEARDROP_PATH} fill={fill} stroke="white" strokeWidth={2.5} paintOrder="stroke" />
             </svg>
-            {/* Selection ring around the head. */}
-            {selected ? <span className="pointer-events-none absolute left-1/2 top-[12px] h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-ring" /> : null}
             {/* The glyph, centered on the head circle. */}
             <span className="pointer-events-none absolute left-1/2 top-[12px] flex h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center">
                {/* Dynamically resolved icon (static-components is a false positive). */}

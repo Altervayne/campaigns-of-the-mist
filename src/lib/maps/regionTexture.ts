@@ -33,11 +33,11 @@ export const REGION_PATTERN_INK_OPACITY = 0.85;
 export const REGION_PATTERN_TILE_PX = 22;
 
 /** Texture-scale bounds + default (coarser tiles at higher scale). */
-export const REGION_TEXTURE_SCALE_MIN = 0.5;
-export const REGION_TEXTURE_SCALE_MAX = 3;
+export const REGION_TEXTURE_SCALE_MIN = 0.25;
+export const REGION_TEXTURE_SCALE_MAX = 8;
 export const REGION_TEXTURE_SCALE_DEFAULT = 1;
-/** Stepper increment for the scale control. */
-export const REGION_TEXTURE_SCALE_STEP = 0.25;
+/** Slider granularity for the scale control. */
+export const REGION_TEXTURE_SCALE_STEP = 0.05;
 
 /** Normalizes a stored/incoming scale to the valid range, falling back to the default for a bad value. */
 export function clampTextureScale(scale: number | undefined): number {
@@ -48,6 +48,20 @@ export function clampTextureScale(scale: number | undefined): number {
 /** The pattern tile edge (level-0 px) for a texture scale: base size scaled, so primitives stay proportional. */
 export function regionPatternTilePx(scale: number | undefined): number {
    return REGION_PATTERN_TILE_PX * clampTextureScale(scale);
+}
+
+/**
+ * Slider position [0,1] for a scale, on a LOG axis: scale is multiplicative, so equal slider travel should
+ * multiply by a constant factor (the midpoint is the geometric mean of the bounds, not their average).
+ */
+export function textureScaleToSliderPos(scale: number | undefined): number {
+   return Math.log(clampTextureScale(scale) / REGION_TEXTURE_SCALE_MIN) / Math.log(REGION_TEXTURE_SCALE_MAX / REGION_TEXTURE_SCALE_MIN);
+}
+
+/** Scale for a slider position [0,1], the inverse of {@link textureScaleToSliderPos}. */
+export function sliderPosToTextureScale(pos: number): number {
+   const clampedPos = Math.min(1, Math.max(0, pos));
+   return clampTextureScale(REGION_TEXTURE_SCALE_MIN * (REGION_TEXTURE_SCALE_MAX / REGION_TEXTURE_SCALE_MIN) ** clampedPos);
 }
 
 /**

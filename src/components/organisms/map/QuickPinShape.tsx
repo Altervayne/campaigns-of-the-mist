@@ -17,7 +17,9 @@ import type { QuickPinShapeKind } from '@/lib/types/map';
 
 /** SVG inner geometry per shape, in a 0..24 box centred at (12,12). `ring` is hollow; the rest are filled. */
 function shapeGeometry(shape: QuickPinShapeKind, color: string): { fill: ReactNode; iconTopPct: number } {
-   const stroke = { stroke: 'white', strokeWidth: 1.5, strokeLinejoin: 'round' as const };
+   // paint-order:stroke draws the outline BEHIND the fill, so it sits entirely outside the edge - the shape
+   // reads as one solid full form, not a fill with a border cut into it.
+   const stroke = { stroke: 'white', strokeWidth: 2.5, strokeLinejoin: 'round' as const, paintOrder: 'stroke' as const };
    switch (shape) {
       case 'dot':
          return { fill: <circle cx={12} cy={12} r={9} fill={color} {...stroke} />, iconTopPct: 50 };

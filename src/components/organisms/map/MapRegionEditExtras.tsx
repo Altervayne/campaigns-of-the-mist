@@ -2,9 +2,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-// -- Icon Imports --
-import { Minus, Plus } from 'lucide-react';
-
 // -- Component Imports --
 import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopover';
 import { RegionTexturePicker } from './RegionTexturePicker';
@@ -16,7 +13,9 @@ import {
    REGION_TEXTURE_SCALE_MIN,
    REGION_TEXTURE_SCALE_STEP,
    clampTextureScale,
+   sliderPosToTextureScale,
    textureNeedsPattern,
+   textureScaleToSliderPos,
 } from '@/lib/maps/regionTexture';
 
 // -- Store Imports --
@@ -37,7 +36,7 @@ const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
 
 export function MapRegionEditExtras({ region }: { region: MapRegion }) {
    const { t } = useTranslation();
-   const { updateRegionDetail } = useMapActions();
+   const { updateRegionDetail, previewRegionTextureScale } = useMapActions();
 
    const [colorOpen, setColorOpen] = useState(false);
    const [pendingColor, setPendingColor] = useState<string | undefined>(region.color);
@@ -50,11 +49,6 @@ export function MapRegionEditExtras({ region }: { region: MapRegion }) {
       setPendingColor(color);
       void updateRegionDetail(region.id, { color });
       if (color && !(REGION_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
-   };
-
-   const stepScale = (delta: number) => {
-      const next = clampTextureScale(Math.round((scale + delta) * 100) / 100);
-      if (next !== scale) void updateRegionDetail(region.id, { textureScale: next });
    };
 
    return (
@@ -86,33 +80,71 @@ export function MapRegionEditExtras({ region }: { region: MapRegion }) {
 
          {/* Texture scale (pattern textures only) */}
          {scalable ? (
-            <div className="flex items-center justify-between gap-2">
-               <span className={SECTION_LABEL}>{t('MapView.region.textureScaleLabel')}</span>
-               <div className="flex items-center gap-1">
-                  <button
-                     type="button"
-                     onClick={() => stepScale(-REGION_TEXTURE_SCALE_STEP)}
-                     disabled={scale <= REGION_TEXTURE_SCALE_MIN}
-                     title={t('MapView.region.textureScaleFiner')}
-                     aria-label={t('MapView.region.textureScaleFiner')}
-                     className="flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-                  >
-                     <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-10 text-center text-sm tabular-nums text-foreground">{scale.toFixed(2)}×</span>
-                  <button
-                     type="button"
-                     onClick={() => stepScale(REGION_TEXTURE_SCALE_STEP)}
-                     disabled={scale >= REGION_TEXTURE_SCALE_MAX}
-                     title={t('MapView.region.textureScaleCoarser')}
-                     aria-label={t('MapView.region.textureScaleCoarser')}
-                     className="flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-                  >
-                     <Plus className="h-4 w-4" />
-                  </button>
-               </div>
-            </div>
+            <TextureScaleSlider
+               scale={scale}
+               onInput={(next) => previewRegionTextureScale(region.id, next)}
+               onCommit={(next) => void updateRegionDetail(region.id, { textureScale: Math.round(next * 100) / 100 })}
+            />
          ) : null}
+      </div>
+   );
+}
+
+/*
+ * The texture-scale control: a full-width range slider with a live numeric readout that is itself editable.
+ * Dragging previews on the map through `onInput` (in-memory only); the release - or an entry in the number
+ * field - commits once through `onCommit`, so a drag never floods IndexedDB.
+ */
+function TextureScaleSlider({ scale, onInput, onCommit }: { scale: number; onInput: (v: number) => void; onCommit: (v: number) => void }) {
+   const { t } = useTranslation();
+   const [draft, setDraft] = useState<string | null>(null);
+
+   const commitText = () => {
+      if (draft === null) return;
+      const trimmed = draft.trim();
+      setDraft(null);
+      if (trimmed === '') return; // empty entry reverts to the current value
+      const parsed = Number(trimmed);
+      if (Number.isFinite(parsed)) onCommit(clampTextureScale(Math.round(parsed * 100) / 100));
+   };
+
+   return (
+      <div className="flex flex-col gap-1.5">
+         <div className="flex items-center justify-between">
+            <span className={SECTION_LABEL}>{t('MapView.region.textureScaleLabel')}</span>
+            <div className="flex items-center gap-1">
+               <input
+                  type="number"
+                  min={REGION_TEXTURE_SCALE_MIN}
+                  max={REGION_TEXTURE_SCALE_MAX}
+                  step={REGION_TEXTURE_SCALE_STEP}
+                  value={draft ?? String(Math.round(scale * 100) / 100)}
+                  onChange={(event) => {
+                     setDraft(event.target.value);
+                     const parsed = Number(event.target.value);
+                     if (Number.isFinite(parsed) && parsed >= REGION_TEXTURE_SCALE_MIN && parsed <= REGION_TEXTURE_SCALE_MAX) onInput(parsed);
+                  }}
+                  onBlur={commitText}
+                  onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                  aria-label={t('MapView.region.textureScaleLabel')}
+                  className="w-14 rounded-md border border-border bg-transparent px-1.5 py-0.5 text-right text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+               />
+               <span className="text-sm text-muted-foreground">×</span>
+            </div>
+         </div>
+         {/* The slider runs on a normalized [0,1] LOG position so scale grows geometrically across its travel. */}
+         <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.001}
+            value={textureScaleToSliderPos(scale)}
+            onChange={(event) => onInput(sliderPosToTextureScale(Number(event.target.value)))}
+            onPointerUp={() => onCommit(scale)}
+            onKeyUp={(event) => { if (event.key.startsWith('Arrow')) onCommit(scale); }}
+            aria-label={t('MapView.region.textureScaleLabel')}
+            className="w-full cursor-pointer accent-primary"
+         />
       </div>
    );
 }

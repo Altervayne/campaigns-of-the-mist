@@ -129,6 +129,8 @@ export interface MapStoreState {
       deleteRegion: (regionId: string) => Promise<void>;
       /** Patches a region's detail fields (name/description/cover/colour/texture/scale), then persists. */
       updateRegionDetail: (id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash' | 'color' | 'texture' | 'textureScale'>>) => Promise<void>;
+      /** In-memory-only texture-scale preview for a live slider drag; persist via updateRegionDetail on release. */
+      previewRegionTextureScale: (id: string, scale: number) => void;
       /** Opens the detail window for region `id`, or closes it with `null` (closes any open POI window too). */
       openRegion: (id: string | null) => void;
       /** Places a POI at (x, y) on the current node, selects it, and opens its detail window for editing. */
@@ -440,6 +442,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          updateRegionDetail: async (id, patch) => {
             await updateRegion(id, patch);
             set((state) => ({ regions: state.regions.map((region) => (region.id === id ? { ...region, ...patch } : region)) }));
+            bumpRevision();
+         },
+         previewRegionTextureScale: (id, scale) => {
+            // In-memory only: the map re-skins live as the slider drags; the release persists once.
+            set((state) => ({ regions: state.regions.map((region) => (region.id === id ? { ...region, textureScale: scale } : region)) }));
             bumpRevision();
          },
          openRegion: (id) => set({ openRegionId: id, openPoiId: null }),
