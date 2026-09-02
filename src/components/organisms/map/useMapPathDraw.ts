@@ -6,6 +6,7 @@ import { screenToWorld } from '@/lib/maps/mapCamera';
 
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
+import type { MapSnapController } from './useMapSnap';
 
 /*
  * The path-drawing gesture: while the path tool is armed, each left-click drops a vertex, extending a polyline
@@ -43,6 +44,7 @@ export function useMapPathDraw(
    viewport: Viewport,
    armed: boolean,
    onCommit: (points: number[]) => void,
+   snap: MapSnapController,
 ): UseMapPathDrawResult {
    const startScreen = useRef<DrawPoint | null>(null);
    const [points, setPoints] = useState<DrawPoint[]>([]);
@@ -72,25 +74,28 @@ export function useMapPathDraw(
 
    const onPointerMove = useCallback((event: ReactPointerEvent) => {
       if (points.length === 0) return;
-      setCursor(worldOf(event)); // rubber-band from the last vertex to the cursor
-   }, [points.length, worldOf]);
+      const raw = worldOf(event);
+      setCursor(snap.snap(raw.x, raw.y, viewport.zoom, event.shiftKey)); // rubber-band from the last vertex to the cursor
+   }, [points.length, worldOf, snap, viewport.zoom]);
 
    const onPointerUp = useCallback((event: ReactPointerEvent) => {
       const origin = startScreen.current;
       startScreen.current = null;
       if (!origin) return;
       if (Math.abs(event.clientX - origin.x) >= CLICK_SLOP_PX || Math.abs(event.clientY - origin.y) >= CLICK_SLOP_PX) return; // a drag, not a click
-      const point = worldOf(event);
+      const raw = worldOf(event);
+      const point = snap.snap(raw.x, raw.y, viewport.zoom, event.shiftKey);
       setPoints((prev) => [...prev, point]);
       setCursor(point);
-   }, [worldOf]);
+   }, [worldOf, snap, viewport.zoom]);
 
    const finish = useCallback(() => {
       if (points.length < 2) return;
       onCommit(points.flatMap((point) => [point.x, point.y]));
       setPoints([]);
       setCursor(null);
-   }, [points, onCommit]);
+      snap.clearIndicator();
+   }, [points, onCommit, snap]);
 
    const onDoubleClick = useCallback(() => {
       // The double-click's two clicks each dropped a vertex; drop the duplicate tail, then commit.
@@ -101,7 +106,8 @@ export function useMapPathDraw(
       onCommit(run.flatMap((point) => [point.x, point.y]));
       setPoints([]);
       setCursor(null);
-   }, [points, onCommit]);
+      snap.clearIndicator();
+   }, [points, onCommit, snap]);
 
    // Backspace pops the last vertex; Enter commits a run of >= 2. Ignored while typing.
    useEffect(() => {

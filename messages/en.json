@@ -106,6 +106,13 @@
          "hideLayer": "Hide measurements",
          "showLayer": "Show measurements"
       },
+      "snap": {
+         "intersection": "Intersection",
+         "endpoint": "Endpoint",
+         "center": "Center",
+         "vertex": "Vertex",
+         "poi": "Point"
+      },
       "path": {
          "hint": "Click to add points · Enter to finish",
          "solid": "Solid",

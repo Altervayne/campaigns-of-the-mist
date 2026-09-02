@@ -15,6 +15,7 @@ import { MapPoiWindow } from './MapPoiWindow';
 import { MapRegionWindow } from './MapRegionWindow';
 import { MapMeasureDrawLayer } from './MapMeasureDrawLayer';
 import { MapPathDrawLayer } from './MapPathDrawLayer';
+import { MapSnapIndicator } from './MapSnapIndicator';
 import { CalibratePopover } from './CalibratePopover';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
@@ -26,6 +27,7 @@ import { useMapPoiPlace } from './useMapPoiPlace';
 import { useMapCalibrate } from './useMapCalibrate';
 import { useMapMeasureDraw } from './useMapMeasureDraw';
 import { useMapPathDraw } from './useMapPathDraw';
+import { useMapSnap } from './useMapSnap';
 import { useBoardPanKeys } from '@/hooks/board/useBoardPanKeys';
 
 // -- Constant Imports --
@@ -73,18 +75,21 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const openRegionId = useMapStore((state) => state.openRegionId);
    const activeColor = useMapStore((state) => state.activeColor);
    const measureKind = useMapStore((state) => state.measureKind);
+   const revision = useMapStore((state) => state.revision);
    const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement } = useMapActions();
+   // One snap controller shared by the create tools (mutually exclusive): its target set is (re)built at arm.
+   const createSnap = useMapSnap();
    const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
-   const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y));
+   const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y), createSnap);
    // The quick tool reuses the click-to-place gesture: a click stamps the armed legend type at that world point.
-   const quickPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void stampQuickPin(x, y));
+   const quickPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void stampQuickPin(x, y), createSnap);
    const calibrate = useMapCalibrate(surfaceRef, viewport, tool === 'calibrate');
    // A finished measurement adopts the armed sub-kind + colour (addMeasurement reads the armed colour itself).
    const handleCommitMeasure = useCallback((points: number[]) => addMeasurement(measureKind, points), [addMeasurement, measureKind]);
-   const measureDraw = useMapMeasureDraw(surfaceRef, viewport, tool === 'measure', handleCommitMeasure);
+   const measureDraw = useMapMeasureDraw(surfaceRef, viewport, tool === 'measure', handleCommitMeasure, createSnap);
    // A finished route adopts the armed colour; addPath persists, selects it, and drops to the select tool.
    const handleCommitPath = useCallback((points: number[]) => addPath(points, { color: activeColor }), [addPath, activeColor]);
-   const pathDraw = useMapPathDraw(surfaceRef, viewport, tool === 'path', handleCommitPath);
+   const pathDraw = useMapPathDraw(surfaceRef, viewport, tool === 'path', handleCommitPath, createSnap);
    const finishPath = pathDraw.finish; // read by the right-click finalize in the capture handler
 
    // Enter a region, seeding the fly-in with the shape's on-screen bounding box (projected from its world AABB).
@@ -125,6 +130,15 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       observer.observe(el);
       return () => observer.disconnect();
    }, []);
+
+   // The create tools snap to the node's existing geometry: build the target set once when a create tool arms
+   // (rebuilt on a geometry change via `revision`), and drop it on disarm. A live gesture reuses this frozen
+   // set, never rebuilding per pointermove.
+   useEffect(() => {
+      if (tool !== 'poi' && tool !== 'quick' && tool !== 'measure' && tool !== 'path') return;
+      createSnap.begin(null);
+      return () => createSnap.end();
+   }, [tool, revision, createSnap]);
 
    const tiled = !!map.tileset && !!map.imageAssetHash;
    const drawing = tool === 'region';
@@ -183,9 +197,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const surfaceHandlers = drawing
       ? { onPointerDown: regionDraw.onPointerDown, onPointerMove: regionDraw.onPointerMove, onPointerUp: regionDraw.onPointerUp }
       : placing
-        ? { onPointerDown: poiPlace.onPointerDown, onPointerUp: poiPlace.onPointerUp }
+        ? { onPointerDown: poiPlace.onPointerDown, onPointerMove: poiPlace.onPointerMove, onPointerUp: poiPlace.onPointerUp }
         : stamping
-          ? { onPointerDown: quickPlace.onPointerDown, onPointerUp: quickPlace.onPointerUp }
+          ? { onPointerDown: quickPlace.onPointerDown, onPointerMove: quickPlace.onPointerMove, onPointerUp: quickPlace.onPointerUp }
           : calibrating
             ? { onPointerDown: calibrate.onPointerDown, onPointerMove: calibrate.onPointerMove, onPointerUp: calibrate.onPointerUp }
             : measuring
@@ -333,6 +347,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
 
             {/* Path-draw preview: the in-progress route (casing/core + rubber-band) before it commits. */}
             {drawingPath ? <MapPathDrawLayer points={pathDraw.points} cursor={pathDraw.cursor} viewport={viewport} /> : null}
+
+            {/* Snap marker: the caught significant point / crossing while a drawing or editing gesture snaps. */}
+            <MapSnapIndicator viewport={viewport} />
 
             {/* Pick hint, shown until the first point lands. */}
             {calibrating && !calibrate.first ? (

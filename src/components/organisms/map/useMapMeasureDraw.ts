@@ -6,6 +6,7 @@ import { screenToWorld } from '@/lib/maps/mapCamera';
 
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
+import type { MapSnapController } from './useMapSnap';
 
 /*
  * The measure-tool create gesture: a single press-drag defines a measurement's two points in level-0/world
@@ -40,6 +41,7 @@ export function useMapMeasureDraw(
    viewport: Viewport,
    armed: boolean,
    onCommit: (points: number[]) => void,
+   snap: MapSnapController,
 ): UseMapMeasureDrawResult {
    const origin = useRef<{ sx: number; sy: number; world: MeasureDrawPoint } | null>(null);
    const [start, setStart] = useState<MeasureDrawPoint | null>(null);
@@ -66,28 +68,32 @@ export function useMapMeasureDraw(
 
    const onPointerDown = useCallback((event: ReactPointerEvent) => {
       if (event.button !== 0) return;
-      const world = worldOf(event);
+      const raw = worldOf(event);
+      const world = snap.snap(raw.x, raw.y, viewport.zoom, event.shiftKey); // anchor snaps to a significant point
       origin.current = { sx: event.clientX, sy: event.clientY, world };
       setStart(world);
       setCursor(world);
-   }, [worldOf]);
+   }, [worldOf, snap, viewport.zoom]);
 
    const onPointerMove = useCallback((event: ReactPointerEvent) => {
       if (!origin.current) return;
-      setCursor(worldOf(event));
-   }, [worldOf]);
+      const raw = worldOf(event);
+      setCursor(snap.snap(raw.x, raw.y, viewport.zoom, event.shiftKey));
+   }, [worldOf, snap, viewport.zoom]);
 
    const onPointerUp = useCallback((event: ReactPointerEvent) => {
       const anchor = origin.current;
       origin.current = null;
       setStart(null);
       setCursor(null);
-      if (!anchor) return;
-      const dragged = Math.abs(event.clientX - anchor.sx) >= MIN_DRAG_PX || Math.abs(event.clientY - anchor.sy) >= MIN_DRAG_PX;
-      if (!dragged) return; // a click, not a drag
-      const end = worldOf(event);
-      onCommit([anchor.world.x, anchor.world.y, end.x, end.y]);
-   }, [worldOf, onCommit]);
+      const dragged = anchor && (Math.abs(event.clientX - anchor.sx) >= MIN_DRAG_PX || Math.abs(event.clientY - anchor.sy) >= MIN_DRAG_PX);
+      if (anchor && dragged) {
+         const raw = worldOf(event);
+         const end = snap.snap(raw.x, raw.y, viewport.zoom, event.shiftKey);
+         onCommit([anchor.world.x, anchor.world.y, end.x, end.y]);
+      }
+      snap.clearIndicator(); // the run is over (the tool stays armed for the next); drop the marker
+   }, [worldOf, onCommit, snap, viewport.zoom]);
 
    return { onPointerDown, onPointerMove, onPointerUp, start, cursor };
 }

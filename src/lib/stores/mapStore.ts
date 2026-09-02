@@ -13,6 +13,7 @@ import { alignPositions, distributePositions, type AlignEdge, type DistributeAxi
 import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, deletePin, deleteQuickPinsByLegendKey, listPins, movePin, updatePoi } from '@/lib/maps/mapPinRepository';
 import { collectSubtreeMapIds, deleteRegionAndChild } from '@/lib/maps/mapCascade';
+import type { SnapTarget } from '@/lib/maps/mapSnap';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
@@ -129,6 +130,8 @@ export interface MapStoreState {
    measureKind: MeasureKind;
    /** Whether the measurements layer is shown (session-level view state, never persisted). */
    measurementsVisible: boolean;
+   /** The live snap target caught during a drawing/editing gesture (drives the on-map marker), or `null`. Ephemeral. */
+   snapIndicator: SnapTarget | null;
    /** A running node transition (fly-in / settle), or `null`. */
    transition: MapTransition | null;
    /** Live camera zoom of the resident surface, published for the chrome toolbar's readout (1 = 100%). */
@@ -226,6 +229,8 @@ export interface MapStoreState {
       deleteMeasurement: (id: string) => Promise<void>;
       /** Toggles the measurements layer's visibility (session-level view state). */
       toggleMeasurementsVisible: () => void;
+      /** Publishes (or clears with `null`) the live snap marker's target. Ephemeral, never persisted. */
+      setSnapIndicator: (value: SnapTarget | null) => void;
       /** Opens the detail window for POI `id`, or closes it with `null`. */
       openPoi: (id: string | null) => void;
       /** Creates a legend TYPE on the tree's root, arms it for stamping, and persists. Returns its key. */
@@ -521,6 +526,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       regionKind: 'rect',
       measureKind: 'ruler',
       measurementsVisible: true,
+      snapIndicator: null,
       transition: null,
       liveZoom: 1,
       fitNonce: 0,
@@ -612,7 +618,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          endTransition: (runId) => {
             if (get().transition?.runId === runId) set({ transition: null });
          },
-         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [] }),
+         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [], snapIndicator: null }),
          setRegionKind: (regionKind) => set({ regionKind }),
          setMeasureKind: (measureKind) => set({ measureKind }),
          createRegion: async (bounds) => {
@@ -834,6 +840,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             bumpRevision();
          },
          toggleMeasurementsVisible: () => set((state) => ({ measurementsVisible: !state.measurementsVisible })),
+         setSnapIndicator: (value) => set((state) => (state.snapIndicator === value ? {} : { snapIndicator: value })),
          openPoi: (id) => set({ openPoiId: id, openRegionId: null, ...(id ? { selectedPinId: id } : {}) }),
          createQuickPinType: async (input) => {
             const type: QuickPinType = { key: cuid(), shape: input.shape, color: input.color, label: input.label, ...(input.icon ? { icon: input.icon } : {}) };

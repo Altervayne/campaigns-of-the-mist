@@ -106,6 +106,13 @@
          "hideLayer": "[TO COMPLETE]",
          "showLayer": "[TO COMPLETE]"
       },
+      "snap": {
+         "intersection": "[TO COMPLETE]",
+         "endpoint": "[TO COMPLETE]",
+         "center": "[TO COMPLETE]",
+         "vertex": "[TO COMPLETE]",
+         "poi": "[TO COMPLETE]"
+      },
       "path": {
          "hint": "[TO COMPLETE]",
          "solid": "[TO COMPLETE]",
