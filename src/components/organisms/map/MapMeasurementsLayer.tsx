@@ -2,6 +2,9 @@
 import { memo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+// -- Component Imports --
+import { MapMeasurementHandles } from './MapMeasurementHandles';
+
 // -- Scale Imports --
 import { circleArea, formatArea, formatDistance, polylineLength, worldAreaToUnits, worldLengthToUnits } from '@/lib/maps/mapScale';
 
@@ -24,8 +27,9 @@ import type { MapMeasurement, MapScale } from '@/lib/types/map';
  * node's scale, pixels when uncalibrated). Each core draws in the measurement's own colour (map accent when
  * unset) over a white casing. In the select tool a fat transparent hit-stroke makes the thin shape selectable; a
  * click selects, and a press-drag on the selected shape moves the whole thing (screen delta / zoom). The selected
- * or hovered measurement shows its chips; selection reads as a brighter, thicker core with a ring glow. The whole
- * layer hides when `measurementsVisible` is off, and is inert while a creation/calibrate/path/assemble tool is armed.
+ * measurement also gets edit handles (a ruler's endpoints, a compass's radius edge). The selected or hovered
+ * measurement shows its chips; selection reads as a brighter, thicker core with a ring glow. The whole layer
+ * hides when `measurementsVisible` is off, and is inert while a creation/calibrate/path/assemble tool is armed.
  */
 
 /** Screen-px floor for the transparent hit-stroke under each shape (constant via `non-scaling-stroke`). */
@@ -59,6 +63,8 @@ export const MapMeasurementsLayer = memo(function MapMeasurementsLayer({ viewpor
    // The measurement whose chips show: the selected one, else the hovered one (select tool only).
    const chipId = selectedId ?? (interactive ? hoveredId : null);
    const chipMeasurement = chipId ? measurements.find((entry) => entry.id === chipId) : undefined;
+   // The selected measurement gets edit handles (select tool only).
+   const editMeasurement = interactive && selectedId ? measurements.find((entry) => entry.id === selectedId) : undefined;
 
    const toScreen = (wx: number, wy: number) => ({ x: viewport.x + wx * viewport.zoom, y: viewport.y + wy * viewport.zoom });
 
@@ -177,6 +183,8 @@ export const MapMeasurementsLayer = memo(function MapMeasurementsLayer({ viewpor
          </svg>
 
          {chipMeasurement ? <MeasurementChips measurement={chipMeasurement} toScreen={toScreen} scale={scale} pixelsLabel={t('MapView.measure.pixelsLabel')} pixelsAreaLabel={t('MapView.measure.pixelsAreaLabel')} radiusTitle={t('MapView.measure.radiusLabel')} areaTitle={t('MapView.measure.areaLabel')} /> : null}
+
+         {editMeasurement ? <MapMeasurementHandles measurement={editMeasurement} viewport={viewport} /> : null}
       </div>
    );
 });

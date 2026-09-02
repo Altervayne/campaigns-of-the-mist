@@ -98,6 +98,8 @@
          "compassHint": "[TO COMPLETE]",
          "radiusLabel": "[TO COMPLETE]",
          "areaLabel": "[TO COMPLETE]",
+         "endpointHandle": "[TO COMPLETE]",
+         "radiusHandle": "[TO COMPLETE]",
          "setScaleNudge": "[TO COMPLETE]",
          "pixelsLabel": "[TO COMPLETE]",
          "pixelsAreaLabel": "[TO COMPLETE]",

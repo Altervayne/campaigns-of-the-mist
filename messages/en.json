@@ -98,6 +98,8 @@
          "compassHint": "Drag out a radius",
          "radiusLabel": "Radius",
          "areaLabel": "Area",
+         "endpointHandle": "Drag to move this endpoint",
+         "radiusHandle": "Drag to resize the radius",
          "setScaleNudge": "Set a scale to show distance",
          "pixelsLabel": "px",
          "pixelsAreaLabel": "px²",
