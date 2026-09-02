@@ -94,6 +94,11 @@
          "setScaleNudge": "[TO COMPLETE]",
          "pixelsLabel": "[TO COMPLETE]"
       },
+      "path": {
+         "keep": "[TO COMPLETE]",
+         "straight": "[TO COMPLETE]",
+         "smooth": "[TO COMPLETE]"
+      },
       "quickPin": {
          "choose": "[TO COMPLETE]",
          "newType": "[TO COMPLETE]",

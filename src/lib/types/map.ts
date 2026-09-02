@@ -252,6 +252,27 @@ export interface MapAssembly {
    images: AssemblyImage[];
 }
 
+/*
+ * PATHS - permanent measured routes, promoted from the ephemeral ruler ("keep path"). Points are the measured
+ * vertices in level-0/world coords, so a route survives zoom + tiling and re-calibration recomputes its length
+ * for free. Distance is DERIVED (length x unitsPerPx), never stored. Curve model v1 is an auto-smooth toggle;
+ * editable bezier handles are a later slice. Paths reference no assets, so they contribute nothing to the sweep.
+ */
+
+/** A saved styled route on a map node. */
+export interface MapPath {
+   /** Stable path id (cuid). */
+   id: string;
+   /** The measured vertices as flat level-0/world coord pairs `[x0, y0, x1, y1, ...]`. */
+   points: number[];
+   /** Optional content colour for the core stroke; falls back to the map accent when unset. */
+   color?: string;
+   /** Auto-smooth curve through the vertices (off = straight segments). */
+   smooth: boolean;
+   /** Optional name. */
+   label?: string;
+}
+
 /** One map node: an image and the camera onto it, positioned in a tree by {@link MapNode.parentMapId}. */
 export interface MapNode {
    /** Stable node id (cuid). */
@@ -272,6 +293,8 @@ export interface MapNode {
    scale?: MapScale;
    /** The re-editable source layers this node's baked image was composited from, or absent for a single import. */
    assembly?: MapAssembly;
+   /** Saved measured routes on this node, or absent when none was kept. */
+   paths?: MapPath[];
    /** Last saved camera, or `null` to fit-on-open. */
    viewport: Viewport | null;
    /** Sibling sort key among nodes sharing a parent. */

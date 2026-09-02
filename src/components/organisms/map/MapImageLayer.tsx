@@ -8,6 +8,7 @@ import { MapRegionShapes } from './MapRegionShapes';
 import { MapRegionChrome } from './MapRegionChrome';
 import { MapRegionContextMenu } from './MapRegionContextMenu';
 import { MapPinsLayer } from './MapPinsLayer';
+import { MapPathsLayer } from './MapPathsLayer';
 import { MapMinimap } from './MapMinimap';
 import { MapPoiWindow } from './MapPoiWindow';
 import { MapRegionWindow } from './MapRegionWindow';
@@ -67,7 +68,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
    const openPoiId = useMapStore((state) => state.openPoiId);
    const openRegionId = useMapStore((state) => state.openRegionId);
-   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion } = useMapActions();
+   const activeColor = useMapStore((state) => state.activeColor);
+   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath } = useMapActions();
    const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
    const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y));
    // The quick tool reuses the click-to-place gesture: a click stamps the armed legend type at that world point.
@@ -75,6 +77,15 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const calibrate = useMapCalibrate(surfaceRef, viewport, tool === 'calibrate');
    const measure = useMapMeasure(surfaceRef, viewport, tool === 'measure');
    const finishMeasure = measure.finish; // stable; read by the right-click finalize in the capture handler
+   const measureReset = measure.reset;
+
+   // Promotes the frozen measurement to a saved path (adopting the armed colour), then clears the ruler.
+   const handleKeepPath = useCallback(() => {
+      const flat = measure.points.flatMap((point) => [point.x, point.y]);
+      if (flat.length < 4) return;
+      addPath(flat, { color: activeColor });
+      measureReset();
+   }, [measure.points, addPath, activeColor, measureReset]);
 
    // Enter a region, seeding the fly-in with the shape's on-screen bounding box (projected from its world AABB).
    const handleEnter = useCallback((region: MapRegion) => {
@@ -187,8 +198,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
          if (event.key !== 'Delete' && event.key !== 'Backspace') return;
          const el = document.activeElement as HTMLElement | null;
          if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
-         const { selectedPinId, selectedRegionId } = useMapStore.getState();
-         if (!selectedPinId && !selectedRegionId) return;
+         const { selectedPinId, selectedRegionId, selectedPathId } = useMapStore.getState();
+         if (!selectedPinId && !selectedRegionId && !selectedPathId) return;
          event.preventDefault();
          void deleteSelection();
       };
@@ -279,6 +290,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                 creation tool is armed. */}
             {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} /> : null}
 
+            {/* Saved paths (world layer): casing + coloured core, click-select in the select tool. */}
+            {baseUrl ? <MapPathsLayer viewport={viewport} interactive={interactive} scale={map.scale} /> : null}
+
             {/* Minimap locator (screen-space, top-right): thumbnail + camera-view rect; click/drag recenters. */}
             {baseUrl ? <MapMinimap viewport={viewport} clip={clipRect} dims={dims} baseUrl={baseUrl} /> : null}
 
@@ -300,9 +314,10 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                </svg>
             ) : null}
 
-            {/* Ephemeral measurement ruler: polyline + per-segment + total, derived from the node's scale. */}
+            {/* Ephemeral measurement ruler: polyline + per-segment + total, derived from the node's scale. A
+                frozen run offers Keep path, promoting it to a saved route. */}
             {measuring ? (
-               <MapMeasureLayer points={measure.points} cursor={measure.cursor} finished={measure.finished} viewport={viewport} scale={map.scale} />
+               <MapMeasureLayer points={measure.points} cursor={measure.cursor} finished={measure.finished} viewport={viewport} scale={map.scale} onKeep={handleKeepPath} />
             ) : null}
 
             {/* Pick hint, shown until the first point lands. */}

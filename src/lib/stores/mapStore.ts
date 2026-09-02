@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import cuid from 'cuid';
 
 // -- Map Data Layer Imports --
-import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updateAssembly, updateRootLegend, updateViewport } from '@/lib/maps/mapRepository';
+import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updateAssembly, updatePaths, updateRootLegend, updateViewport } from '@/lib/maps/mapRepository';
 import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
@@ -17,7 +17,7 @@ import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTi
 import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
 
 // -- Type Imports --
-import type { AssemblyImage, MapAssembly, MapDims, MapNode, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
+import type { AssemblyImage, MapAssembly, MapDims, MapNode, MapPath, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -92,8 +92,10 @@ export interface MapStoreState {
    pins: MapPin[];
    /** The ephemerally-selected pin id (a ring), or `null`. */
    selectedPinId: string | null;
-   /** The ephemerally-selected region id (a highlight), or `null`. At most one of pin/region is selected. */
+   /** The ephemerally-selected region id (a highlight), or `null`. At most one of pin/region/path is selected. */
    selectedRegionId: string | null;
+   /** The ephemerally-selected path id (a highlight), or `null`. At most one of pin/region/path is selected. */
+   selectedPathId: string | null;
    /** The POI whose detail window is open, or `null`. At most one place window (POI or region) is open. */
    openPoiId: string | null;
    /** The region whose detail window is open, or `null`. At most one place window (POI or region) is open. */
@@ -165,14 +167,22 @@ export interface MapStoreState {
       updatePoi: (id: string, patch: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body' | 'coverAssetHash'>>) => Promise<void>;
       /** Deletes a pin and (for a POI) its tag assignments, then refreshes pins. */
       deletePin: (id: string) => Promise<void>;
-      /** Sets the ephemerally-selected pin (a ring), or clears it with `null`. Clears any region selection. */
+      /** Sets the ephemerally-selected pin (a ring), or clears it with `null`. Clears any region/path selection. */
       selectPin: (id: string | null) => void;
-      /** Sets the ephemerally-selected region (a highlight), or clears it with `null`. Clears any pin selection. */
+      /** Sets the ephemerally-selected region (a highlight), or clears it with `null`. Clears any pin/path selection. */
       selectRegion: (id: string | null) => void;
-      /** Clears any pin/region selection. */
+      /** Sets the ephemerally-selected path (a highlight), or clears it with `null`. Clears any pin/region selection. */
+      selectPath: (id: string | null) => void;
+      /** Clears any pin/region/path selection. */
       clearSelection: () => void;
-      /** Deletes the selected region or pin (whichever is set), then clears the selection. */
+      /** Deletes the selected region, pin, or path (whichever is set), then clears the selection. */
       deleteSelection: () => Promise<void>;
+      /** Appends a saved route from measured world-coord point pairs, persists, and selects it (drops to select). */
+      addPath: (points: number[], opts?: { color?: string; smooth?: boolean }) => void;
+      /** Patches a saved path's colour/smooth/label, then persists. */
+      updatePath: (id: string, patch: Partial<Pick<MapPath, 'color' | 'smooth' | 'label'>>) => Promise<void>;
+      /** Deletes a saved path, then clears the selection if it was selected. */
+      deletePath: (id: string) => Promise<void>;
       /** Opens the detail window for POI `id`, or closes it with `null`. */
       openPoi: (id: string | null) => void;
       /** Creates a legend TYPE on the tree's root, arms it for stamping, and persists. Returns its key. */
@@ -399,6 +409,14 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, assembly } } : {}));
    };
 
+   /** Persists a node's saved paths and mirrors them onto the in-memory node when it is still displayed. */
+   const persistPaths = (nodeId: string, paths: MapPath[]): void => {
+      void updatePaths(nodeId, paths).catch((error) => {
+         console.error('Map paths save failed:', error);
+      });
+      if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths } } : {}));
+   };
+
    /** Updates one assembly layer in memory (no persist), returning quietly when the node/layer is gone. */
    const patchAssemblyImage = (id: string, patch: Partial<AssemblyImage>): void => {
       set((state) => {
@@ -416,6 +434,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       pins: [],
       selectedPinId: null,
       selectedRegionId: null,
+      selectedPathId: null,
       openPoiId: null,
       openRegionId: null,
       selectedAssemblyIds: [],
@@ -448,7 +467,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
             set({
@@ -458,6 +477,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                regions: [],
                pins: [],
                selectedPinId: null,
+               selectedRegionId: null,
+               selectedPathId: null,
                openPoiId: null,
                openRegionId: null,
                selectedAssemblyIds: [],
@@ -485,6 +506,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                regions: [],
                pins: [],
                selectedPinId: null,
+               selectedRegionId: null,
+               selectedPathId: null,
                openPoiId: null,
                openRegionId: null,
                status: 'loading',
@@ -499,7 +522,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             flushPendingViewport();
             const runId = ++navRunId;
             beginTransition('back', null);
-            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
             void loadNode(target.id, runId);
          },
          goUp: () => {
@@ -509,7 +532,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          endTransition: (runId) => {
             if (get().transition?.runId === runId) set({ transition: null });
          },
-         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] }),
+         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedAssemblyIds: [] }),
          setRegionKind: (regionKind) => set({ regionKind }),
          createRegion: async (bounds) => {
             const parentId = get().nav.currentNodeId;
@@ -595,14 +618,49 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }));
             bumpRevision();
          },
-         selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null }),
-         selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null }),
-         clearSelection: () => set({ selectedPinId: null, selectedRegionId: null }),
+         selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null, selectedPathId: null }),
+         selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null, selectedPathId: null }),
+         selectPath: (id) => set({ selectedPathId: id, selectedPinId: null, selectedRegionId: null }),
+         clearSelection: () => set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null }),
          deleteSelection: async () => {
-            const { selectedRegionId, selectedPinId, actions } = get();
+            const { selectedRegionId, selectedPinId, selectedPathId, actions } = get();
             if (selectedRegionId) await actions.deleteRegion(selectedRegionId);
             else if (selectedPinId) await actions.deletePin(selectedPinId);
-            set({ selectedPinId: null, selectedRegionId: null });
+            else if (selectedPathId) await actions.deletePath(selectedPathId);
+            set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null });
+         },
+         addPath: (points, opts) => {
+            const nodeId = get().nav.currentNodeId;
+            const node = get().map;
+            if (!nodeId || !node) return;
+            const color = opts?.color ?? get().activeColor;
+            const path: MapPath = { id: cuid(), points, smooth: opts?.smooth ?? false, ...(color ? { color } : {}) };
+            const paths = [...(node.paths ?? []), path];
+            persistPaths(nodeId, paths);
+            // Drop to select and select the new path so recolour/smooth/delete are immediately usable.
+            if (get().nav.currentNodeId === nodeId) set({ tool: 'select', selectedPathId: path.id, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] });
+            bumpRevision();
+         },
+         updatePath: async (id, patch) => {
+            const nodeId = get().nav.currentNodeId;
+            const paths = get().map?.paths;
+            if (!nodeId || !paths) return;
+            const next = paths.map((path) => (path.id === id ? { ...path, ...patch } : path));
+            await updatePaths(nodeId, next);
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: next } } : {}));
+            bumpRevision();
+         },
+         deletePath: async (id) => {
+            const nodeId = get().nav.currentNodeId;
+            const paths = get().map?.paths;
+            if (!nodeId || !paths) return;
+            const next = paths.filter((path) => path.id !== id);
+            await updatePaths(nodeId, next);
+            set((state) => ({
+               map: state.map && get().nav.currentNodeId === nodeId ? { ...state.map, paths: next } : state.map,
+               selectedPathId: state.selectedPathId === id ? null : state.selectedPathId,
+            }));
+            bumpRevision();
          },
          openPoi: (id) => set({ openPoiId: id, openRegionId: null, ...(id ? { selectedPinId: id } : {}) }),
          createQuickPinType: async (input) => {
@@ -680,7 +738,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                await updateAssembly(node.id, { images: [seed] });
                if (get().nav.currentNodeId === node.id) set((state) => (state.map ? { map: { ...state.map, assembly: { images: [seed] } } } : {}));
             }
-            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [], openPoiId: null, openRegionId: null });
+            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedAssemblyIds: [], openPoiId: null, openRegionId: null });
             bumpRevision();
          },
          addAssemblyImage: async (file) => {

@@ -41,8 +41,10 @@ export function MapToolbar() {
    const liveZoom = useMapStore((state) => state.liveZoom);
    const selectedPinId = useMapStore((state) => state.selectedPinId);
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
+   const selectedPathId = useMapStore((state) => state.selectedPathId);
    const pins = useMapStore((state) => state.pins);
    const regions = useMapStore((state) => state.regions);
+   const paths = useMapStore((state) => state.map?.paths);
    const { setTool, requestFit, enterAssemble, deleteSelection } = useMapActions();
 
    const pinActive = tool === 'poi' || tool === 'quick';
@@ -53,11 +55,12 @@ export function MapToolbar() {
    }, [tool]);
 
    // The swatch is meaningful only where a colour applies: arming a placement tool, or a colour-bearing
-   // selection (a POI or region - a quick stamp draws its colour from the legend, so the swatch can't touch it).
-   const hasSelection = selectedPinId !== null || selectedRegionId !== null;
+   // selection (a POI, region, or path - a quick stamp draws its colour from the legend, so the swatch can't touch it).
+   const hasSelection = selectedPinId !== null || selectedRegionId !== null || selectedPathId !== null;
    const selectionColorable =
       (selectedRegionId !== null && regions.some((region) => region.id === selectedRegionId)) ||
-      (selectedPinId !== null && pins.some((pin) => pin.id === selectedPinId && pin.kind === 'poi'));
+      (selectedPinId !== null && pins.some((pin) => pin.id === selectedPinId && pin.kind === 'poi')) ||
+      (selectedPathId !== null && !!paths?.some((path) => path.id === selectedPathId));
    const showSwatch = tool === 'poi' || tool === 'region' || (tool === 'select' && selectionColorable);
    const showDelete = tool === 'select' && hasSelection;
 

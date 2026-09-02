@@ -94,6 +94,11 @@
          "setScaleNudge": "Set a scale to show distance",
          "pixelsLabel": "px"
       },
+      "path": {
+         "keep": "Keep path",
+         "straight": "Straight",
+         "smooth": "Smooth"
+      },
       "quickPin": {
          "choose": "Choose a quick pin",
          "newType": "New type",
