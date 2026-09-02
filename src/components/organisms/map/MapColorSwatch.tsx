@@ -1,0 +1,77 @@
+// -- React Imports --
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+// -- Component Imports --
+import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopover';
+
+// -- Utils Imports --
+import { readRecentColors, pushRecentColor } from '@/lib/recentColors';
+import { MAP_COLOR_PALETTE } from './mapPalette';
+
+// -- Store Imports --
+import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
+
+// -- Type Imports --
+import type { MapPoi } from '@/lib/types/map';
+
+/*
+ * The toolbar's active-colour swatch: a small colour button opening the shared picker (the toolbar decides
+ * when to show it - a placement tool, or a colour-bearing selection). With a selection it REFLECTS and RECOLOURS
+ * that element (a POI, region, or path) without opening its detail window; with no selection it reflects `activeColor`.
+ * A commit always arms `activeColor` too, so new placements adopt the picked colour. Recolour happens only on
+ * COMMIT (drag release / swatch / hex / remove), never per-mousemove, so the map never repaints mid-drag.
+ */
+
+export function MapColorSwatch() {
+   const { t } = useTranslation();
+   const activeColor = useMapStore((state) => state.activeColor);
+   const selectedPinId = useMapStore((state) => state.selectedPinId);
+   const selectedRegionId = useMapStore((state) => state.selectedRegionId);
+   const selectedPathId = useMapStore((state) => state.selectedPathId);
+   const pins = useMapStore((state) => state.pins);
+   const regions = useMapStore((state) => state.regions);
+   const paths = useMapStore((state) => state.map?.paths);
+   const { setActiveColor, updatePoi, updateRegionDetail, updatePath } = useMapActions();
+
+   const [open, setOpen] = useState(false);
+   const [pendingColor, setPendingColor] = useState<string | undefined>(undefined);
+
+   const selectedPoi = selectedPinId ? (pins.find((pin) => pin.id === selectedPinId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
+   const selectedRegion = selectedRegionId ? regions.find((region) => region.id === selectedRegionId) : undefined;
+   const selectedPath = selectedPathId ? paths?.find((path) => path.id === selectedPathId) : undefined;
+   // The swatch reflects the selection's colour when one is selected, else the armed active colour.
+   const reflected = selectedPoi ? selectedPoi.color : selectedRegion ? selectedRegion.color : selectedPath ? selectedPath.color : activeColor;
+
+   const commitColor = (color: string | undefined) => {
+      setPendingColor(color);
+      if (selectedPoi) void updatePoi(selectedPoi.id, { color });
+      else if (selectedRegion) void updateRegionDetail(selectedRegion.id, { color });
+      else if (selectedPath) void updatePath(selectedPath.id, { color });
+      setActiveColor(color);
+      if (color && !(MAP_COLOR_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
+   };
+
+   return (
+      <ColorPickerPopover
+         open={open}
+         onOpenChange={(next) => { if (next) setPendingColor(reflected); setOpen(next); }}
+         activeColor={reflected}
+         palette={MAP_COLOR_PALETTE}
+         recent={readRecentColors()}
+         recentLabel={t('BoardView.recentColors')}
+         removeLabel={t('MapView.activeColor.clear')}
+         onApply={(color) => setPendingColor(color)}
+         onCommit={commitColor}
+         trigger={
+            <button
+               type="button"
+               title={t('MapView.activeColor.label')}
+               aria-label={t('MapView.activeColor.label')}
+               className="h-7 w-7 shrink-0 rounded-md border border-border transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+               style={{ backgroundColor: (open ? pendingColor : reflected) ?? 'rgb(var(--primary))' }}
+            />
+         }
+      />
+   );
+}

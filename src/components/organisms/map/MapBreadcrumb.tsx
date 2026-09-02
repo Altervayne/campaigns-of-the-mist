@@ -1,5 +1,5 @@
 // -- React Imports --
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
@@ -13,32 +13,46 @@ import { MAP_FROST } from './mapChrome';
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 /*
- * The depth-trail breadcrumb: a top-center bar showing Root -> ... -> Current, each crumb a click-to-fly-back
- * button, plus an up-one-level control (mirrors Esc). Centering is nudged right to clear the left legend rail.
- * Shows the tree position so a GM never feels lost; hidden at a lone root with no descent, where there is
- * nothing to navigate. Theme-tokened.
+ * The depth-trail breadcrumb: a top-center bar showing Root -> ... -> Current, each ancestor crumb a
+ * click-to-fly-back button, plus an up-one-level control (mirrors Esc) once descended. The CURRENT crumb
+ * double-clicks into an inline rename - the only place to name the top-level map (a child map is also
+ * reachable here, and its name stays in sync with the region that opens it). Shown whenever a map is active,
+ * including a lone root, so the current map's name is always visible and editable. Centering is nudged right
+ * to clear the left legend rail. Theme-tokened.
  */
 
 export function MapBreadcrumb() {
    const { t } = useTranslation();
    const trail = useMapStore((state) => state.nav.trail);
-   const { goToTrailNode, goUp } = useMapActions();
+   const { goToTrailNode, goUp, rename } = useMapActions();
+   const [editing, setEditing] = useState(false);
+   const [draft, setDraft] = useState('');
 
-   if (trail.length <= 1) return null; // at the root: nothing to trail
+   if (trail.length === 0) return null; // no map active
 
    const currentIndex = trail.length - 1;
+   const current = trail[currentIndex];
+
+   const startEdit = () => { setDraft(current.name); setEditing(true); };
+   const commitEdit = () => {
+      const name = draft.trim();
+      if (name && name !== current.name) void rename(name);
+      setEditing(false);
+   };
 
    return (
       <div className={cn('pointer-events-auto absolute left-[calc(50%+24px)] top-3 z-20 flex max-w-[80%] -translate-x-1/2 items-center gap-1 rounded-lg px-2 py-1', MAP_FROST)}>
-         <button
-            type="button"
-            onClick={goUp}
-            title={t('MapView.breadcrumb.up')}
-            aria-label={t('MapView.breadcrumb.up')}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-         >
-            <CornerLeftUp className="h-3.5 w-3.5" />
-         </button>
+         {trail.length > 1 ? (
+            <button
+               type="button"
+               onClick={goUp}
+               title={t('MapView.breadcrumb.up')}
+               aria-label={t('MapView.breadcrumb.up')}
+               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+               <CornerLeftUp className="h-4 w-4" />
+            </button>
+         ) : null}
 
          <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
             {trail.map((node, index) => {
@@ -46,20 +60,32 @@ export function MapBreadcrumb() {
                const label = node.name.trim() || (index === 0 ? t('MapView.breadcrumb.root') : t('MapView.breadcrumb.area'));
                return (
                   <Fragment key={node.id}>
-                     {index > 0 ? <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/60" /> : null}
-                     <button
-                        type="button"
-                        onClick={isCurrent ? undefined : () => goToTrailNode(index)}
-                        disabled={isCurrent}
-                        className={cn(
-                           'max-w-[10rem] truncate rounded-full px-2 py-0.5 text-xs transition-colors',
-                           isCurrent
-                              ? 'font-semibold text-foreground'
-                              : 'text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        )}
-                     >
-                        {label}
-                     </button>
+                     {index > 0 ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" /> : null}
+                     {isCurrent && editing ? (
+                        <input
+                           autoFocus
+                           value={draft}
+                           onChange={(event) => setDraft(event.target.value)}
+                           onBlur={commitEdit}
+                           onKeyDown={(event) => { if (event.key === 'Enter') commitEdit(); else if (event.key === 'Escape') setEditing(false); }}
+                           aria-label={t('MapView.breadcrumb.rename')}
+                           className="w-[16rem] max-w-[16rem] rounded-md bg-transparent px-2.5 py-0.5 text-base font-semibold text-foreground outline-none ring-1 ring-ring"
+                        />
+                     ) : (
+                        <button
+                           type="button"
+                           onClick={isCurrent ? startEdit : () => goToTrailNode(index)}
+                           title={isCurrent ? t('MapView.breadcrumb.rename') : undefined}
+                           className={cn(
+                              'truncate rounded-md px-2.5 py-0.5 transition-colors',
+                              isCurrent
+                                 ? 'max-w-[18rem] cursor-text text-base font-semibold text-foreground hover:bg-muted/60'
+                                 : 'max-w-[12rem] text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                           )}
+                        >
+                           {label}
+                        </button>
+                     )}
                   </Fragment>
                );
             })}

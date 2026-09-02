@@ -13,6 +13,7 @@ import { MapMinimap } from './MapMinimap';
 import { MapPoiWindow } from './MapPoiWindow';
 import { MapRegionWindow } from './MapRegionWindow';
 import { MapMeasureLayer } from './MapMeasureLayer';
+import { MapPathDrawLayer } from './MapPathDrawLayer';
 import { CalibratePopover } from './CalibratePopover';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
@@ -23,6 +24,7 @@ import { useMapRegionDraw } from './useMapRegionDraw';
 import { useMapPoiPlace } from './useMapPoiPlace';
 import { useMapCalibrate } from './useMapCalibrate';
 import { useMapMeasure } from './useMapMeasure';
+import { useMapPathDraw } from './useMapPathDraw';
 import { useBoardPanKeys } from '@/hooks/board/useBoardPanKeys';
 
 // -- Constant Imports --
@@ -77,15 +79,10 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const calibrate = useMapCalibrate(surfaceRef, viewport, tool === 'calibrate');
    const measure = useMapMeasure(surfaceRef, viewport, tool === 'measure');
    const finishMeasure = measure.finish; // stable; read by the right-click finalize in the capture handler
-   const measureReset = measure.reset;
-
-   // Promotes the frozen measurement to a saved path (adopting the armed colour), then clears the ruler.
-   const handleKeepPath = useCallback(() => {
-      const flat = measure.points.flatMap((point) => [point.x, point.y]);
-      if (flat.length < 4) return;
-      addPath(flat, { color: activeColor });
-      measureReset();
-   }, [measure.points, addPath, activeColor, measureReset]);
+   // A finished route adopts the armed colour; addPath persists, selects it, and drops to the select tool.
+   const handleCommitPath = useCallback((points: number[]) => addPath(points, { color: activeColor }), [addPath, activeColor]);
+   const pathDraw = useMapPathDraw(surfaceRef, viewport, tool === 'path', handleCommitPath);
+   const finishPath = pathDraw.finish; // read by the right-click finalize in the capture handler
 
    // Enter a region, seeding the fly-in with the shape's on-screen bounding box (projected from its world AABB).
    const handleEnter = useCallback((region: MapRegion) => {
@@ -132,6 +129,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const stamping = tool === 'quick';
    const calibrating = tool === 'calibrate';
    const measuring = tool === 'measure';
+   const drawingPath = tool === 'path';
    const selecting = tool === 'select';
    const interactive = selecting; // regions + pins respond only in the select tool
 
@@ -159,16 +157,19 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       const onUp = () => {
          window.removeEventListener('pointermove', onMove);
          window.removeEventListener('pointerup', onUp);
-         // A right-click without a drag finalizes an in-progress measurement (parity with Enter/double-click).
-         // The region menu is the select tool's; measuring never opens it, and suppress swallows the trailing menu.
+         // A right-click without a drag finalizes an in-progress measurement or route (parity with Enter/dbl-click).
+         // The region menu is the select tool's; neither tool opens it, and suppress swallows the trailing menu.
          if (!panning && measuring) {
             suppressMenuRef.current = true;
             finishMeasure();
+         } else if (!panning && drawingPath) {
+            suppressMenuRef.current = true;
+            finishPath();
          }
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
-   }, [beginPan, spaceHeldRef, measuring, finishMeasure]);
+   }, [beginPan, spaceHeldRef, measuring, finishMeasure, drawingPath, finishPath]);
 
    // Select tool: a plain left press on EMPTY space clears the selection (a press on a region/pin is consumed
    // there). Pan gestures never reach here - the capture layer owns them.
@@ -189,16 +190,25 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             ? { onPointerDown: calibrate.onPointerDown, onPointerMove: calibrate.onPointerMove, onPointerUp: calibrate.onPointerUp }
             : measuring
               ? { onPointerDown: measure.onPointerDown, onPointerMove: measure.onPointerMove, onPointerUp: measure.onPointerUp, onDoubleClick: measure.onDoubleClick }
-              : { onPointerDown: handleSelectPointerDown };
+              : drawingPath
+                ? { onPointerDown: pathDraw.onPointerDown, onPointerMove: pathDraw.onPointerMove, onPointerUp: pathDraw.onPointerUp, onDoubleClick: pathDraw.onDoubleClick }
+                : { onPointerDown: handleSelectPointerDown };
 
-   // Delete/Backspace removes the current selection while the select tool is active (ignored while typing).
+   // Delete/Backspace removes the active path vertex (when one is), else the current selection, while the
+   // select tool is active (ignored while typing). The active vertex takes precedence so it never nukes the
+   // whole route out from under an in-progress edit.
    useEffect(() => {
       if (!selecting) return;
       const onKey = (event: KeyboardEvent) => {
          if (event.key !== 'Delete' && event.key !== 'Backspace') return;
          const el = document.activeElement as HTMLElement | null;
          if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
-         const { selectedPinId, selectedRegionId, selectedPathId } = useMapStore.getState();
+         const { selectedPinId, selectedRegionId, selectedPathId, activeVertex, actions } = useMapStore.getState();
+         if (activeVertex && activeVertex.pathId === selectedPathId) {
+            event.preventDefault();
+            actions.deletePathVertex(activeVertex.pathId, activeVertex.index);
+            return;
+         }
          if (!selectedPinId && !selectedRegionId && !selectedPathId) return;
          event.preventDefault();
          void deleteSelection();
@@ -241,7 +251,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             ref={surfaceRef}
             // Cursor: grabbing while a pan drags, the open hand while a pan modifier (Space/Alt) is held, the
             // crosshair for a creation/calibrate tool, else the plain arrow of the select tool.
-            className={cn('absolute inset-0 touch-none select-none', isPanning ? 'cursor-grabbing' : spaceHeld || altHeld ? 'cursor-grab' : drawing || placing || stamping || calibrating || measuring ? 'cursor-crosshair' : 'cursor-default')}
+            className={cn('absolute inset-0 touch-none select-none', isPanning ? 'cursor-grabbing' : spaceHeld || altHeld ? 'cursor-grab' : drawing || placing || stamping || calibrating || measuring || drawingPath ? 'cursor-crosshair' : 'cursor-default')}
             // The capture layer owns every pan gesture (right/middle/Space-Alt), even over a region/pin.
             onPointerDownCapture={handleSurfacePointerDownCapture}
             onWheel={onWheel}
@@ -290,8 +300,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                 creation tool is armed. */}
             {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} /> : null}
 
-            {/* Saved paths (world layer): casing + coloured core, click-select in the select tool. */}
-            {baseUrl ? <MapPathsLayer viewport={viewport} interactive={interactive} scale={map.scale} /> : null}
+            {/* Saved paths (world layer): casing + coloured core, click-select + vertex handles in the select tool. */}
+            {baseUrl ? <MapPathsLayer viewport={viewport} interactive={interactive} scale={map.scale} suppressMenuRef={suppressMenuRef} /> : null}
 
             {/* Minimap locator (screen-space, top-right): thumbnail + camera-view rect; click/drag recenters. */}
             {baseUrl ? <MapMinimap viewport={viewport} clip={clipRect} dims={dims} baseUrl={baseUrl} /> : null}
@@ -314,11 +324,13 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                </svg>
             ) : null}
 
-            {/* Ephemeral measurement ruler: polyline + per-segment + total, derived from the node's scale. A
-                frozen run offers Keep path, promoting it to a saved route. */}
+            {/* Ephemeral measurement ruler: polyline + per-segment + total, derived from the node's scale. */}
             {measuring ? (
-               <MapMeasureLayer points={measure.points} cursor={measure.cursor} finished={measure.finished} viewport={viewport} scale={map.scale} onKeep={handleKeepPath} />
+               <MapMeasureLayer points={measure.points} cursor={measure.cursor} finished={measure.finished} viewport={viewport} scale={map.scale} />
             ) : null}
+
+            {/* Path-draw preview: the in-progress route (casing/core + rubber-band) before it commits. */}
+            {drawingPath ? <MapPathDrawLayer points={pathDraw.points} cursor={pathDraw.cursor} viewport={viewport} /> : null}
 
             {/* Pick hint, shown until the first point lands. */}
             {calibrating && !calibrate.first ? (

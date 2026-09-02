@@ -48,13 +48,15 @@
       "breadcrumb": {
          "up": "Up one level",
          "root": "Map",
-         "area": "Area"
+         "area": "Area",
+         "rename": "Rename map"
       },
       "tool": {
          "pan": "Pan",
          "select": "Select",
          "pin": "Pin",
          "region": "Region",
+         "path": "Path",
          "measure": "Measure",
          "poi": "Point",
          "quick": "Quick",
@@ -95,9 +97,15 @@
          "pixelsLabel": "px"
       },
       "path": {
-         "keep": "Keep path",
-         "straight": "Straight",
-         "smooth": "Smooth"
+         "hint": "Click to add points · Enter to finish",
+         "solid": "Solid",
+         "dashed": "Dashed",
+         "dotted": "Dotted",
+         "styleLabel": "Path style",
+         "thickness": "Thickness",
+         "smoothness": "Smoothness",
+         "insertVertex": "Insert point",
+         "editVertex": "Drag to move · right-click to delete"
       },
       "quickPin": {
          "choose": "Choose a quick pin",
@@ -1928,6 +1936,7 @@
          "mapRegionTool": "Draw region",
          "mapPoiTool": "Place point of interest",
          "mapQuickTool": "Stamp quick pin",
+         "mapPathTool": "Draw path",
          "mapGoUp": "Up one level",
          "toggleNoteOutline": "Toggle: Note Outline",
          "jumpToSection": "Jump: Section...",

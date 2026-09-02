@@ -7,8 +7,10 @@ import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updat
 import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
+import { DEFAULT_PATH_LINE_STYLE, DEFAULT_PATH_SMOOTHNESS, DEFAULT_PATH_WIDTH, normalizePath } from '@/lib/maps/mapPath';
+import { insertVertexAtSegment, moveVertex, removeVertex } from '@/lib/maps/mapPathEdit';
 import { alignPositions, distributePositions, type AlignEdge, type DistributeAxis } from '@/lib/board/boardAlign';
-import { createRegionWithChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
+import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, deletePin, deleteQuickPinsByLegendKey, listPins, movePin, updatePoi } from '@/lib/maps/mapPinRepository';
 import { collectSubtreeMapIds, deleteRegionAndChild } from '@/lib/maps/mapCascade';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
@@ -38,8 +40,8 @@ const VIEWPORT_SAVE_DEBOUNCE_MS = 300;
 
 export type MapStatus = 'idle' | 'loading' | 'ready';
 
-/** The active authoring tool: select/move elements, drag out a region, drop a POI, stamp a quick-pin, calibrate scale, measure a distance, or assemble source images. Panning rides every tool (right/middle/Space-Alt drag), so it is not a tool of its own. */
-export type MapTool = 'select' | 'region' | 'poi' | 'quick' | 'calibrate' | 'measure' | 'assemble';
+/** The active authoring tool: select/move elements, drag out a region, drop a POI, stamp a quick-pin, calibrate scale, draw a route, measure a distance, or assemble source images. Panning rides every tool (right/middle/Space-Alt drag), so it is not a tool of its own. */
+export type MapTool = 'select' | 'region' | 'poi' | 'quick' | 'calibrate' | 'path' | 'measure' | 'assemble';
 
 /** Default scale for a freshly added assembly layer (natural size). */
 const DEFAULT_ASSEMBLY_SCALE = 1;
@@ -96,6 +98,8 @@ export interface MapStoreState {
    selectedRegionId: string | null;
    /** The ephemerally-selected path id (a highlight), or `null`. At most one of pin/region/path is selected. */
    selectedPathId: string | null;
+   /** The active vertex handle of the selected path (for keyboard delete), or `null`. Ephemeral, never persisted. */
+   activeVertex: { pathId: string; index: number } | null;
    /** The POI whose detail window is open, or `null`. At most one place window (POI or region) is open. */
    openPoiId: string | null;
    /** The region whose detail window is open, or `null`. At most one place window (POI or region) is open. */
@@ -177,10 +181,24 @@ export interface MapStoreState {
       clearSelection: () => void;
       /** Deletes the selected region, pin, or path (whichever is set), then clears the selection. */
       deleteSelection: () => Promise<void>;
-      /** Appends a saved route from measured world-coord point pairs, persists, and selects it (drops to select). */
-      addPath: (points: number[], opts?: { color?: string; smooth?: boolean }) => void;
-      /** Patches a saved path's colour/smooth/label, then persists. */
-      updatePath: (id: string, patch: Partial<Pick<MapPath, 'color' | 'smooth' | 'label'>>) => Promise<void>;
+      /** Appends a saved route from world-coord point pairs, persists, and selects it (drops to select). */
+      addPath: (points: number[], opts?: { color?: string; smoothness?: number; lineStyle?: MapPath['lineStyle']; width?: number }) => void;
+      /** Patches a saved path's style fields, then persists (a discrete edit; use previewPath for a slider drag). */
+      updatePath: (id: string, patch: Partial<Pick<MapPath, 'color' | 'smoothness' | 'lineStyle' | 'width' | 'label'>>) => Promise<void>;
+      /** In-memory-only path patch for a live slider drag; persist on release via {@link commitPaths}. */
+      previewPath: (id: string, patch: Partial<Pick<MapPath, 'smoothness' | 'width'>>) => void;
+      /** Optimistic in-memory translate of a path to absolute `points`; persist on release via {@link commitPaths}. */
+      movePath: (id: string, points: number[]) => void;
+      /** Optimistic in-memory move of one vertex to world (x, y); persist on release via {@link commitPaths}. */
+      movePathVertex: (id: string, index: number, x: number, y: number) => void;
+      /** Inserts a vertex (x, y) into a path's segment `segIndex`, persists, and makes the new vertex active. */
+      insertPathVertex: (id: string, segIndex: number, x: number, y: number) => void;
+      /** Deletes a path's vertex, persisting; a no-op at the two-vertex floor. Clears the active vertex. */
+      deletePathVertex: (id: string, index: number) => void;
+      /** Persists the current in-memory paths (called on a move/slider release). */
+      commitPaths: () => void;
+      /** Sets (or clears with `null`) the active vertex handle of the selected path. */
+      setActiveVertex: (value: { pathId: string; index: number } | null) => void;
       /** Deletes a saved path, then clears the selection if it was selected. */
       deletePath: (id: string) => Promise<void>;
       /** Opens the detail window for POI `id`, or closes it with `null`. */
@@ -344,7 +362,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       if (superseded()) return;
       const cached = viewportCache[nodeId];
       set((state) => ({
-         map: cached ? { ...node, viewport: cached } : node,
+         map: withNormalizedPaths(cached ? { ...node, viewport: cached } : node),
          status: 'ready',
          regions,
          pins,
@@ -390,7 +408,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       const tileset = oversized ? buildTileset(decoded.dims) : null;
       const node = await setMapImage(id, { hash: decoded.hash, blob: decoded.blob, mime: decoded.mime, dims: decoded.dims, tileset });
       // A concurrent descent may have moved the marker; only adopt if this is still the displayed node.
-      if (node && get().nav.currentNodeId === id) set({ map: node, status: 'ready' });
+      if (node && get().nav.currentNodeId === id) set({ map: withNormalizedPaths(node), status: 'ready' });
       bumpRevision();
       // Oversized: generate the overview + tiles. Keep the overlay up until the overview lands (the map is
       // then viewable); full-res tiles keep streaming behind the progress chip.
@@ -409,12 +427,24 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, assembly } } : {}));
    };
 
+   /** Backfills a freshly-loaded node's stored paths to the current model (a no-op when it has none). */
+   const withNormalizedPaths = (node: MapNode): MapNode => (node.paths ? { ...node, paths: node.paths.map(normalizePath) } : node);
+
    /** Persists a node's saved paths and mirrors them onto the in-memory node when it is still displayed. */
    const persistPaths = (nodeId: string, paths: MapPath[]): void => {
       void updatePaths(nodeId, paths).catch((error) => {
          console.error('Map paths save failed:', error);
       });
       if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths } } : {}));
+   };
+
+   /** Updates one saved path in memory (no persist), returning quietly when the node/path is gone. */
+   const patchPathInMemory = (id: string, patch: Partial<MapPath>): void => {
+      set((state) => {
+         const paths = state.map?.paths;
+         if (!paths) return {};
+         return { map: { ...state.map!, paths: paths.map((path) => (path.id === id ? { ...path, ...patch } : path)) } };
+      });
    };
 
    /** Updates one assembly layer in memory (no persist), returning quietly when the node/layer is gone. */
@@ -435,6 +465,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       selectedPinId: null,
       selectedRegionId: null,
       selectedPathId: null,
+      activeVertex: null,
       openPoiId: null,
       openRegionId: null,
       selectedAssemblyIds: [],
@@ -467,7 +498,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
             set({
@@ -479,6 +510,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                selectedPinId: null,
                selectedRegionId: null,
                selectedPathId: null,
+               activeVertex: null,
                openPoiId: null,
                openRegionId: null,
                selectedAssemblyIds: [],
@@ -508,6 +540,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                selectedPinId: null,
                selectedRegionId: null,
                selectedPathId: null,
+               activeVertex: null,
                openPoiId: null,
                openRegionId: null,
                status: 'loading',
@@ -522,7 +555,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             flushPendingViewport();
             const runId = ++navRunId;
             beginTransition('back', null);
-            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
             void loadNode(target.id, runId);
          },
          goUp: () => {
@@ -532,7 +565,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          endTransition: (runId) => {
             if (get().transition?.runId === runId) set({ transition: null });
          },
-         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedAssemblyIds: [] }),
+         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null, selectedAssemblyIds: [] }),
          setRegionKind: (regionKind) => set({ regionKind }),
          createRegion: async (bounds) => {
             const parentId = get().nav.currentNodeId;
@@ -568,6 +601,12 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          },
          updateRegionDetail: async (id, patch) => {
             await updateRegion(id, patch);
+            // A region's label IS its child map's name; keep the child in sync so the breadcrumb shows the name
+            // you gave the region (the child load would otherwise overwrite the crumb with the child's own name).
+            if (patch.label !== undefined) {
+               const childMapId = get().regions.find((region) => region.id === id)?.childMapId;
+               if (childMapId) await renameMap(childMapId, patch.label);
+            }
             set((state) => ({ regions: state.regions.map((region) => (region.id === id ? { ...region, ...patch } : region)) }));
             bumpRevision();
          },
@@ -618,27 +657,34 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }));
             bumpRevision();
          },
-         selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null, selectedPathId: null }),
-         selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null, selectedPathId: null }),
-         selectPath: (id) => set({ selectedPathId: id, selectedPinId: null, selectedRegionId: null }),
-         clearSelection: () => set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null }),
+         selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null, selectedPathId: null, activeVertex: null }),
+         selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null, selectedPathId: null, activeVertex: null }),
+         selectPath: (id) => set({ selectedPathId: id, selectedPinId: null, selectedRegionId: null, activeVertex: null }),
+         clearSelection: () => set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null }),
          deleteSelection: async () => {
             const { selectedRegionId, selectedPinId, selectedPathId, actions } = get();
             if (selectedRegionId) await actions.deleteRegion(selectedRegionId);
             else if (selectedPinId) await actions.deletePin(selectedPinId);
             else if (selectedPathId) await actions.deletePath(selectedPathId);
-            set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null });
+            set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null });
          },
          addPath: (points, opts) => {
             const nodeId = get().nav.currentNodeId;
             const node = get().map;
             if (!nodeId || !node) return;
             const color = opts?.color ?? get().activeColor;
-            const path: MapPath = { id: cuid(), points, smooth: opts?.smooth ?? false, ...(color ? { color } : {}) };
+            const path: MapPath = {
+               id: cuid(),
+               points,
+               smoothness: opts?.smoothness ?? DEFAULT_PATH_SMOOTHNESS,
+               lineStyle: opts?.lineStyle ?? DEFAULT_PATH_LINE_STYLE,
+               width: opts?.width ?? DEFAULT_PATH_WIDTH,
+               ...(color ? { color } : {}),
+            };
             const paths = [...(node.paths ?? []), path];
             persistPaths(nodeId, paths);
-            // Drop to select and select the new path so recolour/smooth/delete are immediately usable.
-            if (get().nav.currentNodeId === nodeId) set({ tool: 'select', selectedPathId: path.id, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] });
+            // Drop to select and select the new path so restyle/move/delete are immediately usable.
+            if (get().nav.currentNodeId === nodeId) set({ tool: 'select', selectedPathId: path.id, activeVertex: null, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] });
             bumpRevision();
          },
          updatePath: async (id, patch) => {
@@ -650,6 +696,42 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: next } } : {}));
             bumpRevision();
          },
+         previewPath: (id, patch) => patchPathInMemory(id, patch),
+         movePath: (id, points) => patchPathInMemory(id, { points }),
+         movePathVertex: (id, index, x, y) => {
+            const path = get().map?.paths?.find((entry) => entry.id === id);
+            if (!path) return;
+            const next = moveVertex(path.points, index, x, y);
+            if (next !== path.points) patchPathInMemory(id, { points: next });
+         },
+         insertPathVertex: (id, segIndex, x, y) => {
+            const nodeId = get().nav.currentNodeId;
+            const paths = get().map?.paths;
+            const path = paths?.find((entry) => entry.id === id);
+            if (!nodeId || !paths || !path) return;
+            const next = insertVertexAtSegment(path.points, segIndex, x, y);
+            if (next === path.points) return;
+            persistPaths(nodeId, paths.map((entry) => (entry.id === id ? { ...entry, points: next } : entry)));
+            set({ activeVertex: { pathId: id, index: segIndex + 1 } });
+            bumpRevision();
+         },
+         deletePathVertex: (id, index) => {
+            const nodeId = get().nav.currentNodeId;
+            const paths = get().map?.paths;
+            const path = paths?.find((entry) => entry.id === id);
+            if (!nodeId || !paths || !path) return;
+            const next = removeVertex(path.points, index); // same ref at the two-vertex floor
+            if (next === path.points) return;
+            persistPaths(nodeId, paths.map((entry) => (entry.id === id ? { ...entry, points: next } : entry)));
+            set({ activeVertex: null });
+            bumpRevision();
+         },
+         commitPaths: () => {
+            const nodeId = get().nav.currentNodeId;
+            const paths = get().map?.paths;
+            if (nodeId && paths) persistPaths(nodeId, paths);
+         },
+         setActiveVertex: (value) => set({ activeVertex: value }),
          deletePath: async (id) => {
             const nodeId = get().nav.currentNodeId;
             const paths = get().map?.paths;
@@ -659,6 +741,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             set((state) => ({
                map: state.map && get().nav.currentNodeId === nodeId ? { ...state.map, paths: next } : state.map,
                selectedPathId: state.selectedPathId === id ? null : state.selectedPathId,
+               activeVertex: state.activeVertex?.pathId === id ? null : state.activeVertex,
             }));
             bumpRevision();
          },
@@ -738,7 +821,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                await updateAssembly(node.id, { images: [seed] });
                if (get().nav.currentNodeId === node.id) set((state) => (state.map ? { map: { ...state.map, assembly: { images: [seed] } } } : {}));
             }
-            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedAssemblyIds: [], openPoiId: null, openRegionId: null });
+            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null, selectedAssemblyIds: [], openPoiId: null, openRegionId: null });
             bumpRevision();
          },
          addAssemblyImage: async (file) => {
@@ -843,6 +926,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const id = get().nav.currentNodeId;
             if (!id) return;
             await renameMap(id, name);
+            // A child node's name IS its parent region's label; sync the region so entering it again shows this name.
+            if (get().map?.parentMapId) {
+               const region = await getRegionByChild(id);
+               if (region) await updateRegion(region.id, { label: name });
+            }
             if (get().nav.currentNodeId === id) {
                set((state) => ({
                   map: state.map ? { ...state.map, name } : state.map,

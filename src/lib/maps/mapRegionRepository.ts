@@ -92,6 +92,11 @@ export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'l
    await db.mapRegions.update(id, { ...clamped, updatedAt: Date.now() });
 }
 
+/** The region whose child map is `childMapId`, or `undefined`. Keeps a child map's name in sync with its region label. */
+export function getRegionByChild(childMapId: string): Promise<MapRegion | undefined> {
+   return db.mapRegions.filter((region) => region.childMapId === childMapId).first();
+}
+
 /** Lists EVERY region, for the reference scan / cascade collection. Reads the whole table (rare path). */
 export function listAllRegions(): Promise<MapRegion[]> {
    return db.mapRegions.toArray();

@@ -48,13 +48,15 @@
       "breadcrumb": {
          "up": "[TO COMPLETE]",
          "root": "[TO COMPLETE]",
-         "area": "[TO COMPLETE]"
+         "area": "[TO COMPLETE]",
+         "rename": "[TO COMPLETE]"
       },
       "tool": {
          "pan": "[TO COMPLETE]",
          "select": "[TO COMPLETE]",
          "pin": "[TO COMPLETE]",
          "region": "[TO COMPLETE]",
+         "path": "[TO COMPLETE]",
          "measure": "[TO COMPLETE]",
          "poi": "[TO COMPLETE]",
          "quick": "[TO COMPLETE]",
@@ -95,9 +97,15 @@
          "pixelsLabel": "[TO COMPLETE]"
       },
       "path": {
-         "keep": "[TO COMPLETE]",
-         "straight": "[TO COMPLETE]",
-         "smooth": "[TO COMPLETE]"
+         "hint": "[TO COMPLETE]",
+         "solid": "[TO COMPLETE]",
+         "dashed": "[TO COMPLETE]",
+         "dotted": "[TO COMPLETE]",
+         "styleLabel": "[TO COMPLETE]",
+         "thickness": "[TO COMPLETE]",
+         "smoothness": "[TO COMPLETE]",
+         "insertVertex": "[TO COMPLETE]",
+         "editVertex": "[TO COMPLETE]"
       },
       "quickPin": {
          "choose": "[TO COMPLETE]",
@@ -1928,6 +1936,7 @@
          "mapRegionTool": "[TO COMPLETE]",
          "mapPoiTool": "[TO COMPLETE]",
          "mapQuickTool": "[TO COMPLETE]",
+         "mapPathTool": "[TO COMPLETE]",
          "mapGoUp": "[TO COMPLETE]",
          "toggleNoteOutline": "Basculer le plan de la note",
          "jumpToSection": "Aller à la section...",

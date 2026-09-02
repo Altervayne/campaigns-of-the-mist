@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Layers, MapPin, Maximize, MousePointer2, Ruler, SquareDashedMousePointer, Trash2 } from 'lucide-react';
+import { Layers, MapPin, Maximize, MousePointer2, Ruler, Spline, SquareDashedMousePointer, Trash2 } from 'lucide-react';
 
 // -- Component Imports --
 import { MapToolButton } from './MapToolButton';
@@ -23,7 +23,7 @@ import type { MapTool } from '@/lib/stores/mapStore';
 
 /*
  * The map authoring toolbar: a bottom-center frosted column (board-parity). The main bar carries the labeled
- * top-level tools (Select / Pin / Region / Measure / Assemble), then inline (contextual) the colour swatch and delete,
+ * top-level tools (Select / Pin / Region / Path / Measure / Assemble), then inline (contextual) the colour swatch and delete,
  * then the view cluster (fit + a live zoom readout). The swatch shows only where a colour applies (a placement
  * tool, or a colour-bearing selection); delete only with a selection. The sub-strip above holds the active
  * tool's hint + its subtype/shape toggles, and vanishes when there is neither (so nothing floats over plain
@@ -79,6 +79,9 @@ export function MapToolbar() {
             </MapToolButton>
             <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} label={t('MapView.tool.region')} onClick={() => setTool('region')}>
                <SquareDashedMousePointer className="h-4 w-4" />
+            </MapToolButton>
+            <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} label={t('MapView.tool.path')} onClick={() => setTool('path')}>
+               <Spline className="h-4 w-4" />
             </MapToolButton>
             <MapToolButton active={tool === 'measure'} title={t('MapView.tool.measure')} label={t('MapView.tool.measure')} onClick={() => setTool('measure')}>
                <Ruler className="h-4 w-4" />

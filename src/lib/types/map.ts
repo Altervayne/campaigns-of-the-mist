@@ -253,22 +253,29 @@ export interface MapAssembly {
 }
 
 /*
- * PATHS - permanent measured routes, promoted from the ephemeral ruler ("keep path"). Points are the measured
- * vertices in level-0/world coords, so a route survives zoom + tiling and re-calibration recomputes its length
- * for free. Distance is DERIVED (length x unitsPerPx), never stored. Curve model v1 is an auto-smooth toggle;
+ * PATHS - persistent styled routes drawn directly with the path tool. Vertices are flat level-0/world coord
+ * pairs, so a route survives zoom + tiling and re-calibration recomputes its length for free. Distance is
+ * DERIVED (length x unitsPerPx), never stored. Curve model is a `smoothness` amount (0 straight .. 1 max curve);
  * editable bezier handles are a later slice. Paths reference no assets, so they contribute nothing to the sweep.
  */
+
+/** A route's stroke pattern. Additive only - a value is never renamed or reused. */
+export type MapPathLineStyle = 'solid' | 'dashed' | 'dotted';
 
 /** A saved styled route on a map node. */
 export interface MapPath {
    /** Stable path id (cuid). */
    id: string;
-   /** The measured vertices as flat level-0/world coord pairs `[x0, y0, x1, y1, ...]`. */
+   /** The vertices as flat level-0/world coord pairs `[x0, y0, x1, y1, ...]`. */
    points: number[];
    /** Optional content colour for the core stroke; falls back to the map accent when unset. */
    color?: string;
-   /** Auto-smooth curve through the vertices (off = straight segments). */
-   smooth: boolean;
+   /** Curve amount through the vertices: 0 = straight polyline, 1 = max curvature (Catmull-Rom tension). */
+   smoothness: number;
+   /** The stroke pattern. */
+   lineStyle: MapPathLineStyle;
+   /** Core stroke thickness (screen px at zoom 1; non-scaling like the casing). */
+   width: number;
    /** Optional name. */
    label?: string;
 }
