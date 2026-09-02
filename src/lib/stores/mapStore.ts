@@ -8,9 +8,10 @@ import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
 import { DEFAULT_PATH_LINE_STYLE, DEFAULT_PATH_SMOOTHNESS, DEFAULT_PATH_WIDTH, normalizePath } from '@/lib/maps/mapPath';
-import { clearVertexHandle, insertHandle, insertVertexAtSegment, moveVertex, removeHandle, removeVertex, setVertexHandle } from '@/lib/maps/mapPathEdit';
+import { clearVertexHandle, insertHandle, insertVertexAtSegment, insertVertexAtSegmentClosed, moveVertex, removeHandle, removeVertex, setVertexHandle, vertexCount } from '@/lib/maps/mapPathEdit';
 import { alignPositions, distributePositions, type AlignEdge, type DistributeAxis } from '@/lib/board/boardAlign';
 import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
+import { DEFAULT_REGULAR_SIDES, clampRegularSides, regionShapeFromBounds } from '@/lib/maps/regionAuthoring';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, listPins } from '@/lib/maps/mapPinRepository';
 import { collectSubtreeMapIds } from '@/lib/maps/mapCascade';
 import type { SnapTarget } from '@/lib/maps/mapSnap';
@@ -23,7 +24,7 @@ import { createCommandEngine, type Command, type CommandEngine } from '@/lib/his
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 
 // -- Type Imports --
-import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPathHandle, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
+import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPathHandle, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape, RegionTransform } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -59,8 +60,8 @@ const ASSEMBLY_ADD_STAGGER = 48;
 /** Default name for a freshly placed POI, until the user renames it. */
 export const DEFAULT_POI_NAME = 'New point';
 
-/** The primitive the region tool draws. Only rect + ellipse are authored today. */
-export type RegionKind = 'rect' | 'ellipse';
+/** The shape the region tool draws: a box-dragged rect / ellipse / regular polygon, or a click-authored freeform polygon / closed curve. */
+export type RegionKind = 'rect' | 'ellipse' | 'regularPolygon' | 'polygon' | 'path';
 
 /** The measurement the measure tool draws: a two-point ruler or a center + edge compass. */
 export type MeasureKind = 'ruler' | 'compass';
@@ -127,8 +128,10 @@ export interface MapStoreState {
    status: MapStatus;
    /** The active authoring tool. */
    tool: MapTool;
-   /** The primitive the region tool draws (rect | ellipse). */
+   /** The shape the region tool draws (rect | ellipse | regularPolygon | polygon | path). */
    regionKind: RegionKind;
+   /** The side count a freshly drawn regular polygon takes (clamped on write). */
+   regularSides: number;
    /** The measurement the measure tool draws (ruler | compass). */
    measureKind: MeasureKind;
    /** Whether the measurements layer is shown (session-level view state, never persisted). */
@@ -164,11 +167,15 @@ export interface MapStoreState {
       endTransition: (runId: number) => void;
       /** Sets the active authoring tool. */
       setTool: (tool: MapTool) => void;
-      /** Sets the primitive the region tool draws (rect | ellipse). */
+      /** Sets the shape the region tool draws (rect | ellipse | regularPolygon | polygon | path). */
       setRegionKind: (kind: RegionKind) => void;
+      /** Sets the side count a freshly drawn regular polygon takes (clamped on write). */
+      setRegularSides: (sides: number) => void;
       /** Sets the measurement the measure tool draws (ruler | compass). */
       setMeasureKind: (kind: MeasureKind) => void;
-      /** Creates an empty child map + a region on the current node from a drawn `bounds` bbox, then opens its detail in edit. */
+      /** Creates an empty child map + a region on the current node from an explicit shape + transform, then opens its detail in edit. */
+      createRegionShape: (shape: RegionShape, transform: RegionTransform) => Promise<void>;
+      /** Creates a region from a drawn `bounds` bbox, adopting the armed shape kind + side count. */
       createRegion: (bounds: MapRegionBounds) => Promise<void>;
       /** Deletes a region and its whole child subtree (+ its tag assignments), then refreshes regions. */
       deleteRegion: (regionId: string) => Promise<void>;
@@ -178,6 +185,22 @@ export interface MapStoreState {
       previewRegionTextureScale: (id: string, scale: number) => void;
       /** Moves a region to world (x, y): optimistic in-memory update + best-effort persist (mirrors movePin). */
       moveRegion: (id: string, x: number, y: number) => void;
+      /** Optimistic in-memory set of a region's whole transform (gizmo scale/rotate drag); persist on release via {@link commitRegionTransform}. */
+      previewRegionTransform: (id: string, transform: RegionTransform) => void;
+      /** Persists a gizmo drag as ONE undoable region-transform command (built from the pre-drag snapshot). */
+      commitRegionTransform: (id: string) => void;
+      /** Optimistic in-memory move of a path region's vertex to LOCAL (x, y); persist on release via {@link commitRegionShape}. */
+      moveRegionVertex: (id: string, index: number, x: number, y: number) => void;
+      /** Optimistic in-memory set of a path region's vertex manual tangent (LOCAL offsets); persist on release via {@link commitRegionShape}. */
+      setRegionVertexHandle: (id: string, index: number, handle: MapPathHandle) => void;
+      /** Persists a path region's vertex/tangent drag as ONE undoable shape command (built from the pre-gesture snapshot). */
+      commitRegionShape: (id: string) => void;
+      /** Inserts a vertex into a path region's closed-ring segment `segIndex` at LOCAL (x, y), persists, makes it active. */
+      insertRegionVertex: (id: string, segIndex: number, x: number, y: number) => void;
+      /** Deletes a path region's vertex, persisting; a no-op at the three-vertex floor (a closed area). Clears the active vertex. */
+      removeRegionVertex: (id: string, index: number) => void;
+      /** Clears a path region's vertex manual tangent back to auto, persisting; a no-op when it is already auto. */
+      clearRegionVertexHandle: (id: string, index: number) => void;
       /** Opens the detail window for region `id`, or closes it with `null` (closes any open POI window too). */
       openRegion: (id: string | null) => void;
       /** Places a POI at (x, y) on the current node, selects it, and opens its detail window for editing. */
@@ -502,6 +525,29 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       return rest;
    };
 
+   /** Applies an aligned handle list to a path region's shape, dropping the field entirely when the list is gone. */
+   const withRegionPathHandles = (shape: Extract<RegionShape, { kind: 'path' }>, handles: (MapPathHandle | null)[] | undefined): RegionShape => {
+      if (handles) return { ...shape, handles };
+      const { handles: _dropped, ...rest } = shape;
+      return rest;
+   };
+
+   /** Replaces one region's shape in memory (no persist), returning quietly when the region is gone. */
+   const patchRegionShapeInMemory = (id: string, shape: RegionShape): void => {
+      set((state) => ({ regions: state.regions.map((region) => (region.id === id ? { ...region, shape } : region)) }));
+   };
+
+   /** Fills the path-region shape drag's "before" slot on its FIRST in-memory mutation; the matching commit consumes it. */
+   const captureRegionShapeBefore = (id: string, shape: RegionShape): void => {
+      if (!regionShapeDragBefore || regionShapeDragBefore.id !== id) regionShapeDragBefore = { id, shape };
+   };
+
+   /** The selected path region, or `undefined` when the id is absent or its shape is not a path. */
+   const pathRegion = (id: string): (MapRegion & { shape: Extract<RegionShape, { kind: 'path' }> }) | undefined => {
+      const region = get().regions.find((entry) => entry.id === id);
+      return region && region.shape.kind === 'path' ? (region as MapRegion & { shape: Extract<RegionShape, { kind: 'path' }> }) : undefined;
+   };
+
    /** Updates one saved path in memory (no persist), returning quietly when the node/path is gone. */
    const patchPathInMemory = (id: string, patch: Partial<MapPath>): void => {
       set((state) => {
@@ -538,6 +584,12 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    // The region texture-scale slider previews in memory before the release persists; hold the pre-preview
    // value so the release's command reverts to where the slider STARTED, not to its previewed position.
    let regionTexturePreviewBefore: { id: string; textureScale: number | undefined } | null = null;
+   // The region gizmo previews the whole transform in memory; hold the pre-drag transform so the release's
+   // command reverts to where the drag STARTED (one undo step per completed scale/rotate drag).
+   let regionTransformDragBefore: { id: string; transform: RegionTransform } | null = null;
+   // A path region's vertex/tangent drag previews the whole shape in memory; hold the pre-gesture shape so the
+   // release's command reverts to where the drag STARTED (one undo step per completed vertex/tangent drag).
+   let regionShapeDragBefore: { id: string; shape: RegionShape } | null = null;
 
    // A tail promise every command chains onto, so a burst runs strictly one at a time and can't interleave a
    // read-modify-write on the same node field (mirrors the board's mutation tail).
@@ -617,6 +669,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       status: 'idle',
       tool: 'select',
       regionKind: 'rect',
+      regularSides: DEFAULT_REGULAR_SIDES,
       measureKind: 'ruler',
       measurementsVisible: true,
       snapIndicator: null,
@@ -721,26 +774,22 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          },
          setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [], snapIndicator: null }),
          setRegionKind: (regionKind) => set({ regionKind }),
+         setRegularSides: (sides) => set({ regularSides: clampRegularSides(sides) }),
          setMeasureKind: (measureKind) => set({ measureKind }),
-         createRegion: async (bounds) => {
+         createRegionShape: async (shape, transform) => {
             const parentId = get().nav.currentNodeId;
             if (!parentId) return;
-            // A drawn bbox becomes a unit shape carried by the transform: center = bbox center, scale = bbox
-            // size (rect) or inscribed ellipse (same scale, unit circle). Rotation 0 (no gizmo yet).
-            const shape: RegionShape = { kind: get().regionKind };
-            const transform = {
-               x: bounds.x + bounds.width / 2,
-               y: bounds.y + bounds.height / 2,
-               scaleX: bounds.width,
-               scaleY: bounds.height,
-               rotation: 0,
-            };
             // A fresh region adopts the toolbar's armed colour (when set).
             const { region, child } = await createRegionWithChild(parentId, shape, transform, '', get().activeColor);
             // A fresh region opens its detail window (in edit, via the window's default-name heuristic) so it
             // can be named, mirroring a freshly-placed POI. Closes any open POI window (one place window at a time).
             if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'select', openRegionId: region.id, openPoiId: null }));
             await runMapMutation(createAddRegionCommand(region, child), { additive: true });
+         },
+         createRegion: async (bounds) => {
+            // A drawn bbox becomes a box-carried shape: center -> origin, size -> scaleX/scaleY, rotation 0.
+            const { shape, transform } = regionShapeFromBounds(get().regionKind, bounds, get().regularSides);
+            await get().actions.createRegionShape(shape, transform);
          },
          deleteRegion: async (regionId) => {
             // Optimistic remove; the command snapshots the whole subtree before the cascade, so undo restores it.
@@ -791,6 +840,81 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const transform = { ...region.transform, x, y };
             set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, transform } : entry)) }));
             void runMapMutation(createRegionRowCommand(id, before, { transform }, { coalesceKey: `region-move:${id}` }), { additive: true });
+         },
+         previewRegionTransform: (id, transform) => {
+            // In-memory only during a gizmo drag; the release persists once via commitRegionTransform. Snapshot
+            // the pre-drag transform on the FIRST preview so the commit reverts to where the drag started.
+            const region = get().regions.find((entry) => entry.id === id);
+            if (!region) return;
+            if (!regionTransformDragBefore || regionTransformDragBefore.id !== id) {
+               regionTransformDragBefore = { id, transform: region.transform };
+            }
+            set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, transform } : entry)) }));
+         },
+         commitRegionTransform: (id) => {
+            // One undo step per gesture: revert to the pre-drag snapshot, adopt the current (previewed) transform.
+            const snapshot = regionTransformDragBefore;
+            regionTransformDragBefore = null;
+            const region = get().regions.find((entry) => entry.id === id);
+            if (!snapshot || snapshot.id !== id || !region) return;
+            void runMapMutation(createRegionRowCommand(id, { transform: snapshot.transform }, { transform: region.transform }), { additive: true });
+         },
+         moveRegionVertex: (id, index, x, y) => {
+            const region = pathRegion(id);
+            if (!region) return;
+            const next = moveVertex(region.shape.points, index, x, y);
+            if (next === region.shape.points) return; // out-of-range: nothing moved
+            captureRegionShapeBefore(id, region.shape);
+            patchRegionShapeInMemory(id, { ...region.shape, points: next });
+         },
+         setRegionVertexHandle: (id, index, handle) => {
+            const region = pathRegion(id);
+            if (!region) return;
+            captureRegionShapeBefore(id, region.shape);
+            patchRegionShapeInMemory(id, withRegionPathHandles(region.shape, setVertexHandle(region.shape.handles, index, handle)));
+         },
+         commitRegionShape: (id) => {
+            // One undo step per gesture: revert to the pre-gesture snapshot, adopt the current (previewed) shape.
+            const snapshot = regionShapeDragBefore;
+            regionShapeDragBefore = null;
+            const region = get().regions.find((entry) => entry.id === id);
+            if (!snapshot || snapshot.id !== id || !region) return;
+            void runMapMutation(createRegionRowCommand(id, { shape: snapshot.shape }, { shape: region.shape }), { additive: true });
+         },
+         insertRegionVertex: (id, segIndex, x, y) => {
+            const region = pathRegion(id);
+            if (!region) return;
+            const next = insertVertexAtSegmentClosed(region.shape.points, segIndex, x, y);
+            if (next === region.shape.points) return;
+            // Keep handles aligned: the inserted vertex is auto (null).
+            const handles = insertHandle(region.shape.handles, segIndex);
+            const before = region.shape;
+            const after = withRegionPathHandles({ ...region.shape, points: next }, handles);
+            set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, shape: after } : entry)), activeVertex: { pathId: id, index: segIndex + 1 } }));
+            void runMapMutation(createRegionRowCommand(id, { shape: before }, { shape: after }), { additive: true });
+         },
+         removeRegionVertex: (id, index) => {
+            const region = pathRegion(id);
+            if (!region) return;
+            if (vertexCount(region.shape.points) <= 3) return; // a closed area keeps at least a triangle
+            const next = removeVertex(region.shape.points, index);
+            if (next === region.shape.points) return;
+            // Keep handles aligned: drop the removed vertex's entry.
+            const handles = removeHandle(region.shape.handles, index);
+            const before = region.shape;
+            const after = withRegionPathHandles({ ...region.shape, points: next }, handles);
+            set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, shape: after } : entry)), activeVertex: null }));
+            void runMapMutation(createRegionRowCommand(id, { shape: before }, { shape: after }), { additive: true });
+         },
+         clearRegionVertexHandle: (id, index) => {
+            const region = pathRegion(id);
+            if (!region) return;
+            const handles = clearVertexHandle(region.shape.handles, index);
+            if (handles === region.shape.handles) return; // already auto
+            const before = region.shape;
+            const after = withRegionPathHandles(region.shape, handles);
+            patchRegionShapeInMemory(id, after);
+            void runMapMutation(createRegionRowCommand(id, { shape: before }, { shape: after }), { additive: true });
          },
          openRegion: (id) => set({ openRegionId: id, openPoiId: null }),
          placePoi: async (x, y) => {

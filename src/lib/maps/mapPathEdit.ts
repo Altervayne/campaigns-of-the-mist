@@ -118,3 +118,33 @@ export function segmentMidpoints(points: number[]): { segIndex: number; x: numbe
    }
    return out;
 }
+
+/*
+ * CLOSED-ring companions for a region-path outline (the last vertex joins back to the first). The straight per-vertex
+ * math above is shape-agnostic and reused as-is; these only add the wrap-around closing segment so an insert can land
+ * on it and its midpoint gets an affordance.
+ */
+
+/** Segment midpoints of a CLOSED ring: the open segments plus the closing one (last -> first), tagged `count - 1`. */
+export function closedSegmentMidpoints(points: number[]): { segIndex: number; x: number; y: number }[] {
+   const count = vertexCount(points);
+   const out = segmentMidpoints(points);
+   if (count >= 3) {
+      out.push({ segIndex: count - 1, x: (points[(count - 1) * 2] + points[0]) / 2, y: (points[(count - 1) * 2 + 1] + points[1]) / 2 });
+   }
+   return out;
+}
+
+/**
+ * Inserts a vertex into a CLOSED ring's segment `segIndex` (0 .. count - 1). Interior segments split like
+ * {@link insertVertexAtSegment}; the closing segment (`count - 1`) appends the new vertex after the last, between it
+ * and the first. Returns the input unchanged for an out-of-range segment.
+ */
+export function insertVertexAtSegmentClosed(points: number[], segIndex: number, x: number, y: number): number[] {
+   const count = vertexCount(points);
+   if (segIndex < 0 || segIndex >= count) return points;
+   if (segIndex < count - 1) return insertVertexAtSegment(points, segIndex, x, y);
+   const next = points.slice();
+   next.push(x, y); // closing segment: land after the last vertex (index `count`)
+   return next;
+}

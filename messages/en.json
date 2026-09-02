@@ -30,7 +30,11 @@
          "colorLabel": "Colour",
          "colorClear": "Default colour",
          "textureLabel": "Fill",
-         "textureScaleLabel": "Scale"
+         "textureScaleLabel": "Scale",
+         "gizmo": {
+            "scale": "Resize area",
+            "rotate": "Rotate area"
+         }
       },
       "place": {
          "nameLabel": "Name",
@@ -64,10 +68,16 @@
          "assemble": "Assemble images",
          "shapeRect": "Rectangle",
          "shapeEllipse": "Ellipse",
+         "shapePolygon": "Regular polygon",
+         "shapeFreeform": "Freeform",
+         "shapeCurve": "Curve",
+         "sidesLabel": "Sides",
          "deleteSelection": "Delete selection",
          "poiHint": "Click to drop a point",
          "quickHint": "Click to stamp",
-         "regionHint": "Drag to draw an area"
+         "regionHint": "Drag to draw an area",
+         "freeformHint": "Click to add points · click the first point or Enter to close",
+         "curveHint": "Click to add points · click the first point or Enter to close the curve"
       },
       "activeColor": {
          "label": "Colour",

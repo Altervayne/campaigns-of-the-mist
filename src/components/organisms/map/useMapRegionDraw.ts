@@ -7,28 +7,30 @@ import { screenToWorld } from '@/lib/maps/mapCamera';
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
 import type { MapDims, MapRegionBounds } from '@/lib/types/map';
+import type { MapSnapController } from './useMapSnap';
 
 /*
- * Region authoring: drag a rectangle on the surface to define a child area. The drag is tracked in the
- * surface's screen space for a live preview, then converted to the node's source (level-0) space and
- * clamped to the image bounds on release - the world layer renders at level-0 coordinates, so a
- * screen->world conversion already yields level-0 pixels. A too-small drag is discarded (a stray click).
+ * Region authoring: drag a rectangle on the surface to define a child area (a rect / ellipse / regular polygon,
+ * per the armed kind). The drag is tracked in the node's source (level-0) space so the live preview and the
+ * committed bounds share one snapped geometry; both corners snap to the node's significant points. On release
+ * the bounds are clamped to the image. A too-small drag is discarded (a stray click). Points convert
+ * screen->world like every other gesture, so the area survives zoom + tiling.
  */
 
 /** Minimum on-screen drag (px) before a rectangle counts as a region, not a click. */
 const MIN_DRAG_PX = 6;
 
-/** A rectangle in the surface's screen (client-relative) space, for the live preview. */
-export interface ScreenBox {
-   left: number;
-   top: number;
-   width: number;
-   height: number;
+/** A world (level-0) point. */
+export interface RegionDrawPoint {
+   x: number;
+   y: number;
 }
 
 interface UseMapRegionDrawResult {
-   /** The live preview rectangle while dragging, or `null`. */
-   preview: ScreenBox | null;
+   /** The drag's anchor corner (world coords) while dragging, or `null` when idle. */
+   start: RegionDrawPoint | null;
+   /** The live opposite corner (world coords) while dragging, or `null` when idle. */
+   cursor: RegionDrawPoint | null;
    onPointerDown: (event: ReactPointerEvent) => void;
    onPointerMove: (event: ReactPointerEvent) => void;
    onPointerUp: (event: ReactPointerEvent) => void;
@@ -39,58 +41,60 @@ export function useMapRegionDraw(
    viewport: Viewport,
    dims: MapDims,
    onCreate: (bounds: MapRegionBounds) => void,
+   snap: MapSnapController,
 ): UseMapRegionDrawResult {
-   const start = useRef<{ x: number; y: number } | null>(null);
-   const [preview, setPreview] = useState<ScreenBox | null>(null);
+   const origin = useRef<{ sx: number; sy: number; world: RegionDrawPoint } | null>(null);
+   const [start, setStart] = useState<RegionDrawPoint | null>(null);
+   const [cursor, setCursor] = useState<RegionDrawPoint | null>(null);
 
-   const localPoint = useCallback((event: ReactPointerEvent) => {
+   const worldOf = useCallback((event: ReactPointerEvent): RegionDrawPoint => {
       const rect = surfaceRef.current?.getBoundingClientRect();
-      return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
-   }, [surfaceRef]);
+      const local = { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
+      return screenToWorld(local.x, local.y, { left: 0, top: 0 }, viewport);
+   }, [surfaceRef, viewport]);
 
    const onPointerDown = useCallback((event: ReactPointerEvent) => {
-      start.current = localPoint(event);
-      setPreview({ left: start.current.x, top: start.current.y, width: 0, height: 0 });
+      if (event.button !== 0) return;
+      const raw = worldOf(event);
+      const world = snap.snap(raw.x, raw.y, viewport.zoom, event.shiftKey); // anchor snaps to a significant point
+      origin.current = { sx: event.clientX, sy: event.clientY, world };
+      setStart(world);
+      setCursor(world);
       try {
          (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
       } catch {
          // A stale pointer id can reject capture; drawing still works without it.
       }
-   }, [localPoint]);
+   }, [worldOf, snap, viewport.zoom]);
 
    const onPointerMove = useCallback((event: ReactPointerEvent) => {
-      if (!start.current) return;
-      const point = localPoint(event);
-      setPreview({
-         left: Math.min(start.current.x, point.x),
-         top: Math.min(start.current.y, point.y),
-         width: Math.abs(point.x - start.current.x),
-         height: Math.abs(point.y - start.current.y),
-      });
-   }, [localPoint]);
+      if (!origin.current) return;
+      const raw = worldOf(event);
+      setCursor(snap.snap(raw.x, raw.y, viewport.zoom, event.shiftKey));
+   }, [worldOf, snap, viewport.zoom]);
 
    const onPointerUp = useCallback((event: ReactPointerEvent) => {
-      const origin = start.current;
-      start.current = null;
-      setPreview(null);
+      const anchor = origin.current;
+      origin.current = null;
+      setStart(null);
+      setCursor(null);
       try {
          (event.currentTarget as Element).releasePointerCapture?.(event.pointerId);
       } catch {
          // No active capture to release.
       }
-      if (!origin) return;
-      const end = localPoint(event);
-      if (Math.abs(end.x - origin.x) < MIN_DRAG_PX && Math.abs(end.y - origin.y) < MIN_DRAG_PX) return; // a click, not a drag
-
-      const a = screenToWorld(origin.x, origin.y, { left: 0, top: 0 }, viewport);
-      const b = screenToWorld(end.x, end.y, { left: 0, top: 0 }, viewport);
-      const minX = Math.max(0, Math.min(a.x, b.x));
-      const minY = Math.max(0, Math.min(a.y, b.y));
-      const maxX = Math.min(dims.width, Math.max(a.x, b.x));
-      const maxY = Math.min(dims.height, Math.max(a.y, b.y));
+      snap.clearIndicator(); // the drag is over; drop the marker
+      if (!anchor) return;
+      if (Math.abs(event.clientX - anchor.sx) < MIN_DRAG_PX && Math.abs(event.clientY - anchor.sy) < MIN_DRAG_PX) return; // a click, not a drag
+      const raw = worldOf(event);
+      const end = snap.snap(raw.x, raw.y, viewport.zoom, event.shiftKey);
+      const minX = Math.max(0, Math.min(anchor.world.x, end.x));
+      const minY = Math.max(0, Math.min(anchor.world.y, end.y));
+      const maxX = Math.min(dims.width, Math.max(anchor.world.x, end.x));
+      const maxY = Math.min(dims.height, Math.max(anchor.world.y, end.y));
       if (maxX - minX < 1 || maxY - minY < 1) return; // fully outside the image
       onCreate({ x: minX, y: minY, width: maxX - minX, height: maxY - minY });
-   }, [localPoint, viewport, dims, onCreate]);
+   }, [worldOf, snap, viewport.zoom, dims, onCreate]);
 
-   return { preview, onPointerDown, onPointerMove, onPointerUp };
+   return { start, cursor, onPointerDown, onPointerMove, onPointerUp };
 }

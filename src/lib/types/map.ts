@@ -54,7 +54,9 @@ export interface MapRegionBounds {
  *         scaleX / scaleY carry the real size. Non-uniform scale is MANDATORY (a rect needs sx != sy).
  *       * point kinds (polygon / path) store RAW LOCAL-px vertices, authored at scale 1 / rotation 0;
  *         their transform starts a pure translate. A future scale/rotate gizmo moves them via the
- *         transform WITHOUT rewriting the points. Points are NOT normalized to 0..1.
+ *         transform WITHOUT rewriting the points. Points are NOT normalized to 0..1. A `polygon` keeps
+ *         a straight vertex ring ({@link Vec2}[]); a `path` mirrors {@link MapPath} - a flat coord-pair
+ *         array with optional per-vertex bezier tangents - and is inherently CLOSED (a region is an area).
  *   - `transform` is present on EVERY kind (never optional-per-kind). Decomposed {scaleX, scaleY,
  *     rotation}, never a raw matrix - there is no shear field, ever. New shape kinds are additive only;
  *     a `kind` string is never renamed or reused.
@@ -62,15 +64,16 @@ export interface MapRegionBounds {
 
 /**
  * A region's shape, in its own unit/local space (the {@link RegionTransform} places it in the world).
- * Only `rect` and `ellipse` are authored today; the other kinds are the reserved substrate so a future
- * tool slots in with zero migration.
+ * `rect` / `ellipse` / `regularPolygon` are box-drawn; `polygon` is a hand-drawn straight ring; `path` is
+ * a hand-drawn CLOSED bezier - flat local coord-pairs `[x0, y0, x1, y1, ...]` with optional per-vertex
+ * tangents (mirrors {@link MapPath}, reusing its bezier machinery). A new kind is additive only.
  */
 export type RegionShape =
    | { kind: 'rect' }
    | { kind: 'ellipse' }
    | { kind: 'regularPolygon'; sides: number }
    | { kind: 'polygon'; points: Vec2[] }
-   | { kind: 'path'; points: Vec2[]; closed: boolean };
+   | { kind: 'path'; points: number[]; handles?: (MapPathHandle | null)[] };
 
 /**
  * A region's fill style. `none` is outline-only (the default); `solid` is a translucent flat fill; the rest

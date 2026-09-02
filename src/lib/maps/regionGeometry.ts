@@ -1,5 +1,7 @@
 // -- Geometry Imports --
 import { rotateVec, type Vec2 } from '@/lib/geometry/vector';
+import { closedPolyline } from '@/lib/maps/mapPathSmooth';
+import { REGION_PATH_SMOOTHNESS } from '@/lib/maps/regionAuthoring';
 
 // -- Type Imports --
 import type { MapRegion, MapRegionBounds, RegionShape, RegionTransform } from '@/lib/types/map';
@@ -13,7 +15,7 @@ import type { MapRegion, MapRegionBounds, RegionShape, RegionTransform } from '@
  */
 
 /** Maps a WORLD point into a region's local/unit space by undoing the transform: T, then R, then S LAST. */
-function worldToLocal(t: RegionTransform, world: Vec2): Vec2 {
+export function regionWorldToLocal(t: RegionTransform, world: Vec2): Vec2 {
    // Undo translate, then undo rotate, then undo scale (the divide-by-scale must come LAST).
    const translated = { x: world.x - t.x, y: world.y - t.y };
    const unrotated = rotateVec(translated, -t.rotation);
@@ -21,10 +23,15 @@ function worldToLocal(t: RegionTransform, world: Vec2): Vec2 {
 }
 
 /** Maps a LOCAL/unit point out to WORLD space: scale, then rotate, then translate. */
-function localToWorld(t: RegionTransform, local: Vec2): Vec2 {
+export function regionLocalToWorld(t: RegionTransform, local: Vec2): Vec2 {
    const scaled = { x: local.x * t.scaleX, y: local.y * t.scaleY };
    const rotated = rotateVec(scaled, t.rotation);
    return { x: rotated.x + t.x, y: rotated.y + t.y };
+}
+
+/** A path region's LOCAL outline flattened to a polygon ring (the closed bezier sampled), for hit-test + bounds. */
+function pathLocalRing(shape: Extract<RegionShape, { kind: 'path' }>): Vec2[] {
+   return closedPolyline(shape.points, REGION_PATH_SMOOTHNESS, shape.handles);
 }
 
 /** The vertices of a unit regular polygon: circumradius 0.5, first vertex at -90deg (straight up). */
@@ -60,15 +67,15 @@ function localRing(shape: RegionShape): Vec2[] | null {
       case 'polygon':
          return shape.points;
       case 'path':
-         return shape.closed ? shape.points : null;
+         return pathLocalRing(shape);
       case 'ellipse':
          return null;
    }
 }
 
-/** Whether `worldPoint` lies inside `region`. An open path (a line, not an area) never contains a point. */
+/** Whether `worldPoint` lies inside `region`. */
 export function regionContainsWorld(region: MapRegion, worldPoint: Vec2): boolean {
-   const local = worldToLocal(region.transform, worldPoint);
+   const local = regionWorldToLocal(region.transform, worldPoint);
    switch (region.shape.kind) {
       case 'rect':
          // Unit rect [-0.5, 0.5]^2, boundary inclusive (the frozen box test, not even-odd which is
@@ -95,7 +102,8 @@ export function regionCentroidWorld(region: MapRegion): Vec2 {
    if (shape.kind === 'rect' || shape.kind === 'ellipse' || shape.kind === 'regularPolygon') {
       return { x: transform.x, y: transform.y };
    }
-   const worldPoints = shape.points.map((point) => localToWorld(transform, point));
+   const localRing = shape.kind === 'polygon' ? shape.points : pathLocalRing(shape);
+   const worldPoints = localRing.map((point) => regionLocalToWorld(transform, point));
    return polygonCentroid(worldPoints);
 }
 
@@ -136,14 +144,16 @@ export function regionWorldAABB(region: MapRegion): MapRegionBounds {
       const halfHeight = Math.hypot(a * sin, b * cos);
       return { x: transform.x - halfWidth, y: transform.y - halfHeight, width: halfWidth * 2, height: halfHeight * 2 };
    }
-   // Local hull points for every non-ellipse kind (an open path contributes its points too, for its extent).
+   // Local hull points for every non-ellipse kind (a path flattens its closed curve so the bound covers the bulge).
    const localPoints: Vec2[] =
       shape.kind === 'rect'
          ? [{ x: -0.5, y: -0.5 }, { x: 0.5, y: -0.5 }, { x: 0.5, y: 0.5 }, { x: -0.5, y: 0.5 }]
          : shape.kind === 'regularPolygon'
            ? regularPolygonVertices(shape.sides)
-           : shape.points; // polygon | path
-   const worldPoints = localPoints.map((point) => localToWorld(transform, point));
+           : shape.kind === 'polygon'
+             ? shape.points
+             : pathLocalRing(shape);
+   const worldPoints = localPoints.map((point) => regionLocalToWorld(transform, point));
    if (worldPoints.length === 0) return { x: transform.x, y: transform.y, width: 0, height: 0 };
    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
    for (const point of worldPoints) {

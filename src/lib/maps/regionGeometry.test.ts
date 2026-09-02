@@ -75,9 +75,21 @@ describe('regionContainsWorld - polygon (even-odd) and path', () => {
       expect(regionContainsWorld(r, { x: 45, y: -40 })).toBe(false); // near the top corner, outside
    });
 
-   it('an open path is never a containing area', () => {
-      const line: RegionShape = { kind: 'path', points: [{ x: -0.5, y: 0 }, { x: 0.5, y: 0 }], closed: false };
-      expect(regionContainsWorld(region(line, xf(0, 0, 100, 100)), { x: 0, y: 0 })).toBe(false);
+   it('path: hit-tests the flattened closed bezier outline', () => {
+      // A closed square ring of flat local pairs; the curve rounds outward between vertices but the interior holds.
+      const square: RegionShape = { kind: 'path', points: [-50, -50, 50, -50, 50, 50, -50, 50] };
+      const r = region(square, xf(0, 0, 1, 1));
+      expect(regionContainsWorld(r, { x: 0, y: 0 })).toBe(true); // center
+      expect(regionContainsWorld(r, { x: 200, y: 0 })).toBe(false); // well outside the rounded ring
+   });
+
+   it('path: scaled + rotated closed outline (tall ring rotates its long axis onto world x)', () => {
+      // Width 40, height 120 closed ring at (200, 200): a point off the short axis is outside at 0deg, inside at 90deg.
+      const tall: RegionShape = { kind: 'path', points: [-20, -60, 20, -60, 20, 60, -20, 60] };
+      expect(regionContainsWorld(region(tall, xf(200, 200, 1, 1, 0)), { x: 240, y: 200 })).toBe(false);
+      expect(regionContainsWorld(region(tall, xf(200, 200, 1, 1, 90)), { x: 240, y: 200 })).toBe(true);
+      // Non-uniform scale still hit-tests: doubling x widens the ring so the same point falls inside at 0deg.
+      expect(regionContainsWorld(region(tall, xf(200, 200, 3, 1, 0)), { x: 240, y: 200 })).toBe(true);
    });
 });
 
@@ -100,5 +112,16 @@ describe('regionCentroidWorld / regionWorldAABB', () => {
       const aabb = regionWorldAABB(region(ELLIPSE, xf(0, 0, 200, 100, 90)));
       expect(aabb.width).toBeCloseTo(100);
       expect(aabb.height).toBeCloseTo(200);
+   });
+
+   it('path AABB bounds the flattened closed curve (covers the outward bulge, centered on the ring)', () => {
+      // A closed square ring: the smoothed outline bulges just past the ±50 vertices, so the AABB reads a touch wider.
+      const square: RegionShape = { kind: 'path', points: [-50, -50, 50, -50, 50, 50, -50, 50] };
+      const aabb = regionWorldAABB(region(square, xf(0, 0, 1, 1)));
+      expect(aabb.width).toBeGreaterThanOrEqual(100);
+      expect(aabb.width).toBeLessThan(140);
+      expect(aabb.height).toBeGreaterThanOrEqual(100);
+      expect(aabb.x + aabb.width / 2).toBeCloseTo(0);
+      expect(aabb.y + aabb.height / 2).toBeCloseTo(0);
    });
 });

@@ -47,25 +47,27 @@ function tangentScale(smoothness: number): number {
 
 /**
  * A vertex's auto-tangent OFFSET from its anchor (the Catmull-Rom control reach): `out` heads toward the next
- * vertex, `in` toward the previous, mirrored around the anchor. Ends duplicate the terminal vertex so the reach
- * stays bounded. `scale` is {@link tangentScale}'s value.
+ * vertex, `in` toward the previous, mirrored around the anchor. An OPEN run duplicates the terminal vertex so the
+ * reach stays bounded; a CLOSED ring wraps neighbours cyclically (no duplication). `scale` is {@link tangentScale}'s
+ * value.
  */
-function autoTangent(pts: Point[], index: number, side: 'in' | 'out', scale: number): Point {
-   const prev = pts[index - 1] ?? pts[index];
-   const next = pts[index + 1] ?? pts[index];
+function autoTangent(pts: Point[], index: number, side: 'in' | 'out', scale: number, closed = false): Point {
+   const n = pts.length;
+   const prev = closed ? pts[(index - 1 + n) % n] : (pts[index - 1] ?? pts[index]);
+   const next = closed ? pts[(index + 1) % n] : (pts[index + 1] ?? pts[index]);
    const dx = (next.x - prev.x) * scale;
    const dy = (next.y - prev.y) * scale;
    return side === 'out' ? { x: dx, y: dy } : { x: -dx, y: -dy };
 }
 
 /** A vertex's resolved tangent OFFSET: the manual handle when set, else the smoothness-derived auto-tangent. */
-function tangentOffset(pts: Point[], handles: (MapPathHandle | null)[] | undefined, index: number, side: 'in' | 'out', scale: number): Point {
+function tangentOffset(pts: Point[], handles: (MapPathHandle | null)[] | undefined, index: number, side: 'in' | 'out', scale: number, closed = false): Point {
    const manual = handles?.[index];
    if (manual) {
       const offset = side === 'out' ? manual.out : manual.in;
       return { x: offset[0], y: offset[1] };
    }
-   return autoTangent(pts, index, side, scale);
+   return autoTangent(pts, index, side, scale, closed);
 }
 
 /** A straight polyline through the vertices, or `''` for no points. */
@@ -121,4 +123,86 @@ export function resolveTangentPoints(points: number[], smoothness: number, handl
       const out = tangentOffset(pts, handles, index, 'out', scale);
       return { in: { x: p.x + inc.x, y: p.y + inc.y }, out: { x: p.x + out.x, y: p.y + out.y } };
    });
+}
+
+/*
+ * CLOSED variants (a region outline is a closed area, not an open route). Same Catmull-Rom-to-bezier fit and manual
+ * tangents, but the ring wraps last -> first: the closing segment is emitted and every auto-tangent resolves its
+ * neighbours cyclically. The open builders above are untouched.
+ */
+
+/** Sample count per segment when flattening a closed bezier to a polygon (hit-test / bounds). */
+const CLOSED_FLATTEN_STEPS = 12;
+
+/** A cubic bezier's point at parameter `t` (de Casteljau). */
+function cubicAt(p0: Point, c1: Point, c2: Point, p1: Point, t: number): Point {
+   const u = 1 - t;
+   const a = u * u * u;
+   const b = 3 * u * u * t;
+   const c = 3 * u * t * t;
+   const d = t * t * t;
+   return { x: a * p0.x + b * c1.x + c * c2.x + d * p1.x, y: a * p0.y + b * c1.y + c * c2.y + d * p1.y };
+}
+
+/**
+ * A CLOSED curve through the vertices at `amount` strength with any `handles` overriding the per-vertex tangent,
+ * emitted as cubic beziers wrapping the last -> first segment and terminated with `Z`. Falls back to a closed
+ * straight ring under three vertices (a region needs an area).
+ */
+export function closedPathD(points: number[], smoothness: number, handles?: (MapPathHandle | null)[]): string {
+   const pts = toPoints(points);
+   const n = pts.length;
+   if (n < 3) return straightPath(points);
+   const scale = tangentScale(smoothness);
+   let d = `M ${r(pts[0].x)} ${r(pts[0].y)}`;
+   for (let i = 0; i < n; i++) {
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % n];
+      const out = tangentOffset(pts, handles, i, 'out', scale, true);
+      const inc = tangentOffset(pts, handles, (i + 1) % n, 'in', scale, true);
+      d += ` C ${r(p1.x + out.x)} ${r(p1.y + out.y)} ${r(p2.x + inc.x)} ${r(p2.y + inc.y)} ${r(p2.x)} ${r(p2.y)}`;
+   }
+   return `${d} Z`;
+}
+
+/** A closed ring's vertex `index` resolved in/out tangent OFFSETS (cyclic neighbours): manual when set, else auto. */
+export function resolveTangentOffsetsClosed(points: number[], smoothness: number, handles: (MapPathHandle | null)[] | undefined, index: number): { in: Point; out: Point } {
+   const pts = toPoints(points);
+   const scale = tangentScale(smoothness);
+   return { in: tangentOffset(pts, handles, index, 'in', scale, true), out: tangentOffset(pts, handles, index, 'out', scale, true) };
+}
+
+/** Every vertex's in/out tangent CONTROL POINTS (world coords) on a CLOSED ring, for the on-map tangent arms. */
+export function resolveTangentPointsClosed(points: number[], smoothness: number, handles?: (MapPathHandle | null)[]): { in: Point; out: Point }[] {
+   const pts = toPoints(points);
+   const scale = tangentScale(smoothness);
+   return pts.map((p, index) => {
+      const inc = tangentOffset(pts, handles, index, 'in', scale, true);
+      const out = tangentOffset(pts, handles, index, 'out', scale, true);
+      return { in: { x: p.x + inc.x, y: p.y + inc.y }, out: { x: p.x + out.x, y: p.y + out.y } };
+   });
+}
+
+/**
+ * Flattens a CLOSED bezier region outline to a polygon ring (world/local coords), sampling each segment so a
+ * point-in-polygon hit-test and an AABB see the true curve, not just its control vertices. Under three vertices it
+ * returns the raw points. The ring is implicitly closed (the last sample connects back to the first).
+ */
+export function closedPolyline(points: number[], smoothness: number, handles?: (MapPathHandle | null)[], steps = CLOSED_FLATTEN_STEPS): Point[] {
+   const pts = toPoints(points);
+   const n = pts.length;
+   if (n < 3) return pts;
+   const scale = tangentScale(smoothness);
+   const ring: Point[] = [];
+   for (let i = 0; i < n; i++) {
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % n];
+      const out = tangentOffset(pts, handles, i, 'out', scale, true);
+      const inc = tangentOffset(pts, handles, (i + 1) % n, 'in', scale, true);
+      const c1 = { x: p1.x + out.x, y: p1.y + out.y };
+      const c2 = { x: p2.x + inc.x, y: p2.y + inc.y };
+      // Sample t in [0, 1) so each anchor lands once (the next segment starts at t = 0 on p2).
+      for (let s = 0; s < steps; s++) ring.push(cubicAt(p1, c1, c2, p2, s / steps));
+   }
+   return ring;
 }

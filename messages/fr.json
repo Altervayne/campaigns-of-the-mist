@@ -30,7 +30,11 @@
          "colorLabel": "[TO COMPLETE]",
          "colorClear": "[TO COMPLETE]",
          "textureLabel": "[TO COMPLETE]",
-         "textureScaleLabel": "[TO COMPLETE]"
+         "textureScaleLabel": "[TO COMPLETE]",
+         "gizmo": {
+            "scale": "[TO COMPLETE]",
+            "rotate": "[TO COMPLETE]"
+         }
       },
       "place": {
          "nameLabel": "[TO COMPLETE]",
@@ -64,10 +68,16 @@
          "assemble": "[TO COMPLETE]",
          "shapeRect": "[TO COMPLETE]",
          "shapeEllipse": "[TO COMPLETE]",
+         "shapePolygon": "[TO COMPLETE]",
+         "shapeFreeform": "[TO COMPLETE]",
+         "shapeCurve": "[TO COMPLETE]",
+         "sidesLabel": "[TO COMPLETE]",
          "deleteSelection": "[TO COMPLETE]",
          "poiHint": "[TO COMPLETE]",
          "quickHint": "[TO COMPLETE]",
-         "regionHint": "[TO COMPLETE]"
+         "regionHint": "[TO COMPLETE]",
+         "freeformHint": "[TO COMPLETE]",
+         "curveHint": "[TO COMPLETE]"
       },
       "activeColor": {
          "label": "[TO COMPLETE]",

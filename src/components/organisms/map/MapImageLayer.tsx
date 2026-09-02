@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { MapTiles } from './MapTiles';
 import { MapRegionShapes } from './MapRegionShapes';
 import { MapRegionChrome } from './MapRegionChrome';
+import { MapRegionGizmo } from './MapRegionGizmo';
+import { MapRegionPathTangentHandles } from './MapRegionPathTangentHandles';
+import { MapRegionPathVertexHandles } from './MapRegionPathVertexHandles';
 import { MapRegionContextMenu } from './MapRegionContextMenu';
 import { MapPinsLayer } from './MapPinsLayer';
 import { MapPathsLayer } from './MapPathsLayer';
@@ -15,6 +18,7 @@ import { MapPoiWindow } from './MapPoiWindow';
 import { MapRegionWindow } from './MapRegionWindow';
 import { MapMeasureDrawLayer } from './MapMeasureDrawLayer';
 import { MapPathDrawLayer } from './MapPathDrawLayer';
+import { MapRegionPolyDrawLayer } from './MapRegionPolyDrawLayer';
 import { MapSnapIndicator } from './MapSnapIndicator';
 import { CalibratePopover } from './CalibratePopover';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
@@ -23,6 +27,7 @@ import { MistSpinner } from '@/components/molecules/MistSpinner';
 import { useMapCamera } from './useMapCamera';
 import { useMapBaseTexture } from './useMapBaseTexture';
 import { useMapRegionDraw } from './useMapRegionDraw';
+import { useMapRegionPolyDraw } from './useMapRegionPolyDraw';
 import { useMapPoiPlace } from './useMapPoiPlace';
 import { useMapCalibrate } from './useMapCalibrate';
 import { useMapMeasureDraw } from './useMapMeasureDraw';
@@ -35,6 +40,7 @@ import { RIGHT_PAN_THRESHOLD } from '@/components/organisms/board/boardCanvasCon
 
 // -- Geometry Imports --
 import { regionWorldAABB } from '@/lib/maps/regionGeometry';
+import { pathRegionFromWorldPoints, polygonRegionFromWorldPoints } from '@/lib/maps/regionAuthoring';
 import { unitsPerPxFromSegment } from '@/lib/maps/mapScale';
 
 // -- Store Imports --
@@ -68,6 +74,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const { spaceHeld, spaceHeldRef, altHeld } = useBoardPanKeys();
 
    const tool = useMapStore((state) => state.tool);
+   const regionKind = useMapStore((state) => state.regionKind);
    const regions = useMapStore((state) => state.regions);
    const pins = useMapStore((state) => state.pins);
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
@@ -76,10 +83,19 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const activeColor = useMapStore((state) => state.activeColor);
    const measureKind = useMapStore((state) => state.measureKind);
    const revision = useMapStore((state) => state.revision);
-   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement } = useMapActions();
+   const { enterRegion, openRegion, createRegion, createRegionShape, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement } = useMapActions();
    // One snap controller shared by the create tools (mutually exclusive): its target set is (re)built at arm.
    const createSnap = useMapSnap();
-   const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
+   // The click-authored kinds share the freeform gesture: a straight polygon or a closed bezier curve.
+   const regionKindFreeform = tool === 'region' && (regionKind === 'polygon' || regionKind === 'path');
+   const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds), createSnap);
+   // A closed ring becomes the armed kind: normalize the drawn world vertices to a polygon or a (curved) path shape.
+   const handleCloseRegionPoly = useCallback((points: { x: number; y: number }[]) => {
+      const built = regionKind === 'path' ? pathRegionFromWorldPoints(points) : polygonRegionFromWorldPoints(points);
+      if (built) void createRegionShape(built.shape, built.transform);
+   }, [createRegionShape, regionKind]);
+   const regionPolyDraw = useMapRegionPolyDraw(surfaceRef, viewport, regionKindFreeform, handleCloseRegionPoly, createSnap);
+   const finishRegionPoly = regionPolyDraw.finish; // read by the right-click finalize in the capture handler
    const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y), createSnap);
    // The quick tool reuses the click-to-place gesture: a click stamps the armed legend type at that world point.
    const quickPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void stampQuickPin(x, y), createSnap);
@@ -135,13 +151,16 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    // (rebuilt on a geometry change via `revision`), and drop it on disarm. A live gesture reuses this frozen
    // set, never rebuilding per pointermove.
    useEffect(() => {
-      if (tool !== 'poi' && tool !== 'quick' && tool !== 'measure' && tool !== 'path') return;
+      if (tool !== 'poi' && tool !== 'quick' && tool !== 'measure' && tool !== 'path' && tool !== 'region') return;
       createSnap.begin(null);
       return () => createSnap.end();
    }, [tool, revision, createSnap]);
 
    const tiled = !!map.tileset && !!map.imageAssetHash;
    const drawing = tool === 'region';
+   // The region tool splits by kind: box-dragged rect/ellipse/regularPolygon vs click-authored freeform polygon / curve.
+   const drawingRegionBox = drawing && regionKind !== 'polygon' && regionKind !== 'path';
+   const drawingRegionPoly = drawing && (regionKind === 'polygon' || regionKind === 'path');
    const placing = tool === 'poi';
    const stamping = tool === 'quick';
    const calibrating = tool === 'calibrate';
@@ -174,16 +193,20 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       const onUp = () => {
          window.removeEventListener('pointermove', onMove);
          window.removeEventListener('pointerup', onUp);
-         // A right-click without a drag finalizes an in-progress route (parity with Enter/dbl-click). The region
-         // menu is the select tool's; the path tool never opens it, and suppress swallows the trailing menu.
+         // A right-click without a drag finalizes an in-progress route or freeform ring (parity with
+         // Enter/dbl-click). The region menu is the select tool's; these tools never open it, and suppress
+         // swallows the trailing menu.
          if (!panning && drawingPath) {
             suppressMenuRef.current = true;
             finishPath();
+         } else if (!panning && drawingRegionPoly) {
+            suppressMenuRef.current = true;
+            finishRegionPoly();
          }
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
-   }, [beginPan, spaceHeldRef, drawingPath, finishPath]);
+   }, [beginPan, spaceHeldRef, drawingPath, finishPath, drawingRegionPoly, finishRegionPoly]);
 
    // Select tool: a plain left press on EMPTY space clears the selection (a press on a region/pin is consumed
    // there). Pan gestures never reach here - the capture layer owns them.
@@ -194,8 +217,10 @@ export function MapImageLayer({ map }: { map: MapNode }) {
 
    // The tool's left-button gesture (pan gestures ride the capture layer above; wheel-zoom rides the surface):
    // draw-out a region, drop a POI, stamp a quick-pin, pick a calibration segment, or select/deselect.
-   const surfaceHandlers = drawing
+   const surfaceHandlers = drawingRegionBox
       ? { onPointerDown: regionDraw.onPointerDown, onPointerMove: regionDraw.onPointerMove, onPointerUp: regionDraw.onPointerUp }
+      : drawingRegionPoly
+      ? { onPointerDown: regionPolyDraw.onPointerDown, onPointerMove: regionPolyDraw.onPointerMove, onPointerUp: regionPolyDraw.onPointerUp, onDoubleClick: regionPolyDraw.onDoubleClick }
       : placing
         ? { onPointerDown: poiPlace.onPointerDown, onPointerMove: poiPlace.onPointerMove, onPointerUp: poiPlace.onPointerUp }
         : stamping
@@ -223,6 +248,12 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             actions.deletePathVertex(activeVertex.pathId, activeVertex.index);
             return;
          }
+         // A path region's active outline vertex deletes on its own (never nuking the whole region mid-edit).
+         if (activeVertex && activeVertex.pathId === selectedRegionId) {
+            event.preventDefault();
+            actions.removeRegionVertex(activeVertex.pathId, activeVertex.index);
+            return;
+         }
          if (!selectedPinId && !selectedRegionId && !selectedPathId && !selectedMeasurementId) return;
          event.preventDefault();
          void deleteSelection();
@@ -233,9 +264,19 @@ export function MapImageLayer({ map }: { map: MapNode }) {
 
    const openPoi = openPoiId ? (pins.find((pin) => pin.id === openPoiId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
    const openRegionEntry = openRegionId ? regions.find((region) => region.id === openRegionId) : undefined;
+   // The selected region gets the transform gizmo, but only in the select tool (regions are inert otherwise).
+   const selectedRegion = interactive && selectedRegionId ? regions.find((region) => region.id === selectedRegionId) : undefined;
 
    // Project a world (level-0) point into the surface's screen space (matches the world layer's transform).
    const toScreen = (wx: number, wy: number) => ({ x: viewport.x + wx * viewport.zoom, y: viewport.y + wy * viewport.zoom });
+   // The region box-draw preview rectangle (screen coords), from the drag's snapped world corners.
+   const regionBox = drawingRegionBox && regionDraw.start && regionDraw.cursor
+      ? (() => {
+           const a = toScreen(regionDraw.start.x, regionDraw.start.y);
+           const b = toScreen(regionDraw.cursor.x, regionDraw.cursor.y);
+           return { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) };
+        })()
+      : null;
    // The calibration segment being drawn: A fixed, B is the frozen pending end or the live cursor.
    const calA = calibrate.first;
    const calB = calibrate.pending ? { x: calibrate.pending.bx, y: calibrate.pending.by } : calibrate.cursor;
@@ -310,6 +351,17 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             {/* Region chrome (screen-space, upright): glyph + name; a click enters the child map. */}
             {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} onEnter={handleEnter} /> : null}
 
+            {/* Transform gizmo (screen-space) for the selected region: scale grips + rotate knob, above the body. */}
+            {baseUrl && selectedRegion ? <MapRegionGizmo region={selectedRegion} viewport={viewport} clipRect={clipRect} /> : null}
+
+            {/* Path region outline handles (above the gizmo): tangent arms under the vertex dots, so an anchor grab wins. */}
+            {baseUrl && selectedRegion && selectedRegion.shape.kind === 'path' ? (
+               <>
+                  <MapRegionPathTangentHandles region={selectedRegion} viewport={viewport} />
+                  <MapRegionPathVertexHandles region={selectedRegion} viewport={viewport} suppressMenuRef={suppressMenuRef} />
+               </>
+            ) : null}
+
             {/* POI markers (screen-space): click selects, drag moves, double-click opens detail; inert while a
                 creation tool is armed. */}
             {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} /> : null}
@@ -324,13 +376,16 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             {/* Minimap locator (screen-space, top-right): thumbnail + camera-view rect; click/drag recenters. */}
             {baseUrl ? <MapMinimap viewport={viewport} clip={clipRect} dims={dims} baseUrl={baseUrl} /> : null}
 
-            {/* Live region-draw preview. */}
-            {regionDraw.preview ? (
+            {/* Live region box-draw preview (rect / ellipse / regular polygon), projected from the snapped corners. */}
+            {regionBox ? (
                <span
                   className="pointer-events-none absolute rounded-md border-2 border-dashed border-ring bg-ring/10"
-                  style={{ left: regionDraw.preview.left, top: regionDraw.preview.top, width: regionDraw.preview.width, height: regionDraw.preview.height }}
+                  style={{ left: regionBox.left, top: regionBox.top, width: regionBox.width, height: regionBox.height }}
                />
             ) : null}
+
+            {/* Freeform region draw preview: the in-progress ring (casing/core + rubber-band + closing hint). */}
+            {drawingRegionPoly ? <MapRegionPolyDrawLayer points={regionPolyDraw.points} cursor={regionPolyDraw.cursor} viewport={viewport} /> : null}
 
             {/* Live calibration segment: casing/core stroke + ringed endpoints, so it reads over any map. */}
             {calibrating && calScreenA && calScreenB ? (

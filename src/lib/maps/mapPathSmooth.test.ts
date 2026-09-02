@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { pathD, resolveTangentOffsets, resolveTangentPoints, smoothPath, straightPath } from './mapPathSmooth';
+import { closedPathD, closedPolyline, pathD, resolveTangentOffsets, resolveTangentOffsetsClosed, resolveTangentPoints, resolveTangentPointsClosed, smoothPath, straightPath } from './mapPathSmooth';
 
 // -- Type Imports --
 import type { MapPathHandle } from '@/lib/types/map';
@@ -121,6 +121,66 @@ describe('pathD', () => {
       const handles: (MapPathHandle | null)[] = [{ in: [0, 0], out: [4, 2] }, null];
       expect(pathD(pts, 0, handles)).toBe(smoothPath(pts, 0, handles));
       expect(pathD(pts, 0, handles)).not.toBe(straightPath(pts));
+   });
+});
+
+describe('closedPathD', () => {
+   it('wraps the last -> first segment and terminates with Z (one cubic per vertex)', () => {
+      // A triangle: three vertices -> three closing cubics + Z; the open smoothPath has two and no Z.
+      const tri = [0, 0, 10, 0, 5, 10];
+      const d = closedPathD(tri, 0.5);
+      expect(d.startsWith('M 0 0')).toBe(true);
+      expect(d.endsWith(' Z')).toBe(true);
+      expect((d.match(/C/g) ?? []).length).toBe(3);
+      expect(smoothPath(tri, 0.5).endsWith('Z')).toBe(false); // the open builder is untouched
+   });
+
+   it('falls back to a straight ring under three vertices (no area to close)', () => {
+      expect(closedPathD([0, 0, 10, 10], 0.5)).toBe(straightPath([0, 0, 10, 10]));
+   });
+
+   it('a manual tangent overrides only its vertex on the closed ring', () => {
+      const pts = [0, 0, 10, 0, 5, 10];
+      const handles = [{ in: [0, 0] as [number, number], out: [3, 0] as [number, number] }, null, null];
+      expect(closedPathD(pts, 0.5, handles)).toContain('C 3 0 '); // segment 0 leaves v0 with the manual out-tangent
+   });
+});
+
+describe('resolveTangentOffsetsClosed / resolveTangentPointsClosed', () => {
+   it('resolves the first vertex cyclically (its in-neighbour is the LAST vertex, not itself)', () => {
+      // Square ring: v0=(0,0). Cyclic neighbours are v3=(0,10) [prev] and v1=(10,0) [next]; the auto out-tangent
+      // heads toward (next - prev) * (amount/3) = ((10,0)-(0,10)) * 1/6.
+      const square = [0, 0, 10, 0, 10, 10, 0, 10];
+      const { out } = resolveTangentOffsetsClosed(square, 0.5, undefined, 0);
+      expect(out.x).toBeCloseTo(10 / 6);
+      expect(out.y).toBeCloseTo(-10 / 6);
+   });
+
+   it('gives every vertex a resolved in/out control point (a closed ring has no endpoints)', () => {
+      const square = [0, 0, 10, 0, 10, 10, 0, 10];
+      const points = resolveTangentPointsClosed(square, 0.5);
+      expect(points).toHaveLength(4);
+      for (const p of points) {
+         expect(Number.isFinite(p.in.x)).toBe(true);
+         expect(Number.isFinite(p.out.x)).toBe(true);
+      }
+   });
+});
+
+describe('closedPolyline', () => {
+   it('flattens to steps-per-segment samples around the ring, staying near the vertices', () => {
+      const square = [-50, -50, 50, -50, 50, 50, -50, 50];
+      const ring = closedPolyline(square, 0.5, undefined, 8);
+      expect(ring).toHaveLength(4 * 8); // four segments, eight samples each
+      // Every sample sits within the rounded ring's extent (vertices at ±50, a small outward bulge).
+      for (const p of ring) {
+         expect(Math.abs(p.x)).toBeLessThan(70);
+         expect(Math.abs(p.y)).toBeLessThan(70);
+      }
+   });
+
+   it('returns the raw points under three vertices', () => {
+      expect(closedPolyline([0, 0, 10, 10], 0.5)).toEqual([{ x: 0, y: 0 }, { x: 10, y: 10 }]);
    });
 });
 

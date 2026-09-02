@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { canRemoveVertex, clearVertexHandle, insertHandle, insertVertexAtSegment, moveVertex, removeHandle, removeVertex, segmentMidpoints, setVertexHandle, vertexAt, vertexCount } from './mapPathEdit';
+import { canRemoveVertex, clearVertexHandle, closedSegmentMidpoints, insertHandle, insertVertexAtSegment, insertVertexAtSegmentClosed, moveVertex, removeHandle, removeVertex, segmentMidpoints, setVertexHandle, vertexAt, vertexCount } from './mapPathEdit';
 
 // -- Type Imports --
 import type { MapPathHandle } from '@/lib/types/map';
@@ -138,5 +138,37 @@ describe('segmentMidpoints', () => {
 
    it('yields nothing for a single vertex', () => {
       expect(segmentMidpoints([3, 4])).toEqual([]);
+   });
+});
+
+describe('closedSegmentMidpoints', () => {
+   it('adds the closing segment (last -> first) midpoint, tagged count - 1', () => {
+      // Triangle: the two open segments plus the closing edge from v2 (10,10) back to v0 (0,0).
+      expect(closedSegmentMidpoints([0, 0, 10, 0, 10, 10])).toEqual([
+         { segIndex: 0, x: 5, y: 0 },
+         { segIndex: 1, x: 10, y: 5 },
+         { segIndex: 2, x: 5, y: 5 },
+      ]);
+   });
+
+   it('adds no closing segment below three vertices (no area to close)', () => {
+      expect(closedSegmentMidpoints([0, 0, 10, 0])).toEqual([{ segIndex: 0, x: 5, y: 0 }]);
+   });
+});
+
+describe('insertVertexAtSegmentClosed', () => {
+   it('splits an interior segment exactly like the open insert', () => {
+      expect(insertVertexAtSegmentClosed([0, 0, 10, 0, 10, 10], 1, 15, 3)).toEqual([0, 0, 10, 0, 15, 3, 10, 10]);
+   });
+
+   it('appends after the last vertex on the closing segment (between the last and the first)', () => {
+      // Triangle, closing segment segIndex 2 -> the new vertex lands at index 3 (the ring wraps back to v0).
+      expect(insertVertexAtSegmentClosed([0, 0, 10, 0, 10, 10], 2, 5, 5)).toEqual([0, 0, 10, 0, 10, 10, 5, 5]);
+   });
+
+   it('is a no-op for an out-of-range segment', () => {
+      const points = [0, 0, 10, 0, 10, 10];
+      expect(insertVertexAtSegmentClosed(points, 3, 5, 5)).toBe(points);
+      expect(insertVertexAtSegmentClosed(points, -1, 5, 5)).toBe(points);
    });
 });

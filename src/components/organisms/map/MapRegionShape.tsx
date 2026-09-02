@@ -9,8 +9,14 @@ import {
    textureNeedsPattern,
 } from '@/lib/maps/regionTexture';
 
+// -- Geometry Imports --
+import { regularPolygonVertices } from '@/lib/maps/regionGeometry';
+import { closedPathD } from '@/lib/maps/mapPathSmooth';
+import { REGION_PATH_SMOOTHNESS } from '@/lib/maps/regionAuthoring';
+
 // -- Type Imports --
-import type { MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
+import type { Vec2 } from '@/lib/geometry/vector';
+import type { MapPathHandle, MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
 
 /*
  * One region as an SVG `<g>` INSIDE the world-transform (level-0 coords), so it scales and positions with
@@ -29,6 +35,25 @@ const DASH = '6 4';
 /** The SVG transform for a region's placement: translate + rotate only (scale is baked into the geometry). */
 function regionPlacement(t: RegionTransform): string {
    return `translate(${t.x} ${t.y}) rotate(${t.rotation})`;
+}
+
+/**
+ * A `<polygon>` points attribute from a LOCAL ring, with the transform's scale baked in (so, like rect/ellipse,
+ * the `<g>` stays a clean translate+rotate and a pattern fill tiles in square cells). Point kinds carry their
+ * size in the scale, so this covers both a unit regularPolygon and a raw-vertex polygon.
+ */
+function scaledPolygonPoints(ring: Vec2[], scaleX: number, scaleY: number): string {
+   return ring.map((point) => `${point.x * scaleX},${point.y * scaleY}`).join(' ');
+}
+
+/** A path region's `d`, with the transform's scale baked into the vertices AND the manual tangent offsets. */
+function scaledPathD(points: number[], handles: (MapPathHandle | null)[] | undefined, scaleX: number, scaleY: number): string {
+   const scaledPoints = points.map((value, index) => (index % 2 === 0 ? value * scaleX : value * scaleY));
+   // Auto-tangents derive from the (already scaled) points, so only the manual offsets need scaling here.
+   const scaledHandles = handles?.map((handle) =>
+      handle ? { in: [handle.in[0] * scaleX, handle.in[1] * scaleY], out: [handle.out[0] * scaleX, handle.out[1] * scaleY] } as MapPathHandle : null,
+   );
+   return closedPathD(scaledPoints, REGION_PATH_SMOOTHNESS, scaledHandles);
 }
 
 /** A region's fill: a pattern url, a translucent solid, or none. */
@@ -64,9 +89,15 @@ function RegionShapeEl({ shape, transform, region, interactive, selected }: { sh
          return <rect x={-w / 2} y={-h / 2} width={w} height={h} {...common} />;
       case 'ellipse':
          return <ellipse cx={0} cy={0} rx={w / 2} ry={h / 2} {...common} />;
-      default:
-         // regularPolygon / polygon / path are reserved; nothing authors them yet.
-         return null;
+      case 'regularPolygon':
+         // Unit vertices (circumradius 0.5) scaled by the transform's size, so the polygon inscribes the box.
+         return <polygon points={scaledPolygonPoints(regularPolygonVertices(shape.sides), w, h)} {...common} />;
+      case 'polygon':
+         // Raw local vertices with the transform's scale applied (point-kind scaling rides the transform).
+         return <polygon points={scaledPolygonPoints(shape.points, transform.scaleX, transform.scaleY)} {...common} />;
+      case 'path':
+         // Closed bezier outline; scale baked into the vertices + tangents, even-odd fill matching the hit-test.
+         return <path d={scaledPathD(shape.points, shape.handles, transform.scaleX, transform.scaleY)} fillRule="evenodd" strokeLinejoin="round" {...common} />;
    }
 }
 

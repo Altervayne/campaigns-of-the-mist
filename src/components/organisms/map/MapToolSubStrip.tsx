@@ -3,7 +3,10 @@ import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Circle, DraftingCompass, MapPin, Ruler, Square, Stamp, Trash2 } from 'lucide-react';
+import { Circle, DraftingCompass, Hexagon, Lasso, MapPin, Minus, Plus, Ruler, Spline, Square, Stamp, Trash2 } from 'lucide-react';
+
+// -- Shape Imports --
+import { MAX_REGULAR_SIDES, MIN_REGULAR_SIDES } from '@/lib/maps/regionAuthoring';
 
 // -- Component Imports --
 import { MapPathEditControls } from './MapPathEditControls';
@@ -28,6 +31,7 @@ export function MapToolSubStrip() {
    const { t } = useTranslation();
    const tool = useMapStore((state) => state.tool);
    const regionKind = useMapStore((state) => state.regionKind);
+   const regularSides = useMapStore((state) => state.regularSides);
    const measureKind = useMapStore((state) => state.measureKind);
    const selectedPinId = useMapStore((state) => state.selectedPinId);
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
@@ -37,7 +41,7 @@ export function MapToolSubStrip() {
    const regions = useMapStore((state) => state.regions);
    const paths = useMapStore((state) => state.map?.paths);
    const measurements = useMapStore((state) => state.map?.measurements);
-   const { setTool, setRegionKind, setMeasureKind, deleteSelection } = useMapActions();
+   const { setTool, setRegionKind, setRegularSides, setMeasureKind, deleteSelection } = useMapActions();
 
    const selectedPath = tool === 'select' && selectedPathId ? paths?.find((path) => path.id === selectedPathId) : undefined;
 
@@ -55,7 +59,7 @@ export function MapToolSubStrip() {
    const hint =
       tool === 'poi' ? t('MapView.tool.poiHint')
       : tool === 'quick' ? t('MapView.tool.quickHint')
-      : tool === 'region' ? t('MapView.tool.regionHint')
+      : tool === 'region' ? (regionKind === 'polygon' ? t('MapView.tool.freeformHint') : regionKind === 'path' ? t('MapView.tool.curveHint') : t('MapView.tool.regionHint'))
       : tool === 'calibrate' ? t('MapView.scale.pickHint')
       : tool === 'path' ? t('MapView.path.hint')
       : tool === 'measure' ? (measureKind === 'compass' ? t('MapView.measure.compassHint') : t('MapView.measure.rulerHint'))
@@ -84,6 +88,16 @@ export function MapToolSubStrip() {
             <SubToggle active={regionKind === 'ellipse'} title={t('MapView.tool.shapeEllipse')} label={t('MapView.tool.shapeEllipse')} onClick={() => setRegionKind('ellipse')}>
                <Circle className="h-3.5 w-3.5" />
             </SubToggle>
+            <SubToggle active={regionKind === 'regularPolygon'} title={t('MapView.tool.shapePolygon')} label={t('MapView.tool.shapePolygon')} onClick={() => setRegionKind('regularPolygon')}>
+               <Hexagon className="h-3.5 w-3.5" />
+            </SubToggle>
+            <SubToggle active={regionKind === 'polygon'} title={t('MapView.tool.shapeFreeform')} label={t('MapView.tool.shapeFreeform')} onClick={() => setRegionKind('polygon')}>
+               <Lasso className="h-3.5 w-3.5" />
+            </SubToggle>
+            <SubToggle active={regionKind === 'path'} title={t('MapView.tool.shapeCurve')} label={t('MapView.tool.shapeCurve')} onClick={() => setRegionKind('path')}>
+               <Spline className="h-3.5 w-3.5" />
+            </SubToggle>
+            {regionKind === 'regularPolygon' ? <SidesStepper sides={regularSides} onChange={setRegularSides} label={t('MapView.tool.sidesLabel')} /> : null}
          </>,
       );
    }
@@ -124,6 +138,23 @@ export function MapToolSubStrip() {
                {section}
             </Fragment>
          ))}
+      </div>
+   );
+}
+
+/** A compact styled stepper for a regular polygon's side count: −/+ buttons around a readout, clamped to range. */
+function SidesStepper({ sides, onChange, label }: { sides: number; onChange: (sides: number) => void; label: string }) {
+   const stepClass =
+      'flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-muted-foreground';
+   return (
+      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={label}>
+         <button type="button" onClick={() => onChange(sides - 1)} disabled={sides <= MIN_REGULAR_SIDES} title={label} aria-label={`${label} −`} className={stepClass}>
+            <Minus className="h-3.5 w-3.5" />
+         </button>
+         <span className="min-w-4 text-center text-xs tabular-nums text-foreground" aria-live="polite">{sides}</span>
+         <button type="button" onClick={() => onChange(sides + 1)} disabled={sides >= MAX_REGULAR_SIDES} title={label} aria-label={`${label} +`} className={stepClass}>
+            <Plus className="h-3.5 w-3.5" />
+         </button>
       </div>
    );
 }
