@@ -1,5 +1,5 @@
 // -- Type Imports --
-import type { MapPath, MapPathLineStyle } from '@/lib/types/map';
+import type { MapPath, MapPathHandle, MapPathLineStyle } from '@/lib/types/map';
 
 /*
  * The MapPath model's defaults + the load-time backfill. A path's styling fields (`smoothness`, `lineStyle`,
@@ -47,17 +47,44 @@ function resolveWidth(width: unknown): number {
    return typeof width === 'number' && Number.isFinite(width) && width > 0 ? clampPathWidth(width) : DEFAULT_PATH_WIDTH;
 }
 
+/** A finite `[x, y]` world offset. */
+function isVec2(value: unknown): value is [number, number] {
+   return Array.isArray(value) && value.length === 2 && Number.isFinite(value[0]) && Number.isFinite(value[1]);
+}
+
+/**
+ * Validates a stored manual-tangent list, keeping well-formed entries and coercing everything else to auto (null).
+ * Returns `undefined` when there is no array or no manual tangent survives, so a handleless route stays handleless
+ * (no fabricated tangents). Copies the offsets, so the result never aliases the stored row.
+ */
+function resolveHandles(handles: unknown): (MapPathHandle | null)[] | undefined {
+   if (!Array.isArray(handles)) return undefined;
+   const out = handles.map((entry) => {
+      const handle = entry as { in?: unknown; out?: unknown } | null;
+      return handle && isVec2(handle.in) && isVec2(handle.out) ? { in: [...handle.in], out: [...handle.out] } as MapPathHandle : null;
+   });
+   return out.some((entry) => entry != null) ? out : undefined;
+}
+
+/** True when a route carries at least one manual (hand-tuned) tangent. */
+export function hasManualHandles(path: MapPath): boolean {
+   return path.handles ? path.handles.some((handle) => handle != null) : false;
+}
+
 /**
  * Backfills a stored path's styling fields, migrating the legacy `smooth` boolean to `smoothness` and dropping
- * it. Retains every other field (id/points/color/label + any unknown), so it is faithful and idempotent.
+ * it. Retains every other field (id/points/color/label + any unknown), so it is faithful and idempotent. A stored
+ * `handles` array is validated (bad entries coerced to auto); an absent one stays absent, never fabricated.
  */
 export function normalizePath(raw: MapPath): MapPath {
    const src = raw as unknown as Record<string, unknown>;
-   const { smooth, smoothness, lineStyle, width, ...rest } = src;
+   const { smooth, smoothness, lineStyle, width, handles, ...rest } = src;
+   const resolvedHandles = resolveHandles(handles);
    return {
       ...rest,
       smoothness: resolveSmoothness(smoothness, smooth),
       lineStyle: resolveLineStyle(lineStyle),
       width: resolveWidth(width),
+      ...(resolvedHandles ? { handles: resolvedHandles } : {}),
    } as unknown as MapPath;
 }

@@ -8,7 +8,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 // -- Path Model Imports --
-import { MAX_PATH_WIDTH, MIN_PATH_WIDTH, PATH_WIDTH_STEP } from '@/lib/maps/mapPath';
+import { hasManualHandles, MAX_PATH_WIDTH, MIN_PATH_WIDTH, PATH_WIDTH_STEP } from '@/lib/maps/mapPath';
 
 // -- Store Imports --
 import { useMapActions } from '@/lib/stores/mapStore';
@@ -34,7 +34,8 @@ const TOGGLE_CLASS =
 
 export function MapPathEditControls({ path }: { path: MapPath }) {
    const { t } = useTranslation();
-   const { updatePath, previewPath, commitPaths } = useMapActions();
+   const { updatePath, previewPath, commitPaths, clearPathHandles } = useMapActions();
+   const manualTuned = hasManualHandles(path);
 
    const styleLabel: Record<MapPathLineStyle, string> = {
       solid: t('MapView.path.solid'),
@@ -91,6 +92,16 @@ export function MapPathEditControls({ path }: { path: MapPath }) {
                      onInput={(value) => previewPath(path.id, { smoothness: value })}
                      onCommit={commitPaths}
                   />
+                  {/* Resets every hand-tuned tangent on the route back to pure smoothness; hidden when none is set. */}
+                  {manualTuned ? (
+                     <button
+                        type="button"
+                        onClick={() => void clearPathHandles(path.id)}
+                        className="rounded-md border border-border px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                     >
+                        {t('MapView.path.resetCurves')}
+                     </button>
+                  ) : null}
                </div>
             </PopoverContent>
          </Popover>

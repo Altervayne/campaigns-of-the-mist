@@ -2,12 +2,16 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { pathD, smoothPath, straightPath } from './mapPathSmooth';
+import { pathD, resolveTangentOffsets, resolveTangentPoints, smoothPath, straightPath } from './mapPathSmooth';
+
+// -- Type Imports --
+import type { MapPathHandle } from '@/lib/types/map';
 
 /*
  * The path `d` builders turn a route's flat vertex pairs into an SVG path: straight line segments, or a
  * Catmull-Rom spline (passing through every vertex) converted to cubic beziers at a 0..1 curve amount.
- * Degenerate inputs collapse to a move / straight segment / empty string.
+ * Degenerate inputs collapse to a move / straight segment / empty string. A per-vertex MANUAL tangent
+ * overrides the smoothness-derived one for that vertex; an all-auto (handleless) route is byte-identical.
  */
 
 describe('straightPath', () => {
@@ -70,11 +74,76 @@ describe('smoothPath', () => {
    });
 });
 
+describe('smoothPath with manual tangents', () => {
+   const auto = [null, null, null] as (MapPathHandle | null)[];
+
+   it('renders identically whether handles are absent or all-auto (null)', () => {
+      const pts = [0, 0, 10, 0, 10, 10];
+      expect(smoothPath(pts, 0.5, undefined)).toBe(smoothPath(pts, 0.5));
+      expect(smoothPath(pts, 0.5, auto)).toBe(smoothPath(pts, 0.5));
+   });
+
+   it('overrides a segment with the start vertex out-tangent and the end vertex in-tangent', () => {
+      // Two vertices, one segment: manual out on v0, manual in on v1 (world offsets), amount 0 (no auto curve).
+      const handles: (MapPathHandle | null)[] = [{ in: [0, 0], out: [4, 0] }, { in: [-4, 0], out: [0, 0] }];
+      expect(smoothPath([0, 0, 10, 0], 0, handles)).toBe('M 0 0 C 4 0 6 0 10 0');
+   });
+
+   it('bends only the hand-tuned vertex, leaving auto vertices on the smoothness curve', () => {
+      const pts = [0, 0, 10, 0, 20, 0];
+      const handles: (MapPathHandle | null)[] = [null, { in: [-2, -3], out: [2, 3] }, null];
+      const tuned = smoothPath(pts, 0.5, handles);
+      // v1's control points come straight from the manual offsets around its anchor (10, 0): in -> (8, -3), out -> (12, 3).
+      expect(tuned).toContain(' 8 -3 10 0'); // segment 0 ends at v1 with the manual in-tangent
+      expect(tuned).toContain('C 12 3 '); // segment 1 leaves v1 with the manual out-tangent
+      // The auto endpoints are unchanged from the all-auto render.
+      expect(tuned.startsWith('M 0 0 C 1.67 0')).toBe(true);
+   });
+});
+
 describe('pathD', () => {
    it('is straight at smoothness 0, else the curve at that amount', () => {
       const pts = [0, 0, 10, 0, 10, 10];
       expect(pathD(pts, 0)).toBe(straightPath(pts));
       expect(pathD(pts, 0.5)).toBe(smoothPath(pts, 0.5));
       expect(pathD(pts, 1)).toBe(smoothPath(pts, 1));
+   });
+
+   it('is byte-identical to today for a handleless route (all-auto)', () => {
+      const pts = [0, 0, 10, 0, 10, 10];
+      expect(pathD(pts, 0, undefined)).toBe(pathD(pts, 0));
+      expect(pathD(pts, 0.5, undefined)).toBe(pathD(pts, 0.5));
+      expect(pathD(pts, 0.5, [null, null, null])).toBe(pathD(pts, 0.5));
+   });
+
+   it('curves even at smoothness 0 when a manual tangent is present', () => {
+      const pts = [0, 0, 10, 0];
+      const handles: (MapPathHandle | null)[] = [{ in: [0, 0], out: [4, 2] }, null];
+      expect(pathD(pts, 0, handles)).toBe(smoothPath(pts, 0, handles));
+      expect(pathD(pts, 0, handles)).not.toBe(straightPath(pts));
+   });
+});
+
+describe('resolveTangentOffsets / resolveTangentPoints', () => {
+   it('returns the auto-tangent offsets for a null vertex', () => {
+      // v1 of a straight three-point run at amount 0.5: neighbours (0,0) and (20,0), tangent 1/6 -> reach 3.333.
+      const { in: inc, out } = resolveTangentOffsets([0, 0, 10, 0, 20, 0], 0.5, undefined, 1);
+      expect(out.x).toBeCloseTo(20 / 6);
+      expect(out.y).toBeCloseTo(0);
+      expect(inc.x).toBeCloseTo(-20 / 6);
+   });
+
+   it('returns the manual offsets verbatim for a hand-tuned vertex', () => {
+      const handles: (MapPathHandle | null)[] = [null, { in: [-5, -1], out: [5, 1] }, null];
+      const { in: inc, out } = resolveTangentOffsets([0, 0, 10, 0, 20, 0], 0.5, handles, 1);
+      expect(out).toEqual({ x: 5, y: 1 });
+      expect(inc).toEqual({ x: -5, y: -1 });
+   });
+
+   it('projects offsets to world control points around each anchor', () => {
+      const handles: (MapPathHandle | null)[] = [null, { in: [-5, -1], out: [5, 1] }, null];
+      const points = resolveTangentPoints([0, 0, 10, 0, 20, 0], 0.5, handles);
+      expect(points[1].out).toEqual({ x: 15, y: 1 }); // anchor (10,0) + out (5,1)
+      expect(points[1].in).toEqual({ x: 5, y: -1 }); // anchor (10,0) + in (-5,-1)
    });
 });

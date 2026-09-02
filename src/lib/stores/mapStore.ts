@@ -8,7 +8,7 @@ import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
 import { DEFAULT_PATH_LINE_STYLE, DEFAULT_PATH_SMOOTHNESS, DEFAULT_PATH_WIDTH, normalizePath } from '@/lib/maps/mapPath';
-import { insertVertexAtSegment, moveVertex, removeVertex } from '@/lib/maps/mapPathEdit';
+import { clearVertexHandle, insertHandle, insertVertexAtSegment, moveVertex, removeHandle, removeVertex, setVertexHandle } from '@/lib/maps/mapPathEdit';
 import { alignPositions, distributePositions, type AlignEdge, type DistributeAxis } from '@/lib/board/boardAlign';
 import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, listPins } from '@/lib/maps/mapPinRepository';
@@ -23,7 +23,7 @@ import { createCommandEngine, type Command, type CommandEngine } from '@/lib/his
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 
 // -- Type Imports --
-import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
+import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPathHandle, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -216,6 +216,12 @@ export interface MapStoreState {
       deletePathVertex: (id: string, index: number) => void;
       /** Persists the current in-memory paths (called on a move/slider release). */
       commitPaths: () => void;
+      /** Optimistic in-memory set of a vertex's manual tangent (converts it from auto); persist on release via {@link commitPaths}. */
+      setPathVertexHandle: (id: string, index: number, handle: MapPathHandle) => void;
+      /** Clears one vertex's manual tangent back to auto, persisting; a no-op when it is already auto. */
+      clearPathVertexHandle: (id: string, index: number) => Promise<void>;
+      /** Clears every manual tangent on a path (back to pure smoothness), persisting; a no-op when it has none. */
+      clearPathHandles: (id: string) => Promise<void>;
       /** Sets (or clears with `null`) the active vertex handle of the selected path. */
       setActiveVertex: (value: { pathId: string; index: number } | null) => void;
       /** Deletes a saved path, then clears the selection if it was selected. */
@@ -488,6 +494,13 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
 
    /** Backfills a freshly-loaded node's stored paths to the current model (a no-op when it has none). */
    const withNormalizedPaths = (node: MapNode): MapNode => (node.paths ? { ...node, paths: node.paths.map(normalizePath) } : node);
+
+   /** Applies an aligned handle list to a path, dropping the field entirely when the list is gone (all-auto). */
+   const withPathHandles = (path: MapPath, handles: (MapPathHandle | null)[] | undefined): MapPath => {
+      if (handles) return { ...path, handles };
+      const { handles: _dropped, ...rest } = path;
+      return rest;
+   };
 
    /** Updates one saved path in memory (no persist), returning quietly when the node/path is gone. */
    const patchPathInMemory = (id: string, patch: Partial<MapPath>): void => {
@@ -878,7 +891,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!nodeId || !before || !path) return;
             const next = insertVertexAtSegment(path.points, segIndex, x, y);
             if (next === path.points) return;
-            const after = before.map((entry) => (entry.id === id ? { ...entry, points: next } : entry));
+            // Keep handles aligned: the inserted vertex is auto (null).
+            const handles = insertHandle(path.handles, segIndex);
+            const after = before.map((entry) => (entry.id === id ? withPathHandles({ ...entry, points: next }, handles) : entry));
             if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: after }, activeVertex: { pathId: id, index: segIndex + 1 } } : {}));
             void runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
@@ -889,7 +904,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!nodeId || !before || !path) return;
             const next = removeVertex(path.points, index); // same ref at the two-vertex floor
             if (next === path.points) return;
-            const after = before.map((entry) => (entry.id === id ? { ...entry, points: next } : entry));
+            // Keep handles aligned: drop the removed vertex's entry.
+            const handles = removeHandle(path.handles, index);
+            const after = before.map((entry) => (entry.id === id ? withPathHandles({ ...entry, points: next }, handles) : entry));
             if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: after }, activeVertex: null } : {}));
             void runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
@@ -903,6 +920,33 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             void runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
          setActiveVertex: (value) => set({ activeVertex: value }),
+         setPathVertexHandle: (id, index, handle) => {
+            // Optimistic in-memory during a tangent-arm drag; persisted once on release via commitPaths.
+            const path = get().map?.paths?.find((entry) => entry.id === id);
+            if (!path) return;
+            capturePathsBefore();
+            patchPathInMemory(id, { handles: setVertexHandle(path.handles, index, handle) });
+         },
+         clearPathVertexHandle: async (id, index) => {
+            const nodeId = get().nav.currentNodeId;
+            const before = get().map?.paths;
+            const path = before?.find((entry) => entry.id === id);
+            if (!nodeId || !before || !path) return;
+            const handles = clearVertexHandle(path.handles, index);
+            if (handles === path.handles) return; // already auto
+            const after = before.map((entry) => (entry.id === id ? withPathHandles(entry, handles) : entry));
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: after } } : {}));
+            await runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
+         },
+         clearPathHandles: async (id) => {
+            const nodeId = get().nav.currentNodeId;
+            const before = get().map?.paths;
+            const path = before?.find((entry) => entry.id === id);
+            if (!nodeId || !before || !path || !path.handles) return;
+            const after = before.map((entry) => (entry.id === id ? withPathHandles(entry, undefined) : entry));
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: after } } : {}));
+            await runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
+         },
          deletePath: async (id) => {
             const nodeId = get().nav.currentNodeId;
             const before = get().map?.paths;

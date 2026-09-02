@@ -2,12 +2,20 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { canRemoveVertex, insertVertexAtSegment, moveVertex, removeVertex, segmentMidpoints, vertexAt, vertexCount } from './mapPathEdit';
+import { canRemoveVertex, clearVertexHandle, insertHandle, insertVertexAtSegment, moveVertex, removeHandle, removeVertex, segmentMidpoints, setVertexHandle, vertexAt, vertexCount } from './mapPathEdit';
+
+// -- Type Imports --
+import type { MapPathHandle } from '@/lib/types/map';
 
 /*
  * Vertex-edit math on flat pair arrays: move replaces a pair, insert splits a segment (new vertex at segIndex+1),
  * remove holds a two-vertex floor. Every op returns the SAME array reference on a no-op (bad index / floor breach).
+ * The handle-alignment companions keep a route's manual-tangent list 1:1 with its vertices across insert/remove
+ * and set/clear one vertex's tangent, shedding the list once no manual tangent remains.
  */
+
+/** A manual tangent for a vertex (world offsets); the payload the handle helpers move around. */
+const h = (n: number): MapPathHandle => ({ in: [-n, 0], out: [n, 0] });
 
 describe('vertexCount / vertexAt', () => {
    it('counts pairs and reads a vertex, ignoring a trailing lone coordinate', () => {
@@ -63,6 +71,60 @@ describe('removeVertex / canRemoveVertex', () => {
       const points = [0, 0, 10, 10, 20, 20];
       expect(removeVertex(points, 9)).toBe(points);
       expect(removeVertex(points, -1)).toBe(points);
+   });
+});
+
+describe('insertHandle', () => {
+   it('splices a null (auto) entry at the inserted vertex position (segIndex + 1)', () => {
+      expect(insertHandle([h(1), h(2)], 0)).toEqual([h(1), null, h(2)]);
+      expect(insertHandle([h(1), h(2), h(3)], 1)).toEqual([h(1), h(2), null, h(3)]);
+   });
+
+   it('keeps a manual entry before the insertion point put, even when the list is short', () => {
+      // Only v0 is manual; inserting into a later segment must not shift v0.
+      expect(insertHandle([h(1)], 2)).toEqual([h(1), null]);
+   });
+
+   it('passes an absent list through unchanged (an all-auto route stays all-auto)', () => {
+      expect(insertHandle(undefined, 0)).toBeUndefined();
+   });
+});
+
+describe('removeHandle', () => {
+   it('drops the removed vertex entry, keeping the rest aligned', () => {
+      expect(removeHandle([h(1), h(2), h(3)], 1)).toEqual([h(1), h(3)]);
+   });
+
+   it('returns undefined once no manual tangent remains (sheds the field)', () => {
+      expect(removeHandle([null, h(2)], 1)).toBeUndefined();
+   });
+
+   it('passes an absent list through unchanged', () => {
+      expect(removeHandle(undefined, 0)).toBeUndefined();
+   });
+});
+
+describe('setVertexHandle', () => {
+   it('sets a vertex, growing the list with auto entries up to it', () => {
+      expect(setVertexHandle(undefined, 2, h(5))).toEqual([null, null, h(5)]);
+      expect(setVertexHandle([h(1)], 0, h(9))).toEqual([h(9)]);
+   });
+});
+
+describe('clearVertexHandle', () => {
+   it('clears a manual vertex back to auto', () => {
+      expect(clearVertexHandle([h(1), h(2), h(3)], 1)).toEqual([h(1), null, h(3)]);
+   });
+
+   it('returns undefined once no manual tangent remains', () => {
+      expect(clearVertexHandle([h(1)], 0)).toBeUndefined();
+   });
+
+   it('is a no-op (same reference) for an already-auto or out-of-range vertex', () => {
+      const handles = [h(1), null];
+      expect(clearVertexHandle(handles, 1)).toBe(handles);
+      expect(clearVertexHandle(handles, 9)).toBe(handles);
+      expect(clearVertexHandle(undefined, 0)).toBeUndefined();
    });
 });
 

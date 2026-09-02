@@ -21,9 +21,11 @@ import type { MapPath } from '@/lib/types/map';
 /*
  * The selected route's per-vertex editing handles (screen-space overlay projected from the world points, so the
  * handles stay a constant grab size at any zoom, on top of the path's own hit-line). Each vertex is a draggable
- * dot (left-press drags via `useMapPathVertexDrag`, right-click deletes, keyboard Delete removes the active one);
- * each segment midpoint carries a subtle "+" that inserts a vertex there. Only the vertex/insert dots take
- * pointer events, so a press on the path body between them still falls through to the whole-path move.
+ * dot (left-press drags via `useMapPathVertexDrag`, keyboard Delete removes the active one). Right-click clears a
+ * hand-tuned vertex's manual tangents back to auto first, and only deletes the vertex once it is auto - so an
+ * untouched route (no manual handles) still deletes on the first right-click, exactly as before. Each segment
+ * midpoint carries a subtle "+" that inserts a vertex there. Only the vertex/insert dots take pointer events, so a
+ * press on the path body between them still falls through to the whole-path move.
  */
 
 /** On-screen radius of a vertex handle's visible dot / its (larger) transparent hit target. */
@@ -36,7 +38,7 @@ const INSERT_HIT_R = 8;
 export function MapPathVertexHandles({ path, viewport, suppressMenuRef }: { path: MapPath; viewport: Viewport; suppressMenuRef: RefObject<boolean> }) {
    const { t } = useTranslation();
    const activeVertex = useMapStore((state) => state.activeVertex);
-   const { insertPathVertex, deletePathVertex } = useMapActions();
+   const { insertPathVertex, deletePathVertex, clearPathVertexHandle } = useMapActions();
    const onVertexPointerDown = useMapPathVertexDrag(path.id, path.points, viewport.zoom);
 
    const count = vertexCount(path.points);
@@ -52,13 +54,14 @@ export function MapPathVertexHandles({ path, viewport, suppressMenuRef }: { path
       insertPathVertex(path.id, segIndex, mx, my);
    };
 
-   // Right-click deletes a vertex, reusing the surface's right-click-vs-right-drag split: a right-drag pan sets
-   // the suppress flag, so only an intentional right-click removes the vertex.
+   // Right-click clears a hand-tuned vertex back to auto, else deletes it, reusing the surface's right-click-vs-
+   // right-drag split: a right-drag pan sets the suppress flag, so only an intentional right-click acts.
    const handleVertexContextMenu = (index: number, event: ReactMouseEvent) => {
       event.preventDefault(); // no native menu over a handle
       event.stopPropagation();
       if (suppressMenuRef.current) return; // a right-drag pan just happened
-      deletePathVertex(path.id, index);
+      if (path.handles?.[index] != null) void clearPathVertexHandle(path.id, index);
+      else deletePathVertex(path.id, index);
    };
 
    return (

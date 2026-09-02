@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
 import { MapPathVertexHandles } from './MapPathVertexHandles';
+import { MapPathTangentHandles } from './MapPathTangentHandles';
 
 // -- Scale Imports --
 import { formatDistance, polylineLength, worldLengthToUnits } from '@/lib/maps/mapScale';
@@ -101,7 +102,7 @@ export const MapPathsLayer = memo(function MapPathsLayer({ viewport, interactive
          <svg className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
             <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}>
                {paths.map((path) => {
-                  const d = pathD(path.points, path.smoothness);
+                  const d = pathD(path.points, path.smoothness, path.handles);
                   if (!d) return null;
                   const selected = path.id === selectedPathId;
                   const dash = pathDash(path.lineStyle, path.width);
@@ -141,6 +142,8 @@ export const MapPathsLayer = memo(function MapPathsLayer({ viewport, interactive
 
          {chipPath ? <PathDistanceChip path={chipPath} viewport={viewport} scale={scale} pixelsLabel={t('MapView.measure.pixelsLabel')} /> : null}
 
+         {/* Tangent arms under the anchor dots, so an overlapping anchor grab wins over an arm grab. */}
+         {editPath ? <MapPathTangentHandles path={editPath} viewport={viewport} /> : null}
          {editPath ? <MapPathVertexHandles path={editPath} viewport={viewport} suppressMenuRef={suppressMenuRef} /> : null}
       </div>
    );

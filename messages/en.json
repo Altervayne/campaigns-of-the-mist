@@ -122,7 +122,9 @@
          "thickness": "Thickness",
          "smoothness": "Smoothness",
          "insertVertex": "Insert point",
-         "editVertex": "Drag to move · right-click to delete"
+         "editVertex": "Drag to move · right-click to reset or delete",
+         "curveHandle": "Drag to shape the curve · hold Alt for a corner",
+         "resetCurves": "Reset curves"
       },
       "quickPin": {
          "choose": "Choose a quick pin",

@@ -262,6 +262,17 @@ export interface MapAssembly {
 /** A route's stroke pattern. Additive only - a value is never renamed or reused. */
 export type MapPathLineStyle = 'solid' | 'dashed' | 'dotted';
 
+/**
+ * One vertex's MANUAL bezier tangents, as control-point offsets in WORLD units from the anchor. `out` shapes the
+ * curve leaving the vertex (toward the next), `in` the curve arriving at it (toward the previous). A manual handle
+ * OVERRIDES the smoothness-derived auto-tangent for that vertex; a null/absent entry stays auto (follows the
+ * smoothness slider). A smooth anchor keeps `in = -out`; breaking symmetry makes a corner.
+ */
+export interface MapPathHandle {
+   in: [number, number];
+   out: [number, number];
+}
+
 /** A saved styled route on a map node. */
 export interface MapPath {
    /** Stable path id (cuid). */
@@ -272,6 +283,12 @@ export interface MapPath {
    color?: string;
    /** Curve amount through the vertices: 0 = straight polyline, 1 = max curvature (Catmull-Rom tension). */
    smoothness: number;
+   /**
+    * Optional manual bezier tangents, aligned 1:1 with `points`' vertices; a `null` (or absent/short) entry uses
+    * the smoothness-derived auto-tangent. Absent entirely means every vertex is auto (an untouched route). A manual
+    * entry overrides the slider for that one vertex, so the slider still shapes the rest.
+    */
+   handles?: (MapPathHandle | null)[];
    /** The stroke pattern. */
    lineStyle: MapPathLineStyle;
    /** Core stroke thickness (screen px at zoom 1; non-scaling like the casing). */

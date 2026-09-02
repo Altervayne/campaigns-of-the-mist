@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { DEFAULT_PATH_WIDTH, LEGACY_SMOOTH_SMOOTHNESS, MAX_PATH_WIDTH, MIN_PATH_WIDTH, normalizePath } from './mapPath';
+import { DEFAULT_PATH_WIDTH, hasManualHandles, LEGACY_SMOOTH_SMOOTHNESS, MAX_PATH_WIDTH, MIN_PATH_WIDTH, normalizePath } from './mapPath';
 
 // -- Type Imports --
 import type { MapPath } from '@/lib/types/map';
@@ -59,5 +59,31 @@ describe('normalizePath', () => {
       expect(out.color).toBe('#fff');
       expect(out.label).toBe('Road');
       expect((out as unknown as Record<string, unknown>).future).toBe(42);
+   });
+
+   it('leaves a handleless path without a handles field (never fabricates tangents)', () => {
+      const out = normalizePath(raw({ id: 'a', points: [0, 0, 10, 10], smoothness: 0.5 }));
+      expect('handles' in out).toBe(false);
+   });
+
+   it('keeps a valid handles array, coercing bad entries to auto and copying offsets', () => {
+      const handles = [{ in: [-2, 0], out: [2, 0] }, null, { in: 'x', out: [1, 1] }];
+      const out = normalizePath(raw({ id: 'a', points: [0, 0, 5, 5, 10, 0], smoothness: 0, handles }));
+      expect(out.handles).toEqual([{ in: [-2, 0], out: [2, 0] }, null, null]);
+      expect(out.handles?.[0]).not.toBe(handles[0]); // deep-copied, not aliased
+   });
+
+   it('drops a handles array with no surviving manual tangent', () => {
+      expect('handles' in normalizePath(raw({ id: 'a', points: [0, 0, 1, 1], handles: [null, null] }))).toBe(false);
+      expect('handles' in normalizePath(raw({ id: 'a', points: [0, 0, 1, 1], handles: 'nope' }))).toBe(false);
+   });
+});
+
+describe('hasManualHandles', () => {
+   it('is true only when a non-null tangent is present', () => {
+      const base: MapPath = { id: 'a', points: [0, 0, 5, 5], smoothness: 0, lineStyle: 'solid', width: 3 };
+      expect(hasManualHandles(base)).toBe(false);
+      expect(hasManualHandles({ ...base, handles: [null, null] })).toBe(false);
+      expect(hasManualHandles({ ...base, handles: [null, { in: [-1, 0], out: [1, 0] }] })).toBe(true);
    });
 });

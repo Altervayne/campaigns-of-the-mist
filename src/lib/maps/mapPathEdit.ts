@@ -1,10 +1,21 @@
+// -- Type Imports --
+import type { MapPathHandle } from '@/lib/types/map';
+
 /*
  * Per-vertex edit math for a saved route's flat point pairs (`[x0, y0, x1, y1, ...]`). Pure, no React: move a
  * vertex, insert one at a segment midpoint (splitting it), or remove one - never dropping below two vertices, so
  * a route always has a segment. Every operation returns a fresh array on a real change and the SAME reference on
  * a no-op (an out-of-range index, or a removal that would breach the floor), so a caller can detect "nothing
  * changed" by identity. Coordinates are level-0/world, untouched otherwise.
+ *
+ * A route's optional `handles` (manual bezier tangents) align 1:1 with its vertices, so the insert/remove ops
+ * have companions here that keep the handle list aligned: an inserted vertex is auto (null), a removed vertex
+ * drops its entry. Moving a vertex leaves handles alone - offsets are relative to the anchor, so they travel with
+ * it. A vertex's own handle is set/cleared through {@link setVertexHandle}/{@link clearVertexHandle}.
  */
+
+/** A route's manual-tangent list: one entry per vertex, `null` where that vertex is auto. */
+type HandleList = (MapPathHandle | null)[];
 
 /** A route always keeps at least this many vertices (one segment); a removal below it is a no-op. */
 export const MIN_PATH_VERTICES = 2;
@@ -54,6 +65,48 @@ export function removeVertex(points: number[], index: number): number[] {
    const next = points.slice();
    next.splice(index * 2, 2);
    return next;
+}
+
+/**
+ * Aligns a handle list to a vertex inserted into segment `segIndex` (the new vertex lands at `segIndex + 1` and is
+ * auto). Returns the input unchanged when there is no handle list (an all-auto route stays all-auto). A splice past
+ * the (possibly short) list's end is a no-op for the trailing-auto vertices, so alignment holds at any length.
+ */
+export function insertHandle(handles: HandleList | undefined, segIndex: number): HandleList | undefined {
+   if (!handles) return handles;
+   const next = handles.slice();
+   next.splice(segIndex + 1, 0, null);
+   return next;
+}
+
+/**
+ * Aligns a handle list to a removed vertex at `index` (drop its entry). Returns the input unchanged when there is
+ * no handle list, and `undefined` once no manual tangent remains (so the route sheds the field).
+ */
+export function removeHandle(handles: HandleList | undefined, index: number): HandleList | undefined {
+   if (!handles) return handles;
+   const next = handles.slice();
+   next.splice(index, 1);
+   return next.some((handle) => handle != null) ? next : undefined;
+}
+
+/** Sets vertex `index`'s manual tangent, growing the list with auto (null) entries up to it. Returns a fresh list. */
+export function setVertexHandle(handles: HandleList | undefined, index: number, handle: MapPathHandle): HandleList {
+   const next = handles ? handles.slice() : [];
+   while (next.length <= index) next.push(null);
+   next[index] = handle;
+   return next;
+}
+
+/**
+ * Clears vertex `index` back to auto. Returns the input unchanged (same reference) when that vertex is already auto,
+ * and `undefined` once no manual tangent remains (so the route sheds the field).
+ */
+export function clearVertexHandle(handles: HandleList | undefined, index: number): HandleList | undefined {
+   if (!handles || index < 0 || index >= handles.length || handles[index] == null) return handles;
+   const next = handles.slice();
+   next[index] = null;
+   return next.some((handle) => handle != null) ? next : undefined;
 }
 
 /** The straight midpoint of each segment (world coords), tagged with the segment's start-vertex index. */

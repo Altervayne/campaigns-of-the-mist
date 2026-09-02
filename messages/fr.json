@@ -122,7 +122,9 @@
          "thickness": "[TO COMPLETE]",
          "smoothness": "[TO COMPLETE]",
          "insertVertex": "[TO COMPLETE]",
-         "editVertex": "[TO COMPLETE]"
+         "editVertex": "[TO COMPLETE]",
+         "curveHandle": "[TO COMPLETE]",
+         "resetCurves": "[TO COMPLETE]"
       },
       "quickPin": {
          "choose": "[TO COMPLETE]",
