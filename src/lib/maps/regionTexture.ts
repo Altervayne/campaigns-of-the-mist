@@ -85,10 +85,21 @@ export function patternGeometry(texture: RegionTexture): PatternGeometry | null 
          return { lines: [{ x1: 0.5, y1: 0, x2: 0.5, y2: 1 }], dots: [], strokeWidth: 0.2 };
       case 'stripes-horizontal':
          return { lines: [{ x1: 0, y1: 0.5, x2: 1, y2: 0.5 }], dots: [], strokeWidth: 0.2 };
+      // A diagonal needs the main corner-to-corner line PLUS two half-diagonals that overrun the opposite
+      // corners (coords past [0,1], clipped by the tile): without them the bare corners break the hatch into
+      // disconnected pointed segments instead of continuous parallel lines.
       case 'stripes-diagonal-down':
-         return { lines: [{ x1: 0, y1: 0, x2: 1, y2: 1 }], dots: [], strokeWidth: 0.2 };
+         return { lines: [
+            { x1: 0, y1: 0, x2: 1, y2: 1 },
+            { x1: -0.25, y1: 0.75, x2: 0.25, y2: 1.25 },
+            { x1: 0.75, y1: -0.25, x2: 1.25, y2: 0.25 },
+         ], dots: [], strokeWidth: 0.2 };
       case 'stripes-diagonal-up':
-         return { lines: [{ x1: 0, y1: 1, x2: 1, y2: 0 }], dots: [], strokeWidth: 0.2 };
+         return { lines: [
+            { x1: 0, y1: 1, x2: 1, y2: 0 },
+            { x1: -0.25, y1: 0.25, x2: 0.25, y2: -0.25 },
+            { x1: 0.75, y1: 1.25, x2: 1.25, y2: 0.75 },
+         ], dots: [], strokeWidth: 0.2 };
       case 'dots':
          return { lines: [], dots: [{ cx: 0.5, cy: 0.5, r: 0.24 }], strokeWidth: 0 };
       case 'cross-dots':

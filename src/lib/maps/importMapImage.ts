@@ -24,10 +24,11 @@ export interface DecodedMapImage {
 }
 
 /**
- * Reads `file`, measures its natural dimensions, and hashes its bytes. Throws if the bytes are not a
- * decodable image, so a bad file surfaces before anything is stored.
+ * Reads `file`, measures its natural dimensions, and hashes its bytes. Accepts a bare `Blob` too (the
+ * assembly bake hands in a canvas blob with no filename). Throws if the bytes are not a decodable image,
+ * so a bad file surfaces before anything is stored.
  */
-export async function decodeMapImage(file: File): Promise<DecodedMapImage> {
+export async function decodeMapImage(file: Blob): Promise<DecodedMapImage> {
    const bitmap = await createImageBitmap(file);
    const dims: MapDims = { width: bitmap.width, height: bitmap.height };
    bitmap.close();

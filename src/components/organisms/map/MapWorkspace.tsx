@@ -8,12 +8,14 @@ import toast from 'react-hot-toast';
 // -- Component Imports --
 import { MapEmptyState } from './MapEmptyState';
 import { MapImageLayer } from './MapImageLayer';
+import { MapAssembleLayer } from './MapAssembleLayer';
+import { MapAssembleToolbar } from './MapAssembleToolbar';
 import { MapImportOverlay } from './MapImportOverlay';
 import { MapTileProgressChip } from './MapTileProgressChip';
 import { MapBreadcrumb } from './MapBreadcrumb';
 import { MapToolbar } from './MapToolbar';
+import { MapScaleBar } from './MapScaleBar';
 import { MapLegendPanel } from './MapLegendPanel';
-import { QuickPinPicker } from './QuickPinPicker';
 import { MapTransitionController } from './MapTransitionController';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 import { MAP_FROST } from './mapChrome';
@@ -30,10 +32,11 @@ import { estimateStorageUsage, STORAGE_SOFT_CAP_BYTES } from '@/lib/assets/asset
 /*
  * The Maps workspace surface. A map tab is a tree; this shows the currently displayed node (from the
  * singleton store, whose descent marker the region overlays / breadcrumb drive) and switches between: a
- * spinner while a node loads, the empty-state importer until an image is set, and the pan/zoom image layer
- * once it is. Node content rides a fly-in (`MapTransitionController`); the breadcrumb + toolbar are chrome
+ * spinner while a node loads, the empty-state importer until an image is set, the pan/zoom image layer once
+ * it is, and the assemble surface while the assemble tool is armed. Node content rides a fly-in
+ * (`MapTransitionController`); the breadcrumb + toolbar are chrome
  * over it. Owns the import flow, and flushes the pending viewport on unmount (the surface unmounts on a tab
- * switch with no onBlur). Esc drops the region tool, else ascends one level.
+ * switch with no onBlur). Esc drops an armed authoring tool back to select, else ascends one level.
  */
 
 export function MapWorkspace() {
@@ -44,19 +47,20 @@ export function MapWorkspace() {
    const tool = useMapStore((state) => state.tool);
    const hasLegend = useMapStore((state) => state.legend.length > 0);
    const tilesetStatus = useMapStore((state) => state.map?.tileset?.status);
-   const { setImage, flushViewport, goUp, setTool } = useMapStore((state) => state.actions);
+   const { setImage, flushViewport, goUp, setTool, enterAssemble, bakeAssembly } = useMapStore((state) => state.actions);
+   const assembling = tool === 'assemble';
 
    // The surface unmounts on tab switch (no onBlur), so persist any pending camera on the way out.
    useEffect(() => () => flushViewport(), [flushViewport]);
 
-   // Esc: drop the region tool if armed, else ascend one level. Ignore while typing in a field.
+   // Esc: drop an armed authoring tool back to select, else ascend one level. Ignore while typing in a field.
    useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
          if (event.key !== 'Escape') return;
          const target = event.target as HTMLElement | null;
          if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
          const state = useMapStore.getState();
-         if (state.tool !== 'pan') setTool('pan');
+         if (state.tool !== 'select') setTool('select');
          else if (state.nav.trail.length > 1) goUp();
       };
       window.addEventListener('keydown', onKeyDown);
@@ -78,6 +82,16 @@ export function MapWorkspace() {
       }
    }, [setImage, t]);
 
+   const handleBake = useCallback(async () => {
+      const toastId = toast.loading(t('Notifications.map.baking'));
+      try {
+         await bakeAssembly();
+         toast.success(t('Notifications.map.baked'), { id: toastId });
+      } catch {
+         toast.error(t('Notifications.general.importFailed'), { id: toastId });
+      }
+   }, [bakeAssembly, t]);
+
    return (
       <div className="absolute inset-0 bg-background">
          {status === 'loading' && !map ? (
@@ -88,20 +102,24 @@ export function MapWorkspace() {
 
          {map ? (
             <MapTransitionController>
-               {map.imageAssetHash ? (
+               {assembling ? (
+                  // Assemble edits the source layers; keyed by node so descent remounts the surface.
+                  <MapAssembleLayer key={`assemble-${map.id}`} />
+               ) : map.imageAssetHash ? (
                   // Key by id so descending/ascending remounts the layer (fresh camera seed + textures).
                   <MapImageLayer key={map.id} map={map} />
                ) : (
-                  <MapEmptyState onImport={(file) => void handleImport(file)} />
+                  <MapEmptyState onImport={(file) => void handleImport(file)} onAssemble={() => void enterAssemble()} />
                )}
             </MapTransitionController>
          ) : null}
 
          {/* Chrome over the node content. */}
          <MapBreadcrumb />
-         {map?.imageAssetHash ? <MapToolbar /> : null}
-         {map?.imageAssetHash && tool === 'quick' ? <QuickPinPicker /> : null}
-         {map?.imageAssetHash && hasLegend ? <MapLegendPanel /> : null}
+         {map?.imageAssetHash && !assembling ? <MapToolbar /> : null}
+         {assembling ? <MapAssembleToolbar onBake={() => void handleBake()} /> : null}
+         {map?.imageAssetHash && !assembling ? <MapScaleBar /> : null}
+         {map?.imageAssetHash && hasLegend && !assembling ? <MapLegendPanel /> : null}
          <MapTileProgressChip />
          {tilesetStatus === 'error' ? (
             <div className={cn('absolute bottom-4 left-4 z-10 rounded-lg px-3 py-1.5 text-xs text-muted-foreground', MAP_FROST)}>

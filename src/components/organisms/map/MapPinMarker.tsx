@@ -20,8 +20,9 @@ import type { MapPoi } from '@/lib/types/map';
  * (constant on-screen size at any zoom - the universal map-pin read, not a shape that scales with the map).
  * The head carries the POI's icon (from the shared portal catalog) tinted by its colour; a corner glyph
  * marks an outbound target (mirrors `BoardPortalItem`'s live affordance); selection is an ephemeral ring;
- * a hover label shows the name. Drag moves the pin (optimistic); a click with no drag selects + opens the
- * detail window. The pin owns its pointer handlers and stops propagation so it never pans the map.
+ * a hover label shows the name. Drag moves the pin (optimistic); a click with no drag selects it; a
+ * double-click opens the detail window. The pin owns its pointer handlers and stops a left press from
+ * reaching the surface's deselect.
  */
 
 /** Movement (screen px) under which a pointer press counts as a click, not a drag. */
@@ -37,16 +38,14 @@ interface MapPinMarkerProps {
    poi: MapPoi;
    viewport: Viewport;
    selected: boolean;
-   /** When false (a placement tool is armed), the marker is inert so a drag never selects/opens. */
+   /** When false (a creation tool is armed), the marker is inert so the tool's gesture never selects/moves it. */
    interactive: boolean;
-   /** The select tool is active: a click selects only (no detail window opens). */
-   selecting: boolean;
    onSelect: (id: string) => void;
    onOpen: (id: string) => void;
    onMove: (id: string, x: number, y: number) => void;
 }
 
-export function MapPinMarker({ poi, viewport, selected, interactive, selecting, onSelect, onOpen, onMove }: MapPinMarkerProps) {
+export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, onOpen, onMove }: MapPinMarkerProps) {
    const { t } = useTranslation();
    const dragRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
 
@@ -76,11 +75,8 @@ export function MapPinMarker({ poi, viewport, selected, interactive, selecting, 
          window.removeEventListener('pointerup', onUp);
          const drag = dragRef.current;
          dragRef.current = null;
-         if (drag && !drag.moved) {
-            onSelect(poi.id);
-            // The select tool selects only; panning selects AND opens the detail window.
-            if (!selecting) onOpen(poi.id);
-         }
+         // A click with no drag selects; opening the detail window is the double-click below.
+         if (drag && !drag.moved) onSelect(poi.id);
       };
       window.addEventListener('pointermove', onMoveEvent);
       window.addEventListener('pointerup', onUp);
@@ -91,6 +87,7 @@ export function MapPinMarker({ poi, viewport, selected, interactive, selecting, 
          className={cn('group absolute', interactive ? 'cursor-pointer' : 'pointer-events-none')}
          style={{ left: screenX, top: screenY, transform: 'translate(-50%, -100%)' }}
          onPointerDown={handlePointerDown}
+         onDoubleClick={interactive ? () => onOpen(poi.id) : undefined}
       >
          {/* Hover name label, above the head. */}
          {poi.name ? (

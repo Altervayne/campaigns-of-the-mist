@@ -1,7 +1,8 @@
 // -- React Imports --
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject, type WheelEvent as ReactWheelEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject, type WheelEvent as ReactWheelEvent } from 'react';
 
 // -- Camera Imports --
+import { centerViewport } from '@/lib/board/boardCoordinates';
 import { fitViewport, zoomToCursor } from '@/lib/maps/mapCamera';
 
 // -- Store Imports --
@@ -15,14 +16,17 @@ import type { MapDims } from '@/lib/types/map';
  * The map camera: local per-frame pan/zoom state over the world layer, seeded from the map's saved
  * viewport (or a fit) and debounce-persisted through the store. Live viewport lives here, not in the
  * store, so a pan is transform-only with no store churn; the store persists only the settled result.
- * The surface unmounts on tab switch, so the seed re-runs on every activation.
+ * The surface unmounts on tab switch, so the seed re-runs on every activation. Panning is not a tool:
+ * `beginPan` is armed from a screen anchor by the surface's pan gestures (right/middle/Space-Alt drag)
+ * regardless of the active tool, and tracks the drag on window listeners so it survives leaving the surface.
  */
 
 interface UseMapCameraResult {
    viewport: Viewport;
-   onPointerDown: (event: ReactPointerEvent) => void;
-   onPointerMove: (event: ReactPointerEvent) => void;
-   onPointerUp: (event: ReactPointerEvent) => void;
+   /** Starts a pan from a screen anchor; window listeners track the drag until release. */
+   beginPan: (clientX: number, clientY: number) => void;
+   /** True while a pan gesture is dragging (drives the grab/grabbing cursor). */
+   isPanning: boolean;
    onWheel: (event: ReactWheelEvent) => void;
    /** Re-frames the whole image centered in the surface. */
    fitToView: () => void;
@@ -64,37 +68,46 @@ export function useMapCamera(surfaceRef: RefObject<HTMLElement | null>, mapId: s
       fitToView();
    }, [fitNonce, fitToView]);
 
-   const dragging = useRef<{ x: number; y: number } | null>(null);
-
-   const onPointerDown = useCallback((event: ReactPointerEvent) => {
-      dragging.current = { x: event.clientX, y: event.clientY };
-      try {
-         (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
-      } catch {
-         // A stale pointer id can reject capture; dragging still works without it.
-      }
-   }, []);
-
-   const onPointerMove = useCallback((event: ReactPointerEvent) => {
-      if (!dragging.current) return;
-      const dx = event.clientX - dragging.current.x;
-      const dy = event.clientY - dragging.current.y;
-      dragging.current = { x: event.clientX, y: event.clientY };
+   // Honor the minimap's recenter request: keep zoom, place the target world point at the surface center.
+   const centerNonce = useMapStore((state) => state.centerNonce);
+   const seenCenterNonce = useRef(centerNonce);
+   useEffect(() => {
+      if (centerNonce === seenCenterNonce.current) return;
+      seenCenterNonce.current = centerNonce;
+      const target = useMapStore.getState().centerTarget;
+      if (!target) return;
       setViewport((v) => {
-         const next = { ...v, x: v.x + dx, y: v.y + dy };
+         const next = centerViewport(target, measureClip(), v.zoom);
          saveViewport(mapId, next);
          return next;
       });
-   }, [mapId, saveViewport]);
+   }, [centerNonce, measureClip, mapId, saveViewport]);
 
-   const onPointerUp = useCallback((event: ReactPointerEvent) => {
-      dragging.current = null;
-      try {
-         (event.currentTarget as Element).releasePointerCapture?.(event.pointerId);
-      } catch {
-         // No active capture to release; nothing to do.
-      }
-   }, []);
+   const [isPanning, setIsPanning] = useState(false);
+
+   // A pan tracks on window listeners (not pointer capture on the surface), so a gesture that starts over a
+   // region/pin - or drifts off the surface mid-drag - keeps panning until release.
+   const beginPan = useCallback((clientX: number, clientY: number) => {
+      let last = { x: clientX, y: clientY };
+      setIsPanning(true);
+      const onMove = (event: PointerEvent) => {
+         const dx = event.clientX - last.x;
+         const dy = event.clientY - last.y;
+         last = { x: event.clientX, y: event.clientY };
+         setViewport((v) => {
+            const next = { ...v, x: v.x + dx, y: v.y + dy };
+            saveViewport(mapId, next);
+            return next;
+         });
+      };
+      const onUp = () => {
+         window.removeEventListener('pointermove', onMove);
+         window.removeEventListener('pointerup', onUp);
+         setIsPanning(false);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+   }, [mapId, saveViewport]);
 
    const onWheel = useCallback((event: ReactWheelEvent) => {
       const rect = surfaceRef.current?.getBoundingClientRect();
@@ -107,5 +120,5 @@ export function useMapCamera(surfaceRef: RefObject<HTMLElement | null>, mapId: s
       });
    }, [surfaceRef, mapId, saveViewport]);
 
-   return { viewport, onPointerDown, onPointerMove, onPointerUp, onWheel, fitToView };
+   return { viewport, beginPan, isPanning, onWheel, fitToView };
 }

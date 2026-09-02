@@ -51,14 +51,17 @@ describe('regionTexture', () => {
       expect(textureNeedsPattern(undefined)).toBe(false);
    });
 
-   it('keeps pattern-geometry coords inside the unit tile', () => {
+   it('keeps pattern-geometry coords within the tile (diagonals overrun the corners for a seamless hatch)', () => {
+      // Diagonal hatches intentionally overrun the opposite corners so the tile clips them into a continuous
+      // pattern; every coord stays within a quarter-tile of the edge, and dots stay fully inside.
+      const PAD = 0.25;
       for (const texture of REGION_TEXTURES) {
          const geometry = patternGeometry(texture);
          if (!geometry) continue;
          for (const line of geometry.lines) {
             for (const v of [line.x1, line.y1, line.x2, line.y2]) {
-               expect(v).toBeGreaterThanOrEqual(0);
-               expect(v).toBeLessThanOrEqual(1);
+               expect(v).toBeGreaterThanOrEqual(-PAD);
+               expect(v).toBeLessThanOrEqual(1 + PAD);
             }
          }
          for (const dot of geometry.dots) {

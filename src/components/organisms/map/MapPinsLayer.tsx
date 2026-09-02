@@ -13,12 +13,13 @@ import type { Viewport } from '@/lib/types/board';
 
 /*
  * The pin overlay: projects the current node's pins into screen space over the world layer. POIs render as
- * teardrop markers (select/drag/open); quick stamps render as legend-styled glyphs (drag/delete), looked up
- * by `legendKey` against the tree-wide legend and faded when their type is filtered out. Interactive only
- * while the pan tool is active, so placing a POI / stamping / drawing a region never disturbs an existing pin.
+ * teardrop markers (click selects, drag moves, double-click opens); quick stamps render as legend-styled
+ * glyphs (click selects, drag moves, hover-delete), looked up by `legendKey` against the tree-wide legend and
+ * faded when their type is filtered out. Interactive only in the select tool, so placing a POI / stamping /
+ * drawing a region never disturbs an existing pin.
  */
 
-export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive, selecting }: { viewport: Viewport; interactive: boolean; selecting: boolean }) {
+export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive }: { viewport: Viewport; interactive: boolean }) {
    const pins = useMapStore((state) => state.pins);
    const legend = useMapStore((state) => state.legend);
    const dimmedLegendKeys = useMapStore((state) => state.dimmedLegendKeys);
@@ -36,7 +37,6 @@ export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive, 
                      viewport={viewport}
                      selected={selectedPinId === pin.id}
                      interactive={interactive}
-                     selecting={selecting}
                      onSelect={selectPin}
                      onOpen={openPoi}
                      onMove={movePin}
@@ -53,7 +53,6 @@ export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive, 
                   type={type}
                   viewport={viewport}
                   interactive={interactive}
-                  selecting={selecting}
                   selected={selectedPinId === pin.id}
                   dimmed={dimmedLegendKeys.includes(pin.legendKey)}
                   onSelect={selectPin}

@@ -3,8 +3,11 @@ import { create } from 'zustand';
 import cuid from 'cuid';
 
 // -- Map Data Layer Imports --
-import { getMap, renameMap, setMapImage, setMapTilesetStatus, updateRootLegend, updateViewport } from '@/lib/maps/mapRepository';
-import { getMapBlob } from '@/lib/maps/mapAssetRepository';
+import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updateAssembly, updateRootLegend, updateViewport } from '@/lib/maps/mapRepository';
+import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
+import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
+import { assemblyBounds } from '@/lib/maps/mapAssembly';
+import { alignPositions, distributePositions, type AlignEdge, type DistributeAxis } from '@/lib/board/boardAlign';
 import { createRegionWithChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, deletePin, deleteQuickPinsByLegendKey, listPins, movePin, updatePoi } from '@/lib/maps/mapPinRepository';
 import { collectSubtreeMapIds, deleteRegionAndChild } from '@/lib/maps/mapCascade';
@@ -14,7 +17,7 @@ import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTi
 import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
 
 // -- Type Imports --
-import type { MapDims, MapNode, MapPin, MapPoi, MapRegion, MapRegionBounds, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
+import type { AssemblyImage, MapAssembly, MapDims, MapNode, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -35,8 +38,17 @@ const VIEWPORT_SAVE_DEBOUNCE_MS = 300;
 
 export type MapStatus = 'idle' | 'loading' | 'ready';
 
-/** The active authoring tool: pan the map, drag out a region, drop a POI, or stamp a quick-pin. */
-export type MapTool = 'pan' | 'select' | 'region' | 'poi' | 'quick';
+/** The active authoring tool: select/move elements, drag out a region, drop a POI, stamp a quick-pin, calibrate scale, or assemble source images. Panning rides every tool (right/middle/Space-Alt drag), so it is not a tool of its own. */
+export type MapTool = 'select' | 'region' | 'poi' | 'quick' | 'calibrate' | 'assemble';
+
+/** Default scale for a freshly added assembly layer (natural size). */
+const DEFAULT_ASSEMBLY_SCALE = 1;
+
+/** Minimum uniform scale for an assembly layer, so a resize can never collapse it to zero. */
+export const MIN_ASSEMBLY_SCALE = 0.02;
+
+/** World-px stagger between successive freshly-added assembly layers, so they don't stack exactly. */
+const ASSEMBLY_ADD_STAGGER = 48;
 
 /** Default name for a freshly placed POI, until the user renames it. */
 export const DEFAULT_POI_NAME = 'New point';
@@ -86,6 +98,10 @@ export interface MapStoreState {
    openPoiId: string | null;
    /** The region whose detail window is open, or `null`. At most one place window (POI or region) is open. */
    openRegionId: string | null;
+   /** The selected assembly layer ids (multi-select for align/distribute), empty when none. Assemble mode only. */
+   selectedAssemblyIds: string[];
+   /** The toolbar swatch's armed colour: new POIs/regions adopt it, and it mirrors a selection's colour. */
+   activeColor: string | undefined;
    /** The tree's quick-pin legend (loaded from the ROOT node, shared across every node of the tab). */
    legend: QuickPinType[];
    /** Legend keys the user has DIMMED (an ephemeral filter - dim-not-hide; stamps stay, just faded). */
@@ -104,6 +120,10 @@ export interface MapStoreState {
    liveZoom: number;
    /** Bumped by the toolbar's Fit control; the surface watches it and re-frames (a one-way request signal). */
    fitNonce: number;
+   /** Bumped by the minimap to recenter the camera on {@link centerTarget} (a one-way request signal). */
+   centerNonce: number;
+   /** The world (level-0) point the pending {@link centerNonce} recenters onto, or `null`. */
+   centerTarget: { x: number; y: number } | null;
    /** True while an image import is decoding/storing (and, for an oversized image, generating the overview). */
    importing: boolean;
    /** Full-res tile progress while an oversized map's tiles stream in the background, else `null`. */
@@ -133,6 +153,8 @@ export interface MapStoreState {
       updateRegionDetail: (id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash' | 'color' | 'texture' | 'textureScale'>>) => Promise<void>;
       /** In-memory-only texture-scale preview for a live slider drag; persist via updateRegionDetail on release. */
       previewRegionTextureScale: (id: string, scale: number) => void;
+      /** Moves a region to world (x, y): optimistic in-memory update + best-effort persist (mirrors movePin). */
+      moveRegion: (id: string, x: number, y: number) => void;
       /** Opens the detail window for region `id`, or closes it with `null` (closes any open POI window too). */
       openRegion: (id: string | null) => void;
       /** Places a POI at (x, y) on the current node, selects it, and opens its detail window for editing. */
@@ -169,8 +191,34 @@ export interface MapStoreState {
       toggleLegendDim: (key: string) => void;
       /** Clears the dimmed-legend filter (shows every type at full strength). */
       clearLegendDim: () => void;
+      /** Sets the toolbar swatch's armed colour (adopted by new placements), or clears it with `undefined`. */
+      setActiveColor: (color: string | undefined) => void;
       /** Imports an image onto the CURRENT node: decode + store + point the node at it. Shows the overlay. */
       setImage: (file: File) => Promise<void>;
+      /** Enters assemble mode; seeds the assembly with the baked image as its first layer when it has none yet. */
+      enterAssemble: () => Promise<void>;
+      /** Decodes + stores `file`, then appends it as a new top layer of the current node's assembly. */
+      addAssemblyImage: (file: Blob) => Promise<void>;
+      /** Moves a layer to world (x, y): in-memory only during a drag. Persist on release via {@link commitAssembly}. */
+      moveAssemblyImage: (id: string, x: number, y: number) => void;
+      /** Sets a layer's uniform scale (clamped > 0): in-memory only. Persist on release via {@link commitAssembly}. */
+      scaleAssemblyImage: (id: string, scale: number) => void;
+      /** Persists the current in-memory assembly (called on a drag/resize release). */
+      commitAssembly: () => void;
+      /** Restacks a layer to the front or back of the assembly, then persists. */
+      restackAssemblyImage: (id: string, to: 'front' | 'back') => void;
+      /** Removes a layer from the assembly, then persists. Retains its source asset (the sweep reclaims orphans). */
+      removeAssemblyImage: (id: string) => void;
+      /** Aligns the multi-selected layers to a shared edge/center of their bounding box, then persists. */
+      alignAssemblyImages: (edge: AlignEdge) => void;
+      /** Distributes the multi-selected layers to equal gaps on an axis, then persists. */
+      distributeAssemblyImages: (axis: DistributeAxis) => void;
+      /** Sets the assembly selection: replaces it with `id`, adds/removes when `additive`, or clears with `null`. */
+      selectAssemblyImage: (id: string | null, additive?: boolean) => void;
+      /** Composites every layer into one raster and runs it through the import path, retaining the source layers. */
+      bakeAssembly: () => Promise<void>;
+      /** Sets (or clears with `null`) a node's real-world scale. A non-undoable direct write. */
+      setScale: (nodeId: string, scale: MapScale | null) => Promise<void>;
       /** Renames the current node. */
       rename: (name: string) => Promise<void>;
       /** Queues a debounced persist of a node's camera (also cached in-session for instant restore). */
@@ -181,6 +229,8 @@ export interface MapStoreState {
       setLiveZoom: (zoom: number) => void;
       /** Requests a fit-to-view on the resident surface (from the toolbar's Fit control). */
       requestFit: () => void;
+      /** Requests a recenter of the resident surface onto world (x, y) (from the minimap). */
+      centerOn: (x: number, y: number) => void;
    };
 }
 
@@ -320,6 +370,44 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       return runId;
    };
 
+   /**
+    * Points node `id` at a freshly decoded image: stores the bytes, sets the node image (clearing its
+    * viewport), and for an oversized source kicks tile generation and waits for the overview. Shared by a
+    * single import and the assembly bake, so both take the identical decode -> store -> tile path.
+    */
+   const importDecodedOntoNode = async (id: string, decoded: { hash: string; blob: Blob; mime: string; dims: MapDims }): Promise<void> => {
+      const oversized = isOversized(decoded.dims);
+      const tileset = oversized ? buildTileset(decoded.dims) : null;
+      const node = await setMapImage(id, { hash: decoded.hash, blob: decoded.blob, mime: decoded.mime, dims: decoded.dims, tileset });
+      // A concurrent descent may have moved the marker; only adopt if this is still the displayed node.
+      if (node && get().nav.currentNodeId === id) set({ map: node, status: 'ready' });
+      bumpRevision();
+      // Oversized: generate the overview + tiles. Keep the overlay up until the overview lands (the map is
+      // then viewable); full-res tiles keep streaming behind the progress chip.
+      if (oversized && tileset) {
+         const handle = launchTiling(id, decoded.hash, decoded.blob, decoded.dims, tileset);
+         await handle.overviewReady;
+      }
+   };
+
+   /** Persists a node's assembly and mirrors it onto the in-memory node when it is still displayed. */
+   const persistAssembly = (nodeId: string, images: AssemblyImage[]): void => {
+      const assembly: MapAssembly = { images };
+      void updateAssembly(nodeId, assembly).catch((error) => {
+         console.error('Map assembly save failed:', error);
+      });
+      if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, assembly } } : {}));
+   };
+
+   /** Updates one assembly layer in memory (no persist), returning quietly when the node/layer is gone. */
+   const patchAssemblyImage = (id: string, patch: Partial<AssemblyImage>): void => {
+      set((state) => {
+         const images = state.map?.assembly?.images;
+         if (!images) return {};
+         return { map: { ...state.map!, assembly: { images: images.map((image) => (image.id === id ? { ...image, ...patch } : image)) } } };
+      });
+   };
+
    return {
       activeMapId: null,
       nav: EMPTY_NAV,
@@ -330,15 +418,19 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       selectedRegionId: null,
       openPoiId: null,
       openRegionId: null,
+      selectedAssemblyIds: [],
+      activeColor: undefined,
       legend: [],
       dimmedLegendKeys: [],
       armedLegendKey: null,
       status: 'idle',
-      tool: 'pan',
+      tool: 'select',
       regionKind: 'rect',
       transition: null,
       liveZoom: 1,
       fitNonce: 0,
+      centerNonce: 0,
+      centerTarget: null,
       importing: false,
       tiling: null,
       revision: 0,
@@ -356,7 +448,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, openRegionId: null, legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'pan', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
             set({
@@ -368,11 +460,12 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                selectedPinId: null,
                openPoiId: null,
                openRegionId: null,
+               selectedAssemblyIds: [],
                legend: [],
                dimmedLegendKeys: [],
                armedLegendKey: null,
                status: 'loading',
-               tool: 'pan',
+               tool: 'select',
                transition: null,
                importing: false,
                tiling: null,
@@ -395,7 +488,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                openPoiId: null,
                openRegionId: null,
                status: 'loading',
-               tool: 'pan',
+               tool: 'select',
             }));
             void loadNode(region.childMapId, runId);
          },
@@ -406,7 +499,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             flushPendingViewport();
             const runId = ++navRunId;
             beginTransition('back', null);
-            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'pan' }));
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
             void loadNode(target.id, runId);
          },
          goUp: () => {
@@ -416,7 +509,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          endTransition: (runId) => {
             if (get().transition?.runId === runId) set({ transition: null });
          },
-         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null }),
+         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] }),
          setRegionKind: (regionKind) => set({ regionKind }),
          createRegion: async (bounds) => {
             const parentId = get().nav.currentNodeId;
@@ -431,10 +524,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                scaleY: bounds.height,
                rotation: 0,
             };
-            const { region } = await createRegionWithChild(parentId, shape, transform);
+            // A fresh region adopts the toolbar's armed colour (when set).
+            const { region } = await createRegionWithChild(parentId, shape, transform, '', get().activeColor);
             // A fresh region opens its detail window (in edit, via the window's default-name heuristic) so it
             // can be named, mirroring a freshly-placed POI. Closes any open POI window (one place window at a time).
-            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'pan', openRegionId: region.id, openPoiId: null }));
+            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'select', openRegionId: region.id, openPoiId: null }));
             bumpRevision();
          },
          deleteRegion: async (regionId) => {
@@ -459,13 +553,24 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             set((state) => ({ regions: state.regions.map((region) => (region.id === id ? { ...region, textureScale: scale } : region)) }));
             bumpRevision();
          },
+         moveRegion: (id, x, y) => {
+            // Optimistic in-memory move; persisted best-effort (mirrors movePin). No revision bump per move.
+            const region = get().regions.find((entry) => entry.id === id);
+            if (!region) return;
+            const transform = { ...region.transform, x, y };
+            set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, transform } : entry)) }));
+            void updateRegion(id, { transform }).catch((error) => {
+               console.error('Map region move save failed:', error);
+            });
+         },
          openRegion: (id) => set({ openRegionId: id, openPoiId: null }),
          placePoi: async (x, y) => {
             const mapId = get().nav.currentNodeId;
             if (!mapId) return;
-            const poi = await createPoi({ mapId, x, y, name: DEFAULT_POI_NAME });
+            // A fresh POI adopts the toolbar's armed colour (when set).
+            const poi = await createPoi({ mapId, x, y, name: DEFAULT_POI_NAME, color: get().activeColor });
             if (get().nav.currentNodeId === mapId) {
-               set((state) => ({ pins: [...state.pins, poi], selectedPinId: poi.id, openPoiId: poi.id, openRegionId: null, tool: 'pan' }));
+               set((state) => ({ pins: [...state.pins, poi], selectedPinId: poi.id, openPoiId: poi.id, openRegionId: null, tool: 'select' }));
             }
             bumpRevision();
          },
@@ -552,6 +657,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                   : [...state.dimmedLegendKeys, key],
             })),
          clearLegendDim: () => set({ dimmedLegendKeys: [] }),
+         setActiveColor: (color) => set({ activeColor: color }),
          setImage: async (file) => {
             const id = get().nav.currentNodeId;
             if (!id) return;
@@ -559,21 +665,121 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             set({ importing: true, tiling: null });
             try {
                const decoded = await decodeMapImage(file);
-               const oversized = isOversized(decoded.dims);
-               const tileset = oversized ? buildTileset(decoded.dims) : null;
-               const node = await setMapImage(id, { hash: decoded.hash, blob: decoded.blob, mime: decoded.mime, dims: decoded.dims, tileset });
-               // A concurrent descent may have moved the marker; only adopt if this is still the displayed node.
-               if (node && get().nav.currentNodeId === id) set({ map: node, status: 'ready' });
-               bumpRevision();
-               // Oversized: generate the overview + tiles. Keep the overlay up until the overview lands (the
-               // map is then viewable); full-res tiles keep streaming behind the progress chip.
-               if (oversized && tileset) {
-                  const handle = launchTiling(id, decoded.hash, decoded.blob, decoded.dims, tileset);
-                  await handle.overviewReady;
-               }
+               await importDecodedOntoNode(id, decoded);
             } finally {
                set({ importing: false });
             }
+         },
+         enterAssemble: async () => {
+            const node = get().map;
+            if (!node) return;
+            // Seed the assembly with the baked image as its base layer the first time in, so Assemble reads
+            // as "add more onto this map" rather than a blank slate. A fresh (imageless) node starts empty.
+            if ((!node.assembly || node.assembly.images.length === 0) && node.imageAssetHash && node.dims) {
+               const seed: AssemblyImage = { id: cuid(), assetHash: node.imageAssetHash, dims: node.dims, x: 0, y: 0, scale: DEFAULT_ASSEMBLY_SCALE, rotation: 0, z: 0 };
+               await updateAssembly(node.id, { images: [seed] });
+               if (get().nav.currentNodeId === node.id) set((state) => (state.map ? { map: { ...state.map, assembly: { images: [seed] } } } : {}));
+            }
+            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [], openPoiId: null, openRegionId: null });
+            bumpRevision();
+         },
+         addAssemblyImage: async (file) => {
+            const id = get().nav.currentNodeId;
+            if (!id) return;
+            const decoded = await decodeMapImage(file);
+            await storeMapAsset({ hash: decoded.hash, blob: decoded.blob, mime: decoded.mime, width: decoded.dims.width, height: decoded.dims.height, byteSize: decoded.blob.size });
+            if (get().nav.currentNodeId !== id) return;
+            const images = get().map?.assembly?.images ?? [];
+            // Stack a new layer just off the current bounds' top-left, above everything, and select it.
+            const bounds = assemblyBounds(images);
+            const offset = images.length * ASSEMBLY_ADD_STAGGER;
+            const layer: AssemblyImage = {
+               id: cuid(),
+               assetHash: decoded.hash,
+               dims: decoded.dims,
+               x: (bounds?.x ?? 0) + offset,
+               y: (bounds?.y ?? 0) + offset,
+               scale: DEFAULT_ASSEMBLY_SCALE,
+               rotation: 0,
+               z: images.reduce((max, image) => Math.max(max, image.z), -1) + 1,
+            };
+            const next = [...images, layer];
+            persistAssembly(id, next);
+            set({ selectedAssemblyIds: [layer.id] });
+            bumpRevision();
+         },
+         moveAssemblyImage: (id, x, y) => patchAssemblyImage(id, { x, y }),
+         scaleAssemblyImage: (id, scale) => patchAssemblyImage(id, { scale: Math.max(MIN_ASSEMBLY_SCALE, scale) }),
+         commitAssembly: () => {
+            const nodeId = get().nav.currentNodeId;
+            const images = get().map?.assembly?.images;
+            if (nodeId && images) persistAssembly(nodeId, images);
+         },
+         restackAssemblyImage: (id, to) => {
+            const nodeId = get().nav.currentNodeId;
+            const images = get().map?.assembly?.images;
+            if (!nodeId || !images) return;
+            const zs = images.map((image) => image.z);
+            const z = to === 'front' ? Math.max(...zs) + 1 : Math.min(...zs) - 1;
+            const next = images.map((image) => (image.id === id ? { ...image, z } : image));
+            persistAssembly(nodeId, next);
+            bumpRevision();
+         },
+         removeAssemblyImage: (id) => {
+            const nodeId = get().nav.currentNodeId;
+            const images = get().map?.assembly?.images;
+            if (!nodeId || !images) return;
+            persistAssembly(nodeId, images.filter((image) => image.id !== id));
+            set((state) => ({ selectedAssemblyIds: state.selectedAssemblyIds.filter((selected) => selected !== id) }));
+            bumpRevision();
+         },
+         alignAssemblyImages: (edge) => {
+            const nodeId = get().nav.currentNodeId;
+            const images = get().map?.assembly?.images;
+            const selected = get().selectedAssemblyIds;
+            if (!nodeId || !images || selected.length < 2) return;
+            const rects = Object.fromEntries(images.filter((image) => selected.includes(image.id)).map((image) => [image.id, { x: image.x, y: image.y, width: image.dims.width * image.scale, height: image.dims.height * image.scale }]));
+            const positions = alignPositions(rects, edge);
+            persistAssembly(nodeId, images.map((image) => (positions[image.id] ? { ...image, ...positions[image.id] } : image)));
+            bumpRevision();
+         },
+         distributeAssemblyImages: (axis) => {
+            const nodeId = get().nav.currentNodeId;
+            const images = get().map?.assembly?.images;
+            const selected = get().selectedAssemblyIds;
+            if (!nodeId || !images || selected.length < 3) return;
+            const rects = Object.fromEntries(images.filter((image) => selected.includes(image.id)).map((image) => [image.id, { x: image.x, y: image.y, width: image.dims.width * image.scale, height: image.dims.height * image.scale }]));
+            const positions = distributePositions(rects, axis);
+            persistAssembly(nodeId, images.map((image) => (positions[image.id] ? { ...image, ...positions[image.id] } : image)));
+            bumpRevision();
+         },
+         selectAssemblyImage: (id, additive) => {
+            if (id === null) return set({ selectedAssemblyIds: [] });
+            set((state) => {
+               if (!additive) return { selectedAssemblyIds: [id] };
+               return { selectedAssemblyIds: state.selectedAssemblyIds.includes(id) ? state.selectedAssemblyIds.filter((selected) => selected !== id) : [...state.selectedAssemblyIds, id] };
+            });
+         },
+         bakeAssembly: async () => {
+            const id = get().nav.currentNodeId;
+            const images = get().map?.assembly?.images;
+            if (!id || !images || images.length === 0) return;
+            cancelActiveTiler(); // the bake supersedes any in-flight generation
+            set({ importing: true, tiling: null });
+            try {
+               const blob = await compositeAssembly(images, getMapBlob);
+               const decoded = await decodeMapImage(blob);
+               await importDecodedOntoNode(id, decoded);
+               if (get().nav.currentNodeId === id) set({ tool: 'select', selectedAssemblyIds: [] });
+            } finally {
+               set({ importing: false });
+            }
+         },
+         setScale: async (nodeId, scale) => {
+            // Direct persist, then mirror onto the in-memory node if it is still the displayed one. Never undoable.
+            await setMapScale(nodeId, scale);
+            set((state) => (state.map && state.map.id === nodeId ? { map: { ...state.map, scale: scale ?? undefined } } : {}));
+            bumpRevision();
          },
          rename: async (name) => {
             const id = get().nav.currentNodeId;
@@ -596,6 +802,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          flushViewport: () => flushPendingViewport(),
          setLiveZoom: (zoom) => { if (get().liveZoom !== zoom) set({ liveZoom: zoom }); },
          requestFit: () => set((state) => ({ fitNonce: state.fitNonce + 1 })),
+         centerOn: (x, y) => set((state) => ({ centerNonce: state.centerNonce + 1, centerTarget: { x, y } })),
       },
    };
 });

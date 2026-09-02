@@ -16,6 +16,7 @@ import { resolvePortalIcon } from '@/lib/board/portalIcons';
 import { readableTextColor } from '@/lib/color';
 import { buildLinkHref } from '@/lib/portals/buildLinkToken';
 import { readRecentColors, pushRecentColor } from '@/lib/recentColors';
+import { MAP_COLOR_PALETTE } from './mapPalette';
 
 // -- Store Imports --
 import { useMapActions } from '@/lib/stores/mapStore';
@@ -29,7 +30,6 @@ import type { MapPoi } from '@/lib/types/map';
  * edited by the region tool - so only the POI wrapper passes this. Discrete picks persist immediately.
  */
 
-const POI_PALETTE = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899', '#14b8a6', '#0f172a'] as const;
 const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
 
 export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
@@ -48,7 +48,7 @@ export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
    const commitColor = (color: string | undefined) => {
       setPendingColor(color);
       void updatePoi(poi.id, { color });
-      if (color && !(POI_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
+      if (color && !(MAP_COLOR_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
    };
 
    return (
@@ -61,7 +61,7 @@ export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
                   open={colorOpen}
                   onOpenChange={(next) => { if (next) setPendingColor(poi.color); setColorOpen(next); }}
                   activeColor={swatch}
-                  palette={POI_PALETTE}
+                  palette={MAP_COLOR_PALETTE}
                   recent={readRecentColors()}
                   recentLabel={t('BoardView.recentColors')}
                   removeLabel={t('MapView.poi.colorClear')}

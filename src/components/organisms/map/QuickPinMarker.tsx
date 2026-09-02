@@ -33,10 +33,8 @@ interface QuickPinMarkerProps {
    pin: MapQuickPin;
    type: QuickPinType;
    viewport: Viewport;
-   /** When false (a placement tool is armed), the stamp is inert. */
+   /** When false (a creation tool is armed), the stamp is inert. */
    interactive: boolean;
-   /** The select tool is active: a click selects the stamp. */
-   selecting: boolean;
    /** Whether this stamp is the current selection (a ring-coloured halo). */
    selected: boolean;
    /** When true (its legend type is filtered out), the stamp fades and stops responding. */
@@ -46,7 +44,7 @@ interface QuickPinMarkerProps {
    onDelete: (id: string) => void;
 }
 
-export function QuickPinMarker({ pin, type, viewport, interactive, selecting, selected, dimmed, onSelect, onMove, onDelete }: QuickPinMarkerProps) {
+export function QuickPinMarker({ pin, type, viewport, interactive, selected, dimmed, onSelect, onMove, onDelete }: QuickPinMarkerProps) {
    const { t } = useTranslation();
    const dragRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
 
@@ -70,8 +68,8 @@ export function QuickPinMarker({ pin, type, viewport, interactive, selecting, se
          window.removeEventListener('pointerup', onUp);
          const drag = dragRef.current;
          dragRef.current = null;
-         // A click (no drag) with the select tool active selects the stamp so it can be deleted.
-         if (drag && !drag.moved && selecting) onSelect(pin.id);
+         // A click (no drag) selects the stamp so it can be deleted.
+         if (drag && !drag.moved) onSelect(pin.id);
       };
       window.addEventListener('pointermove', onMoveEvent);
       window.addEventListener('pointerup', onUp);

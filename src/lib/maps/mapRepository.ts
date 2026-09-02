@@ -6,7 +6,7 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { storeMapAsset } from './mapAssetRepository';
 
 // -- Type Imports --
-import type { MapDims, MapNode, MapTileset, QuickPinType } from '@/lib/types/map';
+import type { MapAssembly, MapDims, MapNode, MapScale, MapTileset, QuickPinType } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -99,9 +99,26 @@ export async function updateViewport(id: string, viewport: Viewport): Promise<vo
    await db.maps.update(id, { viewport });
 }
 
+/**
+ * Persists a node's re-editable assembly (its source layers). The bake sets the node's image separately;
+ * this only rewrites the source metadata (no blobs - layer bytes live in `mapAssets`). Refreshes
+ * `updatedAt`. A no-op when the row is absent.
+ */
+export async function updateAssembly(id: string, assembly: MapAssembly): Promise<void> {
+   await db.maps.update(id, { assembly, updatedAt: Date.now() });
+}
+
 /** Renames a map, refreshing `updatedAt`. A no-op when the row is absent. */
 export async function renameMap(id: string, name: string): Promise<void> {
    await db.maps.update(id, { name, updatedAt: Date.now() });
+}
+
+/**
+ * Sets (or clears with `null`) a node's real-world scale, refreshing `updatedAt`. A direct write, never
+ * routed through undo. A no-op when the row is absent.
+ */
+export async function setMapScale(id: string, scale: MapScale | null): Promise<void> {
+   await db.maps.update(id, { scale: scale ?? undefined, updatedAt: Date.now() });
 }
 
 /**

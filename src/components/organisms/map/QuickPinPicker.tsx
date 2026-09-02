@@ -17,9 +17,10 @@ import { MAP_FROST } from './mapChrome';
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 /*
- * The "choose a quick pin" strip, shown while the quick tool is armed: pick which legend type the next
- * stamp wears (arming it), or create a new type inline. Pops above the bottom toolbar. An empty legend opens
- * straight into the creator. The armed type is kept selected for rapid repeat stamping.
+ * The "choose a quick pin" strip, shown while the quick subtype is armed: pick which legend type the next
+ * stamp wears (arming it), or create a new type inline. Rides atop the toolbar column (positioned by the
+ * toolbar). An empty legend opens straight into the creator. The armed type is kept selected for rapid
+ * repeat stamping.
  */
 
 export function QuickPinPicker() {
@@ -32,7 +33,7 @@ export function QuickPinPicker() {
    const showEditor = creating || legend.length === 0;
 
    return (
-      <div className={cn('absolute bottom-20 left-1/2 z-20 w-72 -translate-x-1/2 rounded-lg p-2', MAP_FROST)}>
+      <div className={cn('w-72 rounded-lg p-2', MAP_FROST)}>
          {showEditor ? (
             <>
                <p className="mb-2 px-0.5 text-xs font-medium text-muted-foreground">{t('MapView.quickPin.newType')}</p>

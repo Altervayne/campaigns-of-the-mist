@@ -8,6 +8,7 @@ import { RegionTexturePicker } from './RegionTexturePicker';
 
 // -- Utils Imports --
 import { readRecentColors, pushRecentColor } from '@/lib/recentColors';
+import { MAP_COLOR_PALETTE } from './mapPalette';
 import {
    REGION_TEXTURE_SCALE_MAX,
    REGION_TEXTURE_SCALE_MIN,
@@ -31,7 +32,6 @@ import type { MapRegion, RegionTexture } from '@/lib/types/map';
  * geometry is the shape (edited by the region tool), so no appearance beyond fill here.
  */
 
-const REGION_PALETTE = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899', '#14b8a6', '#0f172a'] as const;
 const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
 
 export function MapRegionEditExtras({ region }: { region: MapRegion }) {
@@ -48,7 +48,7 @@ export function MapRegionEditExtras({ region }: { region: MapRegion }) {
    const commitColor = (color: string | undefined) => {
       setPendingColor(color);
       void updateRegionDetail(region.id, { color });
-      if (color && !(REGION_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
+      if (color && !(MAP_COLOR_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
    };
 
    return (
@@ -60,7 +60,7 @@ export function MapRegionEditExtras({ region }: { region: MapRegion }) {
                open={colorOpen}
                onOpenChange={(next) => { if (next) setPendingColor(region.color); setColorOpen(next); }}
                activeColor={region.color}
-               palette={REGION_PALETTE}
+               palette={MAP_COLOR_PALETTE}
                recent={readRecentColors()}
                recentLabel={t('BoardView.recentColors')}
                removeLabel={t('MapView.region.colorClear')}

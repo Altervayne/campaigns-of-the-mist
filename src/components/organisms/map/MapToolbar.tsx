@@ -1,8 +1,15 @@
 // -- React Imports --
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Circle, Hand, MapPin, Maximize, MousePointer2, Square, SquareDashedMousePointer, Stamp, Trash2 } from 'lucide-react';
+import { Layers, MapPin, Maximize, MousePointer2, SquareDashedMousePointer, Trash2 } from 'lucide-react';
+
+// -- Component Imports --
+import { MapToolButton } from './MapToolButton';
+import { MapToolSubStrip } from './MapToolSubStrip';
+import { MapColorSwatch } from './MapColorSwatch';
+import { QuickPinPicker } from './QuickPinPicker';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -11,83 +18,101 @@ import { MAP_FROST } from './mapChrome';
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
+// -- Type Imports --
+import type { MapTool } from '@/lib/stores/mapStore';
+
 /*
- * The map authoring toolbar: a bottom-center icon-only segmented frosted bar (board-parity). A tool group
- * (pan / POI / quick-pin / region) with the rect | ellipse shape sub-toggle appearing contextually once the
- * region tool is armed, a divider, then the view cluster (fit + a live zoom readout). Icon-only 28x28
- * segments; labels ride tooltips. Shown only when the current node has an image. Theme-tokened; the divider
- * leaves room for the deferred tool groups (path / scale / assemble / draw) without faking dead buttons.
+ * The map authoring toolbar: a bottom-center frosted column (board-parity). The main bar carries the labeled
+ * top-level tools (Select / Pin / Region / Assemble), then inline (contextual) the colour swatch and delete,
+ * then the view cluster (fit + a live zoom readout). The swatch shows only where a colour applies (a placement
+ * tool, or a colour-bearing selection); delete only with a selection. The sub-strip above holds the active
+ * tool's hint + its subtype/shape toggles, and vanishes when there is neither (so nothing floats over plain
+ * select). Pin remembers its last-used subtype (POI | Quick). Calibrate is not on the bar - the scale bar arms
+ * it. Panning rides every tool (right/middle/Space-Alt drag). The quick picker floats atop the column while the
+ * quick subtype is armed. Shown only when the current node has an image (assemble swaps in its own toolbar).
  */
+
+/** Pin's default subtype the first time it is armed. */
+const DEFAULT_PIN_TOOL: MapTool = 'poi';
 
 export function MapToolbar() {
    const { t } = useTranslation();
    const tool = useMapStore((state) => state.tool);
-   const regionKind = useMapStore((state) => state.regionKind);
    const liveZoom = useMapStore((state) => state.liveZoom);
-   const hasSelection = useMapStore((state) => state.selectedPinId !== null || state.selectedRegionId !== null);
-   const { setTool, setRegionKind, requestFit, deleteSelection } = useMapActions();
+   const selectedPinId = useMapStore((state) => state.selectedPinId);
+   const selectedRegionId = useMapStore((state) => state.selectedRegionId);
+   const pins = useMapStore((state) => state.pins);
+   const regions = useMapStore((state) => state.regions);
+   const { setTool, requestFit, enterAssemble, deleteSelection } = useMapActions();
 
-   const seg = (active: boolean) =>
-      cn(
-         'flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-         active ? 'bg-muted text-foreground ring-1 ring-inset ring-ring/40' : 'text-muted-foreground hover:text-foreground',
-      );
+   const pinActive = tool === 'poi' || tool === 'quick';
+   // Remembers the last-used pin subtype so the Pin button re-arms it (mirrors the board's Draw button).
+   const lastPinToolRef = useRef<MapTool>(DEFAULT_PIN_TOOL);
+   useEffect(() => {
+      if (tool === 'poi' || tool === 'quick') lastPinToolRef.current = tool;
+   }, [tool]);
+
+   // The swatch is meaningful only where a colour applies: arming a placement tool, or a colour-bearing
+   // selection (a POI or region - a quick stamp draws its colour from the legend, so the swatch can't touch it).
+   const hasSelection = selectedPinId !== null || selectedRegionId !== null;
+   const selectionColorable =
+      (selectedRegionId !== null && regions.some((region) => region.id === selectedRegionId)) ||
+      (selectedPinId !== null && pins.some((pin) => pin.id === selectedPinId && pin.kind === 'poi'));
+   const showSwatch = tool === 'poi' || tool === 'region' || (tool === 'select' && selectionColorable);
+   const showDelete = tool === 'select' && hasSelection;
 
    return (
-      <div className={cn('absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-xl p-1.5', MAP_FROST)}>
-         {/* Tool group */}
-         <button type="button" onClick={() => setTool('pan')} className={seg(tool === 'pan')} aria-pressed={tool === 'pan'} title={t('MapView.tool.pan')} aria-label={t('MapView.tool.pan')}>
-            <Hand className="h-4 w-4" />
-         </button>
-         <button type="button" onClick={() => setTool('select')} className={seg(tool === 'select')} aria-pressed={tool === 'select'} title={t('MapView.tool.select')} aria-label={t('MapView.tool.select')}>
-            <MousePointer2 className="h-4 w-4" />
-         </button>
-         <button type="button" onClick={() => setTool('poi')} className={seg(tool === 'poi')} aria-pressed={tool === 'poi'} title={t('MapView.tool.poi')} aria-label={t('MapView.tool.poi')}>
-            <MapPin className="h-4 w-4" />
-         </button>
-         <button type="button" onClick={() => setTool('quick')} className={seg(tool === 'quick')} aria-pressed={tool === 'quick'} title={t('MapView.tool.quick')} aria-label={t('MapView.tool.quick')}>
-            <Stamp className="h-4 w-4" />
-         </button>
-         <button type="button" onClick={() => setTool('region')} className={seg(tool === 'region')} aria-pressed={tool === 'region'} title={t('MapView.tool.region')} aria-label={t('MapView.tool.region')}>
-            <SquareDashedMousePointer className="h-4 w-4" />
-         </button>
+      <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
+         {tool === 'quick' ? <QuickPinPicker /> : null}
+         <MapToolSubStrip />
 
-         {/* Delete (contextual): armed only while the select tool holds a selection. */}
-         {tool === 'select' ? (
-            <>
-               <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-               <button
-                  type="button"
-                  onClick={() => void deleteSelection()}
-                  disabled={!hasSelection}
-                  className={cn(seg(false), 'hover:text-destructive disabled:pointer-events-none disabled:opacity-40')}
-                  title={t('MapView.tool.deleteSelection')}
-                  aria-label={t('MapView.tool.deleteSelection')}
-               >
-                  <Trash2 className="h-4 w-4" />
-               </button>
-            </>
-         ) : null}
+         {/* Main bar: labeled top-level tools, a divider, then the view cluster. */}
+         <div className={cn('flex items-center gap-0.5 rounded-xl p-1.5', MAP_FROST)}>
+            <MapToolButton active={tool === 'select'} title={t('MapView.tool.select')} label={t('MapView.tool.select')} onClick={() => setTool('select')}>
+               <MousePointer2 className="h-4 w-4" />
+            </MapToolButton>
+            <MapToolButton active={pinActive} title={t('MapView.tool.pin')} label={t('MapView.tool.pin')} onClick={() => setTool(lastPinToolRef.current)}>
+               <MapPin className="h-4 w-4" />
+            </MapToolButton>
+            <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} label={t('MapView.tool.region')} onClick={() => setTool('region')}>
+               <SquareDashedMousePointer className="h-4 w-4" />
+            </MapToolButton>
+            <MapToolButton active={tool === 'assemble'} title={t('MapView.tool.assemble')} label={t('MapView.tool.assemble')} onClick={() => void enterAssemble()}>
+               <Layers className="h-4 w-4" />
+            </MapToolButton>
 
-         {/* Region shape sub-toggle (contextual). */}
-         {tool === 'region' ? (
-            <>
-               <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-               <button type="button" onClick={() => setRegionKind('rect')} className={seg(regionKind === 'rect')} aria-pressed={regionKind === 'rect'} title={t('MapView.tool.shapeRect')} aria-label={t('MapView.tool.shapeRect')}>
-                  <Square className="h-4 w-4" />
-               </button>
-               <button type="button" onClick={() => setRegionKind('ellipse')} className={seg(regionKind === 'ellipse')} aria-pressed={regionKind === 'ellipse'} title={t('MapView.tool.shapeEllipse')} aria-label={t('MapView.tool.shapeEllipse')}>
-                  <Circle className="h-4 w-4" />
-               </button>
-            </>
-         ) : null}
+            {/* Colour + delete: inline, contextual to the active tool / selection. */}
+            {showSwatch || showDelete ? (
+               <>
+                  <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+                  {showSwatch ? <MapColorSwatch /> : null}
+                  {showDelete ? (
+                     <button
+                        type="button"
+                        onClick={() => void deleteSelection()}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        title={t('MapView.tool.deleteSelection')}
+                        aria-label={t('MapView.tool.deleteSelection')}
+                     >
+                        <Trash2 className="h-4 w-4" />
+                     </button>
+                  ) : null}
+               </>
+            ) : null}
 
-         {/* View cluster */}
-         <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-         <button type="button" onClick={requestFit} className={seg(false)} title={t('MapView.fitToView')} aria-label={t('MapView.fitToView')}>
-            <Maximize className="h-4 w-4" />
-         </button>
-         <span className="px-1.5 text-xs tabular-nums text-muted-foreground">{Math.round(liveZoom * 100)}%</span>
+            {/* View cluster */}
+            <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+            <button
+               type="button"
+               onClick={requestFit}
+               className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+               title={t('MapView.fitToView')}
+               aria-label={t('MapView.fitToView')}
+            >
+               <Maximize className="h-4 w-4" />
+            </button>
+            <span className="px-1.5 text-xs tabular-nums text-muted-foreground">{Math.round(liveZoom * 100)}%</span>
+         </div>
       </div>
    );
 }

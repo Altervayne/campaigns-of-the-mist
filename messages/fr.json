@@ -22,6 +22,7 @@
          "enter": "[TO COMPLETE]",
          "enterNamed": "[TO COMPLETE]",
          "enterLabel": "[TO COMPLETE]",
+         "openLabel": "[TO COMPLETE]",
          "untitled": "[TO COMPLETE]",
          "delete": "[TO COMPLETE]",
          "open": "[TO COMPLETE]",
@@ -52,12 +53,40 @@
       "tool": {
          "pan": "[TO COMPLETE]",
          "select": "[TO COMPLETE]",
+         "pin": "[TO COMPLETE]",
          "region": "[TO COMPLETE]",
          "poi": "[TO COMPLETE]",
          "quick": "[TO COMPLETE]",
+         "calibrate": "[TO COMPLETE]",
+         "assemble": "[TO COMPLETE]",
          "shapeRect": "[TO COMPLETE]",
          "shapeEllipse": "[TO COMPLETE]",
-         "deleteSelection": "[TO COMPLETE]"
+         "deleteSelection": "[TO COMPLETE]",
+         "poiHint": "[TO COMPLETE]",
+         "quickHint": "[TO COMPLETE]",
+         "regionHint": "[TO COMPLETE]"
+      },
+      "activeColor": {
+         "label": "[TO COMPLETE]",
+         "clear": "[TO COMPLETE]"
+      },
+      "minimap": {
+         "label": "[TO COMPLETE]",
+         "recenter": "[TO COMPLETE]"
+      },
+      "scale": {
+         "setScale": "[TO COMPLETE]",
+         "recalibrate": "[TO COMPLETE]",
+         "pickHint": "[TO COMPLETE]",
+         "lengthLabel": "[TO COMPLETE]",
+         "lengthPlaceholder": "[TO COMPLETE]",
+         "unitLabel": "[TO COMPLETE]",
+         "unitPlaceholder": "[TO COMPLETE]",
+         "unitMi": "[TO COMPLETE]",
+         "unitKm": "[TO COMPLETE]",
+         "unitFt": "[TO COMPLETE]",
+         "unitM": "[TO COMPLETE]",
+         "confirm": "[TO COMPLETE]"
       },
       "quickPin": {
          "choose": "[TO COMPLETE]",
@@ -107,7 +136,26 @@
       "empty": {
          "title": "[TO COMPLETE]",
          "subtitle": "[TO COMPLETE]",
-         "importButton": "[TO COMPLETE]"
+         "importButton": "[TO COMPLETE]",
+         "assembleButton": "[TO COMPLETE]"
+      },
+      "assemble": {
+         "emptyTitle": "[TO COMPLETE]",
+         "emptySubtitle": "[TO COMPLETE]",
+         "addImages": "[TO COMPLETE]",
+         "done": "[TO COMPLETE]",
+         "finalize": "[TO COMPLETE]",
+         "bringToFront": "[TO COMPLETE]",
+         "sendToBack": "[TO COMPLETE]",
+         "removeLayer": "[TO COMPLETE]",
+         "alignLeft": "[TO COMPLETE]",
+         "alignCenterX": "[TO COMPLETE]",
+         "alignRight": "[TO COMPLETE]",
+         "alignTop": "[TO COMPLETE]",
+         "alignMiddleY": "[TO COMPLETE]",
+         "alignBottom": "[TO COMPLETE]",
+         "distributeH": "[TO COMPLETE]",
+         "distributeV": "[TO COMPLETE]"
       },
       "quips": {
          "unrolling": "[TO COMPLETE]",
@@ -809,7 +857,9 @@
       "map": {
          "importing": "[TO COMPLETE]",
          "imported": "[TO COMPLETE]",
-         "storageHigh": "[TO COMPLETE]"
+         "storageHigh": "[TO COMPLETE]",
+         "baking": "[TO COMPLETE]",
+         "baked": "[TO COMPLETE]"
       },
       "link": {
          "targetNotFound": "La cible de ce lien n'existe plus.",

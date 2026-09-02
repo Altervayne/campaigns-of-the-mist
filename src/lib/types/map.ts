@@ -206,6 +206,52 @@ export interface QuickPinType {
    label: string;
 }
 
+/**
+ * A node's real-world scale, set by calibrating a known distance. Per-node and nullable (a district plan
+ * and the kingdom map differ; most nodes stay uncalibrated). `unitsPerPx` is real units per LEVEL-0 (source)
+ * pixel, so it survives zoom and tiling. The calibration `segment` is kept in level-0/world coords so it
+ * stays re-editable: dragging a new one recomputes the ratio.
+ */
+export interface MapScale {
+   /** Real-world units per LEVEL-0 (source) pixel. */
+   unitsPerPx: number;
+   /** Free-text unit label shown on the scale bar (`mi`, `km`, `leagues`, `hexes`…). */
+   unit: string;
+   /** The calibration line in level-0/world coords (re-editable). */
+   segment: { ax: number; ay: number; bx: number; by: number };
+}
+
+/*
+ * ASSEMBLY - the re-editable SOURCE behind a node's baked background. A node can composite several source
+ * images into one raster: those images are RETAINED as layers so the assembly reopens and rearranges, then
+ * re-bakes. `imageAssetHash`/`dims`/`tileset` stay the BAKED result the render surface shows; `assembly` is
+ * the source it was baked from. A single-import node has no `assembly`.
+ */
+
+/** One source image placed in a node's assembly, positioned in the node's LEVEL-0 (world) space. */
+export interface AssemblyImage {
+   /** Stable layer id (cuid). */
+   id: string;
+   /** Content-addressed `mapAssets` hash of the source image. */
+   assetHash: string;
+   /** The source image's natural dimensions. */
+   dims: MapDims;
+   /** Top-left in the node's level-0 (world) space. */
+   x: number;
+   y: number;
+   /** Uniform scale (> 0). */
+   scale: number;
+   /** Rotation in degrees about the box center; 0 today (no rotate handle yet). */
+   rotation: number;
+   /** Stacking order (higher draws on top). */
+   z: number;
+}
+
+/** A node's re-editable multi-image source: the layers a baked background was composited from. */
+export interface MapAssembly {
+   images: AssemblyImage[];
+}
+
 /** One map node: an image and the camera onto it, positioned in a tree by {@link MapNode.parentMapId}. */
 export interface MapNode {
    /** Stable node id (cuid). */
@@ -222,6 +268,10 @@ export interface MapNode {
    tileset?: MapTileset | null;
    /** The tree's quick-pin legend, stored on the ROOT node only (shared across every node of the tree). */
    legend?: QuickPinType[];
+   /** The node's real-world scale, or absent when uncalibrated (most nodes). */
+   scale?: MapScale;
+   /** The re-editable source layers this node's baked image was composited from, or absent for a single import. */
+   assembly?: MapAssembly;
    /** Last saved camera, or `null` to fit-on-open. */
    viewport: Viewport | null;
    /** Sibling sort key among nodes sharing a parent. */

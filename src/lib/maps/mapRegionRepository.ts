@@ -28,6 +28,7 @@ export function createRegionWithChild(
    shape: RegionShape,
    transform: RegionTransform,
    label = '',
+   color?: string,
 ): Promise<{ region: MapRegion; child: MapNode }> {
    return db.transaction('rw', [db.maps, db.mapRegions], async () => {
       const now = Date.now();
@@ -52,6 +53,7 @@ export function createRegionWithChild(
          label,
          createdAt: now,
          updatedAt: now,
+         ...(color ? { color } : {}),
       };
       await db.maps.add(child);
       await db.mapRegions.add(region);

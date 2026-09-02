@@ -21,8 +21,8 @@ function isValidPin(pin: MapPin): boolean {
    return (pin.kind === 'poi' || pin.kind === 'quick') && Number.isFinite(pin.x) && Number.isFinite(pin.y);
 }
 
-/** Creates a POI on `mapId` at (x, y) with a default-ish name and returns it. */
-export async function createPoi(input: { mapId: string; x: number; y: number; name: string }): Promise<MapPoi> {
+/** Creates a POI on `mapId` at (x, y) with a default-ish name (and optional colour) and returns it. */
+export async function createPoi(input: { mapId: string; x: number; y: number; name: string; color?: string }): Promise<MapPoi> {
    const now = Date.now();
    const poi: MapPoi = {
       id: cuid(),
@@ -34,6 +34,7 @@ export async function createPoi(input: { mapId: string; x: number; y: number; na
       order: now,
       createdAt: now,
       updatedAt: now,
+      ...(input.color ? { color: input.color } : {}),
    };
    await db.mapPins.add(poi);
    return poi;

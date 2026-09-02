@@ -1,14 +1,17 @@
 // -- React Imports --
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
 import { MapTiles } from './MapTiles';
 import { MapRegionShapes } from './MapRegionShapes';
 import { MapRegionChrome } from './MapRegionChrome';
+import { MapRegionContextMenu } from './MapRegionContextMenu';
 import { MapPinsLayer } from './MapPinsLayer';
+import { MapMinimap } from './MapMinimap';
 import { MapPoiWindow } from './MapPoiWindow';
 import { MapRegionWindow } from './MapRegionWindow';
+import { CalibratePopover } from './CalibratePopover';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Hook Imports --
@@ -16,9 +19,15 @@ import { useMapCamera } from './useMapCamera';
 import { useMapBaseTexture } from './useMapBaseTexture';
 import { useMapRegionDraw } from './useMapRegionDraw';
 import { useMapPoiPlace } from './useMapPoiPlace';
+import { useMapCalibrate } from './useMapCalibrate';
+import { useBoardPanKeys } from '@/hooks/board/useBoardPanKeys';
+
+// -- Constant Imports --
+import { RIGHT_PAN_THRESHOLD } from '@/components/organisms/board/boardCanvasConstants';
 
 // -- Geometry Imports --
 import { regionWorldAABB } from '@/lib/maps/regionGeometry';
+import { unitsPerPxFromSegment } from '@/lib/maps/mapScale';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
@@ -30,21 +39,24 @@ import { cn } from '@/lib/utils';
 import type { MapNode, MapPoi, MapRegion } from '@/lib/types/map';
 
 /*
- * The map render surface: a CSS-transform world layer panned by drag and zoomed to the cursor by wheel. The
- * base texture sits at world (0,0) sized to the SOURCE dimensions - the whole source `<img>` for a
- * common-case map, or the overview stretched up (with full-res tiles) for an oversized one. Regions render
- * as SVG shapes INSIDE the world layer (exact-shape enter hit) with UPRIGHT HTML chrome projected over it;
- * POIs render as screen-space markers, with a draggable detail window. The active tool switches the surface
- * between panning, drawing a region, and dropping a POI. `max-w-none` keeps the image from being clamped
- * inside the zero-size transform container.
+ * The map render surface: a CSS-transform world layer zoomed to the cursor by wheel. The base texture sits
+ * at world (0,0) sized to the SOURCE dimensions - the whole source `<img>` for a common-case map, or the
+ * overview stretched up (with full-res tiles) for an oversized one. Regions render as SVG shapes INSIDE the
+ * world layer (exact-shape enter hit) with UPRIGHT HTML chrome projected over it; POIs render as screen-space
+ * markers, with a draggable detail window. Panning rides EVERY tool via a capture layer (right/middle/Space-Alt
+ * drag), so the active tool only decides the left-button gesture: select/move, draw a region, drop a POI, stamp
+ * a quick-pin, or pick a calibration segment. `max-w-none` keeps the image from being clamped inside the
+ * zero-size transform container.
  */
 
 export function MapImageLayer({ map }: { map: MapNode }) {
    const { t } = useTranslation();
    const surfaceRef = useRef<HTMLDivElement>(null);
    const dims = map.dims!; // rendered only when an image (and thus dims) is present
-   const { viewport, onPointerDown, onPointerMove, onPointerUp, onWheel } = useMapCamera(surfaceRef, map.id, dims, map.viewport);
+   const { viewport, beginPan, isPanning, onWheel } = useMapCamera(surfaceRef, map.id, dims, map.viewport);
    const baseUrl = useMapBaseTexture(map);
+   // Space and Alt each arm a pan while held (cleared on blur); the Space ref twin is read live by the capture handler.
+   const { spaceHeld, spaceHeldRef, altHeld } = useBoardPanKeys();
 
    const tool = useMapStore((state) => state.tool);
    const regions = useMapStore((state) => state.regions);
@@ -52,11 +64,12 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
    const openPoiId = useMapStore((state) => state.openPoiId);
    const openRegionId = useMapStore((state) => state.openRegionId);
-   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection } = useMapActions();
+   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion } = useMapActions();
    const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
    const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y));
    // The quick tool reuses the click-to-place gesture: a click stamps the armed legend type at that world point.
    const quickPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void stampQuickPin(x, y));
+   const calibrate = useMapCalibrate(surfaceRef, viewport, tool === 'calibrate');
 
    // Enter a region, seeding the fly-in with the shape's on-screen bounding box (projected from its world AABB).
    const handleEnter = useCallback((region: MapRegion) => {
@@ -70,6 +83,16 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    }, [enterRegion, viewport]);
    const handleOpenRegion = useCallback((region: MapRegion) => openRegion(region.id), [openRegion]);
    const handleSelectRegion = useCallback((region: MapRegion) => selectRegion(region.id), [selectRegion]);
+
+   // The region right-click menu (screen coords), or null. A right-DRAG pans and sets `suppressMenuRef` so the
+   // contextmenu it trails never opens the menu; only an intentional right-click without a drag opens it.
+   const [regionMenu, setRegionMenu] = useState<{ region: MapRegion; x: number; y: number } | null>(null);
+   const suppressMenuRef = useRef(false);
+   const handleRegionContextMenu = useCallback((region: MapRegion, event: ReactMouseEvent) => {
+      event.preventDefault(); // no native menu over a region, whether or not a menu opens
+      if (suppressMenuRef.current) return; // a right-drag pan just happened; swallow the trailing contextmenu
+      setRegionMenu({ region, x: event.clientX, y: event.clientY });
+   }, []);
 
    // The surface rect (screen coords): tile culling reads its size, the POI window clamps to it. The map
    // surface is fixed in the layout, so a resize is the only thing that moves it.
@@ -91,20 +114,56 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const drawing = tool === 'region';
    const placing = tool === 'poi';
    const stamping = tool === 'quick';
+   const calibrating = tool === 'calibrate';
    const selecting = tool === 'select';
-   const interactive = tool === 'pan' || selecting; // regions + pins respond while panning or selecting
+   const interactive = selecting; // regions + pins respond only in the select tool
 
-   // The surface pointer handlers switch by tool: pan (camera), drag-out a region, drop a POI, stamp a quick-pin,
-   // or select (camera pan + a press on empty space clears the selection).
+   // Pan rides EVERY tool from the capture layer: middle-drag and Space/Alt+left pan at once, a right-drag pans
+   // past a small threshold (a plain right-click does nothing; the surface already suppresses the native menu).
+   // Captured at the surface root so a pan gesture beats the region/pin handlers and the tool's own gesture below.
+   const handleSurfacePointerDownCapture = useCallback((event: ReactPointerEvent) => {
+      if (event.button === 1) { event.preventDefault(); event.stopPropagation(); beginPan(event.clientX, event.clientY); return; }
+      if (event.button === 0 && (spaceHeldRef.current || event.altKey)) { event.stopPropagation(); beginPan(event.clientX, event.clientY); return; }
+      if (event.button !== 2) return;
+      event.stopPropagation(); // this gesture owns the right button; no region/pin handler also acts on it
+      suppressMenuRef.current = false; // fresh right-press: a plain click opens the region menu (below)
+      const startX = event.clientX;
+      const startY = event.clientY;
+      let panning = false;
+      const onMove = (moveEvent: PointerEvent) => {
+         if (panning) return;
+         if (Math.abs(moveEvent.clientX - startX) < RIGHT_PAN_THRESHOLD && Math.abs(moveEvent.clientY - startY) < RIGHT_PAN_THRESHOLD) return;
+         panning = true;
+         suppressMenuRef.current = true; // a real right-drag swallows the contextmenu that follows
+         setRegionMenu(null); // close any menu the press already opened as the drag takes over
+         beginPan(moveEvent.clientX, moveEvent.clientY);
+      };
+      const onUp = () => {
+         window.removeEventListener('pointermove', onMove);
+         window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+   }, [beginPan, spaceHeldRef]);
+
+   // Select tool: a plain left press on EMPTY space clears the selection (a press on a region/pin is consumed
+   // there). Pan gestures never reach here - the capture layer owns them.
+   const handleSelectPointerDown = useCallback((event: ReactPointerEvent) => {
+      if (event.button !== 0) return;
+      clearSelection();
+   }, [clearSelection]);
+
+   // The tool's left-button gesture (pan gestures ride the capture layer above; wheel-zoom rides the surface):
+   // draw-out a region, drop a POI, stamp a quick-pin, pick a calibration segment, or select/deselect.
    const surfaceHandlers = drawing
       ? { onPointerDown: regionDraw.onPointerDown, onPointerMove: regionDraw.onPointerMove, onPointerUp: regionDraw.onPointerUp }
       : placing
         ? { onPointerDown: poiPlace.onPointerDown, onPointerUp: poiPlace.onPointerUp }
         : stamping
           ? { onPointerDown: quickPlace.onPointerDown, onPointerUp: quickPlace.onPointerUp }
-          : selecting
-            ? { onPointerDown: (event: ReactPointerEvent) => { clearSelection(); onPointerDown(event); }, onPointerMove, onPointerUp, onWheel }
-            : { onPointerDown, onPointerMove, onPointerUp, onWheel };
+          : calibrating
+            ? { onPointerDown: calibrate.onPointerDown, onPointerMove: calibrate.onPointerMove, onPointerUp: calibrate.onPointerUp }
+            : { onPointerDown: handleSelectPointerDown };
 
    // Delete/Backspace removes the current selection while the select tool is active (ignored while typing).
    useEffect(() => {
@@ -125,13 +184,43 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const openPoi = openPoiId ? (pins.find((pin) => pin.id === openPoiId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
    const openRegionEntry = openRegionId ? regions.find((region) => region.id === openRegionId) : undefined;
 
+   // Project a world (level-0) point into the surface's screen space (matches the world layer's transform).
+   const toScreen = (wx: number, wy: number) => ({ x: viewport.x + wx * viewport.zoom, y: viewport.y + wy * viewport.zoom });
+   // The calibration segment being drawn: A fixed, B is the frozen pending end or the live cursor.
+   const calA = calibrate.first;
+   const calB = calibrate.pending ? { x: calibrate.pending.bx, y: calibrate.pending.by } : calibrate.cursor;
+   const calScreenA = calA ? toScreen(calA.x, calA.y) : null;
+   const calScreenB = calB ? toScreen(calB.x, calB.y) : null;
+
+   // Commit a calibration: derive units-per-px from the drawn segment + real length, persist, drop to pan.
+   const handleCalibrateConfirm = (realLength: number, unit: string) => {
+      const segment = calibrate.pending;
+      if (!segment) return;
+      const unitsPerPx = unitsPerPxFromSegment(segment, realLength);
+      calibrate.reset();
+      setTool('select');
+      if (unitsPerPx !== null) void setScale(map.id, { unitsPerPx, unit, segment });
+   };
+   // Popover near the drawn segment's midpoint, clamped inside the surface.
+   const calPopoverStyle = calibrate.pending && calScreenA && calScreenB
+      ? {
+           left: Math.max(8, Math.min(clipRect.width - 232, (calScreenA.x + calScreenB.x) / 2 - 112)),
+           top: Math.max(8, Math.min(clipRect.height - 8, (calScreenA.y + calScreenB.y) / 2 + 14)),
+        }
+      : null;
+
    return (
       <div className="absolute inset-0 overflow-hidden bg-muted/30">
          <div
             ref={surfaceRef}
-            className={cn('absolute inset-0 touch-none select-none', drawing || placing || stamping ? 'cursor-crosshair' : selecting ? 'cursor-default' : 'cursor-grab active:cursor-grabbing')}
-            // Drag pans the camera; suppress the browser's native image-drag and the right-click menu so a
-            // left- or right-drag never starts a ghost image or pops a context menu over the map.
+            // Cursor: grabbing while a pan drags, the open hand while a pan modifier (Space/Alt) is held, the
+            // crosshair for a creation/calibrate tool, else the plain arrow of the select tool.
+            className={cn('absolute inset-0 touch-none select-none', isPanning ? 'cursor-grabbing' : spaceHeld || altHeld ? 'cursor-grab' : drawing || placing || stamping || calibrating ? 'cursor-crosshair' : 'cursor-default')}
+            // The capture layer owns every pan gesture (right/middle/Space-Alt), even over a region/pin.
+            onPointerDownCapture={handleSurfacePointerDownCapture}
+            onWheel={onWheel}
+            // Suppress the browser's native image-drag and the right-click menu so a drag never starts a ghost
+            // image and a right-drag pan never pops a context menu over the map.
             onDragStart={(event) => event.preventDefault()}
             onContextMenu={(event) => event.preventDefault()}
             {...surfaceHandlers}
@@ -157,9 +246,10 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                      />
                   ) : null}
 
-                  {/* Region shapes (SVG, in the world layer): single-click opens detail, double-click enters;
-                      the select tool makes a click select the region instead. */}
-                  <MapRegionShapes regions={regions} dims={dims} interactive={interactive} selecting={selecting} selectedId={selectedRegionId} onSelect={handleSelectRegion} onOpen={handleOpenRegion} onEnter={handleEnter} />
+                  {/* Region shapes (SVG, in the world layer): in the select tool a click selects, a drag moves,
+                      a double-click opens the detail window, a right-click opens the context menu. Inert while
+                      a creation/calibrate tool is armed. */}
+                  <MapRegionShapes regions={regions} dims={dims} zoom={viewport.zoom} interactive={interactive} selectedId={selectedRegionId} onSelect={handleSelectRegion} onOpenDetails={handleOpenRegion} onContextMenu={handleRegionContextMenu} onMove={moveRegion} />
                </div>
             ) : (
                <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -167,11 +257,15 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                </div>
             )}
 
-            {/* Region chrome (screen-space, upright): glyph + name; single-click opens detail, double-click enters. */}
-            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} interactive={interactive} selecting={selecting} selectedId={selectedRegionId} onSelect={handleSelectRegion} onOpen={handleOpenRegion} onEnter={handleEnter} /> : null}
+            {/* Region chrome (screen-space, upright): glyph + name; a click enters the child map. */}
+            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} onEnter={handleEnter} /> : null}
 
-            {/* POI markers (screen-space): select/drag/open while panning, inert while a placement tool is armed. */}
-            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} selecting={selecting} /> : null}
+            {/* POI markers (screen-space): click selects, drag moves, double-click opens detail; inert while a
+                creation tool is armed. */}
+            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} /> : null}
+
+            {/* Minimap locator (screen-space, top-right): thumbnail + camera-view rect; click/drag recenters. */}
+            {baseUrl ? <MapMinimap viewport={viewport} clip={clipRect} dims={dims} baseUrl={baseUrl} /> : null}
 
             {/* Live region-draw preview. */}
             {regionDraw.preview ? (
@@ -180,7 +274,41 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                   style={{ left: regionDraw.preview.left, top: regionDraw.preview.top, width: regionDraw.preview.width, height: regionDraw.preview.height }}
                />
             ) : null}
+
+            {/* Live calibration segment: the drawn line + its endpoints, projected to screen space. */}
+            {calibrating && calScreenA && calScreenB ? (
+               <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-ring" aria-hidden>
+                  <line x1={calScreenA.x} y1={calScreenA.y} x2={calScreenB.x} y2={calScreenB.y} stroke="currentColor" strokeWidth={2} strokeDasharray="5 4" />
+                  <circle cx={calScreenA.x} cy={calScreenA.y} r={4} fill="currentColor" />
+                  <circle cx={calScreenB.x} cy={calScreenB.y} r={4} fill="currentColor" />
+               </svg>
+            ) : null}
+
+            {/* Pick hint, shown until the first point lands. */}
+            {calibrating && !calibrate.first ? (
+               <span className="pointer-events-none absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-full bg-card/90 px-3 py-1 text-xs text-muted-foreground shadow-md backdrop-blur">
+                  {t('MapView.scale.pickHint')}
+               </span>
+            ) : null}
          </div>
+
+         {/* Calibration confirm: real length + unit for the drawn segment. */}
+         {calibrating && calibrate.pending && calPopoverStyle ? (
+            <CalibratePopover style={calPopoverStyle} onConfirm={handleCalibrateConfirm} onCancel={() => calibrate.reset()} />
+         ) : null}
+
+         {/* Region right-click menu: enter (fly-in) / details / delete, at the cursor. Enter reuses the pill's
+             fly-in so the child map opens the same way from either path. */}
+         {regionMenu ? (
+            <MapRegionContextMenu
+               region={regionMenu.region}
+               screen={{ x: regionMenu.x, y: regionMenu.y }}
+               onEnter={handleEnter}
+               onDetails={handleOpenRegion}
+               onDelete={(region) => void deleteRegion(region.id)}
+               onClose={() => setRegionMenu(null)}
+            />
+         ) : null}
 
          {/* Place detail windows: draggable, non-modal, clamped to the surface rect. At most one is open. */}
          {openPoi ? <MapPoiWindow poi={openPoi} clipRect={clipRect} viewport={viewport} /> : null}

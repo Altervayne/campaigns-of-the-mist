@@ -22,6 +22,7 @@
          "enter": "Enter",
          "enterNamed": "Enter {{name}}",
          "enterLabel": "Enter · {{name}}",
+         "openLabel": "Open · {{name}}",
          "untitled": "Untitled area",
          "delete": "Delete area",
          "open": "Open area",
@@ -52,12 +53,40 @@
       "tool": {
          "pan": "Pan",
          "select": "Select",
+         "pin": "Pin",
          "region": "Region",
          "poi": "Point",
          "quick": "Quick",
+         "calibrate": "Calibrate scale",
+         "assemble": "Assemble images",
          "shapeRect": "Rectangle",
          "shapeEllipse": "Ellipse",
-         "deleteSelection": "Delete selection"
+         "deleteSelection": "Delete selection",
+         "poiHint": "Click to drop a point",
+         "quickHint": "Click to stamp",
+         "regionHint": "Drag to draw an area"
+      },
+      "activeColor": {
+         "label": "Colour",
+         "clear": "Default colour"
+      },
+      "minimap": {
+         "label": "Minimap",
+         "recenter": "Click or drag to move the view"
+      },
+      "scale": {
+         "setScale": "Set scale",
+         "recalibrate": "Recalibrate scale",
+         "pickHint": "Click two points a known distance apart",
+         "lengthLabel": "Real length",
+         "lengthPlaceholder": "Distance",
+         "unitLabel": "Unit",
+         "unitPlaceholder": "mi, km, hexes…",
+         "unitMi": "mi",
+         "unitKm": "km",
+         "unitFt": "ft",
+         "unitM": "m",
+         "confirm": "Set scale"
       },
       "quickPin": {
          "choose": "Choose a quick pin",
@@ -107,7 +136,26 @@
       "empty": {
          "title": "Import a map image",
          "subtitle": "Drop an image here, or browse for one.",
-         "importButton": "Import image"
+         "importButton": "Import image",
+         "assembleButton": "Assemble from images"
+      },
+      "assemble": {
+         "emptyTitle": "Assemble a map from images",
+         "emptySubtitle": "Drop images here, or add them, then arrange and finalize.",
+         "addImages": "Add images",
+         "done": "Done",
+         "finalize": "Finalize",
+         "bringToFront": "Bring to front",
+         "sendToBack": "Send to back",
+         "removeLayer": "Remove layer",
+         "alignLeft": "Align left",
+         "alignCenterX": "Align horizontal centers",
+         "alignRight": "Align right",
+         "alignTop": "Align top",
+         "alignMiddleY": "Align vertical centers",
+         "alignBottom": "Align bottom",
+         "distributeH": "Distribute horizontally",
+         "distributeV": "Distribute vertically"
       },
       "quips": {
          "unrolling": "Unrolling the map...",
@@ -809,7 +857,9 @@
       "map": {
          "importing": "Importing image…",
          "imported": "Image added to the map.",
-         "storageHigh": "Storage is getting full. You can free space from Reclaim space in Settings."
+         "storageHigh": "Storage is getting full. You can free space from Reclaim space in Settings.",
+         "baking": "Compositing the map…",
+         "baked": "Map assembled."
       },
       "link": {
          "targetNotFound": "That link's target no longer exists.",
