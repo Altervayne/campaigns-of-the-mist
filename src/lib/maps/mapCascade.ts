@@ -1,7 +1,11 @@
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { getRegion } from './mapRegionRepository';
-import { reapEntityAssignmentsBulk } from '@/lib/tags/tagRepository';
+import { listAssignmentsForEntities, reapEntityAssignmentsBulk, restoreAssignments } from '@/lib/tags/tagRepository';
+
+// -- Type Imports --
+import type { MapNode, MapPin, MapRegion } from '@/lib/types/map';
+import type { TagAssignmentRecord } from '@/lib/tags/tagRecords';
 
 /*
  * Subtree cascade for the map tree. Deleting a node deletes its whole descendant subtree - every child
@@ -56,5 +60,53 @@ export async function deleteRegionAndChild(regionId: string): Promise<void> {
    await db.transaction('rw', [db.mapRegions, db.tagAssignments], async () => {
       await reapEntityAssignmentsBulk('mapLocation', [regionId]);
       await db.mapRegions.delete(regionId);
+   });
+}
+
+/** A verbatim capture of a region, its whole child subtree, and every place's tag assignments (delete-undo). */
+export interface RegionSubtreeSnapshot {
+   /** The deleted region row (drawn on the parent, outside the subtree). */
+   region: MapRegion;
+   /** Every `maps` row in the child subtree. */
+   maps: MapNode[];
+   /** Every region authored on a subtree node (the region's descendants; excludes the region itself). */
+   regions: MapRegion[];
+   /** Every pin on a subtree node. */
+   pins: MapPin[];
+   /** The `mapLocation` assignments of the region, its descendant regions, and every subtree pin. */
+   assignments: TagAssignmentRecord[];
+}
+
+/**
+ * Captures everything {@link deleteRegionAndChild} would remove, BEFORE removing it: the region, its whole
+ * child subtree (maps + descendant regions + pins), and the `mapLocation` tag assignments of every place in
+ * it. Returns `null` when the region is already gone. The capture is verbatim so {@link restoreRegionSubtree}
+ * revives it id-stable.
+ */
+export async function snapshotRegionSubtree(regionId: string): Promise<RegionSubtreeSnapshot | null> {
+   const region = await getRegion(regionId);
+   if (!region) return null;
+   const subtreeIds = await collectSubtreeMapIds(region.childMapId);
+   const [maps, regions, pins] = await Promise.all([
+      db.maps.where('id').anyOf(subtreeIds).toArray(),
+      db.mapRegions.where('parentMapId').anyOf(subtreeIds).toArray(),
+      db.mapPins.where('mapId').anyOf(subtreeIds).toArray(),
+   ]);
+   const placeIds = [region.id, ...regions.map((entry) => entry.id), ...pins.map((pin) => pin.id)];
+   const assignments = await listAssignmentsForEntities('mapLocation', placeIds);
+   return { region, maps, regions, pins, assignments };
+}
+
+/**
+ * Re-inserts a captured region subtree verbatim in ONE transaction (the inverse of a cascade delete): every
+ * map, every region (descendants + the region itself), every pin, and every tag assignment. Id-stable, so
+ * redo and any later commands referencing those ids stay valid. Idempotent.
+ */
+export function restoreRegionSubtree(snapshot: RegionSubtreeSnapshot): Promise<void> {
+   return db.transaction('rw', [db.maps, db.mapRegions, db.mapPins, db.tagAssignments], async () => {
+      await db.maps.bulkPut(snapshot.maps);
+      await db.mapRegions.bulkPut([...snapshot.regions, snapshot.region]);
+      await db.mapPins.bulkPut(snapshot.pins);
+      await restoreAssignments(snapshot.assignments);
    });
 }

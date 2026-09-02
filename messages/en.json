@@ -58,7 +58,7 @@
          "region": "Region",
          "path": "Path",
          "measure": "Measure",
-         "poi": "Point",
+         "poi": "Point of Interest",
          "quick": "Quick",
          "calibrate": "Calibrate scale",
          "assemble": "Assemble images",

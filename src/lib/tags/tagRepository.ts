@@ -219,6 +219,25 @@ export function reapEntityAssignmentsBulk(entityType: TaggableEntityType, entity
 }
 
 /**
+ * The assignment rows for many entities of one kind, for a snapshot before an entity delete (a reversible
+ * map delete captures its places' `mapLocation` links so undo re-inserts them). Returns the rows verbatim.
+ */
+export function listAssignmentsForEntities(entityType: TaggableEntityType, entityIds: string[]): Promise<TagAssignmentRecord[]> {
+   if (entityIds.length === 0) return Promise.resolve([]);
+   return db.tagAssignments.where('[entityType+entityId]').anyOf(entityIds.map((id) => [entityType, id])).toArray();
+}
+
+/**
+ * Re-inserts assignment rows verbatim (bulk `put`, no id minting), reviving the memberships a reaped entity
+ * carried. Idempotent and id-stable. Runs inside the caller's delete-undo transaction, which must include
+ * `tagAssignments`.
+ */
+export async function restoreAssignments(records: TagAssignmentRecord[]): Promise<void> {
+   if (records.length === 0) return;
+   await db.tagAssignments.bulkPut(records);
+}
+
+/**
  * Hard-reaps every assignment of one entity KIND (powers a full drawer clear, which
  * removes all drawer items). Ranges over the `[entityType+entityId]` index for the kind.
  */

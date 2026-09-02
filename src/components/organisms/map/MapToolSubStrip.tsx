@@ -3,10 +3,11 @@ import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Circle, DraftingCompass, MapPin, Ruler, Square, Stamp } from 'lucide-react';
+import { Circle, DraftingCompass, MapPin, Ruler, Square, Stamp, Trash2 } from 'lucide-react';
 
 // -- Component Imports --
 import { MapPathEditControls } from './MapPathEditControls';
+import { MapColorSwatch } from './MapColorSwatch';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -16,11 +17,11 @@ import { MAP_FROST } from './mapChrome';
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 /*
- * The contextual second tier above the main bar: the active tool's one-line explainer plus its sub-options.
- * Pin exposes the POI | Quick subtype toggle, Region the rect | ellipse shape toggle, and a selected path its
- * line-style + thickness + smoothness editors. Hidden entirely when the tool carries neither hint nor controls
- * (so nothing floats above the bar in plain select mode). Colour + delete live inline on the main bar, not here.
- * Sections are divider-separated. Theme-tokened + frosted.
+ * The contextual second tier above the main bar: everything specific to the active tool or selection. It holds
+ * the active tool's one-line hint, its subtype/shape sub-toggle (Pin's POI|Quick, Region's rect|ellipse,
+ * Measure's ruler|compass), the colour swatch (where a colour applies), a selected path's line/thickness/curve
+ * editors, and delete (with a selection). Hidden entirely when there is nothing to show, so nothing floats above
+ * the bar in plain select. Sections are divider-separated. Theme-tokened + frosted.
  */
 
 export function MapToolSubStrip() {
@@ -28,11 +29,28 @@ export function MapToolSubStrip() {
    const tool = useMapStore((state) => state.tool);
    const regionKind = useMapStore((state) => state.regionKind);
    const measureKind = useMapStore((state) => state.measureKind);
+   const selectedPinId = useMapStore((state) => state.selectedPinId);
+   const selectedRegionId = useMapStore((state) => state.selectedRegionId);
    const selectedPathId = useMapStore((state) => state.selectedPathId);
+   const selectedMeasurementId = useMapStore((state) => state.selectedMeasurementId);
+   const pins = useMapStore((state) => state.pins);
+   const regions = useMapStore((state) => state.regions);
    const paths = useMapStore((state) => state.map?.paths);
-   const { setTool, setRegionKind, setMeasureKind } = useMapActions();
+   const measurements = useMapStore((state) => state.map?.measurements);
+   const { setTool, setRegionKind, setMeasureKind, deleteSelection } = useMapActions();
 
    const selectedPath = tool === 'select' && selectedPathId ? paths?.find((path) => path.id === selectedPathId) : undefined;
+
+   // The swatch applies where a colour is set: a colour-bearing placement tool, or a colour-bearing selection
+   // (a POI, region, path, or measurement - a quick stamp draws its colour from the legend).
+   const hasSelection = selectedPinId !== null || selectedRegionId !== null || selectedPathId !== null || selectedMeasurementId !== null;
+   const selectionColorable =
+      (selectedRegionId !== null && regions.some((region) => region.id === selectedRegionId)) ||
+      (selectedPinId !== null && pins.some((pin) => pin.id === selectedPinId && pin.kind === 'poi')) ||
+      (selectedPathId !== null && !!paths?.some((path) => path.id === selectedPathId)) ||
+      (selectedMeasurementId !== null && !!measurements?.some((measurement) => measurement.id === selectedMeasurementId));
+   const showSwatch = tool === 'poi' || tool === 'region' || tool === 'path' || tool === 'measure' || (tool === 'select' && selectionColorable);
+   const showDelete = tool === 'select' && hasSelection;
 
    const hint =
       tool === 'poi' ? t('MapView.tool.poiHint')
@@ -81,8 +99,20 @@ export function MapToolSubStrip() {
          </>,
       );
    }
-   if (selectedPath) {
-      sections.push(<MapPathEditControls path={selectedPath} />);
+   if (showSwatch) sections.push(<MapColorSwatch />);
+   if (selectedPath) sections.push(<MapPathEditControls path={selectedPath} />);
+   if (showDelete) {
+      sections.push(
+         <button
+            type="button"
+            onClick={() => void deleteSelection()}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title={t('MapView.tool.deleteSelection')}
+            aria-label={t('MapView.tool.deleteSelection')}
+         >
+            <Trash2 className="h-4 w-4" />
+         </button>,
+      );
    }
    if (sections.length === 0) return null;
 

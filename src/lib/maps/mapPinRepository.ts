@@ -3,10 +3,11 @@ import cuid from 'cuid';
 
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
-import { reapEntityAssignments } from '@/lib/tags/tagRepository';
+import { reapEntityAssignments, restoreAssignments } from '@/lib/tags/tagRepository';
 
 // -- Type Imports --
-import type { MapPin, MapPoi, MapQuickPin } from '@/lib/types/map';
+import type { MapPin, MapPoi, MapQuickPin, QuickPinType } from '@/lib/types/map';
+import type { TagAssignmentRecord } from '@/lib/tags/tagRecords';
 
 /*
  * Framework-agnostic data-access layer for map pins. Pure persistence: no React, no zustand, no toasts, no
@@ -75,6 +76,44 @@ export async function countQuickPinsByLegendKey(mapIds: string[], legendKey: str
    return stamps.filter((pin) => pin.kind === 'quick' && pin.legendKey === legendKey).length;
 }
 
+/** The quick-pin stamps of legend type `legendKey` across the given node ids, verbatim (for a delete snapshot). */
+export async function listQuickPinsByLegendKey(mapIds: string[], legendKey: string): Promise<MapQuickPin[]> {
+   const stamps = await db.mapPins.where('mapId').anyOf(mapIds).toArray();
+   return stamps.filter((pin): pin is MapQuickPin => pin.kind === 'quick' && pin.legendKey === legendKey);
+}
+
+/**
+ * Deletes a legend type from the tree's ROOT legend AND reaps every stamp of it across `mapIds`, in ONE
+ * transaction (a stamp with no backing type has no style). `mapIds` is the whole tree, collected upstream.
+ * Idempotent.
+ */
+export function deleteQuickPinTypeCascade(rootId: string, key: string, mapIds: string[]): Promise<void> {
+   return db.transaction('rw', [db.maps, db.mapPins], async () => {
+      const root = await db.maps.get(rootId);
+      if (root) await db.maps.update(rootId, { legend: (root.legend ?? []).filter((type) => type.key !== key) });
+      const stamps = await db.mapPins.where('mapId').anyOf(mapIds).toArray();
+      const doomed = stamps.filter((pin) => pin.kind === 'quick' && pin.legendKey === key).map((pin) => pin.id);
+      await db.mapPins.bulkDelete(doomed);
+   });
+}
+
+/**
+ * Restores a legend `type` at its prior `index` on the tree's ROOT legend AND re-puts its captured `stamps`
+ * verbatim, in ONE transaction (the inverse of {@link deleteQuickPinTypeCascade}). Id-stable; the index is
+ * clamped so a shifted legend still accepts it.
+ */
+export function restoreQuickPinType(rootId: string, type: QuickPinType, index: number, stamps: MapQuickPin[]): Promise<void> {
+   return db.transaction('rw', [db.maps, db.mapPins], async () => {
+      const root = await db.maps.get(rootId);
+      if (root) {
+         const legend = [...(root.legend ?? [])];
+         legend.splice(Math.min(Math.max(index, 0), legend.length), 0, type);
+         await db.maps.update(rootId, { legend });
+      }
+      await db.mapPins.bulkPut(stamps);
+   });
+}
+
 /** Loads a pin by id, or `undefined` when absent or invalid. */
 export async function getPin(id: string): Promise<MapPin | undefined> {
    const pin = await db.mapPins.get(id);
@@ -92,6 +131,21 @@ export async function updatePoi(id: string, patch: Partial<Pick<MapPoi, 'name' |
    await db.mapPins.update(id, { ...patch, updatedAt: Date.now() });
 }
 
+/** Applies an arbitrary pin field patch (move + detail), refreshing `updatedAt`. Powers reversible pin commands. A no-op when absent. */
+export async function patchPin(id: string, patch: Partial<MapPin>): Promise<void> {
+   await db.mapPins.update(id, { ...patch, updatedAt: Date.now() });
+}
+
+/** Puts a pin row verbatim (no id minting), for a reversible add's redo. Idempotent. */
+export async function putPinRow(pin: MapPin): Promise<void> {
+   await db.mapPins.put(pin);
+}
+
+/** Deletes a pin row by id, without touching tag joins (the inverse of a fresh {@link putPinRow}). Idempotent. */
+export async function deletePinRow(id: string): Promise<void> {
+   await db.mapPins.delete(id);
+}
+
 /** Moves a pin to (x, y), refreshing `updatedAt`. A no-op when absent. */
 export async function movePin(id: string, x: number, y: number): Promise<void> {
    await db.mapPins.update(id, { x, y, updatedAt: Date.now() });
@@ -105,6 +159,18 @@ export function deletePin(id: string): Promise<void> {
    return db.transaction('rw', [db.mapPins, db.tagAssignments], async () => {
       await db.mapPins.delete(id);
       await reapEntityAssignments('mapLocation', id);
+   });
+}
+
+/**
+ * Re-puts a captured pin row AND its captured `mapLocation` assignments in ONE transaction (the inverse of
+ * {@link deletePin}). Both verbatim and id-stable, so a POI's tag links survive an undo. A quick pin passes
+ * an empty assignment set. Idempotent.
+ */
+export function restorePin(pin: MapPin, assignments: TagAssignmentRecord[]): Promise<void> {
+   return db.transaction('rw', [db.mapPins, db.tagAssignments], async () => {
+      await db.mapPins.put(pin);
+      await restoreAssignments(assignments);
    });
 }
 

@@ -92,6 +92,16 @@ export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'l
    await db.mapRegions.update(id, { ...clamped, updatedAt: Date.now() });
 }
 
+/** Puts a region row verbatim (no id minting), for a reversible create's redo. Idempotent. */
+export async function putRegionRow(region: MapRegion): Promise<void> {
+   await db.mapRegions.put(region);
+}
+
+/** Deletes a region row by id, without cascading its child subtree (the inverse of a fresh {@link putRegionRow}). Idempotent. */
+export async function deleteRegionRow(id: string): Promise<void> {
+   await db.mapRegions.delete(id);
+}
+
 /** The region whose child map is `childMapId`, or `undefined`. Keeps a child map's name in sync with its region label. */
 export function getRegionByChild(childMapId: string): Promise<MapRegion | undefined> {
    return db.mapRegions.filter((region) => region.childMapId === childMapId).first();

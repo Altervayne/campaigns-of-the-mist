@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import cuid from 'cuid';
 
 // -- Map Data Layer Imports --
-import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updateAssembly, updateMeasurements, updatePaths, updateRootLegend, updateViewport } from '@/lib/maps/mapRepository';
+import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updateAssembly, updateViewport } from '@/lib/maps/mapRepository';
 import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
@@ -11,16 +11,19 @@ import { DEFAULT_PATH_LINE_STYLE, DEFAULT_PATH_SMOOTHNESS, DEFAULT_PATH_WIDTH, n
 import { insertVertexAtSegment, moveVertex, removeVertex } from '@/lib/maps/mapPathEdit';
 import { alignPositions, distributePositions, type AlignEdge, type DistributeAxis } from '@/lib/board/boardAlign';
 import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
-import { countQuickPinsByLegendKey, createPoi, createQuickPin, deletePin, deleteQuickPinsByLegendKey, listPins, movePin, updatePoi } from '@/lib/maps/mapPinRepository';
-import { collectSubtreeMapIds, deleteRegionAndChild } from '@/lib/maps/mapCascade';
+import { countQuickPinsByLegendKey, createPoi, createQuickPin, listPins } from '@/lib/maps/mapPinRepository';
+import { collectSubtreeMapIds } from '@/lib/maps/mapCascade';
 import type { SnapTarget } from '@/lib/maps/mapSnap';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
 import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
+import { createNodeFieldCommand, createRegionRowCommand, createPinRowCommand, createAddPinCommand, createAddRegionCommand, createDeletePinCommand, createDeleteRegionCommand, createDeleteQuickPinTypeCommand, type RegionChildRename } from '@/lib/maps/mapCommands';
+import { createCommandEngine, type Command, type CommandEngine } from '@/lib/history/commandEngine';
+import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 
 // -- Type Imports --
-import type { AssemblyImage, MapAssembly, MapDims, MapMeasurement, MapNode, MapPath, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
+import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -289,7 +292,51 @@ export interface MapStoreState {
       requestFit: () => void;
       /** Requests a recenter of the resident surface onto world (x, y) (from the minimap). */
       centerOn: (x: number, y: number) => void;
+      /** Reverts the current node's most recent reversible command, then resyncs the displayed node (ready-gated). */
+      undo: () => Promise<void>;
+      /** Re-runs the current node's most recently undone command, then resyncs the displayed node (ready-gated). */
+      redo: () => Promise<void>;
    };
+}
+
+/*
+ * Per-NODE undo stacks over the shared command engine, keyed by node id. The map store is a reused singleton,
+ * so a stack is created lazily on first visit and `mapActiveEngine` points at the current node's stack,
+ * swapped synchronously on every nav. The whole map is discarded when the tab's ROOT changes (or the tab
+ * closes), so a reused singleton never carries one map's history into another. Module-level (not store state)
+ * because undo has no reactive chrome this slice - Ctrl+Z and the palette read it on demand.
+ */
+const mapStacksByNode = new Map<string, CommandEngine>();
+let mapActiveEngine: CommandEngine | null = null;
+
+/** The stack for `nodeId`, created empty on first visit. */
+function engineForNode(nodeId: string): CommandEngine {
+   let engine = mapStacksByNode.get(nodeId);
+   if (!engine) {
+      engine = createCommandEngine({ undoLimit: 200 });
+      mapStacksByNode.set(nodeId, engine);
+   }
+   return engine;
+}
+
+/** Discards every node's stack (on root change / tab close), so the reused singleton starts clean. */
+function clearMapEngines(): void {
+   mapStacksByNode.clear();
+   mapActiveEngine = null;
+}
+
+/** Marks the map as the most recently modified store, so Ctrl/Cmd+Z routes here. */
+function markMapModified(): void {
+   useAppGeneralStateStore.getState().actions.setLastModifiedStore('map');
+}
+
+/**
+ * The current node's stack for undo routing, or `null` unless a node is fully loaded. Nav swaps the stack
+ * synchronously but `loadNode` is async, so gating on `ready` keeps undo from firing against a node whose
+ * rows have not landed yet. Non-reactive: the router reads it on a keypress / palette open.
+ */
+export function activeEngineForRouting(): CommandEngine | null {
+   return useMapStore.getState().status === 'ready' ? mapActiveEngine : null;
 }
 
 export const useMapStore = create<MapStoreState>()((set, get) => {
@@ -412,15 +459,6 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       set({ legend: root?.legend ?? [] });
    };
 
-   /** Persists the current in-memory legend onto the active tree's ROOT node (best-effort). */
-   const persistLegend = (legend: QuickPinType[]): void => {
-      const rootId = get().activeMapId;
-      if (!rootId) return;
-      void updateRootLegend(rootId, legend).catch((error) => {
-         console.error('Map legend save failed:', error);
-      });
-   };
-
    /** Begins a node transition, returning its run id (the fly-in controller ends it). */
    const beginTransition = (kind: MapTransition['kind'], fromRect: ScreenRect | null): number => {
       const runId = ++transitionCounter;
@@ -448,25 +486,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       }
    };
 
-   /** Persists a node's assembly and mirrors it onto the in-memory node when it is still displayed. */
-   const persistAssembly = (nodeId: string, images: AssemblyImage[]): void => {
-      const assembly: MapAssembly = { images };
-      void updateAssembly(nodeId, assembly).catch((error) => {
-         console.error('Map assembly save failed:', error);
-      });
-      if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, assembly } } : {}));
-   };
-
    /** Backfills a freshly-loaded node's stored paths to the current model (a no-op when it has none). */
    const withNormalizedPaths = (node: MapNode): MapNode => (node.paths ? { ...node, paths: node.paths.map(normalizePath) } : node);
-
-   /** Persists a node's saved paths and mirrors them onto the in-memory node when it is still displayed. */
-   const persistPaths = (nodeId: string, paths: MapPath[]): void => {
-      void updatePaths(nodeId, paths).catch((error) => {
-         console.error('Map paths save failed:', error);
-      });
-      if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths } } : {}));
-   };
 
    /** Updates one saved path in memory (no persist), returning quietly when the node/path is gone. */
    const patchPathInMemory = (id: string, patch: Partial<MapPath>): void => {
@@ -475,14 +496,6 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          if (!paths) return {};
          return { map: { ...state.map!, paths: paths.map((path) => (path.id === id ? { ...path, ...patch } : path)) } };
       });
-   };
-
-   /** Persists a node's measurements and mirrors them onto the in-memory node when it is still displayed. */
-   const persistMeasurements = (nodeId: string, measurements: MapMeasurement[]): void => {
-      void updateMeasurements(nodeId, measurements).catch((error) => {
-         console.error('Map measurements save failed:', error);
-      });
-      if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, measurements } } : {}));
    };
 
    /** Updates one measurement in memory (no persist), returning quietly when the node/measurement is gone. */
@@ -502,6 +515,73 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          return { map: { ...state.map!, assembly: { images: images.map((image) => (image.id === id ? { ...image, ...patch } : image)) } } };
       });
    };
+
+   // Per-gesture "before" snapshots for the whole-array node fields, filled by the FIRST in-memory mutation
+   // of a drag/slider and consumed by the matching commit (release), so one gesture makes exactly one undo
+   // step. Closure vars (like `pendingViewport`), not store state - per-frame moves never render through them.
+   let pathsDragBefore: MapPath[] | null = null;
+   let measurementsDragBefore: MapMeasurement[] | null = null;
+   let assemblyDragBefore: AssemblyImage[] | null = null;
+   // The region texture-scale slider previews in memory before the release persists; hold the pre-preview
+   // value so the release's command reverts to where the slider STARTED, not to its previewed position.
+   let regionTexturePreviewBefore: { id: string; textureScale: number | undefined } | null = null;
+
+   // A tail promise every command chains onto, so a burst runs strictly one at a time and can't interleave a
+   // read-modify-write on the same node field (mirrors the board's mutation tail).
+   let mutationTail: Promise<void> = Promise.resolve();
+
+   /**
+    * Runs a command through the current node's engine, serialized behind any in-flight mutation, then marks
+    * the map modified and does the caller's targeted resync (unless `additive`, where the caller's optimistic
+    * `set` is already authoritative). On failure it resyncs the displayed node to persisted truth and swallows
+    * quietly (a best-effort surface, like the store's other persists).
+    */
+   const runMapMutation = (command: Command, opts: { resync?: () => Promise<void>; additive?: boolean } = {}): Promise<void> => {
+      const engine = mapActiveEngine;
+      if (!engine) return Promise.resolve();
+      const run = mutationTail.then(async () => {
+         try {
+            await engine.execute(command);
+         } catch (error) {
+            console.error('Map command failed:', error);
+            await resyncDisplayedNode();
+            return;
+         }
+         markMapModified();
+         bumpRevision();
+         if (!opts.additive && opts.resync) await opts.resync();
+      });
+      mutationTail = run.catch(() => {});
+      return run;
+   };
+
+   /**
+    * Reloads the whole displayed node from persisted truth after an undo/redo (which can revert any command
+    * kind) or a failed command. Preserves the live in-memory viewport - undo/redo never touch the camera, so
+    * the persisted (debounced) viewport could lag the surface. Also re-reads the tree-wide legend from root.
+    */
+   const resyncDisplayedNode = async (): Promise<void> => {
+      const nodeId = get().nav.currentNodeId;
+      const rootId = get().activeMapId;
+      if (!nodeId) return;
+      const [node, regions, pins] = await Promise.all([getMap(nodeId), listRegions(nodeId), listPins(nodeId)]);
+      if (get().nav.currentNodeId !== nodeId) return;
+      set((state) => ({
+         map: node ? { ...withNormalizedPaths(node), viewport: state.map?.viewport ?? node.viewport } : state.map,
+         regions,
+         pins,
+      }));
+      if (rootId) {
+         const root = await getMap(rootId);
+         if (get().activeMapId === rootId) set({ legend: root?.legend ?? [] });
+      }
+      bumpRevision();
+   };
+
+   // Fill a drag/slider's "before" slot on its FIRST in-memory mutation; the matching commit consumes it.
+   const capturePathsBefore = (): void => { if (pathsDragBefore === null) pathsDragBefore = get().map?.paths ?? []; };
+   const captureMeasurementsBefore = (): void => { if (measurementsDragBefore === null) measurementsDragBefore = get().map?.measurements ?? []; };
+   const captureAssemblyBefore = (): void => { if (assemblyDragBefore === null) assemblyDragBefore = get().map?.assembly?.images ?? []; };
 
    return {
       activeMapId: null,
@@ -546,12 +626,16 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (get().transition) set({ transition: null });
             cancelActiveTiler();
             viewportCache = {};
+            // The tab's root changed (or closed): discard every node's undo history so the reused singleton
+            // never carries one map's stacks into another.
+            clearMapEngines();
             const runId = ++navRunId;
 
             if (id === null) {
                set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
+            mapActiveEngine = engineForNode(id);
             set({
                activeMapId: id,
                nav: { trail: [{ id, name: '' }], currentNodeId: id },
@@ -582,6 +666,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const currentNodeId = get().nav.currentNodeId;
             if (!currentNodeId || currentNodeId !== region.parentMapId) return; // stale region
             flushPendingViewport(); // persist the outgoing node's camera before the marker moves
+            // Point the active stack at the destination node synchronously, in the same tick as the nav.
+            mapActiveEngine = engineForNode(region.childMapId);
             const runId = ++navRunId;
             beginTransition('enter', fromRect ?? null);
             set((state) => ({
@@ -606,6 +692,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const target = nav.trail[index];
             if (!target || target.id === nav.currentNodeId) return;
             flushPendingViewport();
+            // Point the active stack at the destination trail node synchronously, in the same tick as the nav.
+            mapActiveEngine = engineForNode(target.id);
             const runId = ++navRunId;
             beginTransition('back', null);
             set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
@@ -635,49 +723,61 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                rotation: 0,
             };
             // A fresh region adopts the toolbar's armed colour (when set).
-            const { region } = await createRegionWithChild(parentId, shape, transform, '', get().activeColor);
+            const { region, child } = await createRegionWithChild(parentId, shape, transform, '', get().activeColor);
             // A fresh region opens its detail window (in edit, via the window's default-name heuristic) so it
             // can be named, mirroring a freshly-placed POI. Closes any open POI window (one place window at a time).
             if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'select', openRegionId: region.id, openPoiId: null }));
-            bumpRevision();
+            await runMapMutation(createAddRegionCommand(region, child), { additive: true });
          },
          deleteRegion: async (regionId) => {
-            const parentId = get().nav.currentNodeId;
-            await deleteRegionAndChild(regionId);
-            if (parentId && get().nav.currentNodeId === parentId) {
-               set((state) => ({
-                  regions: state.regions.filter((region) => region.id !== regionId),
-                  openRegionId: state.openRegionId === regionId ? null : state.openRegionId,
-                  selectedRegionId: state.selectedRegionId === regionId ? null : state.selectedRegionId,
-               }));
-            }
-            bumpRevision();
+            // Optimistic remove; the command snapshots the whole subtree before the cascade, so undo restores it.
+            set((state) => ({
+               regions: state.regions.filter((region) => region.id !== regionId),
+               openRegionId: state.openRegionId === regionId ? null : state.openRegionId,
+               selectedRegionId: state.selectedRegionId === regionId ? null : state.selectedRegionId,
+            }));
+            await runMapMutation(createDeleteRegionCommand(regionId), { additive: true });
          },
          updateRegionDetail: async (id, patch) => {
-            await updateRegion(id, patch);
-            // A region's label IS its child map's name; keep the child in sync so the breadcrumb shows the name
-            // you gave the region (the child load would otherwise overwrite the crumb with the child's own name).
+            const region = get().regions.find((entry) => entry.id === id);
+            if (!region) return;
+            // Capture the OLD value of exactly the patched keys, so undo restores just those.
+            const before: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash' | 'color' | 'texture' | 'textureScale'>> = {};
+            if ('label' in patch) before.label = region.label;
+            if ('body' in patch) before.body = region.body;
+            if ('coverAssetHash' in patch) before.coverAssetHash = region.coverAssetHash;
+            if ('color' in patch) before.color = region.color;
+            if ('texture' in patch) before.texture = region.texture;
+            // The texture-scale slider previews in memory, so the current value is already the previewed one;
+            // prefer the pre-preview snapshot for `before` when it matches this region.
+            if ('textureScale' in patch) before.textureScale = regionTexturePreviewBefore?.id === id ? regionTexturePreviewBefore.textureScale : region.textureScale;
+            regionTexturePreviewBefore = null;
+            // A region's label IS its child map's name; keep the child in sync (so the breadcrumb shows the name
+            // you gave the region), and revert both together.
+            let childRename: RegionChildRename | undefined;
             if (patch.label !== undefined) {
-               const childMapId = get().regions.find((region) => region.id === id)?.childMapId;
-               if (childMapId) await renameMap(childMapId, patch.label);
+               const child = await getMap(region.childMapId);
+               if (child) childRename = { childMapId: region.childMapId, before: child.name, after: patch.label };
             }
-            set((state) => ({ regions: state.regions.map((region) => (region.id === id ? { ...region, ...patch } : region)) }));
-            bumpRevision();
+            set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)) }));
+            await runMapMutation(createRegionRowCommand(id, before, patch, { childRename }), { additive: true });
          },
          previewRegionTextureScale: (id, scale) => {
-            // In-memory only: the map re-skins live as the slider drags; the release persists once.
+            // In-memory only: the map re-skins live as the slider drags; the release persists once via a command.
+            if (!regionTexturePreviewBefore || regionTexturePreviewBefore.id !== id) {
+               regionTexturePreviewBefore = { id, textureScale: get().regions.find((region) => region.id === id)?.textureScale };
+            }
             set((state) => ({ regions: state.regions.map((region) => (region.id === id ? { ...region, textureScale: scale } : region)) }));
             bumpRevision();
          },
          moveRegion: (id, x, y) => {
-            // Optimistic in-memory move; persisted best-effort (mirrors movePin). No revision bump per move.
+            // Optimistic in-memory move; one coalesced undo step per drag (the engine merges the per-frame burst).
             const region = get().regions.find((entry) => entry.id === id);
             if (!region) return;
+            const before = { transform: region.transform };
             const transform = { ...region.transform, x, y };
             set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, transform } : entry)) }));
-            void updateRegion(id, { transform }).catch((error) => {
-               console.error('Map region move save failed:', error);
-            });
+            void runMapMutation(createRegionRowCommand(id, before, { transform }, { coalesceKey: `region-move:${id}` }), { additive: true });
          },
          openRegion: (id) => set({ openRegionId: id, openPoiId: null }),
          placePoi: async (x, y) => {
@@ -688,28 +788,40 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (get().nav.currentNodeId === mapId) {
                set((state) => ({ pins: [...state.pins, poi], selectedPinId: poi.id, openPoiId: poi.id, openRegionId: null, tool: 'select' }));
             }
-            bumpRevision();
+            await runMapMutation(createAddPinCommand(poi), { additive: true });
          },
          movePin: (id, x, y) => {
-            // Optimistic in-memory move; persisted best-effort (a drag is frequent but small).
-            set((state) => ({ pins: state.pins.map((pin) => (pin.id === id ? { ...pin, x, y } : pin)) }));
-            void movePin(id, x, y).catch((error) => {
-               console.error('Map pin move save failed:', error);
-            });
+            // Optimistic in-memory move; one coalesced undo step per drag (the engine merges the per-frame burst).
+            const pin = get().pins.find((entry) => entry.id === id);
+            if (!pin) return;
+            const before = { x: pin.x, y: pin.y };
+            set((state) => ({ pins: state.pins.map((entry) => (entry.id === id ? { ...entry, x, y } : entry)) }));
+            void runMapMutation(createPinRowCommand(id, before, { x, y }, { coalesceKey: `pin-move:${id}` }), { additive: true });
          },
          updatePoi: async (id, patch) => {
-            await updatePoi(id, patch);
+            const poi = get().pins.find((entry): entry is MapPoi => entry.id === id && entry.kind === 'poi');
+            if (!poi) return;
+            // Capture the OLD value of exactly the patched keys, so undo restores just those.
+            const before: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body' | 'coverAssetHash'>> = {};
+            if ('name' in patch) before.name = poi.name;
+            if ('icon' in patch) before.icon = poi.icon;
+            if ('color' in patch) before.color = poi.color;
+            if ('target' in patch) before.target = poi.target;
+            if ('body' in patch) before.body = poi.body;
+            if ('coverAssetHash' in patch) before.coverAssetHash = poi.coverAssetHash;
             set((state) => ({ pins: state.pins.map((pin) => (pin.id === id && pin.kind === 'poi' ? { ...pin, ...patch } : pin)) }));
-            bumpRevision();
+            await runMapMutation(createPinRowCommand(id, before, patch), { additive: true });
          },
          deletePin: async (id) => {
-            await deletePin(id);
+            const pin = get().pins.find((entry) => entry.id === id);
+            if (!pin) return;
+            // Optimistic remove; the command captures the row (+ a POI's tag joins) before delete, so undo revives it.
             set((state) => ({
-               pins: state.pins.filter((pin) => pin.id !== id),
+               pins: state.pins.filter((entry) => entry.id !== id),
                selectedPinId: state.selectedPinId === id ? null : state.selectedPinId,
                openPoiId: state.openPoiId === id ? null : state.openPoiId,
             }));
-            bumpRevision();
+            await runMapMutation(createDeletePinCommand(pin), { additive: true });
          },
          selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),
          selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),
@@ -737,69 +849,71 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                width: opts?.width ?? DEFAULT_PATH_WIDTH,
                ...(color ? { color } : {}),
             };
-            const paths = [...(node.paths ?? []), path];
-            persistPaths(nodeId, paths);
-            // Drop to select and select the new path so restyle/move/delete are immediately usable.
-            if (get().nav.currentNodeId === nodeId) set({ tool: 'select', selectedPathId: path.id, selectedMeasurementId: null, activeVertex: null, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] });
-            bumpRevision();
+            const before = node.paths ?? [];
+            const after = [...before, path];
+            // Mirror + drop to select and select the new path so restyle/move/delete are immediately usable.
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: after }, tool: 'select', selectedPathId: path.id, selectedMeasurementId: null, activeVertex: null, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] } : {}));
+            void runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
          updatePath: async (id, patch) => {
             const nodeId = get().nav.currentNodeId;
-            const paths = get().map?.paths;
-            if (!nodeId || !paths) return;
-            const next = paths.map((path) => (path.id === id ? { ...path, ...patch } : path));
-            await updatePaths(nodeId, next);
-            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: next } } : {}));
-            bumpRevision();
+            const before = get().map?.paths;
+            if (!nodeId || !before) return;
+            const after = before.map((path) => (path.id === id ? { ...path, ...patch } : path));
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: after } } : {}));
+            await runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
-         previewPath: (id, patch) => patchPathInMemory(id, patch),
-         movePath: (id, points) => patchPathInMemory(id, { points }),
+         previewPath: (id, patch) => { capturePathsBefore(); patchPathInMemory(id, patch); },
+         movePath: (id, points) => { capturePathsBefore(); patchPathInMemory(id, { points }); },
          movePathVertex: (id, index, x, y) => {
             const path = get().map?.paths?.find((entry) => entry.id === id);
             if (!path) return;
             const next = moveVertex(path.points, index, x, y);
-            if (next !== path.points) patchPathInMemory(id, { points: next });
+            if (next !== path.points) { capturePathsBefore(); patchPathInMemory(id, { points: next }); }
          },
          insertPathVertex: (id, segIndex, x, y) => {
             const nodeId = get().nav.currentNodeId;
-            const paths = get().map?.paths;
-            const path = paths?.find((entry) => entry.id === id);
-            if (!nodeId || !paths || !path) return;
+            const before = get().map?.paths;
+            const path = before?.find((entry) => entry.id === id);
+            if (!nodeId || !before || !path) return;
             const next = insertVertexAtSegment(path.points, segIndex, x, y);
             if (next === path.points) return;
-            persistPaths(nodeId, paths.map((entry) => (entry.id === id ? { ...entry, points: next } : entry)));
-            set({ activeVertex: { pathId: id, index: segIndex + 1 } });
-            bumpRevision();
+            const after = before.map((entry) => (entry.id === id ? { ...entry, points: next } : entry));
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: after }, activeVertex: { pathId: id, index: segIndex + 1 } } : {}));
+            void runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
          deletePathVertex: (id, index) => {
             const nodeId = get().nav.currentNodeId;
-            const paths = get().map?.paths;
-            const path = paths?.find((entry) => entry.id === id);
-            if (!nodeId || !paths || !path) return;
+            const before = get().map?.paths;
+            const path = before?.find((entry) => entry.id === id);
+            if (!nodeId || !before || !path) return;
             const next = removeVertex(path.points, index); // same ref at the two-vertex floor
             if (next === path.points) return;
-            persistPaths(nodeId, paths.map((entry) => (entry.id === id ? { ...entry, points: next } : entry)));
-            set({ activeVertex: null });
-            bumpRevision();
+            const after = before.map((entry) => (entry.id === id ? { ...entry, points: next } : entry));
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, paths: after }, activeVertex: null } : {}));
+            void runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
          commitPaths: () => {
+            // One undo step per gesture: build from the pre-gesture snapshot filled at the first move/preview.
             const nodeId = get().nav.currentNodeId;
-            const paths = get().map?.paths;
-            if (nodeId && paths) persistPaths(nodeId, paths);
+            const before = pathsDragBefore;
+            pathsDragBefore = null;
+            const after = get().map?.paths;
+            if (!nodeId || !before || !after) return;
+            void runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
          setActiveVertex: (value) => set({ activeVertex: value }),
          deletePath: async (id) => {
             const nodeId = get().nav.currentNodeId;
-            const paths = get().map?.paths;
-            if (!nodeId || !paths) return;
-            const next = paths.filter((path) => path.id !== id);
-            await updatePaths(nodeId, next);
+            const before = get().map?.paths;
+            if (!nodeId || !before) return;
+            const after = before.filter((path) => path.id !== id);
             set((state) => ({
-               map: state.map && get().nav.currentNodeId === nodeId ? { ...state.map, paths: next } : state.map,
+               map: state.map && get().nav.currentNodeId === nodeId ? { ...state.map, paths: after } : state.map,
                selectedPathId: state.selectedPathId === id ? null : state.selectedPathId,
                activeVertex: state.activeVertex?.pathId === id ? null : state.activeVertex,
             }));
-            bumpRevision();
+            await runMapMutation(createNodeFieldCommand(nodeId, 'paths', before, after), { additive: true });
          },
          addMeasurement: (kind, points, opts) => {
             const nodeId = get().nav.currentNodeId;
@@ -807,53 +921,60 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!nodeId || !node) return;
             const color = opts?.color ?? get().activeColor;
             const measurement: MapMeasurement = { id: cuid(), kind, points, ...(color ? { color } : {}) };
-            const measurements = [...(node.measurements ?? []), measurement];
-            persistMeasurements(nodeId, measurements);
+            const before = node.measurements ?? [];
+            const after = [...before, measurement];
             // Stay armed - a ruler/compass session lays down many; recolour/move/delete happen later via select.
-            bumpRevision();
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, measurements: after } } : {}));
+            void runMapMutation(createNodeFieldCommand(nodeId, 'measurements', before, after), { additive: true });
          },
          updateMeasurement: async (id, patch) => {
             const nodeId = get().nav.currentNodeId;
-            const measurements = get().map?.measurements;
-            if (!nodeId || !measurements) return;
-            const next = measurements.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry));
-            await updateMeasurements(nodeId, next);
-            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, measurements: next } } : {}));
-            bumpRevision();
+            const before = get().map?.measurements;
+            if (!nodeId || !before) return;
+            const after = before.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry));
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, measurements: after } } : {}));
+            await runMapMutation(createNodeFieldCommand(nodeId, 'measurements', before, after), { additive: true });
          },
-         moveMeasurement: (id, points) => patchMeasurementInMemory(id, { points }),
+         moveMeasurement: (id, points) => { captureMeasurementsBefore(); patchMeasurementInMemory(id, { points }); },
          commitMeasurements: () => {
+            // One undo step per gesture: build from the pre-gesture snapshot filled at the first move.
             const nodeId = get().nav.currentNodeId;
-            const measurements = get().map?.measurements;
-            if (nodeId && measurements) persistMeasurements(nodeId, measurements);
+            const before = measurementsDragBefore;
+            measurementsDragBefore = null;
+            const after = get().map?.measurements;
+            if (!nodeId || !before || !after) return;
+            void runMapMutation(createNodeFieldCommand(nodeId, 'measurements', before, after), { additive: true });
          },
          deleteMeasurement: async (id) => {
             const nodeId = get().nav.currentNodeId;
-            const measurements = get().map?.measurements;
-            if (!nodeId || !measurements) return;
-            const next = measurements.filter((entry) => entry.id !== id);
-            await updateMeasurements(nodeId, next);
+            const before = get().map?.measurements;
+            if (!nodeId || !before) return;
+            const after = before.filter((entry) => entry.id !== id);
             set((state) => ({
-               map: state.map && get().nav.currentNodeId === nodeId ? { ...state.map, measurements: next } : state.map,
+               map: state.map && get().nav.currentNodeId === nodeId ? { ...state.map, measurements: after } : state.map,
                selectedMeasurementId: state.selectedMeasurementId === id ? null : state.selectedMeasurementId,
             }));
-            bumpRevision();
+            await runMapMutation(createNodeFieldCommand(nodeId, 'measurements', before, after), { additive: true });
          },
          toggleMeasurementsVisible: () => set((state) => ({ measurementsVisible: !state.measurementsVisible })),
          setSnapIndicator: (value) => set((state) => (state.snapIndicator === value ? {} : { snapIndicator: value })),
          openPoi: (id) => set({ openPoiId: id, openRegionId: null, ...(id ? { selectedPinId: id } : {}) }),
          createQuickPinType: async (input) => {
             const type: QuickPinType = { key: cuid(), shape: input.shape, color: input.color, label: input.label, ...(input.icon ? { icon: input.icon } : {}) };
-            const legend = [...get().legend, type];
-            set({ legend, armedLegendKey: type.key });
-            persistLegend(legend);
+            const rootId = get().activeMapId;
+            const before = get().legend;
+            const after = [...before, type];
+            set({ legend: after, armedLegendKey: type.key });
+            if (rootId) await runMapMutation(createNodeFieldCommand(rootId, 'legend', before, after), { additive: true });
             return type.key;
          },
          updateQuickPinType: async (key, patch) => {
             // A stamp carries only its `legendKey`, so patching the type re-skins every stamp of it at once.
-            const legend = get().legend.map((type) => (type.key === key ? { ...type, ...patch } : type));
-            set({ legend });
-            persistLegend(legend);
+            const rootId = get().activeMapId;
+            const before = get().legend;
+            const after = before.map((type) => (type.key === key ? { ...type, ...patch } : type));
+            set({ legend: after });
+            if (rootId) await runMapMutation(createNodeFieldCommand(rootId, 'legend', before, after), { additive: true });
          },
          countStampsOfType: async (key) => {
             const rootId = get().activeMapId;
@@ -863,20 +984,15 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          },
          deleteQuickPinType: async (key) => {
             const rootId = get().activeMapId;
-            const legend = get().legend.filter((type) => type.key !== key);
-            // Delete the type's stamps across the WHOLE tree: a stamp with no backing type has no style at all.
-            if (rootId) {
-               const mapIds = await collectSubtreeMapIds(rootId);
-               await deleteQuickPinsByLegendKey(mapIds, key);
-            }
+            // Optimistic remove of the type + its stamps tree-wide (a stamp with no backing type has no style);
+            // the command captures the type and every stamp before delete, so undo restores them.
             set((state) => ({
-               legend,
+               legend: state.legend.filter((type) => type.key !== key),
                pins: state.pins.filter((pin) => !(pin.kind === 'quick' && pin.legendKey === key)),
                dimmedLegendKeys: state.dimmedLegendKeys.filter((dimmed) => dimmed !== key),
                armedLegendKey: state.armedLegendKey === key ? null : state.armedLegendKey,
             }));
-            persistLegend(legend);
-            bumpRevision();
+            if (rootId) await runMapMutation(createDeleteQuickPinTypeCommand(rootId, key), { additive: true });
          },
          armLegendKey: (key) => set({ armedLegendKey: key }),
          stampQuickPin: async (x, y) => {
@@ -885,7 +1001,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!mapId || !legendKey) return;
             const pin = await createQuickPin({ mapId, legendKey, x, y });
             if (get().nav.currentNodeId === mapId) set((state) => ({ pins: [...state.pins, pin] }));
-            bumpRevision();
+            await runMapMutation(createAddPinCommand(pin), { additive: true });
          },
          toggleLegendDim: (key) =>
             set((state) => ({
@@ -940,55 +1056,60 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                rotation: 0,
                z: images.reduce((max, image) => Math.max(max, image.z), -1) + 1,
             };
-            const next = [...images, layer];
-            persistAssembly(id, next);
-            set({ selectedAssemblyIds: [layer.id] });
-            bumpRevision();
+            const after = [...images, layer];
+            if (get().nav.currentNodeId === id) set((state) => ({ map: state.map ? { ...state.map, assembly: { images: after } } : state.map, selectedAssemblyIds: [layer.id] }));
+            void runMapMutation(createNodeFieldCommand(id, 'assembly', { images }, { images: after }), { additive: true });
          },
-         moveAssemblyImage: (id, x, y) => patchAssemblyImage(id, { x, y }),
-         scaleAssemblyImage: (id, scale) => patchAssemblyImage(id, { scale: Math.max(MIN_ASSEMBLY_SCALE, scale) }),
+         moveAssemblyImage: (id, x, y) => { captureAssemblyBefore(); patchAssemblyImage(id, { x, y }); },
+         scaleAssemblyImage: (id, scale) => { captureAssemblyBefore(); patchAssemblyImage(id, { scale: Math.max(MIN_ASSEMBLY_SCALE, scale) }); },
          commitAssembly: () => {
+            // One undo step per gesture: build from the pre-gesture snapshot filled at the first move/scale.
             const nodeId = get().nav.currentNodeId;
-            const images = get().map?.assembly?.images;
-            if (nodeId && images) persistAssembly(nodeId, images);
+            const before = assemblyDragBefore;
+            assemblyDragBefore = null;
+            const after = get().map?.assembly?.images;
+            if (!nodeId || !before || !after) return;
+            void runMapMutation(createNodeFieldCommand(nodeId, 'assembly', { images: before }, { images: after }), { additive: true });
          },
          restackAssemblyImage: (id, to) => {
             const nodeId = get().nav.currentNodeId;
-            const images = get().map?.assembly?.images;
-            if (!nodeId || !images) return;
-            const zs = images.map((image) => image.z);
+            const before = get().map?.assembly?.images;
+            if (!nodeId || !before) return;
+            const zs = before.map((image) => image.z);
             const z = to === 'front' ? Math.max(...zs) + 1 : Math.min(...zs) - 1;
-            const next = images.map((image) => (image.id === id ? { ...image, z } : image));
-            persistAssembly(nodeId, next);
-            bumpRevision();
+            const after = before.map((image) => (image.id === id ? { ...image, z } : image));
+            set((state) => (state.map ? { map: { ...state.map, assembly: { images: after } } } : {}));
+            void runMapMutation(createNodeFieldCommand(nodeId, 'assembly', { images: before }, { images: after }), { additive: true });
          },
          removeAssemblyImage: (id) => {
             const nodeId = get().nav.currentNodeId;
-            const images = get().map?.assembly?.images;
-            if (!nodeId || !images) return;
-            persistAssembly(nodeId, images.filter((image) => image.id !== id));
-            set((state) => ({ selectedAssemblyIds: state.selectedAssemblyIds.filter((selected) => selected !== id) }));
-            bumpRevision();
+            const before = get().map?.assembly?.images;
+            if (!nodeId || !before) return;
+            const after = before.filter((image) => image.id !== id);
+            set((state) => ({ map: state.map ? { ...state.map, assembly: { images: after } } : state.map, selectedAssemblyIds: state.selectedAssemblyIds.filter((selected) => selected !== id) }));
+            void runMapMutation(createNodeFieldCommand(nodeId, 'assembly', { images: before }, { images: after }), { additive: true });
          },
          alignAssemblyImages: (edge) => {
             const nodeId = get().nav.currentNodeId;
-            const images = get().map?.assembly?.images;
+            const before = get().map?.assembly?.images;
             const selected = get().selectedAssemblyIds;
-            if (!nodeId || !images || selected.length < 2) return;
-            const rects = Object.fromEntries(images.filter((image) => selected.includes(image.id)).map((image) => [image.id, { x: image.x, y: image.y, width: image.dims.width * image.scale, height: image.dims.height * image.scale }]));
+            if (!nodeId || !before || selected.length < 2) return;
+            const rects = Object.fromEntries(before.filter((image) => selected.includes(image.id)).map((image) => [image.id, { x: image.x, y: image.y, width: image.dims.width * image.scale, height: image.dims.height * image.scale }]));
             const positions = alignPositions(rects, edge);
-            persistAssembly(nodeId, images.map((image) => (positions[image.id] ? { ...image, ...positions[image.id] } : image)));
-            bumpRevision();
+            const after = before.map((image) => (positions[image.id] ? { ...image, ...positions[image.id] } : image));
+            set((state) => (state.map ? { map: { ...state.map, assembly: { images: after } } } : {}));
+            void runMapMutation(createNodeFieldCommand(nodeId, 'assembly', { images: before }, { images: after }), { additive: true });
          },
          distributeAssemblyImages: (axis) => {
             const nodeId = get().nav.currentNodeId;
-            const images = get().map?.assembly?.images;
+            const before = get().map?.assembly?.images;
             const selected = get().selectedAssemblyIds;
-            if (!nodeId || !images || selected.length < 3) return;
-            const rects = Object.fromEntries(images.filter((image) => selected.includes(image.id)).map((image) => [image.id, { x: image.x, y: image.y, width: image.dims.width * image.scale, height: image.dims.height * image.scale }]));
+            if (!nodeId || !before || selected.length < 3) return;
+            const rects = Object.fromEntries(before.filter((image) => selected.includes(image.id)).map((image) => [image.id, { x: image.x, y: image.y, width: image.dims.width * image.scale, height: image.dims.height * image.scale }]));
             const positions = distributePositions(rects, axis);
-            persistAssembly(nodeId, images.map((image) => (positions[image.id] ? { ...image, ...positions[image.id] } : image)));
-            bumpRevision();
+            const after = before.map((image) => (positions[image.id] ? { ...image, ...positions[image.id] } : image));
+            set((state) => (state.map ? { map: { ...state.map, assembly: { images: after } } } : {}));
+            void runMapMutation(createNodeFieldCommand(nodeId, 'assembly', { images: before }, { images: after }), { additive: true });
          },
          selectAssemblyImage: (id, additive) => {
             if (id === null) return set({ selectedAssemblyIds: [] });
@@ -1045,6 +1166,18 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          setLiveZoom: (zoom) => { if (get().liveZoom !== zoom) set({ liveZoom: zoom }); },
          requestFit: () => set((state) => ({ fitNonce: state.fitNonce + 1 })),
          centerOn: (x, y) => set((state) => ({ centerNonce: state.centerNonce + 1, centerTarget: { x, y } })),
+         undo: async () => {
+            // Gate on a fully loaded node: nav swaps the stack synchronously but `loadNode` is async, so a
+            // keypress mid-load must not revert against rows that have not landed.
+            if (get().status !== 'ready' || !mapActiveEngine) return;
+            await mapActiveEngine.undo();
+            await resyncDisplayedNode();
+         },
+         redo: async () => {
+            if (get().status !== 'ready' || !mapActiveEngine) return;
+            await mapActiveEngine.redo();
+            await resyncDisplayedNode();
+         },
       },
    };
 });

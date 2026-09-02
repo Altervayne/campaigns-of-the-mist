@@ -150,6 +150,11 @@ export async function deleteMap(id: string): Promise<void> {
    await db.maps.delete(id);
 }
 
+/** Puts a map node row verbatim (no id minting), for a reversible create's redo. Idempotent. */
+export async function putMapNode(node: MapNode): Promise<void> {
+   await db.maps.put(node);
+}
+
 /**
  * Lists EVERY map node, for the asset GC's reference scan (a map's image would be reclaimed if the
  * sweep never saw its `imageAssetHash`). Reads the whole `maps` table; the sweep runs rarely, so the
