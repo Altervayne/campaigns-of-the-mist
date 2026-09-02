@@ -38,8 +38,8 @@ const VIEWPORT_SAVE_DEBOUNCE_MS = 300;
 
 export type MapStatus = 'idle' | 'loading' | 'ready';
 
-/** The active authoring tool: select/move elements, drag out a region, drop a POI, stamp a quick-pin, calibrate scale, or assemble source images. Panning rides every tool (right/middle/Space-Alt drag), so it is not a tool of its own. */
-export type MapTool = 'select' | 'region' | 'poi' | 'quick' | 'calibrate' | 'assemble';
+/** The active authoring tool: select/move elements, drag out a region, drop a POI, stamp a quick-pin, calibrate scale, measure a distance, or assemble source images. Panning rides every tool (right/middle/Space-Alt drag), so it is not a tool of its own. */
+export type MapTool = 'select' | 'region' | 'poi' | 'quick' | 'calibrate' | 'measure' | 'assemble';
 
 /** Default scale for a freshly added assembly layer (natural size). */
 const DEFAULT_ASSEMBLY_SCALE = 1;

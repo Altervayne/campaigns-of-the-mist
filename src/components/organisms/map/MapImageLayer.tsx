@@ -11,6 +11,7 @@ import { MapPinsLayer } from './MapPinsLayer';
 import { MapMinimap } from './MapMinimap';
 import { MapPoiWindow } from './MapPoiWindow';
 import { MapRegionWindow } from './MapRegionWindow';
+import { MapMeasureLayer } from './MapMeasureLayer';
 import { CalibratePopover } from './CalibratePopover';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
@@ -20,6 +21,7 @@ import { useMapBaseTexture } from './useMapBaseTexture';
 import { useMapRegionDraw } from './useMapRegionDraw';
 import { useMapPoiPlace } from './useMapPoiPlace';
 import { useMapCalibrate } from './useMapCalibrate';
+import { useMapMeasure } from './useMapMeasure';
 import { useBoardPanKeys } from '@/hooks/board/useBoardPanKeys';
 
 // -- Constant Imports --
@@ -34,6 +36,7 @@ import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { MAP_FROST, MAP_OVERLAY_CASING, MAP_OVERLAY_CASING_WIDTH, MAP_OVERLAY_CORE, MAP_OVERLAY_CORE_WIDTH } from './mapChrome';
 
 // -- Type Imports --
 import type { MapNode, MapPoi, MapRegion } from '@/lib/types/map';
@@ -45,8 +48,8 @@ import type { MapNode, MapPoi, MapRegion } from '@/lib/types/map';
  * world layer (exact-shape enter hit) with UPRIGHT HTML chrome projected over it; POIs render as screen-space
  * markers, with a draggable detail window. Panning rides EVERY tool via a capture layer (right/middle/Space-Alt
  * drag), so the active tool only decides the left-button gesture: select/move, draw a region, drop a POI, stamp
- * a quick-pin, or pick a calibration segment. `max-w-none` keeps the image from being clamped inside the
- * zero-size transform container.
+ * a quick-pin, pick a calibration segment, or measure a distance. `max-w-none` keeps the image from being
+ * clamped inside the zero-size transform container.
  */
 
 export function MapImageLayer({ map }: { map: MapNode }) {
@@ -70,6 +73,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    // The quick tool reuses the click-to-place gesture: a click stamps the armed legend type at that world point.
    const quickPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void stampQuickPin(x, y));
    const calibrate = useMapCalibrate(surfaceRef, viewport, tool === 'calibrate');
+   const measure = useMapMeasure(surfaceRef, viewport, tool === 'measure');
+   const finishMeasure = measure.finish; // stable; read by the right-click finalize in the capture handler
 
    // Enter a region, seeding the fly-in with the shape's on-screen bounding box (projected from its world AABB).
    const handleEnter = useCallback((region: MapRegion) => {
@@ -115,11 +120,13 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const placing = tool === 'poi';
    const stamping = tool === 'quick';
    const calibrating = tool === 'calibrate';
+   const measuring = tool === 'measure';
    const selecting = tool === 'select';
    const interactive = selecting; // regions + pins respond only in the select tool
 
    // Pan rides EVERY tool from the capture layer: middle-drag and Space/Alt+left pan at once, a right-drag pans
-   // past a small threshold (a plain right-click does nothing; the surface already suppresses the native menu).
+   // past a small threshold. A right-click with no drag does nothing in most tools, but finalizes an in-progress
+   // measurement while the measure tool is armed; the native menu is already suppressed on the surface.
    // Captured at the surface root so a pan gesture beats the region/pin handlers and the tool's own gesture below.
    const handleSurfacePointerDownCapture = useCallback((event: ReactPointerEvent) => {
       if (event.button === 1) { event.preventDefault(); event.stopPropagation(); beginPan(event.clientX, event.clientY); return; }
@@ -141,10 +148,16 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       const onUp = () => {
          window.removeEventListener('pointermove', onMove);
          window.removeEventListener('pointerup', onUp);
+         // A right-click without a drag finalizes an in-progress measurement (parity with Enter/double-click).
+         // The region menu is the select tool's; measuring never opens it, and suppress swallows the trailing menu.
+         if (!panning && measuring) {
+            suppressMenuRef.current = true;
+            finishMeasure();
+         }
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
-   }, [beginPan, spaceHeldRef]);
+   }, [beginPan, spaceHeldRef, measuring, finishMeasure]);
 
    // Select tool: a plain left press on EMPTY space clears the selection (a press on a region/pin is consumed
    // there). Pan gestures never reach here - the capture layer owns them.
@@ -163,7 +176,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
           ? { onPointerDown: quickPlace.onPointerDown, onPointerUp: quickPlace.onPointerUp }
           : calibrating
             ? { onPointerDown: calibrate.onPointerDown, onPointerMove: calibrate.onPointerMove, onPointerUp: calibrate.onPointerUp }
-            : { onPointerDown: handleSelectPointerDown };
+            : measuring
+              ? { onPointerDown: measure.onPointerDown, onPointerMove: measure.onPointerMove, onPointerUp: measure.onPointerUp, onDoubleClick: measure.onDoubleClick }
+              : { onPointerDown: handleSelectPointerDown };
 
    // Delete/Backspace removes the current selection while the select tool is active (ignored while typing).
    useEffect(() => {
@@ -215,7 +230,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             ref={surfaceRef}
             // Cursor: grabbing while a pan drags, the open hand while a pan modifier (Space/Alt) is held, the
             // crosshair for a creation/calibrate tool, else the plain arrow of the select tool.
-            className={cn('absolute inset-0 touch-none select-none', isPanning ? 'cursor-grabbing' : spaceHeld || altHeld ? 'cursor-grab' : drawing || placing || stamping || calibrating ? 'cursor-crosshair' : 'cursor-default')}
+            className={cn('absolute inset-0 touch-none select-none', isPanning ? 'cursor-grabbing' : spaceHeld || altHeld ? 'cursor-grab' : drawing || placing || stamping || calibrating || measuring ? 'cursor-crosshair' : 'cursor-default')}
             // The capture layer owns every pan gesture (right/middle/Space-Alt), even over a region/pin.
             onPointerDownCapture={handleSurfacePointerDownCapture}
             onWheel={onWheel}
@@ -275,18 +290,24 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                />
             ) : null}
 
-            {/* Live calibration segment: the drawn line + its endpoints, projected to screen space. */}
+            {/* Live calibration segment: casing/core stroke + ringed endpoints, so it reads over any map. */}
             {calibrating && calScreenA && calScreenB ? (
-               <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible text-ring" aria-hidden>
-                  <line x1={calScreenA.x} y1={calScreenA.y} x2={calScreenB.x} y2={calScreenB.y} stroke="currentColor" strokeWidth={2} strokeDasharray="5 4" />
-                  <circle cx={calScreenA.x} cy={calScreenA.y} r={4} fill="currentColor" />
-                  <circle cx={calScreenB.x} cy={calScreenB.y} r={4} fill="currentColor" />
+               <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+                  <line x1={calScreenA.x} y1={calScreenA.y} x2={calScreenB.x} y2={calScreenB.y} stroke={MAP_OVERLAY_CASING} strokeWidth={MAP_OVERLAY_CASING_WIDTH} strokeDasharray="5 4" />
+                  <line x1={calScreenA.x} y1={calScreenA.y} x2={calScreenB.x} y2={calScreenB.y} stroke={MAP_OVERLAY_CORE} strokeWidth={MAP_OVERLAY_CORE_WIDTH} strokeDasharray="5 4" />
+                  <circle cx={calScreenA.x} cy={calScreenA.y} r={4} fill={MAP_OVERLAY_CORE} stroke={MAP_OVERLAY_CASING} strokeWidth={1.5} />
+                  <circle cx={calScreenB.x} cy={calScreenB.y} r={4} fill={MAP_OVERLAY_CORE} stroke={MAP_OVERLAY_CASING} strokeWidth={1.5} />
                </svg>
+            ) : null}
+
+            {/* Ephemeral measurement ruler: polyline + per-segment + total, derived from the node's scale. */}
+            {measuring ? (
+               <MapMeasureLayer points={measure.points} cursor={measure.cursor} finished={measure.finished} viewport={viewport} scale={map.scale} />
             ) : null}
 
             {/* Pick hint, shown until the first point lands. */}
             {calibrating && !calibrate.first ? (
-               <span className="pointer-events-none absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-full bg-card/90 px-3 py-1 text-xs text-muted-foreground shadow-md backdrop-blur">
+               <span className={cn('pointer-events-none absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-full px-3 py-1 text-xs text-foreground', MAP_FROST)}>
                   {t('MapView.scale.pickHint')}
                </span>
             ) : null}

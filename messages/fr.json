@@ -55,6 +55,7 @@
          "select": "[TO COMPLETE]",
          "pin": "[TO COMPLETE]",
          "region": "[TO COMPLETE]",
+         "measure": "[TO COMPLETE]",
          "poi": "[TO COMPLETE]",
          "quick": "[TO COMPLETE]",
          "calibrate": "[TO COMPLETE]",
@@ -87,6 +88,11 @@
          "unitFt": "[TO COMPLETE]",
          "unitM": "[TO COMPLETE]",
          "confirm": "[TO COMPLETE]"
+      },
+      "measure": {
+         "hint": "[TO COMPLETE]",
+         "setScaleNudge": "[TO COMPLETE]",
+         "pixelsLabel": "[TO COMPLETE]"
       },
       "quickPin": {
          "choose": "[TO COMPLETE]",

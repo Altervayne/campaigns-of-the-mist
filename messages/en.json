@@ -55,6 +55,7 @@
          "select": "Select",
          "pin": "Pin",
          "region": "Region",
+         "measure": "Measure",
          "poi": "Point",
          "quick": "Quick",
          "calibrate": "Calibrate scale",
@@ -87,6 +88,11 @@
          "unitFt": "ft",
          "unitM": "m",
          "confirm": "Set scale"
+      },
+      "measure": {
+         "hint": "Click to measure · Esc to clear",
+         "setScaleNudge": "Set a scale to show distance",
+         "pixelsLabel": "px"
       },
       "quickPin": {
          "choose": "Choose a quick pin",
