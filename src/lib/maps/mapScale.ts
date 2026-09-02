@@ -97,3 +97,25 @@ export function formatDistance(units: number, unit: string): string {
    const rounded = abs >= 100 ? Math.round(units) : abs >= 10 ? Math.round(units * 10) / 10 : Math.round(units * 100) / 100;
    return `${rounded} ${unit}`;
 }
+
+/** Area of a circle from its LEVEL-0 (source) pixel radius. */
+export function circleArea(radiusPx: number): number {
+   return Math.PI * radiusPx * radiusPx;
+}
+
+/** Converts a level-0 pixel area to real square units under a node's scale (the length ratio, squared). */
+export function worldAreaToUnits(pxArea: number, scale: MapScale): number {
+   return pxArea * scale.unitsPerPx * scale.unitsPerPx;
+}
+
+/**
+ * Formats a measured area with the same magnitude-adaptive precision as {@link formatDistance}, suffixed with
+ * the unit and a superscript two. A non-finite input reads as zero.
+ */
+export function formatArea(units: number, unit: string): string {
+   const suffix = `${unit}²`;
+   if (!Number.isFinite(units)) return `0 ${suffix}`;
+   const abs = Math.abs(units);
+   const rounded = abs >= 100 ? Math.round(units) : abs >= 10 ? Math.round(units * 10) / 10 : Math.round(units * 100) / 100;
+   return `${rounded} ${suffix}`;
+}

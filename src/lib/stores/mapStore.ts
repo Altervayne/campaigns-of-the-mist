@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import cuid from 'cuid';
 
 // -- Map Data Layer Imports --
-import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updateAssembly, updatePaths, updateRootLegend, updateViewport } from '@/lib/maps/mapRepository';
+import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updateAssembly, updateMeasurements, updatePaths, updateRootLegend, updateViewport } from '@/lib/maps/mapRepository';
 import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
@@ -19,7 +19,7 @@ import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTi
 import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
 
 // -- Type Imports --
-import type { AssemblyImage, MapAssembly, MapDims, MapNode, MapPath, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
+import type { AssemblyImage, MapAssembly, MapDims, MapMeasurement, MapNode, MapPath, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -57,6 +57,9 @@ export const DEFAULT_POI_NAME = 'New point';
 
 /** The primitive the region tool draws. Only rect + ellipse are authored today. */
 export type RegionKind = 'rect' | 'ellipse';
+
+/** The measurement the measure tool draws: a two-point ruler or a center + edge compass. */
+export type MeasureKind = 'ruler' | 'compass';
 
 /** A rectangle in the surface's screen (client) space; the region's on-screen box at enter time. */
 export interface ScreenRect {
@@ -96,8 +99,10 @@ export interface MapStoreState {
    selectedPinId: string | null;
    /** The ephemerally-selected region id (a highlight), or `null`. At most one of pin/region/path is selected. */
    selectedRegionId: string | null;
-   /** The ephemerally-selected path id (a highlight), or `null`. At most one of pin/region/path is selected. */
+   /** The ephemerally-selected path id (a highlight), or `null`. At most one of pin/region/path/measurement is selected. */
    selectedPathId: string | null;
+   /** The ephemerally-selected measurement id (a highlight), or `null`. At most one of pin/region/path/measurement is selected. */
+   selectedMeasurementId: string | null;
    /** The active vertex handle of the selected path (for keyboard delete), or `null`. Ephemeral, never persisted. */
    activeVertex: { pathId: string; index: number } | null;
    /** The POI whose detail window is open, or `null`. At most one place window (POI or region) is open. */
@@ -120,6 +125,10 @@ export interface MapStoreState {
    tool: MapTool;
    /** The primitive the region tool draws (rect | ellipse). */
    regionKind: RegionKind;
+   /** The measurement the measure tool draws (ruler | compass). */
+   measureKind: MeasureKind;
+   /** Whether the measurements layer is shown (session-level view state, never persisted). */
+   measurementsVisible: boolean;
    /** A running node transition (fly-in / settle), or `null`. */
    transition: MapTransition | null;
    /** Live camera zoom of the resident surface, published for the chrome toolbar's readout (1 = 100%). */
@@ -151,6 +160,8 @@ export interface MapStoreState {
       setTool: (tool: MapTool) => void;
       /** Sets the primitive the region tool draws (rect | ellipse). */
       setRegionKind: (kind: RegionKind) => void;
+      /** Sets the measurement the measure tool draws (ruler | compass). */
+      setMeasureKind: (kind: MeasureKind) => void;
       /** Creates an empty child map + a region on the current node from a drawn `bounds` bbox, then opens its detail in edit. */
       createRegion: (bounds: MapRegionBounds) => Promise<void>;
       /** Deletes a region and its whole child subtree (+ its tag assignments), then refreshes regions. */
@@ -175,11 +186,13 @@ export interface MapStoreState {
       selectPin: (id: string | null) => void;
       /** Sets the ephemerally-selected region (a highlight), or clears it with `null`. Clears any pin/path selection. */
       selectRegion: (id: string | null) => void;
-      /** Sets the ephemerally-selected path (a highlight), or clears it with `null`. Clears any pin/region selection. */
+      /** Sets the ephemerally-selected path (a highlight), or clears it with `null`. Clears any pin/region/measurement selection. */
       selectPath: (id: string | null) => void;
-      /** Clears any pin/region/path selection. */
+      /** Sets the ephemerally-selected measurement (a highlight), or clears it with `null`. Clears any pin/region/path selection. */
+      selectMeasurement: (id: string | null) => void;
+      /** Clears any pin/region/path/measurement selection. */
       clearSelection: () => void;
-      /** Deletes the selected region, pin, or path (whichever is set), then clears the selection. */
+      /** Deletes the selected region, pin, path, or measurement (whichever is set), then clears the selection. */
       deleteSelection: () => Promise<void>;
       /** Appends a saved route from world-coord point pairs, persists, and selects it (drops to select). */
       addPath: (points: number[], opts?: { color?: string; smoothness?: number; lineStyle?: MapPath['lineStyle']; width?: number }) => void;
@@ -201,6 +214,18 @@ export interface MapStoreState {
       setActiveVertex: (value: { pathId: string; index: number } | null) => void;
       /** Deletes a saved path, then clears the selection if it was selected. */
       deletePath: (id: string) => Promise<void>;
+      /** Appends a measurement from world-coord point pairs, persists, selects it, and drops to the select tool. */
+      addMeasurement: (kind: MeasureKind, points: number[], opts?: { color?: string }) => void;
+      /** Patches a measurement's colour, then persists. */
+      updateMeasurement: (id: string, patch: Partial<Pick<MapMeasurement, 'color'>>) => Promise<void>;
+      /** Optimistic in-memory translate of a measurement to absolute `points`; persist on release via {@link commitMeasurements}. */
+      moveMeasurement: (id: string, points: number[]) => void;
+      /** Persists the current in-memory measurements (called on a move release; mirrors {@link commitPaths}). */
+      commitMeasurements: () => void;
+      /** Deletes a measurement, then clears the selection if it was selected. */
+      deleteMeasurement: (id: string) => Promise<void>;
+      /** Toggles the measurements layer's visibility (session-level view state). */
+      toggleMeasurementsVisible: () => void;
       /** Opens the detail window for POI `id`, or closes it with `null`. */
       openPoi: (id: string | null) => void;
       /** Creates a legend TYPE on the tree's root, arms it for stamping, and persists. Returns its key. */
@@ -447,6 +472,23 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       });
    };
 
+   /** Persists a node's measurements and mirrors them onto the in-memory node when it is still displayed. */
+   const persistMeasurements = (nodeId: string, measurements: MapMeasurement[]): void => {
+      void updateMeasurements(nodeId, measurements).catch((error) => {
+         console.error('Map measurements save failed:', error);
+      });
+      if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, measurements } } : {}));
+   };
+
+   /** Updates one measurement in memory (no persist), returning quietly when the node/measurement is gone. */
+   const patchMeasurementInMemory = (id: string, patch: Partial<MapMeasurement>): void => {
+      set((state) => {
+         const measurements = state.map?.measurements;
+         if (!measurements) return {};
+         return { map: { ...state.map!, measurements: measurements.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)) } };
+      });
+   };
+
    /** Updates one assembly layer in memory (no persist), returning quietly when the node/layer is gone. */
    const patchAssemblyImage = (id: string, patch: Partial<AssemblyImage>): void => {
       set((state) => {
@@ -465,6 +507,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       selectedPinId: null,
       selectedRegionId: null,
       selectedPathId: null,
+      selectedMeasurementId: null,
       activeVertex: null,
       openPoiId: null,
       openRegionId: null,
@@ -476,6 +519,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       status: 'idle',
       tool: 'select',
       regionKind: 'rect',
+      measureKind: 'ruler',
+      measurementsVisible: true,
       transition: null,
       liveZoom: 1,
       fitNonce: 0,
@@ -498,7 +543,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
             set({
@@ -510,6 +555,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                selectedPinId: null,
                selectedRegionId: null,
                selectedPathId: null,
+               selectedMeasurementId: null,
                activeVertex: null,
                openPoiId: null,
                openRegionId: null,
@@ -540,6 +586,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                selectedPinId: null,
                selectedRegionId: null,
                selectedPathId: null,
+               selectedMeasurementId: null,
                activeVertex: null,
                openPoiId: null,
                openRegionId: null,
@@ -555,7 +602,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             flushPendingViewport();
             const runId = ++navRunId;
             beginTransition('back', null);
-            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
             void loadNode(target.id, runId);
          },
          goUp: () => {
@@ -565,8 +612,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          endTransition: (runId) => {
             if (get().transition?.runId === runId) set({ transition: null });
          },
-         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null, selectedAssemblyIds: [] }),
+         setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [] }),
          setRegionKind: (regionKind) => set({ regionKind }),
+         setMeasureKind: (measureKind) => set({ measureKind }),
          createRegion: async (bounds) => {
             const parentId = get().nav.currentNodeId;
             if (!parentId) return;
@@ -657,16 +705,18 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }));
             bumpRevision();
          },
-         selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null, selectedPathId: null, activeVertex: null }),
-         selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null, selectedPathId: null, activeVertex: null }),
-         selectPath: (id) => set({ selectedPathId: id, selectedPinId: null, selectedRegionId: null, activeVertex: null }),
-         clearSelection: () => set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null }),
+         selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),
+         selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),
+         selectPath: (id) => set({ selectedPathId: id, selectedPinId: null, selectedRegionId: null, selectedMeasurementId: null, activeVertex: null }),
+         selectMeasurement: (id) => set({ selectedMeasurementId: id, selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null }),
+         clearSelection: () => set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),
          deleteSelection: async () => {
-            const { selectedRegionId, selectedPinId, selectedPathId, actions } = get();
+            const { selectedRegionId, selectedPinId, selectedPathId, selectedMeasurementId, actions } = get();
             if (selectedRegionId) await actions.deleteRegion(selectedRegionId);
             else if (selectedPinId) await actions.deletePin(selectedPinId);
             else if (selectedPathId) await actions.deletePath(selectedPathId);
-            set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null });
+            else if (selectedMeasurementId) await actions.deleteMeasurement(selectedMeasurementId);
+            set({ selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null });
          },
          addPath: (points, opts) => {
             const nodeId = get().nav.currentNodeId;
@@ -684,7 +734,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const paths = [...(node.paths ?? []), path];
             persistPaths(nodeId, paths);
             // Drop to select and select the new path so restyle/move/delete are immediately usable.
-            if (get().nav.currentNodeId === nodeId) set({ tool: 'select', selectedPathId: path.id, activeVertex: null, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] });
+            if (get().nav.currentNodeId === nodeId) set({ tool: 'select', selectedPathId: path.id, selectedMeasurementId: null, activeVertex: null, selectedPinId: null, selectedRegionId: null, selectedAssemblyIds: [] });
             bumpRevision();
          },
          updatePath: async (id, patch) => {
@@ -745,6 +795,45 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }));
             bumpRevision();
          },
+         addMeasurement: (kind, points, opts) => {
+            const nodeId = get().nav.currentNodeId;
+            const node = get().map;
+            if (!nodeId || !node) return;
+            const color = opts?.color ?? get().activeColor;
+            const measurement: MapMeasurement = { id: cuid(), kind, points, ...(color ? { color } : {}) };
+            const measurements = [...(node.measurements ?? []), measurement];
+            persistMeasurements(nodeId, measurements);
+            // Stay armed - a ruler/compass session lays down many; recolour/move/delete happen later via select.
+            bumpRevision();
+         },
+         updateMeasurement: async (id, patch) => {
+            const nodeId = get().nav.currentNodeId;
+            const measurements = get().map?.measurements;
+            if (!nodeId || !measurements) return;
+            const next = measurements.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry));
+            await updateMeasurements(nodeId, next);
+            if (get().nav.currentNodeId === nodeId) set((state) => (state.map ? { map: { ...state.map, measurements: next } } : {}));
+            bumpRevision();
+         },
+         moveMeasurement: (id, points) => patchMeasurementInMemory(id, { points }),
+         commitMeasurements: () => {
+            const nodeId = get().nav.currentNodeId;
+            const measurements = get().map?.measurements;
+            if (nodeId && measurements) persistMeasurements(nodeId, measurements);
+         },
+         deleteMeasurement: async (id) => {
+            const nodeId = get().nav.currentNodeId;
+            const measurements = get().map?.measurements;
+            if (!nodeId || !measurements) return;
+            const next = measurements.filter((entry) => entry.id !== id);
+            await updateMeasurements(nodeId, next);
+            set((state) => ({
+               map: state.map && get().nav.currentNodeId === nodeId ? { ...state.map, measurements: next } : state.map,
+               selectedMeasurementId: state.selectedMeasurementId === id ? null : state.selectedMeasurementId,
+            }));
+            bumpRevision();
+         },
+         toggleMeasurementsVisible: () => set((state) => ({ measurementsVisible: !state.measurementsVisible })),
          openPoi: (id) => set({ openPoiId: id, openRegionId: null, ...(id ? { selectedPinId: id } : {}) }),
          createQuickPinType: async (input) => {
             const type: QuickPinType = { key: cuid(), shape: input.shape, color: input.color, label: input.label, ...(input.icon ? { icon: input.icon } : {}) };
@@ -821,7 +910,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                await updateAssembly(node.id, { images: [seed] });
                if (get().nav.currentNodeId === node.id) set((state) => (state.map ? { map: { ...state.map, assembly: { images: [seed] } } } : {}));
             }
-            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedPathId: null, activeVertex: null, selectedAssemblyIds: [], openPoiId: null, openRegionId: null });
+            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [], openPoiId: null, openRegionId: null });
             bumpRevision();
          },
          addAssemblyImage: async (file) => {

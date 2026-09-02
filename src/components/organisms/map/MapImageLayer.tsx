@@ -9,10 +9,11 @@ import { MapRegionChrome } from './MapRegionChrome';
 import { MapRegionContextMenu } from './MapRegionContextMenu';
 import { MapPinsLayer } from './MapPinsLayer';
 import { MapPathsLayer } from './MapPathsLayer';
+import { MapMeasurementsLayer } from './MapMeasurementsLayer';
 import { MapMinimap } from './MapMinimap';
 import { MapPoiWindow } from './MapPoiWindow';
 import { MapRegionWindow } from './MapRegionWindow';
-import { MapMeasureLayer } from './MapMeasureLayer';
+import { MapMeasureDrawLayer } from './MapMeasureDrawLayer';
 import { MapPathDrawLayer } from './MapPathDrawLayer';
 import { CalibratePopover } from './CalibratePopover';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
@@ -23,7 +24,7 @@ import { useMapBaseTexture } from './useMapBaseTexture';
 import { useMapRegionDraw } from './useMapRegionDraw';
 import { useMapPoiPlace } from './useMapPoiPlace';
 import { useMapCalibrate } from './useMapCalibrate';
-import { useMapMeasure } from './useMapMeasure';
+import { useMapMeasureDraw } from './useMapMeasureDraw';
 import { useMapPathDraw } from './useMapPathDraw';
 import { useBoardPanKeys } from '@/hooks/board/useBoardPanKeys';
 
@@ -71,14 +72,16 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const openPoiId = useMapStore((state) => state.openPoiId);
    const openRegionId = useMapStore((state) => state.openRegionId);
    const activeColor = useMapStore((state) => state.activeColor);
-   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath } = useMapActions();
+   const measureKind = useMapStore((state) => state.measureKind);
+   const { enterRegion, openRegion, createRegion, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement } = useMapActions();
    const regionDraw = useMapRegionDraw(surfaceRef, viewport, dims, (bounds) => void createRegion(bounds));
    const poiPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void placePoi(x, y));
    // The quick tool reuses the click-to-place gesture: a click stamps the armed legend type at that world point.
    const quickPlace = useMapPoiPlace(surfaceRef, viewport, dims, (x, y) => void stampQuickPin(x, y));
    const calibrate = useMapCalibrate(surfaceRef, viewport, tool === 'calibrate');
-   const measure = useMapMeasure(surfaceRef, viewport, tool === 'measure');
-   const finishMeasure = measure.finish; // stable; read by the right-click finalize in the capture handler
+   // A finished measurement adopts the armed sub-kind + colour (addMeasurement reads the armed colour itself).
+   const handleCommitMeasure = useCallback((points: number[]) => addMeasurement(measureKind, points), [addMeasurement, measureKind]);
+   const measureDraw = useMapMeasureDraw(surfaceRef, viewport, tool === 'measure', handleCommitMeasure);
    // A finished route adopts the armed colour; addPath persists, selects it, and drops to the select tool.
    const handleCommitPath = useCallback((points: number[]) => addPath(points, { color: activeColor }), [addPath, activeColor]);
    const pathDraw = useMapPathDraw(surfaceRef, viewport, tool === 'path', handleCommitPath);
@@ -157,19 +160,16 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       const onUp = () => {
          window.removeEventListener('pointermove', onMove);
          window.removeEventListener('pointerup', onUp);
-         // A right-click without a drag finalizes an in-progress measurement or route (parity with Enter/dbl-click).
-         // The region menu is the select tool's; neither tool opens it, and suppress swallows the trailing menu.
-         if (!panning && measuring) {
-            suppressMenuRef.current = true;
-            finishMeasure();
-         } else if (!panning && drawingPath) {
+         // A right-click without a drag finalizes an in-progress route (parity with Enter/dbl-click). The region
+         // menu is the select tool's; the path tool never opens it, and suppress swallows the trailing menu.
+         if (!panning && drawingPath) {
             suppressMenuRef.current = true;
             finishPath();
          }
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
-   }, [beginPan, spaceHeldRef, measuring, finishMeasure, drawingPath, finishPath]);
+   }, [beginPan, spaceHeldRef, drawingPath, finishPath]);
 
    // Select tool: a plain left press on EMPTY space clears the selection (a press on a region/pin is consumed
    // there). Pan gestures never reach here - the capture layer owns them.
@@ -189,7 +189,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
           : calibrating
             ? { onPointerDown: calibrate.onPointerDown, onPointerMove: calibrate.onPointerMove, onPointerUp: calibrate.onPointerUp }
             : measuring
-              ? { onPointerDown: measure.onPointerDown, onPointerMove: measure.onPointerMove, onPointerUp: measure.onPointerUp, onDoubleClick: measure.onDoubleClick }
+              ? { onPointerDown: measureDraw.onPointerDown, onPointerMove: measureDraw.onPointerMove, onPointerUp: measureDraw.onPointerUp }
               : drawingPath
                 ? { onPointerDown: pathDraw.onPointerDown, onPointerMove: pathDraw.onPointerMove, onPointerUp: pathDraw.onPointerUp, onDoubleClick: pathDraw.onDoubleClick }
                 : { onPointerDown: handleSelectPointerDown };
@@ -203,13 +203,13 @@ export function MapImageLayer({ map }: { map: MapNode }) {
          if (event.key !== 'Delete' && event.key !== 'Backspace') return;
          const el = document.activeElement as HTMLElement | null;
          if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
-         const { selectedPinId, selectedRegionId, selectedPathId, activeVertex, actions } = useMapStore.getState();
+         const { selectedPinId, selectedRegionId, selectedPathId, selectedMeasurementId, activeVertex, actions } = useMapStore.getState();
          if (activeVertex && activeVertex.pathId === selectedPathId) {
             event.preventDefault();
             actions.deletePathVertex(activeVertex.pathId, activeVertex.index);
             return;
          }
-         if (!selectedPinId && !selectedRegionId && !selectedPathId) return;
+         if (!selectedPinId && !selectedRegionId && !selectedPathId && !selectedMeasurementId) return;
          event.preventDefault();
          void deleteSelection();
       };
@@ -303,6 +303,10 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             {/* Saved paths (world layer): casing + coloured core, click-select + vertex handles in the select tool. */}
             {baseUrl ? <MapPathsLayer viewport={viewport} interactive={interactive} scale={map.scale} suppressMenuRef={suppressMenuRef} /> : null}
 
+            {/* Saved measurements (world layer): rulers + compasses with derived reading chips; click-select + move
+                in the select tool, hidden as a group by the measurements toggle. */}
+            {baseUrl ? <MapMeasurementsLayer viewport={viewport} interactive={interactive} scale={map.scale} /> : null}
+
             {/* Minimap locator (screen-space, top-right): thumbnail + camera-view rect; click/drag recenters. */}
             {baseUrl ? <MapMinimap viewport={viewport} clip={clipRect} dims={dims} baseUrl={baseUrl} /> : null}
 
@@ -324,10 +328,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                </svg>
             ) : null}
 
-            {/* Ephemeral measurement ruler: polyline + per-segment + total, derived from the node's scale. */}
-            {measuring ? (
-               <MapMeasureLayer points={measure.points} cursor={measure.cursor} finished={measure.finished} viewport={viewport} scale={map.scale} />
-            ) : null}
+            {/* Measure-tool draw preview: the in-progress ruler line or compass circle before it commits. */}
+            {measuring ? <MapMeasureDrawLayer kind={measureKind} start={measureDraw.start} cursor={measureDraw.cursor} viewport={viewport} scale={map.scale} /> : null}
 
             {/* Path-draw preview: the in-progress route (casing/core + rubber-band) before it commits. */}
             {drawingPath ? <MapPathDrawLayer points={pathDraw.points} cursor={pathDraw.cursor} viewport={viewport} /> : null}

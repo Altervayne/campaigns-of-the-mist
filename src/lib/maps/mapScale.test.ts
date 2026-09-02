@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 // -- Local Imports --
 import {
    SCALE_BAR_TARGET_PX,
+   circleArea,
+   formatArea,
    formatDistance,
    formatUnitCount,
    niceScaleBar,
@@ -12,6 +14,7 @@ import {
    screenPxPerUnit,
    segmentPixelLength,
    unitsPerPxFromSegment,
+   worldAreaToUnits,
    worldLengthToUnits,
 } from './mapScale';
 
@@ -96,8 +99,9 @@ describe('mapScale', () => {
 });
 
 /*
- * The measurement ruler derives a polyline's real distance from its level-0 length and a node's scale, then
- * formats it short. The pure math backs the ephemeral ruler tool; distance is never stored.
+ * Measurements derive a real quantity from level-0 geometry and a node's scale, then format it short: a ruler's
+ * length (polyline length x unitsPerPx) and a compass's radius + enclosed area. Every quantity is derived from
+ * stored geometry, never itself stored.
  */
 describe('mapScale measurement', () => {
    it('sums a polyline length from flat point pairs', () => {
@@ -108,10 +112,29 @@ describe('mapScale measurement', () => {
       expect(polylineLength([0, 0, 0, 10, 10, 10])).toBe(20); // two orthogonal segments
    });
 
+   it('derives a compass radius from its center + edge point (level-0 pixels)', () => {
+      // A compass stores [cx, cy, ex, ey]; its radius is the straight distance between the two.
+      expect(polylineLength([0, 0, 3, 4])).toBe(5); // 3-4-5 radius
+      expect(polylineLength([10, 10, 10, 40])).toBe(30); // vertical radius
+   });
+
    it('derives real units from a level-0 length under a scale', () => {
       const scale: MapScale = { unitsPerPx: 0.05, unit: 'mi', segment: { ax: 0, ay: 0, bx: 200, by: 0 } };
       expect(worldLengthToUnits(200, scale)).toBeCloseTo(10);
       expect(worldLengthToUnits(0, scale)).toBe(0);
+   });
+
+   it('computes a circle area from its level-0 radius', () => {
+      expect(circleArea(0)).toBe(0);
+      expect(circleArea(10)).toBeCloseTo(Math.PI * 100);
+      expect(circleArea(3)).toBeCloseTo(Math.PI * 9);
+   });
+
+   it('derives real square units from a level-0 area under a scale (length ratio squared)', () => {
+      const scale: MapScale = { unitsPerPx: 0.05, unit: 'mi', segment: { ax: 0, ay: 0, bx: 200, by: 0 } };
+      // A 100px radius spans 5 units; its area (pi*100^2 px) reads as pi*5^2 unit^2.
+      expect(worldAreaToUnits(circleArea(100), scale)).toBeCloseTo(Math.PI * 25);
+      expect(worldAreaToUnits(0, scale)).toBe(0);
    });
 
    it('formats a distance with magnitude-adaptive precision', () => {
@@ -120,5 +143,13 @@ describe('mapScale measurement', () => {
       expect(formatDistance(12.47, 'mi')).toBe('12.5 mi');
       expect(formatDistance(347.8, 'km')).toBe('348 km');
       expect(formatDistance(NaN, 'hexes')).toBe('0 hexes');
+   });
+
+   it('formats an area with magnitude-adaptive precision and a squared unit', () => {
+      expect(formatArea(0, 'mi')).toBe('0 mi²');
+      expect(formatArea(3.74213, 'mi')).toBe('3.74 mi²');
+      expect(formatArea(12.47, 'mi')).toBe('12.5 mi²');
+      expect(formatArea(347.8, 'km')).toBe('348 km²');
+      expect(formatArea(NaN, 'hexes')).toBe('0 hexes²');
    });
 });

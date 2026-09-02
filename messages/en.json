@@ -92,9 +92,17 @@
          "confirm": "Set scale"
       },
       "measure": {
-         "hint": "Click to measure · Esc to clear",
+         "ruler": "Ruler",
+         "compass": "Compass",
+         "rulerHint": "Drag to measure a distance",
+         "compassHint": "Drag out a radius",
+         "radiusLabel": "Radius",
+         "areaLabel": "Area",
          "setScaleNudge": "Set a scale to show distance",
-         "pixelsLabel": "px"
+         "pixelsLabel": "px",
+         "pixelsAreaLabel": "px²",
+         "hideLayer": "Hide measurements",
+         "showLayer": "Show measurements"
       },
       "path": {
          "hint": "Click to add points · Enter to finish",
@@ -1937,6 +1945,7 @@
          "mapPoiTool": "Place point of interest",
          "mapQuickTool": "Stamp quick pin",
          "mapPathTool": "Draw path",
+         "mapMeasureTool": "Measure distance or area",
          "mapGoUp": "Up one level",
          "toggleNoteOutline": "Toggle: Note Outline",
          "jumpToSection": "Jump: Section...",

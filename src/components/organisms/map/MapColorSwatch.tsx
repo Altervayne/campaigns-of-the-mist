@@ -29,10 +29,12 @@ export function MapColorSwatch() {
    const selectedPinId = useMapStore((state) => state.selectedPinId);
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
    const selectedPathId = useMapStore((state) => state.selectedPathId);
+   const selectedMeasurementId = useMapStore((state) => state.selectedMeasurementId);
    const pins = useMapStore((state) => state.pins);
    const regions = useMapStore((state) => state.regions);
    const paths = useMapStore((state) => state.map?.paths);
-   const { setActiveColor, updatePoi, updateRegionDetail, updatePath } = useMapActions();
+   const measurements = useMapStore((state) => state.map?.measurements);
+   const { setActiveColor, updatePoi, updateRegionDetail, updatePath, updateMeasurement } = useMapActions();
 
    const [open, setOpen] = useState(false);
    const [pendingColor, setPendingColor] = useState<string | undefined>(undefined);
@@ -40,14 +42,16 @@ export function MapColorSwatch() {
    const selectedPoi = selectedPinId ? (pins.find((pin) => pin.id === selectedPinId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
    const selectedRegion = selectedRegionId ? regions.find((region) => region.id === selectedRegionId) : undefined;
    const selectedPath = selectedPathId ? paths?.find((path) => path.id === selectedPathId) : undefined;
+   const selectedMeasurement = selectedMeasurementId ? measurements?.find((measurement) => measurement.id === selectedMeasurementId) : undefined;
    // The swatch reflects the selection's colour when one is selected, else the armed active colour.
-   const reflected = selectedPoi ? selectedPoi.color : selectedRegion ? selectedRegion.color : selectedPath ? selectedPath.color : activeColor;
+   const reflected = selectedPoi ? selectedPoi.color : selectedRegion ? selectedRegion.color : selectedPath ? selectedPath.color : selectedMeasurement ? selectedMeasurement.color : activeColor;
 
    const commitColor = (color: string | undefined) => {
       setPendingColor(color);
       if (selectedPoi) void updatePoi(selectedPoi.id, { color });
       else if (selectedRegion) void updateRegionDetail(selectedRegion.id, { color });
       else if (selectedPath) void updatePath(selectedPath.id, { color });
+      else if (selectedMeasurement) void updateMeasurement(selectedMeasurement.id, { color });
       setActiveColor(color);
       if (color && !(MAP_COLOR_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
    };

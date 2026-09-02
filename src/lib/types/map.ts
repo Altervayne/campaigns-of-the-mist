@@ -280,6 +280,29 @@ export interface MapPath {
    label?: string;
 }
 
+/*
+ * MEASUREMENTS - persistent annotations that READ a real-world quantity, kept in a toggleable layer. A ruler
+ * reads a two-point straight distance; a compass reads a circle's radius and the area it encloses. Points are
+ * flat level-0/world coord pairs, so a measurement survives zoom + tiling and re-calibration recomputes its
+ * reading for free. The quantities are DERIVED (length/radius x unitsPerPx), never stored. Measurements
+ * reference no assets, so they contribute nothing to the asset sweep.
+ */
+
+/** A persistent measurement on a map node: a ruler (straight distance) or a compass (radius + enclosed area). */
+export interface MapMeasurement {
+   /** Stable measurement id (cuid). */
+   id: string;
+   /** The reading kind: a two-point ruler, or a center + edge compass. */
+   kind: 'ruler' | 'compass';
+   /**
+    * Flat level-0/world coord pairs. Ruler: `[ax, ay, bx, by]` (the two ends). Compass: `[cx, cy, ex, ey]`
+    * (the center, then a radius-defining edge point; radius = distance from center to edge).
+    */
+   points: number[];
+   /** Optional content colour for the core stroke; falls back to the map accent when unset. */
+   color?: string;
+}
+
 /** One map node: an image and the camera onto it, positioned in a tree by {@link MapNode.parentMapId}. */
 export interface MapNode {
    /** Stable node id (cuid). */
@@ -302,6 +325,8 @@ export interface MapNode {
    assembly?: MapAssembly;
    /** Saved measured routes on this node, or absent when none was kept. */
    paths?: MapPath[];
+   /** Persistent measurements (rulers + compasses) on this node, or absent when none was drawn. */
+   measurements?: MapMeasurement[];
    /** Last saved camera, or `null` to fit-on-open. */
    viewport: Viewport | null;
    /** Sibling sort key among nodes sharing a parent. */

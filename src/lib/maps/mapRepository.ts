@@ -6,7 +6,7 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { storeMapAsset } from './mapAssetRepository';
 
 // -- Type Imports --
-import type { MapAssembly, MapDims, MapNode, MapPath, MapScale, MapTileset, QuickPinType } from '@/lib/types/map';
+import type { MapAssembly, MapDims, MapMeasurement, MapNode, MapPath, MapScale, MapTileset, QuickPinType } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -114,6 +114,14 @@ export async function updateAssembly(id: string, assembly: MapAssembly): Promise
  */
 export async function updatePaths(id: string, paths: MapPath[]): Promise<void> {
    await db.maps.update(id, { paths, updatedAt: Date.now() });
+}
+
+/**
+ * Persists a node's saved measurements (rulers + compasses), refreshing `updatedAt`. Measurements reference no
+ * assets, so this only rewrites the node field (mirrors `updatePaths`). A no-op when the row is absent.
+ */
+export async function updateMeasurements(id: string, measurements: MapMeasurement[]): Promise<void> {
+   await db.maps.update(id, { measurements, updatedAt: Date.now() });
 }
 
 /** Renames a map, refreshing `updatedAt`. A no-op when the row is absent. */

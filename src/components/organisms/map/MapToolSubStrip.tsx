@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Circle, MapPin, Square, Stamp } from 'lucide-react';
+import { Circle, DraftingCompass, MapPin, Ruler, Square, Stamp } from 'lucide-react';
 
 // -- Component Imports --
 import { MapPathEditControls } from './MapPathEditControls';
@@ -27,9 +27,10 @@ export function MapToolSubStrip() {
    const { t } = useTranslation();
    const tool = useMapStore((state) => state.tool);
    const regionKind = useMapStore((state) => state.regionKind);
+   const measureKind = useMapStore((state) => state.measureKind);
    const selectedPathId = useMapStore((state) => state.selectedPathId);
    const paths = useMapStore((state) => state.map?.paths);
-   const { setTool, setRegionKind } = useMapActions();
+   const { setTool, setRegionKind, setMeasureKind } = useMapActions();
 
    const selectedPath = tool === 'select' && selectedPathId ? paths?.find((path) => path.id === selectedPathId) : undefined;
 
@@ -39,7 +40,7 @@ export function MapToolSubStrip() {
       : tool === 'region' ? t('MapView.tool.regionHint')
       : tool === 'calibrate' ? t('MapView.scale.pickHint')
       : tool === 'path' ? t('MapView.path.hint')
-      : tool === 'measure' ? t('MapView.measure.hint')
+      : tool === 'measure' ? (measureKind === 'compass' ? t('MapView.measure.compassHint') : t('MapView.measure.rulerHint'))
       : null;
 
    const sections: ReactNode[] = [];
@@ -64,6 +65,18 @@ export function MapToolSubStrip() {
             </SubToggle>
             <SubToggle active={regionKind === 'ellipse'} title={t('MapView.tool.shapeEllipse')} label={t('MapView.tool.shapeEllipse')} onClick={() => setRegionKind('ellipse')}>
                <Circle className="h-3.5 w-3.5" />
+            </SubToggle>
+         </>,
+      );
+   }
+   if (tool === 'measure') {
+      sections.push(
+         <>
+            <SubToggle active={measureKind === 'ruler'} title={t('MapView.measure.ruler')} label={t('MapView.measure.ruler')} onClick={() => setMeasureKind('ruler')}>
+               <Ruler className="h-3.5 w-3.5" />
+            </SubToggle>
+            <SubToggle active={measureKind === 'compass'} title={t('MapView.measure.compass')} label={t('MapView.measure.compass')} onClick={() => setMeasureKind('compass')}>
+               <DraftingCompass className="h-3.5 w-3.5" />
             </SubToggle>
          </>,
       );

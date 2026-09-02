@@ -92,9 +92,17 @@
          "confirm": "[TO COMPLETE]"
       },
       "measure": {
-         "hint": "[TO COMPLETE]",
+         "ruler": "[TO COMPLETE]",
+         "compass": "[TO COMPLETE]",
+         "rulerHint": "[TO COMPLETE]",
+         "compassHint": "[TO COMPLETE]",
+         "radiusLabel": "[TO COMPLETE]",
+         "areaLabel": "[TO COMPLETE]",
          "setScaleNudge": "[TO COMPLETE]",
-         "pixelsLabel": "[TO COMPLETE]"
+         "pixelsLabel": "[TO COMPLETE]",
+         "pixelsAreaLabel": "[TO COMPLETE]",
+         "hideLayer": "[TO COMPLETE]",
+         "showLayer": "[TO COMPLETE]"
       },
       "path": {
          "hint": "[TO COMPLETE]",
@@ -1937,6 +1945,7 @@
          "mapPoiTool": "[TO COMPLETE]",
          "mapQuickTool": "[TO COMPLETE]",
          "mapPathTool": "[TO COMPLETE]",
+         "mapMeasureTool": "[TO COMPLETE]",
          "mapGoUp": "[TO COMPLETE]",
          "toggleNoteOutline": "Basculer le plan de la note",
          "jumpToSection": "Aller à la section...",
