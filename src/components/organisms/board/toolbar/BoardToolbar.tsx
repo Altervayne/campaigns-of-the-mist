@@ -8,6 +8,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 // -- Icon Imports --
 import { ChevronLeft, ChevronRight, Crosshair, Layers, Maximize, MousePointer2, PenTool } from 'lucide-react';
 
+// -- Basic UI Imports --
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
@@ -145,20 +148,23 @@ export function BoardToolbar({
       >
          <AnimatePresence>
             {barCanScrollLeft && (
-               <motion.button
-                  key="bar-scroll-left"
-                  type="button"
-                  onClick={() => scrollBarBy(-1)}
-                  aria-label={t('BoardView.scrollLeft')}
-                  title={t('BoardView.scrollLeft')}
-                  className={cn(BAR_ARROW_CLASS, 'left-1.5')}
-                  initial={{ opacity: 0, x: -12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -12 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-               >
-                  <ChevronLeft className="h-4 w-4" />
-               </motion.button>
+               <Tooltip key="bar-scroll-left">
+                  <TooltipTrigger asChild>
+                     <motion.button
+                        type="button"
+                        onClick={() => scrollBarBy(-1)}
+                        aria-label={t('BoardView.scrollLeft')}
+                        className={cn(BAR_ARROW_CLASS, 'left-1.5')}
+                        initial={{ opacity: 0, x: -12 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -12 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
+                     >
+                        <ChevronLeft className="h-4 w-4" />
+                     </motion.button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('BoardView.scrollLeft')}</TooltipContent>
+               </Tooltip>
             )}
          </AnimatePresence>
 
@@ -242,20 +248,23 @@ export function BoardToolbar({
 
          <AnimatePresence>
             {barCanScrollRight && (
-               <motion.button
-                  key="bar-scroll-right"
-                  type="button"
-                  onClick={() => scrollBarBy(1)}
-                  aria-label={t('BoardView.scrollRight')}
-                  title={t('BoardView.scrollRight')}
-                  className={cn(BAR_ARROW_CLASS, 'right-1.5')}
-                  initial={{ opacity: 0, x: 12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 12 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-               >
-                  <ChevronRight className="h-4 w-4" />
-               </motion.button>
+               <Tooltip key="bar-scroll-right">
+                  <TooltipTrigger asChild>
+                     <motion.button
+                        type="button"
+                        onClick={() => scrollBarBy(1)}
+                        aria-label={t('BoardView.scrollRight')}
+                        className={cn(BAR_ARROW_CLASS, 'right-1.5')}
+                        initial={{ opacity: 0, x: 12 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: 12 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
+                     >
+                        <ChevronRight className="h-4 w-4" />
+                     </motion.button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('BoardView.scrollRight')}</TooltipContent>
+               </Tooltip>
             )}
          </AnimatePresence>
       </div>

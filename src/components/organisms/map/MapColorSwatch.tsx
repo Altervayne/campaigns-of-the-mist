@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 // -- Component Imports --
 import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopover';
 
+// -- Basic UI Imports --
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+
 // -- Utils Imports --
 import { readRecentColors, pushRecentColor } from '@/lib/recentColors';
 import { MAP_COLOR_PALETTE } from './mapPalette';
@@ -60,25 +63,31 @@ export function MapColorSwatch() {
       if (color && !(MAP_COLOR_PALETTE as readonly string[]).includes(color)) pushRecentColor(color);
    };
 
+   // The swatch is both the tooltip target and the popover trigger: Popover (outer) wraps Tooltip (inner) wraps
+   // the button, so both Radix triggers compose onto the same element via asChild.
    return (
-      <ColorPickerPopover
-         open={open}
-         onOpenChange={(next) => { if (next) setPendingColor(reflected); setOpen(next); }}
-         activeColor={reflected}
-         palette={MAP_COLOR_PALETTE}
-         recent={readRecentColors()}
-         recentLabel={t('BoardView.recentColors')}
-         onApply={(color) => setPendingColor(color)}
-         onCommit={commitColor}
-         trigger={
-            <button
-               type="button"
-               title={t('MapView.activeColor.label')}
-               aria-label={t('MapView.activeColor.label')}
-               className="h-7 w-7 shrink-0 rounded-md border border-border transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-               style={{ backgroundColor: (open ? pendingColor : reflected) || MAP_ACCENT_HEX }}
-            />
-         }
-      />
+      <Tooltip>
+         <ColorPickerPopover
+            open={open}
+            onOpenChange={(next) => { if (next) setPendingColor(reflected); setOpen(next); }}
+            activeColor={reflected}
+            palette={MAP_COLOR_PALETTE}
+            recent={readRecentColors()}
+            recentLabel={t('BoardView.recentColors')}
+            onApply={(color) => setPendingColor(color)}
+            onCommit={commitColor}
+            trigger={
+               <TooltipTrigger asChild>
+                  <button
+                     type="button"
+                     aria-label={t('MapView.activeColor.label')}
+                     className="h-7 w-7 shrink-0 rounded-md border border-border transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                     style={{ backgroundColor: (open ? pendingColor : reflected) || MAP_ACCENT_HEX }}
+                  />
+               </TooltipTrigger>
+            }
+         />
+         <TooltipContent>{t('MapView.activeColor.label')}</TooltipContent>
+      </Tooltip>
    );
 }

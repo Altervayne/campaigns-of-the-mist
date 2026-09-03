@@ -4,17 +4,16 @@ import { useTranslation } from 'react-i18next';
 // -- Icon Imports --
 import { Scaling } from 'lucide-react';
 
-// -- Utils Imports --
-import { cn } from '@/lib/utils';
-import { MAP_FROST } from './mapChrome';
+// -- Basic UI Imports --
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 /*
- * The chrome-scale toggle: a small frosted button in the bottom-left corner that flips whether the current
- * node's screen-anchored chrome (pins, labels, region pills, reading chips) scales with the camera zoom or
- * stays a constant on-screen size. Per-node, persisted. Theme-tokened + frosted, constant on-screen size.
+ * The chrome-scale toggle: a view-cluster button (in the main toolbar) that flips whether the current node's
+ * screen-anchored chrome (pins, labels, region pills, reading chips) scales with the camera zoom or stays a
+ * constant on-screen size. A display pref, so it stays available in the locked View mode. Per-node, persisted.
  */
 
 export function MapChromeScaleToggle() {
@@ -24,15 +23,19 @@ export function MapChromeScaleToggle() {
 
    const label = scalesWithZoom ? t('MapView.display.constantSize') : t('MapView.display.scaleWithZoom');
    return (
-      <button
-         type="button"
-         onClick={() => void toggleChromeScale()}
-         className={cn('absolute bottom-5 left-4 z-20 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', MAP_FROST)}
-         title={label}
-         aria-label={label}
-         aria-pressed={scalesWithZoom}
-      >
-         <Scaling className="h-4 w-4" />
-      </button>
+      <Tooltip>
+         <TooltipTrigger asChild>
+            <button
+               type="button"
+               onClick={() => void toggleChromeScale()}
+               className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted aria-pressed:text-foreground"
+               aria-label={label}
+               aria-pressed={scalesWithZoom}
+            >
+               <Scaling className="h-4 w-4" />
+            </button>
+         </TooltipTrigger>
+         <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
    );
 }

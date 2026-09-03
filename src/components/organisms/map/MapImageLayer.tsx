@@ -16,6 +16,7 @@ import { MapMeasurementsLayer } from './MapMeasurementsLayer';
 import { MapMinimap } from './MapMinimap';
 import { MapPoiWindow } from './MapPoiWindow';
 import { MapRegionWindow } from './MapRegionWindow';
+import { MapSelectionToolbar } from './MapSelectionToolbar';
 import { MapMeasureDrawLayer } from './MapMeasureDrawLayer';
 import { MapPathDrawLayer } from './MapPathDrawLayer';
 import { MapRegionPolyDrawLayer } from './MapRegionPolyDrawLayer';
@@ -80,6 +81,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const regions = useMapStore((state) => state.regions);
    const pins = useMapStore((state) => state.pins);
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
+   const selectedPinId = useMapStore((state) => state.selectedPinId);
+   const selectedPathId = useMapStore((state) => state.selectedPathId);
+   const selectedMeasurementId = useMapStore((state) => state.selectedMeasurementId);
    const openPoiId = useMapStore((state) => state.openPoiId);
    const openRegionId = useMapStore((state) => state.openRegionId);
    const activeColor = useMapStore((state) => state.activeColor);
@@ -444,6 +448,12 @@ export function MapImageLayer({ map }: { map: MapNode }) {
          {/* Place detail windows: draggable, non-modal, clamped to the surface rect. At most one is open. */}
          {openPoi ? <MapPoiWindow poi={openPoi} clipRect={clipRect} viewport={viewport} /> : null}
          {openRegionEntry ? <MapRegionWindow region={openRegionEntry} clipRect={clipRect} viewport={viewport} /> : null}
+
+         {/* Floating selection toolbar (screen chrome), anchored to the selected object. It self-gates to Edit
+             and suppresses while a detail window is open; mounted only with a live selection. */}
+         {selectedPinId || selectedRegionId || selectedPathId || selectedMeasurementId ? (
+            <MapSelectionToolbar viewport={viewport} clipRect={clipRect} />
+         ) : null}
       </div>
    );
 }
