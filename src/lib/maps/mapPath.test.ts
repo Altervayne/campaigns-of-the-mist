@@ -35,8 +35,14 @@ describe('normalizePath', () => {
    });
 
    it('keeps a valid new-shape path unchanged (idempotent)', () => {
-      const path: MapPath = { id: 'a', points: [0, 0, 5, 5], color: '#abcdef', smoothness: 0.8, lineStyle: 'dashed', width: 6, label: 'Trail' };
+      const path: MapPath = { id: 'a', points: [0, 0, 5, 5], color: '#abcdef', smoothness: 0.8, lineStyle: 'dashed', width: 6, label: 'Trail', showLength: true };
       expect(normalizePath(path)).toEqual(path);
+   });
+
+   it('defaults an absent showLength to true, and preserves an explicit false', () => {
+      expect(normalizePath(raw({ id: 'a', points: [0, 0, 1, 1] })).showLength).toBe(true);
+      expect(normalizePath(raw({ id: 'a', points: [0, 0, 1, 1], showLength: false })).showLength).toBe(false);
+      expect(normalizePath(raw({ id: 'a', points: [0, 0, 1, 1], showLength: true })).showLength).toBe(true);
    });
 
    it('clamps smoothness into [0,1] and width into range', () => {

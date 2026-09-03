@@ -9,16 +9,16 @@ import { ArrowUpRight, MapPin as MapPinIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { resolvePortalIcon } from '@/lib/board/portalIcons';
 import { readableTextColor } from '@/lib/color';
-import { MAP_VISUAL } from '@/lib/constants/gameVisuals';
+import { MAP_ACCENT_HEX } from './mapChrome';
 
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
 import type { MapPoi } from '@/lib/types/map';
 
 /*
- * A POI marker in screen space, anchored so the teardrop's TIP sits exactly on the projected world point
- * (constant on-screen size at any zoom - the universal map-pin read, not a shape that scales with the map).
- * The head carries the POI's icon (from the shared portal catalog) tinted by its colour; a corner glyph
+ * A POI marker in screen space, anchored so the teardrop's TIP sits exactly on the projected world point.
+ * Sized in screen px - constant by default, or scaled with the camera zoom via `chromeScale` (size only; the
+ * tip stays pinned). The head carries the POI's icon (from the shared portal catalog) tinted by its colour; a corner glyph
  * marks an outbound target (mirrors `BoardPortalItem`'s live affordance); selection is an ephemeral ring;
  * a hover label shows the name. Drag moves the pin (optimistic); a click with no drag selects it; a
  * double-click opens the detail window. The pin owns its pointer handlers and stops a left press from
@@ -31,21 +31,22 @@ const CLICK_SLOP_PX = 4;
 /** A classic teardrop, 24 wide x 32 tall, tip at (12,32); the head circle centers near (12,12). */
 const TEARDROP_PATH = 'M12 0.5C5.6 0.5 0.5 5.6 0.5 12C0.5 20.5 12 31.5 12 31.5C12 31.5 23.5 20.5 23.5 12C23.5 5.6 18.4 0.5 12 0.5Z';
 
-/** The map's identity accent (from {@link MAP_VISUAL}) as a hex, so a colourless POI still reads as a map pin. */
-const MAP_ACCENT_HEX = `#${MAP_VISUAL.accentRgb.split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
-
 interface MapPinMarkerProps {
    poi: MapPoi;
    viewport: Viewport;
    selected: boolean;
    /** When false (a creation tool is armed), the marker is inert so the tool's gesture never selects/moves it. */
    interactive: boolean;
+   /** When false (the locked View mode), a press can still select/open but never drags the marker. */
+   editable: boolean;
+   /** On-screen size factor (1 = constant size); scales the teardrop about its tip, anchor unchanged. */
+   chromeScale: number;
    onSelect: (id: string) => void;
    onOpen: (id: string) => void;
    onMove: (id: string, x: number, y: number) => void;
 }
 
-export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, onOpen, onMove }: MapPinMarkerProps) {
+export function MapPinMarker({ poi, viewport, selected, interactive, editable, chromeScale, onSelect, onOpen, onMove }: MapPinMarkerProps) {
    const { t } = useTranslation();
    const dragRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
 
@@ -65,6 +66,7 @@ export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, o
       const onMoveEvent = (moveEvent: PointerEvent) => {
          const drag = dragRef.current;
          if (!drag) return;
+         if (!editable) return; // View: a press selects on release, never moves
          if (!drag.moved && Math.abs(moveEvent.clientX - drag.startX) < CLICK_SLOP_PX && Math.abs(moveEvent.clientY - drag.startY) < CLICK_SLOP_PX) return;
          drag.moved = true;
          // Screen delta -> world delta (divide by zoom); apply from the pin's live position.
@@ -85,7 +87,8 @@ export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, o
    return (
       <div
          className={cn('group absolute', interactive ? 'cursor-pointer' : 'pointer-events-none')}
-         style={{ left: screenX, top: screenY, transform: 'translate(-50%, -100%)' }}
+         // Scale about the tip so the teardrop grows/shrinks while its point stays pinned to the world anchor.
+         style={{ left: screenX, top: screenY, transform: `translate(-50%, -100%) scale(${chromeScale})`, transformOrigin: 'bottom center' }}
          onPointerDown={handlePointerDown}
          onDoubleClick={interactive ? () => onOpen(poi.id) : undefined}
       >
@@ -104,7 +107,7 @@ export function MapPinMarker({ poi, viewport, selected, interactive, onSelect, o
                width={24}
                height={32}
                className="drop-shadow"
-               style={selected ? { filter: 'drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)) drop-shadow(0 0 2px rgb(var(--ring))) drop-shadow(0 0 3px rgb(var(--ring)))' } : undefined}
+               style={selected ? { filter: 'drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)) drop-shadow(0 0 2px var(--ring)) drop-shadow(0 0 3px var(--ring))' } : undefined}
                aria-hidden
             >
                {/* paint-order:stroke keeps the outline outside the fill, so the head is one solid teardrop. */}

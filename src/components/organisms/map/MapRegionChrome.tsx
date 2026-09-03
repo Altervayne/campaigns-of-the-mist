@@ -38,10 +38,12 @@ interface MapRegionChromeProps {
    interactive: boolean;
    /** The currently-selected region id (a highlight), or `null`. */
    selectedId: string | null;
+   /** On-screen size factor (1 = constant size); scales each pill about its corner anchor, position unchanged. */
+   chromeScale: number;
    onEnter: (region: MapRegion) => void;
 }
 
-export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport, clipRect, interactive, selectedId, onEnter }: MapRegionChromeProps) {
+export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport, clipRect, interactive, selectedId, chromeScale, onEnter }: MapRegionChromeProps) {
    const { t } = useTranslation();
 
    // Keep a pill press from reaching the surface (a left press there deselects; a right/middle press pans).
@@ -77,7 +79,8 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
                         : 'pointer-events-none opacity-80',
                      selectedId === region.id && 'border-ring ring-2 ring-ring',
                   )}
-                  style={{ left: anchor.left, top: anchor.top }}
+                  // Scale about the corner anchor so the pill grows/shrinks without leaving its region.
+                  style={{ left: anchor.left, top: anchor.top, transform: chromeScale === 1 ? undefined : `scale(${chromeScale})`, transformOrigin: 'top left' }}
                >
                   <ChevronRight className="mt-px h-3.5 w-3.5 shrink-0 text-primary" />
                   <span className="line-clamp-2 max-w-[13rem] font-medium">{t('MapView.region.enterLabel', { name: label })}</span>

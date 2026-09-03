@@ -202,7 +202,9 @@ export function smartPortalIconName(target: PortalTarget): string {
                ? 'layout-grid'
                : target.entity === 'character'
                   ? 'id-card'
-                  : 'file-type';
+                  : target.entity === 'map'
+                     ? 'map'
+                     : 'file-type';
       case 'element':
          return 'shapes';
       case 'board-element':
@@ -222,7 +224,9 @@ export function portalOutcomeKey(target: PortalTarget): string {
                ? 'BoardView.portalOpenBoard'
                : target.entity === 'character'
                   ? 'BoardView.portalOpenCharacter'
-                  : 'BoardView.portalOpenPdf';
+                  : target.entity === 'map'
+                     ? 'BoardView.portalOpenMap'
+                     : 'BoardView.portalOpenPdf';
       case 'element':
          return 'BoardView.portalShowOnBoard';
       case 'board-element':

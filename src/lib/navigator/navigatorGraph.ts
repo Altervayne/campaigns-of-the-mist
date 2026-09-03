@@ -93,8 +93,8 @@ export function canonicalKeyForTarget(target: LinkTarget): string {
 export function navKindForTarget(target: LinkTarget): NavKind {
    switch (target.kind) {
       case 'entity':
-         // A pdf is a leaf: always-visible `element` kind (never crawled, no filter chip of its own).
-         return target.entity === 'pdf' ? 'element' : target.entity;
+         // A pdf and a map are leaves: always-visible `element` kind (never crawled, no filter chip of their own).
+         return target.entity === 'pdf' || target.entity === 'map' ? 'element' : target.entity;
       case 'external':
          return 'external';
       default:

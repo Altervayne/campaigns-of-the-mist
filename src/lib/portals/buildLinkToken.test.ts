@@ -48,6 +48,23 @@ describe('buildLinkHref + parseLinkHref round-trip', () => {
       expect(parseLinkHref('cotm://pdf/p1')).toEqual({ kind: 'entity', entity: 'pdf', id: 'p1' });
    });
 
+   it('a bare map node link reads back as that node (id is a tree node, not the tab root)', () => {
+      const href = buildLinkHref({ kind: 'entity', entity: 'map', id: 'node9' });
+      expect(href).toBe('cotm://map/node9');
+      expect(parseLinkHref(href)).toEqual({ kind: 'entity', entity: 'map', id: 'node9' });
+   });
+
+   it('a map node + POI carries the pin as the fragment and reads back as that pin string', () => {
+      const href = buildLinkHref({ kind: 'entity', entity: 'map', id: 'node9', pin: 'poi-abc' });
+      expect(href).toBe('cotm://map/node9#poi-abc');
+      expect(parseLinkHref(href)).toEqual({ kind: 'entity', entity: 'map', id: 'node9', pin: 'poi-abc' });
+   });
+
+   it('a map link with no pin stays bare and reads back without a pin', () => {
+      expect(buildLinkHref({ kind: 'entity', entity: 'map', id: 'node9', pin: undefined })).toBe('cotm://map/node9');
+      expect(parseLinkHref('cotm://map/node9')).toEqual({ kind: 'entity', entity: 'map', id: 'node9' });
+   });
+
    it('element carries the drawer item id under the item scheme', () => {
       const href = buildLinkHref({ kind: 'element', drawerItemId: 'drw9' });
       expect(href).toBe('cotm://item/drw9');

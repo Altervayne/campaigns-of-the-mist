@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
 import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopover';
+import { NoColorSlash } from '@/components/molecules/color/NoColorSlash';
 
 // -- Utils Imports --
 import { CONNECTION_PALETTE } from '@/lib/board/boardConnections';
@@ -68,9 +69,11 @@ export function BoardSurfaceColorControl({
                type="button"
                title={title}
                aria-label={title}
-               className="h-5 w-5 shrink-0 cursor-pointer rounded border border-border"
-               style={{ background: swatchFill }}
-            />
+               className="relative h-5 w-5 shrink-0 cursor-pointer rounded border border-border"
+               style={swatchFill ? { background: swatchFill } : undefined}
+            >
+               {!swatchFill && <NoColorSlash />}
+            </button>
          }
       />
    );

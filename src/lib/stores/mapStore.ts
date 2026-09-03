@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import cuid from 'cuid';
 
 // -- Map Data Layer Imports --
-import { getMap, renameMap, setMapImage, setMapScale, setMapTilesetStatus, updateAssembly, updateViewport } from '@/lib/maps/mapRepository';
+import { getMap, renameMap, setMapChromeScale, setMapImage, setMapScale, setMapTilesetStatus, setMapViewLocked, updateAssembly, updateViewport } from '@/lib/maps/mapRepository';
 import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
@@ -18,7 +18,7 @@ import type { SnapTarget } from '@/lib/maps/mapSnap';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
-import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState } from '@/lib/maps/mapNavigation';
+import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState, type TrailNode } from '@/lib/maps/mapNavigation';
 import { createNodeFieldCommand, createRegionRowCommand, createPinRowCommand, createAddPinCommand, createAddRegionCommand, createDeletePinCommand, createDeleteRegionCommand, createDeleteQuickPinTypeCommand, type RegionChildRename } from '@/lib/maps/mapCommands';
 import { createCommandEngine, type Command, type CommandEngine } from '@/lib/history/commandEngine';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
@@ -120,6 +120,8 @@ export interface MapStoreState {
    activeColor: string | undefined;
    /** The tree's quick-pin legend (loaded from the ROOT node, shared across every node of the tab). */
    legend: QuickPinType[];
+   /** The tab's view-lock mode (loaded from the ROOT node, shared tree-wide): true = locked View, false/absent = Edit. */
+   viewLocked: boolean;
    /** Legend keys the user has DIMMED (an ephemeral filter - dim-not-hide; stamps stay, just faded). */
    dimmedLegendKeys: string[];
    /** The legend type the quick tool stamps, or `null`. Set by the picker, kept armed for rapid stamping. */
@@ -163,6 +165,12 @@ export interface MapStoreState {
       goToTrailNode: (index: number) => void;
       /** Ascends one level (breadcrumb up / Esc). A no-op at the root. */
       goUp: () => void;
+      /**
+       * Deep-link jump: sets the descent to `trail` (root -> node) without a fly-in and reveals `pin` (a POI)
+       * once the node loads. Not undoable, mutates no map data. The tab must already be pointed at the trail's
+       * root (the portal open focuses it first). A missing pin no-ops the reveal.
+       */
+      revealNode: (trail: TrailNode[], pin?: string) => Promise<void>;
       /** Ends the transition with `runId` (called by the fly-in controller when its animation settles). */
       endTransition: (runId: number) => void;
       /** Sets the active authoring tool. */
@@ -226,7 +234,7 @@ export interface MapStoreState {
       /** Appends a saved route from world-coord point pairs, persists, and selects it (drops to select). */
       addPath: (points: number[], opts?: { color?: string; smoothness?: number; lineStyle?: MapPath['lineStyle']; width?: number }) => void;
       /** Patches a saved path's style fields, then persists (a discrete edit; use previewPath for a slider drag). */
-      updatePath: (id: string, patch: Partial<Pick<MapPath, 'color' | 'smoothness' | 'lineStyle' | 'width' | 'label'>>) => Promise<void>;
+      updatePath: (id: string, patch: Partial<Pick<MapPath, 'color' | 'smoothness' | 'lineStyle' | 'width' | 'label' | 'showLength'>>) => Promise<void>;
       /** In-memory-only path patch for a live slider drag; persist on release via {@link commitPaths}. */
       previewPath: (id: string, patch: Partial<Pick<MapPath, 'smoothness' | 'width'>>) => void;
       /** Optimistic in-memory translate of a path to absolute `points`; persist on release via {@link commitPaths}. */
@@ -261,6 +269,12 @@ export interface MapStoreState {
       deleteMeasurement: (id: string) => Promise<void>;
       /** Toggles the measurements layer's visibility (session-level view state). */
       toggleMeasurementsVisible: () => void;
+      /** Toggles the current node's "scale chrome with zoom" display preference. A non-undoable direct write. */
+      toggleChromeScale: () => Promise<void>;
+      /** Sets the tab's mode, persisting on the tree root. A non-undoable view preference; View forces the select tool and drops authoring-only ephemerals. */
+      setMapMode: (mode: 'view' | 'edit') => Promise<void>;
+      /** Flips the tab's mode between View and Edit (mirrors {@link setMapMode}). */
+      toggleMapMode: () => void;
       /** Publishes (or clears with `null`) the live snap marker's target. Ephemeral, never persisted. */
       setSnapIndicator: (value: SnapTarget | null) => void;
       /** Opens the detail window for POI `id`, or closes it with `null`. */
@@ -478,14 +492,14 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    };
 
    /**
-    * Loads the tree's quick-pin legend from its ROOT node into the store. The legend lives on the root only
-    * but is shared tree-wide, so it loads once per tab (at `point`) and survives descent/ascent. Guarded by
-    * `runId` + the active root so a superseding tab switch never adopts a stale legend.
+    * Loads the tree-wide root settings (quick-pin legend + view-lock mode) into the store. Both live on the
+    * root node only but are shared tree-wide, so they load once per tab (at `point`) and survive descent/ascent.
+    * Guarded by `runId` + the active root so a superseding tab switch never adopts stale settings.
     */
    const loadLegend = async (rootId: string, runId: number): Promise<void> => {
       const root = await getMap(rootId);
       if (runId !== navRunId || get().activeMapId !== rootId) return;
-      set({ legend: root?.legend ?? [] });
+      set({ legend: root?.legend ?? [], viewLocked: root?.viewLocked ?? false });
    };
 
    /** Begins a node transition, returning its run id (the fly-in controller ends it). */
@@ -666,6 +680,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       legend: [],
       dimmedLegendKeys: [],
       armedLegendKey: null,
+      viewLocked: false,
       status: 'idle',
       tool: 'select',
       regionKind: 'rect',
@@ -698,7 +713,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
             mapActiveEngine = engineForNode(id);
@@ -719,6 +734,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                legend: [],
                dimmedLegendKeys: [],
                armedLegendKey: null,
+               viewLocked: false,
                status: 'loading',
                tool: 'select',
                transition: null,
@@ -768,6 +784,31 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          goUp: () => {
             const index = parentIndex(get().nav);
             if (index !== null) get().actions.goToTrailNode(index);
+         },
+         revealNode: async (trail, pin) => {
+            if (trail.length === 0) return;
+            const targetId = trail[trail.length - 1].id;
+            // The tab must already be pointed at this tree's root (the portal open focuses it before revealing).
+            if (get().activeMapId !== trail[0].id) return;
+
+            // Skip the reload when the node is already displayed; otherwise jump straight to it (no fly-in).
+            const alreadyThere = get().nav.currentNodeId === targetId && get().status === 'ready';
+            if (!alreadyThere) {
+               flushPendingViewport();
+               if (get().transition) set({ transition: null });
+               mapActiveEngine = engineForNode(targetId);
+               const runId = ++navRunId;
+               set({ nav: { trail, currentNodeId: targetId }, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select', transition: null });
+               await loadNode(targetId, runId);
+               if (runId !== navRunId || get().nav.currentNodeId !== targetId) return; // superseded mid-load
+            }
+
+            if (!pin) return;
+            const marker = get().pins.find((entry) => entry.id === pin);
+            if (!marker) return; // stale/absent POI: node opened, reveal is a graceful no-op
+            if (marker.kind === 'poi') set({ openPoiId: marker.id, openRegionId: null, selectedPinId: marker.id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null });
+            else set({ selectedPinId: marker.id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null });
+            set((state) => ({ centerNonce: state.centerNonce + 1, centerTarget: { x: marker.x, y: marker.y } }));
          },
          endTransition: (runId) => {
             if (get().transition?.runId === runId) set({ transition: null });
@@ -1125,6 +1166,27 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             await runMapMutation(createNodeFieldCommand(nodeId, 'measurements', before, after), { additive: true });
          },
          toggleMeasurementsVisible: () => set((state) => ({ measurementsVisible: !state.measurementsVisible })),
+         toggleChromeScale: async () => {
+            const id = get().nav.currentNodeId;
+            const node = get().map;
+            if (!id || !node) return;
+            const next = !node.chromeScalesWithZoom;
+            await setMapChromeScale(id, next);
+            if (get().nav.currentNodeId === id) set((state) => (state.map ? { map: { ...state.map, chromeScalesWithZoom: next } } : {}));
+            bumpRevision();
+         },
+         setMapMode: async (mode) => {
+            const rootId = get().activeMapId;
+            if (!rootId) return;
+            const next = mode === 'view';
+            if (get().viewLocked === next) return;
+            await setMapViewLocked(rootId, next);
+            if (get().activeMapId !== rootId) return;
+            // Locking to View forces the select tool and drops authoring-only ephemerals; a reading selection stays.
+            set(next ? { viewLocked: true, tool: 'select', activeVertex: null, selectedAssemblyIds: [], snapIndicator: null } : { viewLocked: false });
+            bumpRevision();
+         },
+         toggleMapMode: () => { void get().actions.setMapMode(get().viewLocked ? 'edit' : 'view'); },
          setSnapIndicator: (value) => set((state) => (state.snapIndicator === value ? {} : { snapIndicator: value })),
          openPoi: (id) => set({ openPoiId: id, openRegionId: null, ...(id ? { selectedPinId: id } : {}) }),
          createQuickPinType: async (input) => {
@@ -1355,3 +1417,6 @@ export const useMapActions = () => useMapStore((state) => state.actions);
 
 /** The active map tab's root id, reactive - drives the workspace surface switch. */
 export const useActiveMapId = (): string | null => useMapStore((state) => state.activeMapId);
+
+/** The tab's edit gate, reactive: true when authoring is allowed, false in the locked View mode. */
+export const useMapEditable = (): boolean => useMapStore((state) => !state.viewLocked);

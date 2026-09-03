@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
-import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
+import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStore';
 
 // -- Type Imports --
 import type { MapTool } from '@/lib/stores/mapStore';
@@ -38,6 +38,7 @@ export function MapToolbar() {
    const { t } = useTranslation();
    const tool = useMapStore((state) => state.tool);
    const liveZoom = useMapStore((state) => state.liveZoom);
+   const editable = useMapEditable();
    const { setTool, requestFit, enterAssemble } = useMapActions();
 
    const pinActive = tool === 'poi' || tool === 'quick';
@@ -58,20 +59,25 @@ export function MapToolbar() {
                <MousePointer2 className="h-4 w-4" />
             </MapToolButton>
 
-            <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+            {/* Authoring tools: hidden in the locked View mode (Select + the view cluster stay). */}
+            {editable ? (
+               <>
+                  <span className="mx-1 h-5 w-px bg-border" aria-hidden />
 
-            <MapToolButton active={pinActive} title={t('MapView.tool.pin')} onClick={() => setTool(lastPinToolRef.current)}>
-               <MapPin className="h-4 w-4" />
-            </MapToolButton>
-            <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} onClick={() => setTool('region')}>
-               <SquareDashedMousePointer className="h-4 w-4" />
-            </MapToolButton>
-            <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} onClick={() => setTool('path')}>
-               <Spline className="h-4 w-4" />
-            </MapToolButton>
-            <MapToolButton active={tool === 'measure'} title={t('MapView.tool.measure')} onClick={() => setTool('measure')}>
-               <Ruler className="h-4 w-4" />
-            </MapToolButton>
+                  <MapToolButton active={pinActive} title={t('MapView.tool.pin')} onClick={() => setTool(lastPinToolRef.current)}>
+                     <MapPin className="h-4 w-4" />
+                  </MapToolButton>
+                  <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} onClick={() => setTool('region')}>
+                     <SquareDashedMousePointer className="h-4 w-4" />
+                  </MapToolButton>
+                  <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} onClick={() => setTool('path')}>
+                     <Spline className="h-4 w-4" />
+                  </MapToolButton>
+                  <MapToolButton active={tool === 'measure'} title={t('MapView.tool.measure')} onClick={() => setTool('measure')}>
+                     <Ruler className="h-4 w-4" />
+                  </MapToolButton>
+               </>
+            ) : null}
 
             {/* View cluster: fit + zoom + Assemble (the base-map editor lives with the view controls). */}
             <span className="mx-1 h-5 w-px bg-border" aria-hidden />
@@ -85,9 +91,11 @@ export function MapToolbar() {
                <Maximize className="h-4 w-4" />
             </button>
             <span className="px-1.5 text-xs tabular-nums text-muted-foreground">{Math.round(liveZoom * 100)}%</span>
-            <MapToolButton active={tool === 'assemble'} title={t('MapView.tool.assemble')} onClick={() => void enterAssemble()}>
-               <Layers className="h-4 w-4" />
-            </MapToolButton>
+            {editable ? (
+               <MapToolButton active={tool === 'assemble'} title={t('MapView.tool.assemble')} onClick={() => void enterAssemble()}>
+                  <Layers className="h-4 w-4" />
+               </MapToolButton>
+            ) : null}
          </div>
       </div>
    );

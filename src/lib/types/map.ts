@@ -298,6 +298,8 @@ export interface MapPath {
    width: number;
    /** Optional name. */
    label?: string;
+   /** Whether the derived length chip shows; absent defaults to true (`normalizePath` backfills it). */
+   showLength?: boolean;
 }
 
 /*
@@ -347,6 +349,10 @@ export interface MapNode {
    paths?: MapPath[];
    /** Persistent measurements (rulers + compasses) on this node, or absent when none was drawn. */
    measurements?: MapMeasurement[];
+   /** When true, screen-anchored chrome (pins, labels, region pills, reading chips) scales with the camera zoom; absent/false keeps it a constant on-screen size. */
+   chromeScalesWithZoom?: boolean;
+   /** When true, the tab opens LOCKED for viewing (navigate + read only, no authoring); absent/false is Edit (the default). Stored on the ROOT node only, shared tree-wide (like the legend). */
+   viewLocked?: boolean;
    /** Last saved camera, or `null` to fit-on-open. */
    viewport: Viewport | null;
    /** Sibling sort key among nodes sharing a parent. */

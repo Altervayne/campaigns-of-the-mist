@@ -28,13 +28,15 @@ interface MapRegionContextMenuProps {
    region: MapRegion;
    /** Cursor point (viewport coords) the menu opens at, before edge-clamping. */
    screen: { x: number; y: number };
+   /** When false (the locked View mode), Delete is omitted; Enter + Details stay. */
+   editable: boolean;
    onEnter: (region: MapRegion) => void;
    onDetails: (region: MapRegion) => void;
    onDelete: (region: MapRegion) => void;
    onClose: () => void;
 }
 
-export function MapRegionContextMenu({ region, screen, onEnter, onDetails, onDelete, onClose }: MapRegionContextMenuProps) {
+export function MapRegionContextMenu({ region, screen, editable, onEnter, onDetails, onDelete, onClose }: MapRegionContextMenuProps) {
    const { t } = useTranslation();
 
    useEffect(() => {
@@ -50,9 +52,10 @@ export function MapRegionContextMenu({ region, screen, onEnter, onDetails, onDel
       onClose();
    };
 
-   // Shift the menu in so it stays fully on-screen near a viewport edge (three rows tall).
+   // Shift the menu in so it stays fully on-screen near a viewport edge (Enter + Details, plus Delete in Edit).
+   const rows = editable ? 3 : 2;
    const left = Math.min(screen.x, window.innerWidth - MENU_WIDTH - EDGE_MARGIN);
-   const top = Math.min(screen.y, window.innerHeight - ROW_HEIGHT * 3 - EDGE_MARGIN);
+   const top = Math.min(screen.y, window.innerHeight - ROW_HEIGHT * rows - EDGE_MARGIN);
 
    const itemClass = 'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm text-popover-foreground transition-colors hover:bg-muted cursor-pointer';
 
@@ -77,10 +80,12 @@ export function MapRegionContextMenu({ region, screen, onEnter, onDetails, onDel
                <Info className="h-4 w-4 shrink-0 text-muted-foreground" />
                {t('MapView.region.open')}
             </button>
-            <button type="button" className={cn(itemClass, 'text-destructive hover:bg-destructive/15')} onClick={run(onDelete)}>
-               <Trash2 className="h-4 w-4 shrink-0" />
-               {t('MapView.region.delete')}
-            </button>
+            {editable ? (
+               <button type="button" className={cn(itemClass, 'text-destructive hover:bg-destructive/15')} onClick={run(onDelete)}>
+                  <Trash2 className="h-4 w-4 shrink-0" />
+                  {t('MapView.region.delete')}
+               </button>
+            ) : null}
          </div>
       </div>,
       document.body,

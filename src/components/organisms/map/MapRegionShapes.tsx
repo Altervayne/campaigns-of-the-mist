@@ -61,6 +61,8 @@ interface MapRegionShapesProps {
    zoom: number;
    /** When false (a creation/calibrate tool active), shapes are inert so the tool's gesture never selects/enters. */
    interactive: boolean;
+   /** When false (the locked View mode), a press can still select/open/enter but never drags the region. */
+   editable: boolean;
    /** The currently-selected region id (a highlight), or `null`. */
    selectedId: string | null;
    onSelect: (region: MapRegion) => void;
@@ -69,7 +71,7 @@ interface MapRegionShapesProps {
    onMove: (id: string, x: number, y: number) => void;
 }
 
-export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, zoom, interactive, selectedId, onSelect, onOpenDetails, onContextMenu, onMove }: MapRegionShapesProps) {
+export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, zoom, interactive, editable, selectedId, onSelect, onOpenDetails, onContextMenu, onMove }: MapRegionShapesProps) {
    const textured = regions.filter((region) => textureNeedsPattern(region.texture));
 
    return (
@@ -95,6 +97,7 @@ export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, zo
                region={region}
                zoom={zoom}
                interactive={interactive}
+               editable={editable}
                selected={selectedId === region.id}
                onSelect={onSelect}
                onOpenDetails={onOpenDetails}

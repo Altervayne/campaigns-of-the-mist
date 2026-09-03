@@ -12,7 +12,7 @@ import { MapRegionEditExtras } from './MapRegionEditExtras';
 import { regionCentroidWorld, regionWorldAABB } from '@/lib/maps/regionGeometry';
 
 // -- Store Imports --
-import { useMapActions } from '@/lib/stores/mapStore';
+import { useMapActions, useMapEditable } from '@/lib/stores/mapStore';
 
 // -- Type Imports --
 import type { MapRegion } from '@/lib/types/map';
@@ -33,6 +33,7 @@ interface MapRegionWindowProps {
 export function MapRegionWindow({ region, clipRect, viewport }: MapRegionWindowProps) {
    const { t } = useTranslation();
    const { openRegion, deleteRegion, updateRegionDetail, enterRegion } = useMapActions();
+   const editable = useMapEditable();
 
    const enter = () => {
       const aabb = regionWorldAABB(region);
@@ -69,6 +70,7 @@ export function MapRegionWindow({ region, clipRect, viewport }: MapRegionWindowP
          onEditBody={(body) => void updateRegionDetail(region.id, { body })}
          onSetCover={(coverAssetHash) => void updateRegionDetail(region.id, { coverAssetHash })}
          onRemoveCover={() => void updateRegionDetail(region.id, { coverAssetHash: undefined })}
+         readOnly={!editable}
          editExtras={<MapRegionEditExtras region={region} />}
          actionSlot={
             <button

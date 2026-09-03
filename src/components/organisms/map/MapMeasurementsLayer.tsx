@@ -49,7 +49,7 @@ function pointsOf(measurement: MapMeasurement): { ax: number; ay: number; bx: nu
    return { ax, ay, bx, by };
 }
 
-export const MapMeasurementsLayer = memo(function MapMeasurementsLayer({ viewport, interactive, scale }: { viewport: Viewport; interactive: boolean; scale?: MapScale }) {
+export const MapMeasurementsLayer = memo(function MapMeasurementsLayer({ viewport, interactive, editable, scale, chromeScale }: { viewport: Viewport; interactive: boolean; editable: boolean; scale?: MapScale; chromeScale: number }) {
    const { t } = useTranslation();
    const measurements = useMapStore((state) => state.map?.measurements);
    const visible = useMapStore((state) => state.measurementsVisible);
@@ -63,8 +63,8 @@ export const MapMeasurementsLayer = memo(function MapMeasurementsLayer({ viewpor
    // The measurement whose chips show: the selected one, else the hovered one (select tool only).
    const chipId = selectedId ?? (interactive ? hoveredId : null);
    const chipMeasurement = chipId ? measurements.find((entry) => entry.id === chipId) : undefined;
-   // The selected measurement gets edit handles (select tool only).
-   const editMeasurement = interactive && selectedId ? measurements.find((entry) => entry.id === selectedId) : undefined;
+   // The selected measurement gets edit handles (Edit's select tool only; View reads a selection without them).
+   const editMeasurement = interactive && editable && selectedId ? measurements.find((entry) => entry.id === selectedId) : undefined;
 
    const toScreen = (wx: number, wy: number) => ({ x: viewport.x + wx * viewport.zoom, y: viewport.y + wy * viewport.zoom });
 
@@ -76,7 +76,7 @@ export const MapMeasurementsLayer = memo(function MapMeasurementsLayer({ viewpor
       dragRef.current = { startX: event.clientX, startY: event.clientY, points: measurement.points.slice(), moved: false };
       const onMove = (moveEvent: PointerEvent) => {
          const drag = dragRef.current;
-         if (!drag || !selected) return; // only the selected measurement moves; an unselected one just selects
+         if (!drag || !selected || !editable) return; // only the selected measurement moves (Edit only); an unselected one just selects
          if (!drag.moved && Math.abs(moveEvent.clientX - drag.startX) < CLICK_SLOP_PX && Math.abs(moveEvent.clientY - drag.startY) < CLICK_SLOP_PX) return;
          drag.moved = true;
          // Screen delta -> world delta (divide by zoom); apply to both stored points.
@@ -182,7 +182,7 @@ export const MapMeasurementsLayer = memo(function MapMeasurementsLayer({ viewpor
             })}
          </svg>
 
-         {chipMeasurement ? <MeasurementChips measurement={chipMeasurement} toScreen={toScreen} scale={scale} pixelsLabel={t('MapView.measure.pixelsLabel')} pixelsAreaLabel={t('MapView.measure.pixelsAreaLabel')} radiusTitle={t('MapView.measure.radiusLabel')} areaTitle={t('MapView.measure.areaLabel')} /> : null}
+         {chipMeasurement ? <MeasurementChips measurement={chipMeasurement} toScreen={toScreen} scale={scale} chromeScale={chromeScale} pixelsLabel={t('MapView.measure.pixelsLabel')} pixelsAreaLabel={t('MapView.measure.pixelsAreaLabel')} radiusTitle={t('MapView.measure.radiusLabel')} areaTitle={t('MapView.measure.areaLabel')} /> : null}
 
          {editMeasurement ? <MapMeasurementHandles measurement={editMeasurement} viewport={viewport} /> : null}
       </div>
@@ -190,10 +190,11 @@ export const MapMeasurementsLayer = memo(function MapMeasurementsLayer({ viewpor
 });
 
 /** The frosted reading chip(s) for a measurement: a ruler's distance, or a compass's radius + area. */
-function MeasurementChips({ measurement, toScreen, scale, pixelsLabel, pixelsAreaLabel, radiusTitle, areaTitle }: {
+function MeasurementChips({ measurement, toScreen, scale, chromeScale, pixelsLabel, pixelsAreaLabel, radiusTitle, areaTitle }: {
    measurement: MapMeasurement;
    toScreen: (wx: number, wy: number) => { x: number; y: number };
    scale?: MapScale;
+   chromeScale: number;
    pixelsLabel: string;
    pixelsAreaLabel: string;
    radiusTitle: string;
@@ -202,11 +203,13 @@ function MeasurementChips({ measurement, toScreen, scale, pixelsLabel, pixelsAre
    const { ax, ay, bx, by } = pointsOf(measurement);
    const lengthPx = polylineLength([ax, ay, bx, by]); // ruler distance, or compass radius
    const distanceText = scale ? formatDistance(worldLengthToUnits(lengthPx, scale), scale.unit) : `${Math.round(lengthPx)} ${pixelsLabel}`;
+   // Scale about the anchor (size only; the chip stays centered on its point).
+   const chipTransform = `translate(-50%, -50%) scale(${chromeScale})`;
 
    if (measurement.kind === 'ruler') {
       const mid = toScreen((ax + bx) / 2, (ay + by) / 2);
       return (
-         <span className={cn('absolute -translate-x-1/2 -translate-y-1/2 rounded px-1 py-0.5 text-[10px] tabular-nums text-foreground', MAP_FROST)} style={{ left: mid.x, top: mid.y }}>
+         <span className={cn('absolute rounded px-1 py-0.5 text-[10px] tabular-nums text-foreground', MAP_FROST)} style={{ left: mid.x, top: mid.y, transform: chipTransform }}>
             {distanceText}
          </span>
       );
@@ -215,7 +218,7 @@ function MeasurementChips({ measurement, toScreen, scale, pixelsLabel, pixelsAre
    const areaText = scale ? formatArea(worldAreaToUnits(circleArea(lengthPx), scale), scale.unit) : `${Math.round(circleArea(lengthPx))} ${pixelsAreaLabel}`;
    const center = toScreen(ax, ay);
    return (
-      <div className={cn('absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 rounded-md px-1.5 py-1 leading-tight', MAP_FROST)} style={{ left: center.x, top: center.y }}>
+      <div className={cn('absolute flex flex-col items-center gap-0.5 rounded-md px-1.5 py-1 leading-tight', MAP_FROST)} style={{ left: center.x, top: center.y, transform: chipTransform }}>
          <span className="text-[10px] tabular-nums text-foreground" title={radiusTitle}>{distanceText}</span>
          <span className="text-[10px] tabular-nums text-foreground/90" title={areaTitle}>{areaText}</span>
       </div>

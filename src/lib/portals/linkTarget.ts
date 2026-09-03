@@ -7,13 +7,14 @@
  *
  * Token grammar (see `docs/note-links-study.md`):
  *   - Same-note section:  `#<slug>`
- *   - Entity (owns a tab): `cotm://note|board|character|pdf/<entityId>`
+ *   - Entity (owns a tab): `cotm://note|board|character|pdf|map/<entityId>`
  *   - Pdf page:            `cotm://pdf/<pdfId>#<page>` (a bare `cotm://pdf/<id>` opens at page 1)
+ *   - Map node + POI:      `cotm://map/<nodeId>#<pinId>` (id is a tree NODE; a bare link opens the node, no reveal)
  *   - Tabless element:     `cotm://<type>/<drawerItemId>` (any other `cotm://` type, e.g. `item`)
  *   - External:            `http(s)://...`
  * Id-kind rule: entity links carry an ENTITY id; element links carry a DRAWER ITEM id - the `type` segment
  * decides, so the resolver never mis-opens one for the other. The trailing `#fragment` is dropped for every
- * entity EXCEPT `pdf`, which reads it back as the 1-based page to land on.
+ * entity EXCEPT `pdf` (reads it back as the 1-based page) and `map` (reads it back as the string POI id).
  */
 
 /**
@@ -26,10 +27,13 @@ export type NoteHostContext =
    | { kind: 'tab'; noteId?: string }
    | { kind: 'board-embed'; boardId: string; itemId: string; noteId?: string };
 
-/** The classified destination of a note-body link. */
+/** A linkable entity kind (owns a tab). `map` addresses a tree NODE, not the tab's root. */
+export type LinkEntity = 'note' | 'board' | 'character' | 'pdf' | 'map';
+
+/** The classified destination of a note-body link. `page` is pdf-only; `pin` is map-only (a string POI id). */
 export type LinkTarget =
    | { kind: 'section'; slug: string }
-   | { kind: 'entity'; entity: 'note' | 'board' | 'character' | 'pdf'; id: string; page?: number }
+   | { kind: 'entity'; entity: LinkEntity; id: string; page?: number; pin?: string }
    | { kind: 'element'; drawerItemId: string }
    | { kind: 'external'; href: string }
    | { kind: 'unknown'; href: string };
@@ -37,7 +41,7 @@ export type LinkTarget =
 /** The action a link resolves to, given its host. `spawn-on-board`/`reveal-in-drawer` are Phase 3 (deferred). */
 export type LinkAction =
    | { type: 'scroll-section'; slug: string }
-   | { type: 'open-tab'; entity: 'note' | 'board' | 'character' | 'pdf'; id: string; page?: number }
+   | { type: 'open-tab'; entity: LinkEntity; id: string; page?: number; pin?: string }
    | { type: 'spawn-on-board'; drawerItemId: string; host: Extract<NoteHostContext, { kind: 'board-embed' }> }
    | { type: 'reveal-in-drawer'; drawerItemId: string }
    | { type: 'open-external'; href: string }
@@ -45,7 +49,7 @@ export type LinkAction =
 
 /** The `cotm://` scheme prefix and the entity type segments that own a tab. */
 const COTM_PREFIX = 'cotm://';
-const ENTITY_TYPES = new Set(['note', 'board', 'character', 'pdf']);
+const ENTITY_TYPES = new Set<LinkEntity>(['note', 'board', 'character', 'pdf', 'map']);
 
 /**
  * Classifies a link `href` into a {@link LinkTarget}. Unrecognised shapes fall to `unknown` (a graceful no-op
@@ -68,9 +72,11 @@ export function parseLinkHref(href: string): LinkTarget {
          const id = hash >= 0 ? idPart.slice(0, hash) : idPart;
          const frag = hash >= 0 ? idPart.slice(hash + 1) : '';
          if (id) {
-            if (ENTITY_TYPES.has(type)) {
-               const entity = type as 'note' | 'board' | 'character' | 'pdf';
+            if (ENTITY_TYPES.has(type as LinkEntity)) {
+               const entity = type as LinkEntity;
                if (entity === 'pdf') return { kind: 'entity', entity, id, page: parsePage(frag) };
+               // A map node's `#fragment` is a POI id (a non-empty string), not a page number.
+               if (entity === 'map') return { kind: 'entity', entity, id, ...(frag ? { pin: frag } : {}) };
                return { kind: 'entity', entity, id };
             }
             return { kind: 'element', drawerItemId: id };
@@ -90,7 +96,7 @@ export function resolveLinkAction(target: LinkTarget, host: NoteHostContext): Li
       case 'section':
          return { type: 'scroll-section', slug: target.slug };
       case 'entity':
-         return { type: 'open-tab', entity: target.entity, id: target.id, page: target.page };
+         return { type: 'open-tab', entity: target.entity, id: target.id, page: target.page, pin: target.pin };
       case 'element':
          return host.kind === 'board-embed'
             ? { type: 'spawn-on-board', drawerItemId: target.drawerItemId, host }

@@ -8,6 +8,7 @@ import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopo
 // -- Utils Imports --
 import { readRecentColors, pushRecentColor } from '@/lib/recentColors';
 import { MAP_COLOR_PALETTE } from './mapPalette';
+import { MAP_ACCENT_HEX } from './mapChrome';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
@@ -20,7 +21,8 @@ import type { MapPoi } from '@/lib/types/map';
  * when to show it - a placement tool, or a colour-bearing selection). With a selection it REFLECTS and RECOLOURS
  * that element (a POI, region, or path) without opening its detail window; with no selection it reflects `activeColor`.
  * A commit always arms `activeColor` too, so new placements adopt the picked colour. Recolour happens only on
- * COMMIT (drag release / swatch / hex / remove), never per-mousemove, so the map never repaints mid-drag.
+ * COMMIT (drag release / swatch / hex), never per-mousemove, so the map never repaints mid-drag. The swatch ALWAYS
+ * shows a concrete colour - the map accent when nothing is set - never an empty square, and there is no "no colour".
  */
 
 export function MapColorSwatch() {
@@ -43,7 +45,9 @@ export function MapColorSwatch() {
    const selectedRegion = selectedRegionId ? regions.find((region) => region.id === selectedRegionId) : undefined;
    const selectedPath = selectedPathId ? paths?.find((path) => path.id === selectedPathId) : undefined;
    const selectedMeasurement = selectedMeasurementId ? measurements?.find((measurement) => measurement.id === selectedMeasurementId) : undefined;
-   // The swatch reflects the selection's colour when one is selected, else the armed active colour.
+   // The swatch reflects the selection's colour when one is selected, else the armed active colour. When nothing
+   // is set, it shows the map accent - a concrete, always-visible default. Never a chrome token (those blend into
+   // the frosted bar) and never empty; `||` catches undefined AND the empty string.
    const reflected = selectedPoi ? selectedPoi.color : selectedRegion ? selectedRegion.color : selectedPath ? selectedPath.color : selectedMeasurement ? selectedMeasurement.color : activeColor;
 
    const commitColor = (color: string | undefined) => {
@@ -64,7 +68,6 @@ export function MapColorSwatch() {
          palette={MAP_COLOR_PALETTE}
          recent={readRecentColors()}
          recentLabel={t('BoardView.recentColors')}
-         removeLabel={t('MapView.activeColor.clear')}
          onApply={(color) => setPendingColor(color)}
          onCommit={commitColor}
          trigger={
@@ -73,7 +76,7 @@ export function MapColorSwatch() {
                title={t('MapView.activeColor.label')}
                aria-label={t('MapView.activeColor.label')}
                className="h-7 w-7 shrink-0 rounded-md border border-border transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-               style={{ backgroundColor: (open ? pendingColor : reflected) ?? 'rgb(var(--primary))' }}
+               style={{ backgroundColor: (open ? pendingColor : reflected) || MAP_ACCENT_HEX }}
             />
          }
       />

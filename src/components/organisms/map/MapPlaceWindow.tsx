@@ -60,19 +60,23 @@ interface MapPlaceWindowProps {
    actionSlot: ReactNode;
    /** Kind-specific extra edit controls (a POI's appearance + target); a region passes none. */
    editExtras?: ReactNode;
+   /** When true (the map's locked View mode), the window is display-only: no edit flip, rename, extras, or delete; the body, cover, and action stay. */
+   readOnly?: boolean;
 }
 
 const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
 const FIELD = 'w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none';
 
 export function MapPlaceWindow(props: MapPlaceWindowProps) {
-   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras } = props;
+   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras, readOnly } = props;
    const { t } = useTranslation();
    const { tags } = useEntityTags('mapLocation', placeId);
    const { url: coverUrl } = useAssetObjectUrl(coverAssetHash ?? null);
    const { fileInputRef, open: openCoverPicker, isProcessing: coverProcessing, handleFileSelected: onCoverFileSelected, cropperDialog } = useImageUpload(onSetCover, { aspect: 'free' });
 
-   const [editing, setEditing] = useState(initialEditing);
+   // View mode never flips to edit, regardless of the fresh-place default.
+   const [editingState, setEditing] = useState(initialEditing);
+   const editing = editingState && !readOnly;
    const [nameBuffer, setNameBuffer] = useState(name);
    const [bodyBuffer, setBodyBuffer] = useState(body ?? '');
 
@@ -173,14 +177,17 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                            </span>
                         ))}
                      </div>
-                     <div className="flex shrink-0 gap-1">
-                        <button type="button" title={t('Common.edit')} aria-label={t('Common.edit')} onClick={() => setEditing(true)} className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
-                           <Pencil className="h-4 w-4" />
-                        </button>
-                        <button type="button" title={deleteLabel} aria-label={deleteLabel} onClick={onDelete} className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
-                           <Trash2 className="h-4 w-4" />
-                        </button>
-                     </div>
+                     {/* Edit + delete are authoring: hidden in the map's locked View mode. */}
+                     {!readOnly ? (
+                        <div className="flex shrink-0 gap-1">
+                           <button type="button" title={t('Common.edit')} aria-label={t('Common.edit')} onClick={() => setEditing(true)} className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+                              <Pencil className="h-4 w-4" />
+                           </button>
+                           <button type="button" title={deleteLabel} aria-label={deleteLabel} onClick={onDelete} className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+                              <Trash2 className="h-4 w-4" />
+                           </button>
+                        </div>
+                     ) : null}
                   </div>
 
                   {body ? (

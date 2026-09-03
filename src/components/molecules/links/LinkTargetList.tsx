@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
 import { Command } from 'cmdk';
-import { Hash, Globe, ChevronLeft, FileType, Minus, Plus } from 'lucide-react';
+import { Hash, Globe, ChevronLeft, ChevronRight, FileType, Map as MapIcon, MapPin, Minus, Plus } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -13,6 +13,8 @@ import { getItemTypeIconComponent } from '@/lib/utils/drawer-icons';
 // -- Data Imports --
 import { queryItems, getItem } from '@/lib/drawer/drawerRepository';
 import { folderPathNames, getDrawerFolderTreeVersion, subscribeDrawerFolderTree } from '@/lib/drawer/drawerFolderTree';
+import { listRootMaps } from '@/lib/maps/mapRepository';
+import { loadMapLinkChildren, type MapLinkChildren } from '@/lib/maps/mapLinkPicker';
 
 // -- Portals Imports --
 import { detectExternalUrl, entityForItemType } from '@/lib/portals/buildLinkToken';
@@ -22,6 +24,7 @@ import type { DrawerItemSummary } from '@/lib/drawer/drawerRepository';
 import type { GeneralItemType } from '@/lib/types/drawer';
 import type { LinkInsertTarget } from '@/lib/portals/buildLinkToken';
 import type { NoteHeading } from '@/lib/notes/noteOutline';
+import type { MapNode } from '@/lib/types/map';
 
 /*
  * The headless target-selection core shared by every link picker (the note toolbar today, board portals next).
@@ -79,8 +82,13 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
    const { t } = useTranslation();
    const [search, setSearch] = useState('');
    const [results, setResults] = useState<DrawerItemSummary[]>([]);
+   // Root maps (their own store, NOT drawer items); picking one drills into its tree.
+   const [maps, setMaps] = useState<MapNode[]>([]);
    // A picked PDF drops into a second step (whole document / a page) before it emits; null = the list is shown.
    const [pdfStep, setPdfStep] = useState<{ pdfId: string; name: string; pageCount: number } | null>(null);
+   // A picked map drills into its tree: the trail (root -> current node) whose leaf's node/POIs/sub-areas are
+   // shown. Null = the list. Walk down through sub-areas; back pops, or returns to the list at the root.
+   const [mapStep, setMapStep] = useState<{ trail: { id: string; name: string }[] } | null>(null);
 
    // In-document sections, narrowed by the search text (client-side; the host handed us the full list).
    const matchedSections = useMemo(() => {
@@ -96,6 +104,9 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
       let alive = true;
       void queryItems({ sort: { by: 'updatedAt', direction: 'desc' } }).then((list) => {
          if (alive) setResults(list);
+      });
+      void listRootMaps().then((list) => {
+         if (alive) setMaps(list);
       });
       return () => { alive = false; };
    }, []);
@@ -130,7 +141,20 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
       return CATEGORY_ORDER.map((category) => ({ category, items: buckets.get(category) ?? [] })).filter((group) => group.items.length > 0);
    }, [filteredResults]);
 
+   // Root maps, name-filtered by the search tokens (maps carry no folder path).
+   const filteredMaps = useMemo(() => {
+      const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const matches = tokens.length === 0 ? maps : maps.filter((map) => tokens.every((token) => map.name.toLowerCase().includes(token)));
+      return matches.slice(0, 20);
+   }, [maps, search]);
+
    const pickExternal = (url: string): void => onPick({ kind: 'external', url }, url);
+   const openMapStep = (map: MapNode): void => setMapStep({ trail: [{ id: map.id, name: map.name.trim() || t('Tabs.untitled') }] });
+   const drillMapArea = (area: { childMapId: string; label: string }): void =>
+      setMapStep((step) => (step ? { trail: [...step.trail, { id: area.childMapId, name: area.label.trim() || t('MapView.region.untitled') }] } : step));
+   const mapStepBack = (): void => setMapStep((step) => (step && step.trail.length > 1 ? { trail: step.trail.slice(0, -1) } : null));
+   const pickMapNode = (nodeId: string, name: string): void => onPick({ kind: 'entity', entity: 'map', id: nodeId }, name);
+   const pickMapPoi = (nodeId: string, poiId: string, name: string): void => onPick({ kind: 'entity', entity: 'map', id: nodeId, pin: poiId }, name);
    const pickSection = (slug: string, text: string): void => onPick({ kind: 'section', slug }, text);
    const pickDrawerItem = (item: DrawerItemSummary): void => {
       const entity = entityForItemType(item.type);
@@ -158,7 +182,7 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
    const pickPdfPage = (step: { pdfId: string; name: string }, page: number): void =>
       onPick({ kind: 'entity', entity: 'pdf', id: step.pdfId, page }, `${step.name} · p.${page}`);
 
-   const showEmpty = !externalUrl && matchedSections.length === 0 && grouped.length === 0;
+   const showEmpty = !externalUrl && matchedSections.length === 0 && grouped.length === 0 && filteredMaps.length === 0;
 
    // A picked PDF takes over the panel with the page step until it emits or backs out.
    if (pdfStep) {
@@ -169,6 +193,23 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
             onBack={() => setPdfStep(null)}
             onWholeDocument={() => pickWholeDocument(pdfStep)}
             onPage={(page) => pickPdfPage(pdfStep, page)}
+         />
+      );
+   }
+
+   // A picked map takes over the panel with the tree drill until a node/POI is chosen or it backs out.
+   if (mapStep) {
+      const node = mapStep.trail[mapStep.trail.length - 1];
+      return (
+         <MapNodeStep
+            key={node.id}
+            trail={mapStep.trail}
+            node={node}
+            fill={fill}
+            onBack={mapStepBack}
+            onDrill={drillMapArea}
+            onPickNode={() => pickMapNode(node.id, node.name)}
+            onPickPoi={(poiId, poiName) => pickMapPoi(node.id, poiId, poiName)}
          />
       );
    }
@@ -229,6 +270,17 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
                   ))}
                </Command.Group>
             ))}
+
+            {filteredMaps.length > 0 && (
+               <Command.Group heading={t('NoteView.linkPicker.groups.maps')}>
+                  {filteredMaps.map((map) => (
+                     <Command.Item key={map.id} value={`map:${map.id}`} onSelect={() => openMapStep(map)} className={ITEM_CLASS}>
+                        <MapIcon />
+                        <span className="truncate">{map.name.trim() || t('Tabs.untitled')}</span>
+                     </Command.Item>
+                  ))}
+               </Command.Group>
+            )}
          </Command.List>
       </Command>
    );
@@ -344,6 +396,100 @@ function PdfPageStep({
                <Hash className="h-4 w-4 shrink-0" />
                <span className="truncate">{t('NoteView.linkPicker.pdfPage.linkToPage')}</span>
             </button>
+         </div>
+      </div>
+   );
+}
+
+/**
+ * The steps after a map is picked: link to THIS node (`cotm://map/<nodeId>`), link to one of its POIs
+ * (`cotm://map/<nodeId>#<pinId>`), or drill into a sub-area (its child node) and repeat. The trail's leaf is
+ * the shown node; back pops one level, or returns to the list at the root. Loads the node's children on each
+ * step. Chrome, not paper - same app-theme tokens as the list it replaces.
+ */
+function MapNodeStep({
+   trail,
+   node,
+   fill,
+   onBack,
+   onDrill,
+   onPickNode,
+   onPickPoi,
+}: {
+   trail: { id: string; name: string }[];
+   node: { id: string; name: string };
+   fill?: boolean;
+   onBack: () => void;
+   onDrill: (area: { childMapId: string; label: string }) => void;
+   onPickNode: () => void;
+   onPickPoi: (poiId: string, name: string) => void;
+}) {
+   const { t } = useTranslation();
+   const [children, setChildren] = useState<MapLinkChildren | null>(null);
+
+   // Load the shown node's POIs + sub-areas. Keyed by node id at the mount site, so a drill/back remounts
+   // this fresh (children back to null) rather than briefly showing the previous node's children.
+   useEffect(() => {
+      let alive = true;
+      void loadMapLinkChildren(node.id).then((result) => {
+         if (alive) setChildren(result);
+      });
+      return () => { alive = false; };
+   }, [node.id]);
+
+   const atRoot = trail.length === 1;
+   const linkHere = atRoot ? t('NoteView.linkPicker.mapStep.linkToMap') : t('NoteView.linkPicker.mapStep.linkToArea');
+   const isEmpty = children !== null && children.pois.length === 0 && children.areas.length === 0;
+
+   return (
+      <div className={cn('flex flex-col', fill && 'min-h-0 flex-1')}>
+         <button
+            type="button"
+            onClick={onBack}
+            className="flex h-10 w-full shrink-0 items-center gap-2 border-b border-border px-3 text-sm text-popover-foreground outline-none hover:text-accent-foreground"
+         >
+            <ChevronLeft className="h-4 w-4 shrink-0" />
+            <span className="truncate font-medium">{node.name}</span>
+         </button>
+         <div className={cn('flex flex-col gap-1 overflow-y-auto p-1', fill ? 'min-h-0 flex-1' : 'max-h-72')}>
+            <button type="button" onClick={onPickNode} className={STEP_ITEM_CLASS}>
+               <MapIcon className="h-4 w-4 shrink-0" />
+               <span className="truncate">{linkHere}</span>
+            </button>
+
+            {children === null ? null : (
+               <>
+                  {children.pois.length > 0 ? (
+                     <>
+                        <div className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{t('NoteView.linkPicker.mapStep.poisLabel')}</div>
+                        {children.pois.map((poi) => {
+                           const name = poi.name.trim() || t('MapView.poi.untitled');
+                           return (
+                              <button key={poi.id} type="button" onClick={() => onPickPoi(poi.id, name)} className={STEP_ITEM_CLASS}>
+                                 <MapPin className="h-4 w-4 shrink-0" />
+                                 <span className="truncate">{name}</span>
+                              </button>
+                           );
+                        })}
+                     </>
+                  ) : null}
+
+                  {children.areas.length > 0 ? (
+                     <>
+                        <div className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{t('NoteView.linkPicker.mapStep.areasLabel')}</div>
+                        {children.areas.map((area) => (
+                           <button key={area.childMapId} type="button" onClick={() => onDrill(area)} className={STEP_ITEM_CLASS}>
+                              <MapIcon className="h-4 w-4 shrink-0" />
+                              <span className="min-w-0 flex-1 truncate text-left">{area.label.trim() || t('MapView.region.untitled')}</span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                           </button>
+                        ))}
+                     </>
+                  ) : null}
+
+                  {isEmpty ? <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('NoteView.linkPicker.mapStep.empty')}</div> : null}
+               </>
+            )}
          </div>
       </div>
    );

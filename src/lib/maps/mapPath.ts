@@ -47,6 +47,11 @@ function resolveWidth(width: unknown): number {
    return typeof width === 'number' && Number.isFinite(width) && width > 0 ? clampPathWidth(width) : DEFAULT_PATH_WIDTH;
 }
 
+/** A stored `showLength` boolean survives; anything else (absent) defaults to true, so old routes keep their chip. */
+function resolveShowLength(showLength: unknown): boolean {
+   return typeof showLength === 'boolean' ? showLength : true;
+}
+
 /** A finite `[x, y]` world offset. */
 function isVec2(value: unknown): value is [number, number] {
    return Array.isArray(value) && value.length === 2 && Number.isFinite(value[0]) && Number.isFinite(value[1]);
@@ -78,13 +83,14 @@ export function hasManualHandles(path: MapPath): boolean {
  */
 export function normalizePath(raw: MapPath): MapPath {
    const src = raw as unknown as Record<string, unknown>;
-   const { smooth, smoothness, lineStyle, width, handles, ...rest } = src;
+   const { smooth, smoothness, lineStyle, width, handles, showLength, ...rest } = src;
    const resolvedHandles = resolveHandles(handles);
    return {
       ...rest,
       smoothness: resolveSmoothness(smoothness, smooth),
       lineStyle: resolveLineStyle(lineStyle),
       width: resolveWidth(width),
+      showLength: resolveShowLength(showLength),
       ...(resolvedHandles ? { handles: resolvedHandles } : {}),
    } as unknown as MapPath;
 }

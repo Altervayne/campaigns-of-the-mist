@@ -41,6 +41,9 @@ const GENERIC_ICON_INNER = '<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a
 /** The broken-link glyph (lucide `Link2Off`) - a confirmed-missing target. */
 const DEAD_ICON_INNER =
    '<path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="8" x2="12" y1="12" y2="12"/><line x1="2" x2="22" y1="2" y2="22"/>';
+/** The map glyph (lucide `Map`) - a map-node link target. */
+const MAP_ICON_INNER =
+   '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>';
 
 /**
  * Inner SVG per drawer item type - the imperative twin of `getItemTypeIconComponent`, copied from lucide-react
@@ -82,6 +85,8 @@ function iconInnerForChoice(choice: LinkIconChoice): string {
          return SECTION_ICON_INNER;
       case 'dead':
          return DEAD_ICON_INNER;
+      case 'map':
+         return MAP_ICON_INNER;
       case 'itemType':
          return ITEM_TYPE_ICON_INNER[choice.itemType] ?? FILE_TEXT_INNER;
       case 'generic':
@@ -167,7 +172,7 @@ export class InternalLinkWidget extends WidgetType {
 function sameTarget(a: LinkTarget, b: LinkTarget): boolean {
    if (a.kind !== b.kind) return false;
    if (a.kind === 'section' && b.kind === 'section') return a.slug === b.slug;
-   if (a.kind === 'entity' && b.kind === 'entity') return a.entity === b.entity && a.id === b.id;
+   if (a.kind === 'entity' && b.kind === 'entity') return a.entity === b.entity && a.id === b.id && a.pin === b.pin && a.page === b.page;
    if (a.kind === 'element' && b.kind === 'element') return a.drawerItemId === b.drawerItemId;
    if (a.kind === 'external' && b.kind === 'external') return a.href === b.href;
    if (a.kind === 'unknown' && b.kind === 'unknown') return a.href === b.href;

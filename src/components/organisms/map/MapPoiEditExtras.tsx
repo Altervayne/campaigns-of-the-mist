@@ -17,6 +17,7 @@ import { readableTextColor } from '@/lib/color';
 import { buildLinkHref } from '@/lib/portals/buildLinkToken';
 import { readRecentColors, pushRecentColor } from '@/lib/recentColors';
 import { MAP_COLOR_PALETTE } from './mapPalette';
+import { MAP_ACCENT_HEX } from './mapChrome';
 
 // -- Store Imports --
 import { useMapActions } from '@/lib/stores/mapStore';
@@ -64,11 +65,10 @@ export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
                   palette={MAP_COLOR_PALETTE}
                   recent={readRecentColors()}
                   recentLabel={t('BoardView.recentColors')}
-                  removeLabel={t('MapView.poi.colorClear')}
                   onApply={(color) => setPendingColor(color)}
                   onCommit={commitColor}
                   trigger={
-                     <button type="button" title={t('MapView.poi.colorLabel')} aria-label={t('MapView.poi.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : swatch) ?? 'rgb(var(--primary))' }} />
+                     <button type="button" title={t('MapView.poi.colorLabel')} aria-label={t('MapView.poi.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : swatch) || MAP_ACCENT_HEX }} />
                   }
                />
                <Popover open={iconOpen} onOpenChange={setIconOpen}>

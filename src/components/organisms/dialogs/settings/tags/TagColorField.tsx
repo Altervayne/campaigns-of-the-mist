@@ -7,16 +7,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 
 // -- Component Imports --
 import { ColorPicker } from '@/components/molecules/color/ColorPicker';
-
-// -- Utils Imports --
-import { cn } from '@/lib/utils';
+import { NoColorSlash } from '@/components/molecules/color/NoColorSlash';
 
 /** The picker's starting hex when the tag has no color yet. */
 const DEFAULT_PICK = '#6366f1';
 
 /*
  * The optional per-tag accent color: a swatch button opening the shared picker in a popover, plus a clear action.
- * A null color shows a hatched "no color" swatch. The picker rides a local draft so the SV square stays smooth;
+ * A null color shows a slashed "no color" swatch. The picker rides a local draft so the SV square stays smooth;
  * the color only commits (one write) when a value settles - drag release, hex entry, or swatch pick.
  */
 export function TagColorField({ value, onChange }: { value: string | null; onChange: (color: string | null) => void }) {
@@ -33,12 +31,11 @@ export function TagColorField({ value, onChange }: { value: string | null; onCha
                <button
                   type="button"
                   aria-label={t('SettingsDialog.tags.color')}
-                  className={cn(
-                     'h-8 w-8 shrink-0 cursor-pointer rounded-md border border-border',
-                     !swatch && 'bg-[repeating-conic-gradient(theme(colors.muted.foreground/30%)_0_25%,transparent_0_50%)] bg-[length:10px_10px]',
-                  )}
+                  className="relative h-8 w-8 shrink-0 cursor-pointer rounded-md border border-border"
                   style={swatch ? { backgroundColor: swatch } : undefined}
-               />
+               >
+                  {!swatch && <NoColorSlash />}
+               </button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-auto p-2">
                <ColorPicker value={draft} onChange={setDraft} onColorCommitted={(hex) => onChange(hex)} />

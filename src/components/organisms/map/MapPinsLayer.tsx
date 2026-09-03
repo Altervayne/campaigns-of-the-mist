@@ -19,7 +19,7 @@ import type { Viewport } from '@/lib/types/board';
  * drawing a region never disturbs an existing pin.
  */
 
-export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive }: { viewport: Viewport; interactive: boolean }) {
+export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive, editable, chromeScale }: { viewport: Viewport; interactive: boolean; editable: boolean; chromeScale: number }) {
    const pins = useMapStore((state) => state.pins);
    const legend = useMapStore((state) => state.legend);
    const dimmedLegendKeys = useMapStore((state) => state.dimmedLegendKeys);
@@ -37,6 +37,8 @@ export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive }
                      viewport={viewport}
                      selected={selectedPinId === pin.id}
                      interactive={interactive}
+                     editable={editable}
+                     chromeScale={chromeScale}
                      onSelect={selectPin}
                      onOpen={openPoi}
                      onMove={movePin}
@@ -52,9 +54,11 @@ export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive }
                   pin={pin}
                   type={type}
                   viewport={viewport}
-                  interactive={interactive}
+                  // A stamp has no detail to read; its only interaction (select-to-delete) is authoring, so View makes it inert.
+                  interactive={interactive && editable}
                   selected={selectedPinId === pin.id}
                   dimmed={dimmedLegendKeys.includes(pin.legendKey)}
+                  chromeScale={chromeScale}
                   onSelect={selectPin}
                   onMove={movePin}
                   onDelete={(id) => void deletePin(id)}

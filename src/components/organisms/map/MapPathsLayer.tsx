@@ -52,7 +52,7 @@ function pathDash(lineStyle: MapPathLineStyle, width: number): string | undefine
    return undefined;
 }
 
-export const MapPathsLayer = memo(function MapPathsLayer({ viewport, interactive, scale, suppressMenuRef }: { viewport: Viewport; interactive: boolean; scale?: MapScale; suppressMenuRef: RefObject<boolean> }) {
+export const MapPathsLayer = memo(function MapPathsLayer({ viewport, interactive, editable, scale, chromeScale, suppressMenuRef }: { viewport: Viewport; interactive: boolean; editable: boolean; scale?: MapScale; chromeScale: number; suppressMenuRef: RefObject<boolean> }) {
    const { t } = useTranslation();
    const paths = useMapStore((state) => state.map?.paths);
    const selectedPathId = useMapStore((state) => state.selectedPathId);
@@ -62,11 +62,13 @@ export const MapPathsLayer = memo(function MapPathsLayer({ viewport, interactive
 
    if (!paths || paths.length === 0) return null;
 
-   // The route whose distance chip shows: the selected one, else the hovered one.
+   // The route whose distance chip shows: the selected one, else the hovered one. A route with its length
+   // toggled off never shows the chip.
    const chipId = selectedPathId ?? (interactive ? hoveredId : null);
-   const chipPath = chipId ? paths.find((path) => path.id === chipId) : undefined;
-   // The selected route gets per-vertex editing handles (select tool only).
-   const editPath = interactive && selectedPathId ? paths.find((path) => path.id === selectedPathId) : undefined;
+   const chipCandidate = chipId ? paths.find((path) => path.id === chipId) : undefined;
+   const chipPath = chipCandidate?.showLength === false ? undefined : chipCandidate;
+   // The selected route gets per-vertex editing handles (Edit's select tool only; View reads a selection without them).
+   const editPath = interactive && editable && selectedPathId ? paths.find((path) => path.id === selectedPathId) : undefined;
 
    // A press on the selected route's hit-line: a drag past the slop moves it, a plain press selects it.
    const handlePointerDown = (path: MapPath, event: ReactPointerEvent) => {
@@ -76,7 +78,7 @@ export const MapPathsLayer = memo(function MapPathsLayer({ viewport, interactive
       dragRef.current = { startX: event.clientX, startY: event.clientY, points: path.points.slice(), moved: false };
       const onMove = (moveEvent: PointerEvent) => {
          const drag = dragRef.current;
-         if (!drag || !selected) return; // only the selected route moves; an unselected one just selects
+         if (!drag || !selected || !editable) return; // only the selected route moves (Edit only); an unselected one just selects
          if (!drag.moved && Math.abs(moveEvent.clientX - drag.startX) < CLICK_SLOP_PX && Math.abs(moveEvent.clientY - drag.startY) < CLICK_SLOP_PX) return;
          drag.moved = true;
          // Screen delta -> world delta (divide by zoom); apply to every vertex from the route at drag start.
@@ -140,7 +142,7 @@ export const MapPathsLayer = memo(function MapPathsLayer({ viewport, interactive
             </g>
          </svg>
 
-         {chipPath ? <PathDistanceChip path={chipPath} viewport={viewport} scale={scale} pixelsLabel={t('MapView.measure.pixelsLabel')} /> : null}
+         {chipPath ? <PathDistanceChip path={chipPath} viewport={viewport} scale={scale} chromeScale={chromeScale} pixelsLabel={t('MapView.measure.pixelsLabel')} /> : null}
 
          {/* Tangent arms under the anchor dots, so an overlapping anchor grab wins over an arm grab. */}
          {editPath ? <MapPathTangentHandles path={editPath} viewport={viewport} /> : null}
@@ -150,7 +152,7 @@ export const MapPathsLayer = memo(function MapPathsLayer({ viewport, interactive
 });
 
 /** A subtle frosted chip showing a route's derived distance at its midpoint. */
-function PathDistanceChip({ path, viewport, scale, pixelsLabel }: { path: MapPath; viewport: Viewport; scale?: MapScale; pixelsLabel: string }) {
+function PathDistanceChip({ path, viewport, scale, chromeScale, pixelsLabel }: { path: MapPath; viewport: Viewport; scale?: MapScale; chromeScale: number; pixelsLabel: string }) {
    const anchor = midpointOf(path.points);
    if (!anchor) return null;
    const px = polylineLength(path.points);
@@ -159,8 +161,9 @@ function PathDistanceChip({ path, viewport, scale, pixelsLabel }: { path: MapPat
    const top = viewport.y + anchor.y * viewport.zoom;
    return (
       <span
-         className={cn('absolute -translate-x-1/2 -translate-y-1/2 rounded px-1 py-0.5 text-[10px] tabular-nums text-foreground', MAP_FROST)}
-         style={{ left, top }}
+         className={cn('absolute rounded px-1 py-0.5 text-[10px] tabular-nums text-foreground', MAP_FROST)}
+         // Scale about the midpoint anchor (size only; the chip stays centered on the route).
+         style={{ left, top, transform: `translate(-50%, -50%) scale(${chromeScale})` }}
       >
          {text}
       </span>

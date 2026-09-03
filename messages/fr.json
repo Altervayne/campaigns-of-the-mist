@@ -116,6 +116,10 @@
          "hideLayer": "[TO COMPLETE]",
          "showLayer": "[TO COMPLETE]"
       },
+      "display": {
+         "scaleWithZoom": "[TO COMPLETE]",
+         "constantSize": "[TO COMPLETE]"
+      },
       "snap": {
          "intersection": "[TO COMPLETE]",
          "endpoint": "[TO COMPLETE]",
@@ -134,7 +138,8 @@
          "insertVertex": "[TO COMPLETE]",
          "editVertex": "[TO COMPLETE]",
          "curveHandle": "[TO COMPLETE]",
-         "resetCurves": "[TO COMPLETE]"
+         "resetCurves": "[TO COMPLETE]",
+         "showLength": "[TO COMPLETE]"
       },
       "quickPin": {
          "choose": "[TO COMPLETE]",
@@ -397,6 +402,7 @@
             "boards": "Tableaux",
             "characters": "Personnages",
             "pdfs": "PDF",
+            "maps": "[TO COMPLETE]",
             "cards": "Cartes",
             "trackers": "Suivis",
             "other": "Autres éléments"
@@ -409,6 +415,13 @@
             "linkToPage": "Lien vers la page",
             "decrement": "[TO COMPLETE]",
             "increment": "[TO COMPLETE]"
+         },
+         "mapStep": {
+            "linkToMap": "[TO COMPLETE]",
+            "linkToArea": "[TO COMPLETE]",
+            "poisLabel": "[TO COMPLETE]",
+            "areasLabel": "[TO COMPLETE]",
+            "empty": "[TO COMPLETE]"
          }
       },
       "tableMenu": {
@@ -604,6 +617,7 @@
       "portalOpenBoard": "Ouvrir le tableau",
       "portalOpenCharacter": "Ouvrir le personnage",
       "portalOpenPdf": "Ouvrir le PDF",
+      "portalOpenMap": "[TO COMPLETE]",
       "portalOpenExternal": "Ouvrir le lien externe",
       "portalShowOnBoard": "Afficher sur ce tableau",
       "editPortal": "Modifier le portail",
@@ -911,7 +925,9 @@
       },
       "link": {
          "targetNotFound": "La cible de ce lien n'existe plus.",
-         "pdfDesktopOnly": "Ce PDF s'ouvre sur ordinateur."
+         "pdfDesktopOnly": "Ce PDF s'ouvre sur ordinateur.",
+         "copied": "[TO COMPLETE]",
+         "copyFailed": "[TO COMPLETE]"
       },
       "theme": {
          "exported": "Thème exporté vers vos téléchargements.",
@@ -1054,6 +1070,7 @@
       "SidebarMenu": {
          "sidebarTitle": "Menu Latéral",
          "editMode": "Mode Édition",
+         "mapViewMode": "[TO COMPLETE]",
          "saveToDrawer": "Enregistrer le Perso.",
          "saveToDrawerAs": "Enregistrer sous... ",
          "saveBoardToDrawer": "Enregistrer le Tableau",

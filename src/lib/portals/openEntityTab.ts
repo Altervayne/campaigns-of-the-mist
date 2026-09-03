@@ -7,10 +7,12 @@ import { getCharacter } from '@/lib/character/characterRepository';
 import { getPdf, importPdf } from '@/lib/pdf/pdfRepository';
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
 import { openNoteReference } from '@/lib/notes/openNoteReference';
+import { openMapTarget } from '@/lib/maps/openMapTarget';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 
 // -- Type Imports --
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
+import type { LinkEntity } from './linkTarget';
 import type { Note, Board } from '@/lib/types/board';
 import type { Character } from '@/lib/types/character';
 import type { PdfDocument } from '@/lib/types/pdf';
@@ -55,10 +57,17 @@ async function resolveNoteAggregate(noteId: string): Promise<{ note: Note; sourc
 /**
  * Opens (or focuses) the tab for entity `id`. A note reuses the note tile's focus-or-import path; a board
  * hydrates itself once its record is confirmed; a character resolves its aggregate then opens with its drawer
- * link; a pdf focuses-or-imports then jumps to `page` when one is given. A dead target on any branch calls
- * `onMissing` and no-ops. `page` is honored only by the pdf branch (a bare link just focuses at page 1).
+ * link; a pdf focuses-or-imports then jumps to `page` when one is given; a map opens the tree's root tab then
+ * jumps to node `id` and reveals `pin`. A dead target on any branch calls `onMissing` and no-ops. `page` is
+ * honored only by the pdf branch, `pin` only by the map branch (a bare link just opens the target).
  */
-export async function openEntityTab(entity: 'note' | 'board' | 'character' | 'pdf', id: string, deps: OpenEntityDeps, page?: number): Promise<void> {
+export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEntityDeps, page?: number, pin?: string): Promise<void> {
+   if (entity === 'map') {
+      // A map `id` is a tree NODE, not the tab key; the map open resolves the root, focuses its tab, then jumps.
+      await openMapTarget(id, pin, deps);
+      return;
+   }
+
    if (entity === 'note') {
       // Already open: focus it (skips the resolve entirely).
       if (useTabManagerStore.getState().openTabs.some((tab) => tab.id === id)) {

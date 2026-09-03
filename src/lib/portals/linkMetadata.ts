@@ -18,6 +18,8 @@
 import { getItem, findEntityDrawerItem } from '@/lib/drawer/drawerRepository';
 import { getBoard } from '@/lib/board/boardRepository';
 import { getNote } from '@/lib/notes/noteRepository';
+import { getMap } from '@/lib/maps/mapRepository';
+import { getPin } from '@/lib/maps/mapPinRepository';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
 import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
 
@@ -66,6 +68,8 @@ let invalidationWired = false;
 
 /** The cache key for a drawer-resolved target, or `null` for a target resolved locally (section/external/unknown). */
 function cacheKey(target: LinkTarget): string | null {
+   // A map keys on node + POI (two links to the same node but different pins name differently).
+   if (target.kind === 'entity' && target.entity === 'map') return `map:${target.id}:${target.pin ?? ''}`;
    if (target.kind === 'entity') return `entity:${target.entity}:${target.id}`;
    if (target.kind === 'element') return `element:${target.drawerItemId}`;
    return null;
@@ -90,6 +94,20 @@ async function resolveDemoEntity(target: Extract<LinkTarget, { kind: 'entity' }>
    return null;
 }
 
+/**
+ * Reads a map link's metadata from the map repositories (maps are NOT drawer aggregates). The `id` is a tree
+ * NODE; a missing node is a confirmed miss. When a POI is addressed, the label reads `node — pin` (a resolvable
+ * pin), else the node name alone; an unresolvable pin degrades to the node name, never a miss (the node exists).
+ */
+async function loadMapMetadata(target: Extract<LinkTarget, { kind: 'entity' }>): Promise<LinkMetadata> {
+   const node = await getMap(target.id);
+   if (!node) return { exists: false };
+   if (!target.pin) return { exists: true, displayName: node.name };
+   const pin = await getPin(target.pin);
+   const pinName = pin && pin.kind === 'poi' ? pin.name : undefined;
+   return { exists: true, displayName: pinName ? `${node.name} — ${pinName}` : node.name };
+}
+
 /** Reads the drawer to build an entity/element target's metadata; a missing row resolves to a confirmed miss. */
 async function loadFromDrawer(target: LinkTarget): Promise<LinkMetadata> {
    if (target.kind === 'element') {
@@ -97,6 +115,8 @@ async function loadFromDrawer(target: LinkTarget): Promise<LinkMetadata> {
       return record ? { exists: true, displayName: record.name, itemType: record.type, drawerItemId: record.id } : { exists: false };
    }
    if (target.kind === 'entity') {
+      // A map resolves against the map repos, never the drawer.
+      if (target.entity === 'map') return loadMapMetadata(target);
       const demo = await resolveDemoEntity(target);
       if (demo) return demo;
       const record = await findEntityDrawerItem(target.entity, target.id);
@@ -169,6 +189,7 @@ export function loadLinkMetadata(target: LinkTarget): Promise<LinkMetadata> {
 export type LinkIconChoice =
    | { kind: 'section' }
    | { kind: 'dead' }
+   | { kind: 'map' }
    | { kind: 'itemType'; itemType: GeneralItemType }
    | { kind: 'generic' };
 
@@ -178,7 +199,8 @@ export function chooseLinkIcon(target: LinkTarget, metadata: LinkMetadata | unde
       case 'section':
          return { kind: 'section' };
       case 'entity':
-         return { kind: 'itemType', itemType: ENTITY_ITEM_TYPE[target.entity] };
+         // A map is not a drawer type; it wears its own glyph.
+         return target.entity === 'map' ? { kind: 'map' } : { kind: 'itemType', itemType: ENTITY_ITEM_TYPE[target.entity] };
       case 'element':
          return metadata?.itemType ? { kind: 'itemType', itemType: metadata.itemType } : { kind: 'generic' };
       default:

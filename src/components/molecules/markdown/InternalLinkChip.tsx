@@ -1,7 +1,7 @@
 // -- React Imports --
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Hash, Link2, Link2Off, Wrench } from 'lucide-react';
+import { Hash, Link2, Link2Off, Map, Wrench } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -54,6 +54,8 @@ export function iconForChoice(choice: LinkIconChoice): LucideIcon {
          return Hash;
       case 'dead':
          return Link2Off;
+      case 'map':
+         return Map;
       case 'itemType':
          return getItemTypeIconComponent(choice.itemType);
       case 'generic':

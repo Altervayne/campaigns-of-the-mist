@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { ArrowUpRight, ChevronDown, ChevronRight, CornerLeftUp, Link, Link2Off, Loader2, Wrench } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ChevronRight, CornerLeftUp, Link, Link2Off, Loader2, Map, Wrench } from 'lucide-react';
 
 // -- Hook Imports --
 import { useLinkMetadata } from '@/hooks/useLinkMetadata';
@@ -62,6 +62,7 @@ function rowGlyph(node: NavNode, dead: boolean): LucideIcon {
    if (dead) return Link2Off;
    const choice = chooseLinkIcon(node.target, undefined);
    if (choice.kind === 'itemType') return getItemTypeIconComponent(choice.itemType);
+   if (choice.kind === 'map') return Map;
    // element (type not yet known) + external both fall here: a generic link glyph.
    return Link;
 }

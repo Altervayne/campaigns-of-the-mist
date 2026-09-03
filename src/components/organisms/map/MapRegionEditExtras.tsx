@@ -9,6 +9,7 @@ import { RegionTexturePicker } from './RegionTexturePicker';
 // -- Utils Imports --
 import { readRecentColors, pushRecentColor } from '@/lib/recentColors';
 import { MAP_COLOR_PALETTE } from './mapPalette';
+import { MAP_ACCENT_HEX } from './mapChrome';
 import {
    REGION_TEXTURE_SCALE_MAX,
    REGION_TEXTURE_SCALE_MIN,
@@ -63,11 +64,10 @@ export function MapRegionEditExtras({ region }: { region: MapRegion }) {
                palette={MAP_COLOR_PALETTE}
                recent={readRecentColors()}
                recentLabel={t('BoardView.recentColors')}
-               removeLabel={t('MapView.region.colorClear')}
                onApply={(color) => setPendingColor(color)}
                onCommit={commitColor}
                trigger={
-                  <button type="button" title={t('MapView.region.colorLabel')} aria-label={t('MapView.region.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : region.color) ?? 'rgb(var(--ring))' }} />
+                  <button type="button" title={t('MapView.region.colorLabel')} aria-label={t('MapView.region.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : region.color) || MAP_ACCENT_HEX }} />
                }
             />
          </div>

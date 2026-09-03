@@ -16,8 +16,8 @@ import type { Viewport } from '@/lib/types/board';
 import type { MapQuickPin, QuickPinType } from '@/lib/types/map';
 
 /*
- * A quick-pin stamp in screen space, CENTERED on its projected world point at constant on-screen size (the
- * stamp reads the same at any zoom). Its shape/icon/colour come from the tree-local legend `type`, so
+ * A quick-pin stamp in screen space, CENTERED on its projected world point. Sized in screen px - constant by
+ * default, or scaled with the camera zoom via `chromeScale` (size only; the anchor stays put). Its shape/icon/colour come from the tree-local legend `type`, so
  * restyling the type re-skins every stamp at once. Drag repositions it (optimistic); a hover reveals the
  * type label + a delete affordance (there is no detail window - promoting a stamp to a POI is deferred). A
  * dimmed stamp (filtered out in the legend) fades and goes inert.
@@ -39,12 +39,14 @@ interface QuickPinMarkerProps {
    selected: boolean;
    /** When true (its legend type is filtered out), the stamp fades and stops responding. */
    dimmed: boolean;
+   /** On-screen size factor (1 = constant size); scales the stamp about its center, anchor unchanged. */
+   chromeScale: number;
    onSelect: (id: string) => void;
    onMove: (id: string, x: number, y: number) => void;
    onDelete: (id: string) => void;
 }
 
-export function QuickPinMarker({ pin, type, viewport, interactive, selected, dimmed, onSelect, onMove, onDelete }: QuickPinMarkerProps) {
+export function QuickPinMarker({ pin, type, viewport, interactive, selected, dimmed, chromeScale, onSelect, onMove, onDelete }: QuickPinMarkerProps) {
    const { t } = useTranslation();
    const dragRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
 
@@ -78,7 +80,8 @@ export function QuickPinMarker({ pin, type, viewport, interactive, selected, dim
    return (
       <div
          className={cn('group absolute', live ? 'cursor-pointer' : 'pointer-events-none', dimmed && 'opacity-30')}
-         style={{ left: screenX, top: screenY, transform: 'translate(-50%, -50%)' }}
+         // Scale about the center so the stamp grows/shrinks while its world anchor stays put.
+         style={{ left: screenX, top: screenY, transform: `translate(-50%, -50%) scale(${chromeScale})` }}
          onPointerDown={handlePointerDown}
       >
          {/* Hover label, above the stamp. */}
@@ -89,7 +92,7 @@ export function QuickPinMarker({ pin, type, viewport, interactive, selected, dim
          ) : null}
 
          {/* Selection halo (ring-coloured glow following the stamp's silhouette). */}
-         <span style={selected ? { filter: 'drop-shadow(0 0 2px rgb(var(--ring))) drop-shadow(0 0 3px rgb(var(--ring)))' } : undefined}>
+         <span style={selected ? { filter: 'drop-shadow(0 0 2px var(--ring)) drop-shadow(0 0 3px var(--ring))' } : undefined}>
             <QuickPinShape shape={type.shape} color={type.color} icon={type.icon} size={STAMP_SIZE} />
          </span>
 

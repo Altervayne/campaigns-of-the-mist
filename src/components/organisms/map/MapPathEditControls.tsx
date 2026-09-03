@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { SlidersHorizontal } from 'lucide-react';
+import { Ruler, SlidersHorizontal } from 'lucide-react';
 
 // -- Component Imports --
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -36,6 +36,7 @@ export function MapPathEditControls({ path }: { path: MapPath }) {
    const { t } = useTranslation();
    const { updatePath, previewPath, commitPaths, clearPathHandles } = useMapActions();
    const manualTuned = hasManualHandles(path);
+   const showLength = path.showLength !== false; // absent defaults to shown
 
    const styleLabel: Record<MapPathLineStyle, string> = {
       solid: t('MapView.path.solid'),
@@ -45,6 +46,18 @@ export function MapPathEditControls({ path }: { path: MapPath }) {
 
    return (
       <>
+         {/* Length chip toggle: the derived distance chip shows on select/hover only when on. */}
+         <button
+            type="button"
+            onClick={() => void updatePath(path.id, { showLength: !showLength })}
+            title={t('MapView.path.showLength')}
+            aria-label={t('MapView.path.showLength')}
+            aria-pressed={showLength}
+            className={cn(TOGGLE_CLASS, showLength ? 'bg-muted text-foreground ring-1 ring-inset ring-ring/40' : 'text-muted-foreground hover:text-foreground')}
+         >
+            <Ruler className="h-3.5 w-3.5" />
+         </button>
+
          {LINE_STYLES.map((style) => (
             <button
                key={style}

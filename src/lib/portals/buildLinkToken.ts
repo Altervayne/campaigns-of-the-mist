@@ -1,5 +1,6 @@
 // -- Type Imports --
 import type { GeneralItemType } from '@/lib/types/drawer';
+import type { LinkEntity } from './linkTarget';
 
 /*
  * The Portals link-INSERT side (the picker's counterpart to `linkTarget.ts`'s parse side): pure helpers that
@@ -12,15 +13,21 @@ import type { GeneralItemType } from '@/lib/types/drawer';
  * eats). `entityForItemType` is the single source of that split.
  */
 
-/** A target the picker has resolved, ready to become a link token. */
+/**
+ * A target the picker has resolved, ready to become a link token. `page` is pdf-only; `pin` is map-only (a
+ * string POI id under the addressed node).
+ */
 export type LinkInsertTarget =
    | { kind: 'section'; slug: string }
-   | { kind: 'entity'; entity: 'note' | 'board' | 'character' | 'pdf'; id: string; page?: number }
+   | { kind: 'entity'; entity: LinkEntity; id: string; page?: number; pin?: string }
    | { kind: 'element'; drawerItemId: string }
    | { kind: 'external'; url: string };
 
-/** The drawer item types that own a tab (entity links); everything else is a tabless element. */
-const ITEM_TYPE_ENTITY: Partial<Record<GeneralItemType, 'note' | 'board' | 'character' | 'pdf'>> = {
+/**
+ * The drawer item types that own a tab (entity links); everything else is a tabless element. Maps are not
+ * drawer aggregates, so no drawer type maps to `map` - a map link is built directly, never inferred from a row.
+ */
+const ITEM_TYPE_ENTITY: Partial<Record<GeneralItemType, LinkEntity>> = {
    NOTE: 'note',
    FULL_BOARD: 'board',
    FULL_CHARACTER_SHEET: 'character',
@@ -28,7 +35,7 @@ const ITEM_TYPE_ENTITY: Partial<Record<GeneralItemType, 'note' | 'board' | 'char
 };
 
 /** The entity kind a drawer item type links as, or `null` when it's a tabless element (addressed by item id). */
-export function entityForItemType(type: GeneralItemType): 'note' | 'board' | 'character' | 'pdf' | null {
+export function entityForItemType(type: GeneralItemType): LinkEntity | null {
    return ITEM_TYPE_ENTITY[type] ?? null;
 }
 
@@ -39,9 +46,10 @@ export function buildLinkHref(target: LinkInsertTarget): string {
          return `#${target.slug}`;
       case 'entity':
          // A pdf carries its page as the `#fragment`; page 1 (or none) stays bare, round-tripping with the parser.
-         return target.entity === 'pdf' && target.page && target.page > 1
-            ? `cotm://pdf/${target.id}#${target.page}`
-            : `cotm://${target.entity}/${target.id}`;
+         if (target.entity === 'pdf' && target.page && target.page > 1) return `cotm://pdf/${target.id}#${target.page}`;
+         // A map carries its POI id as the `#fragment`; a node-only link stays bare.
+         if (target.entity === 'map' && target.pin) return `cotm://map/${target.id}#${target.pin}`;
+         return `cotm://${target.entity}/${target.id}`;
       case 'element':
          return `cotm://item/${target.drawerItemId}`;
       case 'external':

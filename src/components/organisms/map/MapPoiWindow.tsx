@@ -18,7 +18,7 @@ import { activateLinkTarget } from '@/lib/portals/activateLinkTarget';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
 // -- Store Imports --
-import { useMapActions, DEFAULT_POI_NAME } from '@/lib/stores/mapStore';
+import { useMapActions, useMapEditable, DEFAULT_POI_NAME } from '@/lib/stores/mapStore';
 
 // -- Type Imports --
 import type { MapPoi } from '@/lib/types/map';
@@ -41,6 +41,7 @@ interface MapPoiWindowProps {
 export function MapPoiWindow({ poi, clipRect, viewport }: MapPoiWindowProps) {
    const { t } = useTranslation();
    const { openPoi, deletePin, updatePoi } = useMapActions();
+   const editable = useMapEditable();
    const actions = useTabManagerActions();
 
    const linkTarget = poi.target ? parseLinkHref(poi.target) : null;
@@ -76,6 +77,7 @@ export function MapPoiWindow({ poi, clipRect, viewport }: MapPoiWindowProps) {
          onEditBody={(body) => void updatePoi(poi.id, { body })}
          onSetCover={(coverAssetHash) => void updatePoi(poi.id, { coverAssetHash })}
          onRemoveCover={() => void updatePoi(poi.id, { coverAssetHash: undefined })}
+         readOnly={!editable}
          editExtras={<MapPoiEditExtras poi={poi} />}
          actionSlot={
             linkTarget ? (

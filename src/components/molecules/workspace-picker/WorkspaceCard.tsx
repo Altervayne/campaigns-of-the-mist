@@ -40,18 +40,18 @@ export function WorkspaceCard({ accentRgb, icon, title, subtitle, onClick, vigne
          style={{ '--accent': accentRgb } as CSSProperties}
          className={cn(
             'group relative flex h-56 w-full cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card text-left',
-            'transition-[box-shadow,border-color] duration-300 hover:border-[rgb(var(--accent)_/_0.6)] hover:shadow-lg',
+            'transition-[box-shadow,border-color] duration-300 hover:border-accent/60 hover:shadow-lg',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
          )}
       >
          {/* Static accent wash blooming from the top-left corner over the card base. */}
          <span
             className="pointer-events-none absolute inset-0"
-            style={{ background: 'radial-gradient(120% 100% at 0% 0%, rgb(var(--accent) / 0.1), transparent 60%)' }}
+            style={{ background: 'radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%)' }}
          />
 
          {/* The type's full-bleed vignette art. */}
-         <span className="absolute inset-0" style={{ color: 'rgb(var(--accent))' }}>
+         <span className="absolute inset-0" style={{ color: 'var(--accent)' }}>
             {vignette}
          </span>
 
@@ -60,7 +60,7 @@ export function WorkspaceCard({ accentRgb, icon, title, subtitle, onClick, vigne
          <span className="relative z-10 flex h-full flex-col items-start justify-between p-3.5">
             <span
                className="rounded-lg border border-white/15 p-2.5 text-white shadow-sm"
-               style={{ backgroundColor: 'rgb(var(--accent))', backgroundImage: 'linear-gradient(rgba(0,0,0,0.14), rgba(0,0,0,0.02))' }}
+               style={{ backgroundColor: 'var(--accent)', backgroundImage: 'linear-gradient(rgba(0,0,0,0.14), rgba(0,0,0,0.02))' }}
             >
                {icon}
             </span>

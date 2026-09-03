@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
-import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
+import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStore';
 
 /*
  * The persistent scale bar: bottom-right chrome that reads the node's calibrated `unitsPerPx` and the live
@@ -25,11 +25,14 @@ export function MapScaleBar() {
    const { t } = useTranslation();
    const scale = useMapStore((state) => state.map?.scale);
    const liveZoom = useMapStore((state) => state.liveZoom);
+   const editable = useMapEditable();
    const { setTool } = useMapActions();
 
    const bar = scale ? niceScaleBar(scale.unitsPerPx, liveZoom) : null;
 
    if (!scale || !bar) {
+      // Nothing to read yet; setting a scale is authoring, so the affordance is gone in the locked View mode.
+      if (!editable) return null;
       return (
          <button
             type="button"
@@ -43,6 +46,25 @@ export function MapScaleBar() {
       );
    }
 
+   const barBody = (
+      <>
+         <span className="text-[11px] tabular-nums text-foreground">
+            {formatUnitCount(bar.units)} {scale.unit}
+         </span>
+         {/* A bracket spanning the bar's on-screen width; the foreground rule reads over any map. */}
+         <span className="h-1.5 border-x border-b border-foreground/70" style={{ width: bar.widthPx }} aria-hidden />
+      </>
+   );
+
+   // View mode reads the calibrated bar but never re-arms calibrate: a display-only readout, no click.
+   if (!editable) {
+      return (
+         <div className={cn('absolute bottom-5 right-4 z-20 flex flex-col items-center gap-1 rounded-lg px-3 py-1.5', MAP_FROST)}>
+            {barBody}
+         </div>
+      );
+   }
+
    return (
       <button
          type="button"
@@ -50,11 +72,7 @@ export function MapScaleBar() {
          className={cn('absolute bottom-5 right-4 z-20 flex flex-col items-center gap-1 rounded-lg px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', MAP_FROST)}
          title={t('MapView.scale.recalibrate')}
       >
-         <span className="text-[11px] tabular-nums text-foreground">
-            {formatUnitCount(bar.units)} {scale.unit}
-         </span>
-         {/* A bracket spanning the bar's on-screen width; the foreground rule reads over any map. */}
-         <span className="h-1.5 border-x border-b border-foreground/70" style={{ width: bar.widthPx }} aria-hidden />
+         {barBody}
       </button>
    );
 }

@@ -19,8 +19,8 @@ import type { LinkInsertTarget } from '@/lib/portals/buildLinkToken';
 export function portalTargetFromInsert(insert: LinkInsertTarget): PortalTarget | null {
    switch (insert.kind) {
       case 'entity':
-         // A pdf carries its page; the other entities leave it undefined.
-         return { kind: 'entity', entity: insert.entity, id: insert.id, page: insert.page };
+         // A pdf carries its page, a map its POI id; the other entities leave both undefined.
+         return { kind: 'entity', entity: insert.entity, id: insert.id, page: insert.page, pin: insert.pin };
       case 'element':
          return { kind: 'element', drawerItemId: insert.drawerItemId };
       case 'external':

@@ -116,6 +116,10 @@
          "hideLayer": "Hide measurements",
          "showLayer": "Show measurements"
       },
+      "display": {
+         "scaleWithZoom": "Scale labels with zoom",
+         "constantSize": "Keep labels a constant size"
+      },
       "snap": {
          "intersection": "Intersection",
          "endpoint": "Endpoint",
@@ -134,7 +138,8 @@
          "insertVertex": "Insert point",
          "editVertex": "Drag to move · right-click to reset or delete",
          "curveHandle": "Drag to shape the curve · hold Alt for a corner",
-         "resetCurves": "Reset curves"
+         "resetCurves": "Reset curves",
+         "showLength": "Show length"
       },
       "quickPin": {
          "choose": "Choose a quick pin",
@@ -397,6 +402,7 @@
             "boards": "Boards",
             "characters": "Characters",
             "pdfs": "PDFs",
+            "maps": "Maps",
             "cards": "Cards",
             "trackers": "Trackers",
             "other": "Other elements"
@@ -409,6 +415,13 @@
             "linkToPage": "Link to page",
             "decrement": "Lower the page number",
             "increment": "Raise the page number"
+         },
+         "mapStep": {
+            "linkToMap": "Link to this map",
+            "linkToArea": "Link to this area",
+            "poisLabel": "Points of interest",
+            "areasLabel": "Areas",
+            "empty": "No points or areas here."
          }
       },
       "tableMenu": {
@@ -604,6 +617,7 @@
       "portalOpenBoard": "Open board",
       "portalOpenCharacter": "Open character",
       "portalOpenPdf": "Open PDF",
+      "portalOpenMap": "Open map",
       "portalOpenExternal": "Open link",
       "portalShowOnBoard": "Show on this board",
       "editPortal": "Edit portal",
@@ -911,7 +925,9 @@
       },
       "link": {
          "targetNotFound": "That link's target no longer exists.",
-         "pdfDesktopOnly": "This PDF opens on desktop."
+         "pdfDesktopOnly": "This PDF opens on desktop.",
+         "copied": "Link copied to clipboard.",
+         "copyFailed": "Couldn't copy the link."
       },
       "theme": {
          "exported": "Theme exported to downloads.",
@@ -1054,6 +1070,7 @@
       "SidebarMenu": {
          "sidebarTitle": "Sidebar",
          "editMode": "Edit Mode",
+         "mapViewMode": "View Mode",
          "saveToDrawer": "Save Character",
          "saveToDrawerAs": "Save Character As...",
          "saveBoardToDrawer": "Save Board",

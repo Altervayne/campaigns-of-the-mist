@@ -107,6 +107,8 @@ interface MapRegionShapeProps {
    zoom: number;
    /** When false (a creation/calibrate tool active), the shape is inert. */
    interactive: boolean;
+   /** When false (the locked View mode), a press can still select/open/enter but never drags the region. */
+   editable: boolean;
    selected: boolean;
    onSelect: (region: MapRegion) => void;
    onOpenDetails: (region: MapRegion) => void;
@@ -114,7 +116,7 @@ interface MapRegionShapeProps {
    onMove: (id: string, x: number, y: number) => void;
 }
 
-export function MapRegionShape({ region, zoom, interactive, selected, onSelect, onOpenDetails, onContextMenu, onMove }: MapRegionShapeProps) {
+export function MapRegionShape({ region, zoom, interactive, editable, selected, onSelect, onOpenDetails, onContextMenu, onMove }: MapRegionShapeProps) {
    const dragRef = useRef<{ startX: number; startY: number; startWX: number; startWY: number; moved: boolean } | null>(null);
 
    const handlePointerDown = (event: ReactPointerEvent) => {
@@ -125,6 +127,7 @@ export function MapRegionShape({ region, zoom, interactive, selected, onSelect, 
       const onMoveEvent = (moveEvent: PointerEvent) => {
          const drag = dragRef.current;
          if (!drag) return;
+         if (!editable) return; // View: a press selects on release, never moves
          if (!drag.moved && Math.abs(moveEvent.clientX - drag.startX) < CLICK_SLOP_PX && Math.abs(moveEvent.clientY - drag.startY) < CLICK_SLOP_PX) return;
          drag.moved = true;
          // Screen delta -> world delta (divide by zoom); apply from the region's position at drag start.

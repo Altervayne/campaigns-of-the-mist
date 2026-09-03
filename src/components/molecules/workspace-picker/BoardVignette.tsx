@@ -49,7 +49,7 @@ export function BoardVignette() {
                strokeLinecap="round"
                strokeDasharray={120}
                className="[stroke-dashoffset:120] transition-[stroke-dashoffset] delay-100 duration-[1000ms] ease-in-out group-hover:[stroke-dashoffset:0] motion-reduce:transition-none"
-               style={{ stroke: 'rgb(var(--accent))', opacity: 0.9 }}
+               style={{ stroke: 'var(--accent)', opacity: 0.9 }}
             />
          </svg>
 

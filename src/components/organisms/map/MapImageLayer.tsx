@@ -42,9 +42,10 @@ import { RIGHT_PAN_THRESHOLD } from '@/components/organisms/board/boardCanvasCon
 import { regionWorldAABB } from '@/lib/maps/regionGeometry';
 import { pathRegionFromWorldPoints, polygonRegionFromWorldPoints } from '@/lib/maps/regionAuthoring';
 import { unitsPerPxFromSegment } from '@/lib/maps/mapScale';
+import { chromeScaleFor } from '@/lib/maps/chromeScale';
 
 // -- Store Imports --
-import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
+import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStore';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -74,6 +75,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const { spaceHeld, spaceHeldRef, altHeld } = useBoardPanKeys();
 
    const tool = useMapStore((state) => state.tool);
+   const editable = useMapEditable();
    const regionKind = useMapStore((state) => state.regionKind);
    const regions = useMapStore((state) => state.regions);
    const pins = useMapStore((state) => state.pins);
@@ -157,17 +159,22 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    }, [tool, revision, createSnap]);
 
    const tiled = !!map.tileset && !!map.imageAssetHash;
-   const drawing = tool === 'region';
+   // Every authoring gesture is gated by `editable`: the locked View mode disables draw/place/stamp/calibrate/
+   // measure/path even if a tool were somehow armed, leaving only select + pan/zoom.
+   const drawing = editable && tool === 'region';
    // The region tool splits by kind: box-dragged rect/ellipse/regularPolygon vs click-authored freeform polygon / curve.
    const drawingRegionBox = drawing && regionKind !== 'polygon' && regionKind !== 'path';
    const drawingRegionPoly = drawing && (regionKind === 'polygon' || regionKind === 'path');
-   const placing = tool === 'poi';
-   const stamping = tool === 'quick';
-   const calibrating = tool === 'calibrate';
-   const measuring = tool === 'measure';
-   const drawingPath = tool === 'path';
-   const selecting = tool === 'select';
-   const interactive = selecting; // regions + pins respond only in the select tool
+   const placing = editable && tool === 'poi';
+   const stamping = editable && tool === 'quick';
+   const calibrating = editable && tool === 'calibrate';
+   const measuring = editable && tool === 'measure';
+   const drawingPath = editable && tool === 'path';
+   // Select whenever no authoring gesture is active (always, in the locked View mode): a click selects to read.
+   const selecting = !drawingRegionBox && !drawingRegionPoly && !placing && !stamping && !calibrating && !measuring && !drawingPath;
+   const interactive = selecting; // regions + pins respond to select-tool clicks (reading selection stays in View)
+   // One factor sizes every screen-anchored chrome element: the clamped zoom when the node opts in, else 1.
+   const chromeScale = chromeScaleFor(map.chromeScalesWithZoom, viewport.zoom);
 
    // Pan rides EVERY tool from the capture layer: middle-drag and Space/Alt+left pan at once, a right-drag pans
    // past a small threshold. A right-click with no drag does nothing in most tools, but finalizes an in-progress
@@ -237,7 +244,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    // select tool is active (ignored while typing). The active vertex takes precedence so it never nukes the
    // whole route out from under an in-progress edit.
    useEffect(() => {
-      if (!selecting) return;
+      if (!selecting || !editable) return; // View never deletes via the keyboard
       const onKey = (event: KeyboardEvent) => {
          if (event.key !== 'Delete' && event.key !== 'Backspace') return;
          const el = document.activeElement as HTMLElement | null;
@@ -260,12 +267,13 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       };
       window.addEventListener('keydown', onKey);
       return () => window.removeEventListener('keydown', onKey);
-   }, [selecting, deleteSelection]);
+   }, [selecting, editable, deleteSelection]);
 
    const openPoi = openPoiId ? (pins.find((pin) => pin.id === openPoiId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
    const openRegionEntry = openRegionId ? regions.find((region) => region.id === openRegionId) : undefined;
-   // The selected region gets the transform gizmo, but only in the select tool (regions are inert otherwise).
-   const selectedRegion = interactive && selectedRegionId ? regions.find((region) => region.id === selectedRegionId) : undefined;
+   // The selected region gets the transform gizmo + outline handles, but only in Edit's select tool (View
+   // reads a selection without any authoring affordance).
+   const selectedRegion = interactive && editable && selectedRegionId ? regions.find((region) => region.id === selectedRegionId) : undefined;
 
    // Project a world (level-0) point into the surface's screen space (matches the world layer's transform).
    const toScreen = (wx: number, wy: number) => ({ x: viewport.x + wx * viewport.zoom, y: viewport.y + wy * viewport.zoom });
@@ -340,7 +348,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                   {/* Region shapes (SVG, in the world layer): in the select tool a click selects, a drag moves,
                       a double-click opens the detail window, a right-click opens the context menu. Inert while
                       a creation/calibrate tool is armed. */}
-                  <MapRegionShapes regions={regions} dims={dims} zoom={viewport.zoom} interactive={interactive} selectedId={selectedRegionId} onSelect={handleSelectRegion} onOpenDetails={handleOpenRegion} onContextMenu={handleRegionContextMenu} onMove={moveRegion} />
+                  <MapRegionShapes regions={regions} dims={dims} zoom={viewport.zoom} interactive={interactive} editable={editable} selectedId={selectedRegionId} onSelect={handleSelectRegion} onOpenDetails={handleOpenRegion} onContextMenu={handleRegionContextMenu} onMove={moveRegion} />
                </div>
             ) : (
                <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -349,7 +357,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             )}
 
             {/* Region chrome (screen-space, upright): glyph + name; a click enters the child map. */}
-            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} onEnter={handleEnter} /> : null}
+            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} chromeScale={chromeScale} onEnter={handleEnter} /> : null}
 
             {/* Transform gizmo (screen-space) for the selected region: scale grips + rotate knob, above the body. */}
             {baseUrl && selectedRegion ? <MapRegionGizmo region={selectedRegion} viewport={viewport} clipRect={clipRect} /> : null}
@@ -364,14 +372,14 @@ export function MapImageLayer({ map }: { map: MapNode }) {
 
             {/* POI markers (screen-space): click selects, drag moves, double-click opens detail; inert while a
                 creation tool is armed. */}
-            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} /> : null}
+            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} editable={editable} chromeScale={chromeScale} /> : null}
 
             {/* Saved paths (world layer): casing + coloured core, click-select + vertex handles in the select tool. */}
-            {baseUrl ? <MapPathsLayer viewport={viewport} interactive={interactive} scale={map.scale} suppressMenuRef={suppressMenuRef} /> : null}
+            {baseUrl ? <MapPathsLayer viewport={viewport} interactive={interactive} editable={editable} scale={map.scale} chromeScale={chromeScale} suppressMenuRef={suppressMenuRef} /> : null}
 
             {/* Saved measurements (world layer): rulers + compasses with derived reading chips; click-select + move
                 in the select tool, hidden as a group by the measurements toggle. */}
-            {baseUrl ? <MapMeasurementsLayer viewport={viewport} interactive={interactive} scale={map.scale} /> : null}
+            {baseUrl ? <MapMeasurementsLayer viewport={viewport} interactive={interactive} editable={editable} scale={map.scale} chromeScale={chromeScale} /> : null}
 
             {/* Minimap locator (screen-space, top-right): thumbnail + camera-view rect; click/drag recenters. */}
             {baseUrl ? <MapMinimap viewport={viewport} clip={clipRect} dims={dims} baseUrl={baseUrl} /> : null}
@@ -425,6 +433,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             <MapRegionContextMenu
                region={regionMenu.region}
                screen={{ x: regionMenu.x, y: regionMenu.y }}
+               editable={editable}
                onEnter={handleEnter}
                onDetails={handleOpenRegion}
                onDelete={(region) => void deleteRegion(region.id)}

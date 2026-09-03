@@ -16,6 +16,7 @@ import { MapBreadcrumb } from './MapBreadcrumb';
 import { MapToolbar } from './MapToolbar';
 import { MapScaleBar } from './MapScaleBar';
 import { MapMeasurementsToggle } from './MapMeasurementsToggle';
+import { MapChromeScaleToggle } from './MapChromeScaleToggle';
 import { MapLegendPanel } from './MapLegendPanel';
 import { MapTransitionController } from './MapTransitionController';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
@@ -120,6 +121,7 @@ export function MapWorkspace() {
          {map?.imageAssetHash && !assembling ? <MapToolbar /> : null}
          {assembling ? <MapAssembleToolbar onBake={() => void handleBake()} /> : null}
          {map?.imageAssetHash && !assembling ? <MapScaleBar /> : null}
+         {map?.imageAssetHash && !assembling ? <MapChromeScaleToggle /> : null}
          {map?.imageAssetHash && !assembling ? <MapMeasurementsToggle /> : null}
          {map?.imageAssetHash && hasLegend && !assembling ? <MapLegendPanel /> : null}
          <MapTileProgressChip />

@@ -18,6 +18,7 @@ import { SidebarHeader } from './sidebar/SidebarHeader';
 import { SidebarSubmenuToggles } from './sidebar/SidebarSubmenuToggles';
 import { SidebarPlayAreaActions } from './sidebar/SidebarPlayAreaActions';
 import { SidebarBoardActions } from './sidebar/SidebarBoardActions';
+import { SidebarMapActions } from './sidebar/SidebarMapActions';
 import { SidebarNoteActions } from './sidebar/SidebarNoteActions';
 import { SidebarPdfActions } from './sidebar/SidebarPdfActions';
 import { SidebarMainMenuActions } from './sidebar/SidebarMainMenuActions';
@@ -185,6 +186,10 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
                      boardImportInputRef={boardImportInputRef}
                      boardUpdateInputRef={boardUpdateInputRef}
                   />
+               }
+
+               { activeWindow === 'MAP' &&
+                  <SidebarMapActions isCollapsed={isCollapsed} />
                }
 
                { activeWindow === 'NOTE' &&

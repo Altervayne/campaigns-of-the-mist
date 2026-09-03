@@ -13,6 +13,7 @@ import { clampZoneTitleScale, MIN_ZONE_TITLE_SCALE, ZONE_TITLE_SCALE_STEP, zoneT
 
 // -- Component Imports --
 import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopover';
+import { NoColorSlash } from '@/components/molecules/color/NoColorSlash';
 
 // -- Hook Imports --
 import { useCommitOnUnmount } from '@/hooks/useCommitOnUnmount';
@@ -210,9 +211,11 @@ function ZoneColorControl({ activeColor, onPreview, onCommit }: { activeColor: s
                title={t('BoardView.zoneColor')}
                aria-label={t('BoardView.zoneColor')}
                onPointerDown={(event) => event.stopPropagation()}
-               className="flex h-6 w-6 items-center justify-center rounded border border-border"
-               style={{ backgroundColor: activeColor ?? 'transparent' }}
-            />
+               className="relative flex h-6 w-6 items-center justify-center rounded border border-border"
+               style={activeColor ? { backgroundColor: activeColor } : undefined}
+            >
+               {!activeColor && <NoColorSlash />}
+            </button>
          }
       />
    );

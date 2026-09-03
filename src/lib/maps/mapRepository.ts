@@ -145,6 +145,23 @@ export async function updateRootLegend(rootId: string, legend: QuickPinType[]): 
    await db.maps.update(rootId, { legend });
 }
 
+/**
+ * Sets a node's "scale chrome with zoom" display preference, refreshing `updatedAt`. A direct write, never
+ * routed through undo (mirrors {@link setMapScale}). A no-op when the row is absent.
+ */
+export async function setMapChromeScale(id: string, chromeScalesWithZoom: boolean): Promise<void> {
+   await db.maps.update(id, { chromeScalesWithZoom, updatedAt: Date.now() });
+}
+
+/**
+ * Sets a tree's view-lock mode on its ROOT node (the one node that holds it), shared tree-wide. A view
+ * preference, never routed through undo. View/library state, so it leaves `updatedAt` alone (mirrors
+ * {@link updateRootLegend}). A no-op when the row is absent.
+ */
+export async function setMapViewLocked(rootId: string, viewLocked: boolean): Promise<void> {
+   await db.maps.update(rootId, { viewLocked });
+}
+
 /** Deletes a map. Idempotent: deleting an absent id is a no-op. */
 export async function deleteMap(id: string): Promise<void> {
    await db.maps.delete(id);
@@ -153,6 +170,29 @@ export async function deleteMap(id: string): Promise<void> {
 /** Puts a map node row verbatim (no id minting), for a reversible create's redo. Idempotent. */
 export async function putMapNode(node: MapNode): Promise<void> {
    await db.maps.put(node);
+}
+
+/**
+ * Walks `parentMapId` from `nodeId` up to its root, returning the ancestor chain ROOT-first (the last entry
+ * is `nodeId` itself), or `null` when the node is absent. A deep-link (`cotm://map/<nodeId>`) uses this to
+ * find the tree's root to open its tab, and to seed the descent trail down to the node. A broken parent link
+ * (a missing ancestor) stops the walk and returns what was reached, so a partially-orphaned node still opens.
+ * A cycle guard caps the walk at a generous depth so a corrupt back-link can never spin forever.
+ */
+export async function getMapAncestry(nodeId: string): Promise<MapNode[] | null> {
+   const node = await getMap(nodeId);
+   if (!node) return null;
+   const chain: MapNode[] = [node];
+   const seen = new Set<string>([node.id]);
+   let parentId = node.parentMapId;
+   while (parentId && !seen.has(parentId) && chain.length < 64) {
+      const parent = await getMap(parentId);
+      if (!parent) break;
+      chain.unshift(parent);
+      seen.add(parent.id);
+      parentId = parent.parentMapId;
+   }
+   return chain;
 }
 
 /**

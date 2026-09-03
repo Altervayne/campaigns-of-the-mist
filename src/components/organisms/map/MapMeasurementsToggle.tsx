@@ -12,9 +12,9 @@ import { MAP_FROST } from './mapChrome';
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 
 /*
- * The measurements layer toggle: a small frosted eye in the bottom-left corner that shows/hides the whole
- * measurements layer. Shown only when the current node has at least one measurement (no clutter otherwise).
- * Theme-tokened + frosted, constant on-screen size.
+ * The measurements layer toggle: a small frosted eye in the bottom-left corner (beside the chrome-scale
+ * toggle) that shows/hides the whole measurements layer. Shown only when the current node has at least one
+ * measurement (no clutter otherwise). Theme-tokened + frosted, constant on-screen size.
  */
 
 export function MapMeasurementsToggle() {
@@ -30,7 +30,7 @@ export function MapMeasurementsToggle() {
       <button
          type="button"
          onClick={toggleMeasurementsVisible}
-         className={cn('absolute bottom-5 left-4 z-20 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', MAP_FROST)}
+         className={cn('absolute bottom-5 left-14 z-20 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', MAP_FROST)}
          title={label}
          aria-label={label}
          aria-pressed={!visible}

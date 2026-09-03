@@ -99,3 +99,61 @@ describe('mapStore quick-pin legend', () => {
       expect(useMapStore.getState().dimmedLegendKeys).toHaveLength(0);
    });
 });
+
+describe('mapStore view/edit mode', () => {
+   it('defaults to Edit (viewLocked absent) when a tab opens', async () => {
+      const root = await createMap();
+      expect((await getMap(root.id))?.viewLocked).toBeUndefined(); // no migration; absent means Edit
+
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      expect(useMapStore.getState().viewLocked).toBe(false);
+   });
+
+   it('locks to View, persisting on the root and forcing the select tool', async () => {
+      const root = await createMap();
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      // Arm an authoring tool + an authoring-only ephemeral, then lock.
+      useMapStore.getState().actions.setTool('region');
+      useMapStore.setState({ activeVertex: { pathId: 'p', index: 0 }, selectedAssemblyIds: ['a'] });
+
+      await useMapStore.getState().actions.setMapMode('view');
+      await settle();
+
+      const state = useMapStore.getState();
+      expect(state.viewLocked).toBe(true);
+      expect(state.tool).toBe('select'); // View forces select
+      expect(state.activeVertex).toBeNull();
+      expect(state.selectedAssemblyIds).toHaveLength(0);
+      expect((await getMap(root.id))?.viewLocked).toBe(true); // persisted tree-wide
+   });
+
+   it('toggles back to Edit, persisting the cleared flag', async () => {
+      const root = await createMap();
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+
+      await useMapStore.getState().actions.setMapMode('view');
+      await settle();
+      useMapStore.getState().actions.toggleMapMode(); // -> edit
+      await settle();
+
+      expect(useMapStore.getState().viewLocked).toBe(false);
+      expect((await getMap(root.id))?.viewLocked).toBe(false);
+   });
+
+   it('loads a stored View lock tree-wide when a tab opens', async () => {
+      const root = await createMap();
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      await useMapStore.getState().actions.setMapMode('view');
+      await settle();
+
+      // Re-point (a tab switch away and back) reloads the persisted mode from the root.
+      useMapStore.getState().actions.point(null);
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      expect(useMapStore.getState().viewLocked).toBe(true);
+   });
+});

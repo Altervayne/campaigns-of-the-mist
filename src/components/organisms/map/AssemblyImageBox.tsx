@@ -66,7 +66,7 @@ export function AssemblyImageBox({ image, url, zoom, selected, interactive, onBe
          {selected ? (
             <span
                className="pointer-events-none absolute inset-0"
-               style={{ boxShadow: `0 0 0 ${outline}px rgb(var(--ring))` }}
+               style={{ boxShadow: `0 0 0 ${outline}px var(--ring)` }}
                aria-hidden
             />
          ) : null}
@@ -83,7 +83,7 @@ export function AssemblyImageBox({ image, url, zoom, selected, interactive, onBe
                        width: handle,
                        height: handle,
                        borderWidth: outline,
-                       borderColor: 'rgb(var(--ring))',
+                       borderColor: 'var(--ring)',
                        transform: 'translate(-50%, -50%)',
                        cursor,
                        touchAction: 'none',

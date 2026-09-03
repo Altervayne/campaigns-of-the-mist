@@ -25,7 +25,7 @@ function TextLine({ width, highlighted }: { width: string; highlighted?: boolean
          {highlighted && (
             <span
                className="absolute left-0 h-1.5 w-0 rounded-[1px] transition-[width] delay-[400ms] duration-500 ease-out group-hover:w-full motion-reduce:transition-none"
-               style={{ backgroundColor: 'rgb(var(--accent) / 0.3)' }}
+               style={{ backgroundColor: 'color-mix(in srgb, var(--accent) 30%, transparent)' }}
             />
          )}
          <span className="relative h-px w-full" style={{ backgroundColor: INK }} />
@@ -57,7 +57,7 @@ function PageSheet({ rest, hover, tx, ty, delay, heading, widths, highlights = [
          style={{ '--fr': `${rest}deg`, '--fh': `${hover}deg`, translate: `${tx}px ${ty}px`, background: PAPER, border: PAGE_BORDER, transitionDelay: `${delay}ms` } as CSSProperties}
       >
          <div className="flex flex-col gap-1.5 p-3">
-            {heading && <span className="mb-0.5 h-1.5 w-3/5 rounded-full" style={{ backgroundColor: 'rgb(var(--accent))' }} />}
+            {heading && <span className="mb-0.5 h-1.5 w-3/5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />}
             {widths.map((width, index) => (
                <TextLine key={index} width={width} highlighted={highlights.includes(index)} />
             ))}
@@ -97,7 +97,7 @@ export function PdfVignette({ isDragActive }: PdfVignetteProps) {
                'pointer-events-none absolute inset-4 rounded-lg border border-dashed transition-opacity duration-300',
                isDragActive ? 'opacity-90' : 'opacity-35 group-hover:opacity-75',
             )}
-            style={{ borderColor: 'rgb(var(--accent))' }}
+            style={{ borderColor: 'var(--accent)' }}
          />
       </div>
    );

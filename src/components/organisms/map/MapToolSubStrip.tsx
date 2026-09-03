@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
-import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
+import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStore';
 
 /*
  * The contextual second tier above the main bar: everything specific to the active tool or selection. It holds
@@ -41,7 +41,11 @@ export function MapToolSubStrip() {
    const regions = useMapStore((state) => state.regions);
    const paths = useMapStore((state) => state.map?.paths);
    const measurements = useMapStore((state) => state.map?.measurements);
+   const editable = useMapEditable();
    const { setTool, setRegionKind, setRegularSides, setMeasureKind, deleteSelection } = useMapActions();
+
+   // The locked View mode shows nothing authoring: no swatch, sub-toggles, path editors, or delete.
+   if (!editable) return null;
 
    const selectedPath = tool === 'select' && selectedPathId ? paths?.find((path) => path.id === selectedPathId) : undefined;
 
