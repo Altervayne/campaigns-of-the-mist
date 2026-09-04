@@ -869,6 +869,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
             clipRect={clipRect}
             width={PORTAL_WINDOW_WIDTH}
             title={t('BoardView.portalPickerTitle')}
+            persistKey="board-portal-picker"
             onClose={() => setPortalPicker(null)}
          >
             <LinkTargetList onPick={handlePortalPick} />
@@ -885,6 +886,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
             clipRect={clipRect}
             width={PORTAL_EDITOR_WIDTH}
             title={t('BoardView.portalEditorTitle')}
+            persistKey="board-portal-editor"
             onClose={() => setPortalEditor(null)}
          >
             <BoardPortalEditor

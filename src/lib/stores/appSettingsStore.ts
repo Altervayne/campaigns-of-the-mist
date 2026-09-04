@@ -84,6 +84,10 @@ interface AppSettingsState {
    // pick), so switching brush keeps the current ink and size. `shapeBase` and `shapeFilled` drive the Shape
    // tool (circle vs square base, and whether its interior is filled). Applied at stroke creation.
    penSettings: { brush: BrushKind; color: string | null; width: number; shapeBase: 'circle' | 'square'; shapeFilled: boolean };
+   // Last user-chosen size per floating-window kind, keyed by a stable `persistKey` (e.g. 'board-card',
+   // 'map-poi'). Size only, never position (a window re-anchors to its element each open). Bad or out-of-range
+   // entries are clamped / ignored at read time, so this map is safe to trust loosely.
+   windowSizes: Record<string, { width: number; height: number }>;
    actions: {
       setTheme: (theme: ActiveTheme) => void;
       setThemeMode: (mode: ThemeMode) => void;
@@ -137,6 +141,7 @@ interface AppSettingsState {
       setPenWidth: (width: number) => void;
       setShapeBase: (base: 'circle' | 'square') => void;
       setShapeFilled: (filled: boolean) => void;
+      setWindowSize: (key: string, size: { width: number; height: number }) => void;
    };
 }
 
@@ -180,6 +185,7 @@ export const useAppSettingsStore = create<AppSettingsState>()(
          diceTray: { content: { dice: [], modifiers: [] }, isOpen: false },
          pendingDiceRoll: false,
          penSettings: { brush: 'pen', color: null, width: DEFAULT_STROKE_WIDTH, shapeBase: 'circle', shapeFilled: false },
+         windowSizes: {},
          actions: {
             setTheme: (theme) => set({ theme }),
             setThemeMode: (mode) => set({ themeMode: mode }),
@@ -301,6 +307,8 @@ export const useAppSettingsStore = create<AppSettingsState>()(
             setPenWidth: (width) => set((state) => ({ penSettings: { ...state.penSettings, width } })),
             setShapeBase: (base) => set((state) => ({ penSettings: { ...state.penSettings, shapeBase: base } })),
             setShapeFilled: (filled) => set((state) => ({ penSettings: { ...state.penSettings, shapeFilled: filled } })),
+            // Merge one window kind's size; other kinds' saved sizes are untouched.
+            setWindowSize: (key, size) => set((state) => ({ windowSizes: { ...state.windowSizes, [key]: size } })),
          },
       }),
       {
@@ -332,7 +340,8 @@ export const useAppSettingsStore = create<AppSettingsState>()(
             hasCompletedOnboarding: state.hasCompletedOnboarding,
             completedTutorials: state.completedTutorials,
             diceTray: state.diceTray,
-            penSettings: state.penSettings
+            penSettings: state.penSettings,
+            windowSizes: state.windowSizes
          }),
          // Backfill on load: a theme or palette saved before a paper token existed lacks it, which would feed
          // the editor's color picker an undefined and crash. normalizePaper fills any missing token from the

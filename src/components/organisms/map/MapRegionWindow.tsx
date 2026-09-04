@@ -61,6 +61,7 @@ export function MapRegionWindow({ region, clipRect, viewport }: MapRegionWindowP
          headerColor={region.color}
          clipRect={clipRect}
          initialScreen={initialScreen}
+         persistKey="map-region"
          initialEditing={!region.label.trim() && !region.body}
          untitledLabel={t('MapView.region.untitled')}
          deleteLabel={t('MapView.region.delete')}

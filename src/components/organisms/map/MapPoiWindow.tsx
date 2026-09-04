@@ -68,6 +68,7 @@ export function MapPoiWindow({ poi, clipRect, viewport }: MapPoiWindowProps) {
          headerColor={poi.color}
          clipRect={clipRect}
          initialScreen={initialScreen}
+         persistKey="map-poi"
          initialEditing={poi.name === DEFAULT_POI_NAME && !poi.target && !poi.body}
          untitledLabel={t('MapView.poi.untitled')}
          deleteLabel={t('MapView.poi.delete')}

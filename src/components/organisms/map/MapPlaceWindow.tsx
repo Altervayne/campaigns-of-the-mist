@@ -62,13 +62,15 @@ interface MapPlaceWindowProps {
    editExtras?: ReactNode;
    /** When true (the map's locked View mode), the window is display-only: no edit flip, rename, extras, or delete; the body, cover, and action stay. */
    readOnly?: boolean;
+   /** Stable key under which this place kind's window size is remembered (POI vs region). */
+   persistKey: string;
 }
 
 const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
 const FIELD = 'w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none';
 
 export function MapPlaceWindow(props: MapPlaceWindowProps) {
-   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras, readOnly } = props;
+   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras, readOnly, persistKey } = props;
    const { t } = useTranslation();
    const { tags } = useEntityTags('mapLocation', placeId);
    const { url: coverUrl } = useAssetObjectUrl(coverAssetHash ?? null);
@@ -85,6 +87,7 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
          initialScreen={initialScreen}
          clipRect={clipRect}
          width={WINDOW_WIDTH}
+         persistKey={persistKey}
          title={name.trim() || untitledLabel}
          leading={
             <span

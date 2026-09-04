@@ -33,6 +33,7 @@ export function BoardCardCreationWindow({
          clipRect={clipRect}
          width={CARD_WINDOW_WIDTH}
          title={t('CreateCardDialog.title')}
+         persistKey="board-card"
          onClose={onClose}
       >
          <div className="px-4 pb-3">
