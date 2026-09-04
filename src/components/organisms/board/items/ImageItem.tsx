@@ -16,6 +16,7 @@ import { ImageSizingPopover } from './ImageSizingPopover';
 import { cn } from '@/lib/utils';
 import { ACCEPT_IMAGE } from '@/lib/utils/fileAccept';
 import { aspectResize } from '@/lib/board/boardResize';
+import { swappedImageContent } from '@/lib/board/stencilContent';
 import { IMAGE_TOOLBAR_BUTTON_CLASS } from './imageToolbarButton';
 
 // -- Store and Hook Imports --
@@ -56,7 +57,7 @@ export function ImageItem({ item, content, isSelected, toolbarSlot, onContentCha
    const { url, isLoading } = useAssetObjectUrl(content.assetId);
    const { setDrawerOpen } = useAppGeneralStateActions();
    const { fileInputRef, open: openPicker, isProcessing, handleFileSelected, cropperDialog } = useImageUpload(
-      (hash) => onContentChange({ kind: 'image', assetId: hash, fit: content.fit }),
+      (hash) => onContentChange(swappedImageContent(content, hash)),
       { aspect: 'free' },
    );
    const stencil = useImageStencil((next) => onContentChange(next));

@@ -56,3 +56,17 @@ export function resetImageContent(sourceHash: string, fit: ImageBoardContent['fi
 export function toggleImageFit(content: ImageBoardContent): ImageBoardContent {
    return { ...content, fit: content.fit === 'cover' ? 'contain' : 'cover' };
 }
+
+/**
+ * Builds the content for swapping the underlying picture: keeps every appearance field (fit, frame,
+ * border, shadow, filter, opacity, tone) and only points `assetId` at the new raster. The picked image is
+ * a fresh, unmasked raster, so the mask trio (`sourceAssetId`/`maskId`/`stencilId`) is dropped - carrying
+ * it would flag the item masked over an unclipped picture and strand a re-mask on the stale old source.
+ */
+export function swappedImageContent(content: ImageBoardContent, assetId: string): ImageBoardContent {
+   const next: ImageBoardContent = { ...content, assetId };
+   delete next.sourceAssetId;
+   delete next.maskId;
+   delete next.stencilId;
+   return next;
+}

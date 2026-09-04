@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { resolveStencilSourceHash, stenciledImageContent, resetImageContent, toggleImageFit } from './stencilContent';
+import { resolveStencilSourceHash, stenciledImageContent, resetImageContent, toggleImageFit, swappedImageContent } from './stencilContent';
 
 // -- Type Imports --
 import type { ImageBoardContent } from '@/lib/types/board';
@@ -112,5 +112,46 @@ describe('toggleImageFit', () => {
 
       const library: ImageBoardContent = { kind: 'image', assetId: 'baked', fit: 'contain', sourceAssetId: 'orig', stencilId: 'lib-1' };
       expect(toggleImageFit(library)).toEqual({ kind: 'image', assetId: 'baked', fit: 'cover', sourceAssetId: 'orig', stencilId: 'lib-1' });
+   });
+});
+
+describe('swappedImageContent', () => {
+   it('keeps every appearance field and only changes the assetId', () => {
+      const styled: ImageBoardContent = {
+         kind: 'image',
+         assetId: 'old',
+         fit: 'contain',
+         frame: 'polaroid',
+         border: { color: '#123456', width: 3, radius: 6 },
+         shadow: 'lg',
+         filter: 'sepia',
+         opacity: 0.5,
+         brightness: 1.2,
+         contrast: 0.8,
+         saturation: 1.5,
+      };
+      expect(swappedImageContent(styled, 'new')).toEqual({ ...styled, assetId: 'new' });
+   });
+
+   it('drops the mask trio so a swapped picture reads as unmasked', () => {
+      const masked: ImageBoardContent = { kind: 'image', assetId: 'baked', fit: 'cover', sourceAssetId: 'orig', maskId: 'hexagon', filter: 'noir' };
+      const next = swappedImageContent(masked, 'fresh');
+      expect(next).toEqual({ kind: 'image', assetId: 'fresh', fit: 'cover', filter: 'noir' });
+      expect(next.sourceAssetId).toBeUndefined();
+      expect(next.maskId).toBeUndefined();
+   });
+
+   it('drops a library stencil reference too', () => {
+      const masked: ImageBoardContent = { kind: 'image', assetId: 'baked', fit: 'cover', sourceAssetId: 'orig', stencilId: 'lib-1' };
+      const next = swappedImageContent(masked, 'fresh');
+      expect(next.stencilId).toBeUndefined();
+      expect(next.sourceAssetId).toBeUndefined();
+   });
+
+   it('does not mutate the input content', () => {
+      const original: ImageBoardContent = { kind: 'image', assetId: 'old', fit: 'cover', maskId: 'hexagon', sourceAssetId: 'orig' };
+      swappedImageContent(original, 'new');
+      expect(original.assetId).toBe('old');
+      expect(original.maskId).toBe('hexagon');
    });
 });
