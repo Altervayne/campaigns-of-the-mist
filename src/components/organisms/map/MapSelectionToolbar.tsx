@@ -21,6 +21,7 @@ import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
 import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStore';
+import { hasOpenFor } from '@/lib/maps/mapOpenPlaces';
 
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
@@ -31,9 +32,9 @@ import type { Viewport } from '@/lib/types/board';
  * as screen chrome over the surface (NOT counter-scaled - a constant on-screen size), projecting the
  * selection's world anchor with the live viewport. It sits above the object by default; a region sits BELOW
  * instead, clearing the transform gizmo + rotate knob it draws above itself. The bar edge-flips and clamps to
- * the surface rect so it never leaves view. Gated to Edit mode with a live selection, and suppressed while the
- * selection's detail window is open (that window owns editing). Dismissal is automatic - clearing the
- * selection nulls the ids and the bar unmounts.
+ * the surface rect so it never leaves view. Gated to Edit mode with a live selection, and suppressed only when
+ * the SELECTED element's own detail window is open (that window owns editing) - windows for other elements leave
+ * the bar visible. Dismissal is automatic - clearing the selection nulls the ids and the bar unmounts.
  */
 
 /** Screen-px gap between the bar and the object it edits. */
@@ -53,8 +54,7 @@ export function MapSelectionToolbar({ viewport, clipRect }: {
 }) {
    const { t } = useTranslation();
    const editable = useMapEditable();
-   const openPoiId = useMapStore((state) => state.openPoiId);
-   const openRegionId = useMapStore((state) => state.openRegionId);
+   const openPlaces = useMapStore((state) => state.openPlaces);
    const selectedPinId = useMapStore((state) => state.selectedPinId);
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
    const selectedPathId = useMapStore((state) => state.selectedPathId);
@@ -89,7 +89,12 @@ export function MapSelectionToolbar({ viewport, clipRect }: {
    const anchor = selectionAnchorWorld({ pin: selectedPin, region: selectedRegion, path: selectedPath, measurement: selectedMeasurement });
 
    if (!editable) return null; // locked View mode shows no authoring bar
-   if (openPoiId || openRegionId) return null; // the selection's detail window is open and owns its editing
+   // Suppress only when the SELECTED element's own window is open (it owns the editing); windows for OTHER
+   // elements leave this bar visible.
+   const openForSelected =
+      (!!selectedPinId && hasOpenFor(openPlaces, 'poi', selectedPinId)) ||
+      (!!selectedRegionId && hasOpenFor(openPlaces, 'region', selectedRegionId));
+   if (openForSelected) return null;
    if (!anchor) return null;
 
    const { kind, aabb } = anchor;

@@ -36,11 +36,15 @@ interface MapPoiWindowProps {
    poi: MapPoi;
    clipRect: { left: number; top: number; width: number; height: number };
    viewport: { x: number; y: number; zoom: number };
+   /** Position in the open-set: drives the cascade stagger and the stack z-index. */
+   cascadeIndex: number;
+   zIndex: number;
+   onFocus: () => void;
 }
 
-export function MapPoiWindow({ poi, clipRect, viewport }: MapPoiWindowProps) {
+export function MapPoiWindow({ poi, clipRect, viewport, cascadeIndex, zIndex, onFocus }: MapPoiWindowProps) {
    const { t } = useTranslation();
-   const { openPoi, deletePin, updatePoi } = useMapActions();
+   const { closePlace, deletePin, updatePoi } = useMapActions();
    const editable = useMapEditable();
    const actions = useTabManagerActions();
 
@@ -68,11 +72,14 @@ export function MapPoiWindow({ poi, clipRect, viewport }: MapPoiWindowProps) {
          headerColor={poi.color}
          clipRect={clipRect}
          initialScreen={initialScreen}
+         cascadeIndex={cascadeIndex}
+         zIndex={zIndex}
+         onFocus={onFocus}
          persistKey="map-poi"
          initialEditing={poi.name === DEFAULT_POI_NAME && !poi.target && !poi.body}
          untitledLabel={t('MapView.poi.untitled')}
          deleteLabel={t('MapView.poi.delete')}
-         onClose={() => openPoi(null)}
+         onClose={() => closePlace('poi', poi.id)}
          onDelete={() => void deletePin(poi.id)}
          onRename={(name) => void updatePoi(poi.id, { name })}
          onEditBody={(body) => void updatePoi(poi.id, { body })}

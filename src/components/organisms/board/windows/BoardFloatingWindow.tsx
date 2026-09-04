@@ -62,9 +62,10 @@ const WINDOW_THEME_TOKENS = {
    '--paw-radius': 'var(--radius)',
    // Mirrors the app's `shadow-lg`; a drop shadow is not a palette surface, so it stays a literal like the utility.
    '--paw-shadow': '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
-   // Sit in the app's existing z-50 band, not the package's 9000 default.
-   '--paw-z': '50',
 } as CSSProperties;
+
+/** Default window z-index, in the app's existing z-50 band (not the package's 9000 default). */
+const DEFAULT_WINDOW_Z = 50;
 
 /** A finite number within [min, max], else the fallback. Guards a stale / corrupt stored dimension. */
 function clampDimension(value: number | undefined, min: number, max: number, fallback: number): number {
@@ -79,6 +80,8 @@ export function BoardFloatingWindow({
    title,
    leading,
    persistKey,
+   zIndex,
+   onFocus,
    onClose,
    children,
 }: {
@@ -90,10 +93,17 @@ export function BoardFloatingWindow({
    leading?: ReactNode;
    /** Stable key under which this window kind's size is remembered. Omit for no persistence. */
    persistKey?: string;
+   /** Per-window z-index, for stacking multiple open windows. Defaults to the single-window z-50 band. */
+   zIndex?: number;
+   /** Invoked on a pointer-down anywhere in the window, to bring it to front. */
+   onFocus?: () => void;
    onClose: () => void;
    children: ReactNode;
 }) {
    const { t } = useTranslation();
+
+   // Bind the per-window z-index into the shared token block (kept out of the constant so each window stacks).
+   const windowStyle = { ...WINDOW_THEME_TOKENS, '--paw-z': String(zIndex ?? DEFAULT_WINDOW_Z) } as CSSProperties;
 
    const storedSize = useAppSettingsStore((state) => (persistKey ? state.windowSizes[persistKey] : undefined));
    const setWindowSize = useAppSettingsStore((state) => state.actions.setWindowSize);
@@ -120,7 +130,7 @@ export function BoardFloatingWindow({
       // click synthetics bubble here and stop, so they never reach the board's deselect / pan handlers.
       <div
          style={{ display: 'contents' }}
-         onPointerDown={(event) => event.stopPropagation()}
+         onPointerDown={(event) => { event.stopPropagation(); onFocus?.(); }}
          onPointerUp={(event) => event.stopPropagation()}
          onClick={(event) => event.stopPropagation()}
       >
@@ -135,7 +145,7 @@ export function BoardFloatingWindow({
             // Fill the frame below the title bar and scroll a tall body inside it.
             bodyClassName="flex-1 min-h-0 overflow-y-auto"
             className="cotm-board-window backdrop-blur-sm"
-            style={WINDOW_THEME_TOKENS}
+            style={windowStyle}
             focusOnOpen={false}
             escapeCloses
             sheetFallback={false}

@@ -56,6 +56,13 @@ import { MAP_FROST, MAP_OVERLAY_CASING, MAP_OVERLAY_CASING_WIDTH, MAP_OVERLAY_CO
 import type { MapNode, MapPoi, MapRegion } from '@/lib/types/map';
 
 /*
+ * Base z-index for the place detail windows; each window adds its open-set index on top, so the front-most
+ * (last) sits highest. The whole band stays below the map's spawned menus / tooltips / popovers (z-50), which
+ * portal above any window, and above the map's screen chrome (toolbar / snap indicator, z-30).
+ */
+const MAP_WINDOW_Z_BASE = 40;
+
+/*
  * The map render surface: a CSS-transform world layer zoomed to the cursor by wheel. The base texture sits
  * at world (0,0) sized to the SOURCE dimensions - the whole source `<img>` for a common-case map, or the
  * overview stretched up (with full-res tiles) for an oversized one. Regions render as SVG shapes INSIDE the
@@ -84,12 +91,11 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const selectedPinId = useMapStore((state) => state.selectedPinId);
    const selectedPathId = useMapStore((state) => state.selectedPathId);
    const selectedMeasurementId = useMapStore((state) => state.selectedMeasurementId);
-   const openPoiId = useMapStore((state) => state.openPoiId);
-   const openRegionId = useMapStore((state) => state.openRegionId);
+   const openPlaces = useMapStore((state) => state.openPlaces);
    const activeColor = useMapStore((state) => state.activeColor);
    const measureKind = useMapStore((state) => state.measureKind);
    const revision = useMapStore((state) => state.revision);
-   const { enterRegion, openRegion, createRegion, createRegionShape, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement } = useMapActions();
+   const { enterRegion, openRegion, createRegion, createRegionShape, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement, focusPlace } = useMapActions();
    // One snap controller shared by the create tools (mutually exclusive): its target set is (re)built at arm.
    const createSnap = useMapSnap();
    // The click-authored kinds share the freeform gesture: a straight polygon or a closed bezier curve.
@@ -286,8 +292,6 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       return () => window.removeEventListener('keydown', onKey);
    }, [selecting, editable, deleteSelection]);
 
-   const openPoi = openPoiId ? (pins.find((pin) => pin.id === openPoiId && pin.kind === 'poi') as MapPoi | undefined) : undefined;
-   const openRegionEntry = openRegionId ? regions.find((region) => region.id === openRegionId) : undefined;
    // The selected region gets the transform gizmo + outline handles, but only in Edit's select tool (View
    // reads a selection without any authoring affordance).
    const selectedRegion = interactive && editable && selectedRegionId ? regions.find((region) => region.id === selectedRegionId) : undefined;
@@ -458,9 +462,19 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             />
          ) : null}
 
-         {/* Place detail windows: draggable, non-modal, clamped to the surface rect. At most one is open. */}
-         {openPoi ? <MapPoiWindow poi={openPoi} clipRect={clipRect} viewport={viewport} /> : null}
-         {openRegionEntry ? <MapRegionWindow region={openRegionEntry} clipRect={clipRect} viewport={viewport} /> : null}
+         {/* Place detail windows: draggable, non-modal, clamped to the surface rect. Several may be open at once,
+             keyed by kind:id so a bring-to-front reorder never remounts (and drops an in-progress edit buffer);
+             z-index rises with the open-set index so the front-most sits highest. A stale id renders nothing. */}
+         {openPlaces.map((place, index) => {
+            const zIndex = MAP_WINDOW_Z_BASE + index;
+            const onFocus = () => focusPlace(place.kind, place.id);
+            if (place.kind === 'poi') {
+               const poi = pins.find((pin) => pin.id === place.id && pin.kind === 'poi') as MapPoi | undefined;
+               return poi ? <MapPoiWindow key={`poi:${poi.id}`} poi={poi} clipRect={clipRect} viewport={viewport} cascadeIndex={index} zIndex={zIndex} onFocus={onFocus} /> : null;
+            }
+            const region = regions.find((entry) => entry.id === place.id);
+            return region ? <MapRegionWindow key={`region:${region.id}`} region={region} clipRect={clipRect} viewport={viewport} cascadeIndex={index} zIndex={zIndex} onFocus={onFocus} /> : null;
+         })}
 
          {/* Floating selection toolbar (screen chrome), anchored to the selected object. It self-gates to Edit
              and suppresses while a detail window is open; mounted only with a live selection. */}

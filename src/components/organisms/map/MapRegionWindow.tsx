@@ -28,11 +28,15 @@ interface MapRegionWindowProps {
    region: MapRegion;
    clipRect: { left: number; top: number; width: number; height: number };
    viewport: { x: number; y: number; zoom: number };
+   /** Position in the open-set: drives the cascade stagger and the stack z-index. */
+   cascadeIndex: number;
+   zIndex: number;
+   onFocus: () => void;
 }
 
-export function MapRegionWindow({ region, clipRect, viewport }: MapRegionWindowProps) {
+export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zIndex, onFocus }: MapRegionWindowProps) {
    const { t } = useTranslation();
-   const { openRegion, deleteRegion, updateRegionDetail, enterRegion } = useMapActions();
+   const { closePlace, deleteRegion, updateRegionDetail, enterRegion } = useMapActions();
    const editable = useMapEditable();
 
    const enter = () => {
@@ -61,11 +65,14 @@ export function MapRegionWindow({ region, clipRect, viewport }: MapRegionWindowP
          headerColor={region.color}
          clipRect={clipRect}
          initialScreen={initialScreen}
+         cascadeIndex={cascadeIndex}
+         zIndex={zIndex}
+         onFocus={onFocus}
          persistKey="map-region"
          initialEditing={!region.label.trim() && !region.body}
          untitledLabel={t('MapView.region.untitled')}
          deleteLabel={t('MapView.region.delete')}
-         onClose={() => openRegion(null)}
+         onClose={() => closePlace('region', region.id)}
          onDelete={() => void deleteRegion(region.id)}
          onRename={(name) => void updateRegionDetail(region.id, { label: name })}
          onEditBody={(body) => void updateRegionDetail(region.id, { body })}

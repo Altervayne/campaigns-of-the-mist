@@ -14,6 +14,7 @@ import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } fr
 import { DEFAULT_REGULAR_SIDES, clampRegularSides, regionShapeFromBounds } from '@/lib/maps/regionAuthoring';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, listPins } from '@/lib/maps/mapPinRepository';
 import { collectSubtreeMapIds } from '@/lib/maps/mapCascade';
+import { addOrFocus, moveToFront, remove as removeOpenPlace, type OpenPlace, type OpenPlaceKind } from '@/lib/maps/mapOpenPlaces';
 import type { SnapTarget } from '@/lib/maps/mapSnap';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
@@ -110,10 +111,8 @@ export interface MapStoreState {
    selectedMeasurementId: string | null;
    /** The active vertex handle of the selected path (for keyboard delete), or `null`. Ephemeral, never persisted. */
    activeVertex: { pathId: string; index: number } | null;
-   /** The POI whose detail window is open, or `null`. At most one place window (POI or region) is open. */
-   openPoiId: string | null;
-   /** The region whose detail window is open, or `null`. At most one place window (POI or region) is open. */
-   openRegionId: string | null;
+   /** The open place detail windows (POIs / regions), front-most last. Ephemeral, never persisted. */
+   openPlaces: OpenPlace[];
    /** The selected assembly layer ids (multi-select for align/distribute), empty when none. Assemble mode only. */
    selectedAssemblyIds: string[];
    /** The toolbar swatch's armed colour: new POIs/regions adopt it, and it mirrors a selection's colour. */
@@ -209,7 +208,7 @@ export interface MapStoreState {
       removeRegionVertex: (id: string, index: number) => void;
       /** Clears a path region's vertex manual tangent back to auto, persisting; a no-op when it is already auto. */
       clearRegionVertexHandle: (id: string, index: number) => void;
-      /** Opens the detail window for region `id`, or closes it with `null` (closes any open POI window too). */
+      /** Opens (or brings to front) the detail window for region `id`, and selects it. A `null` id is a no-op. */
       openRegion: (id: string | null) => void;
       /** Places a POI at (x, y) on the current node, selects it, and opens its detail window for editing. */
       placePoi: (x: number, y: number) => Promise<void>;
@@ -277,8 +276,14 @@ export interface MapStoreState {
       toggleMapMode: () => void;
       /** Publishes (or clears with `null`) the live snap marker's target. Ephemeral, never persisted. */
       setSnapIndicator: (value: SnapTarget | null) => void;
-      /** Opens the detail window for POI `id`, or closes it with `null`. */
+      /** Opens (or brings to front) the detail window for POI `id`, and selects it. A `null` id is a no-op. */
       openPoi: (id: string | null) => void;
+      /** Closes the detail window for `kind`+`id` (leaves any others open). */
+      closePlace: (kind: OpenPlaceKind, id: string) => void;
+      /** Closes every open detail window. */
+      closeAllPlaces: () => void;
+      /** Brings the detail window for `kind`+`id` to the front, reselecting its element. */
+      focusPlace: (kind: OpenPlaceKind, id: string) => void;
       /** Creates a legend TYPE on the tree's root, arms it for stamping, and persists. Returns its key. */
       createQuickPinType: (input: { shape: QuickPinType['shape']; icon?: string; color: string; label: string }) => Promise<string>;
       /** Patches a legend type's style/label (re-skins all its stamps at once), then persists. */
@@ -673,8 +678,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       selectedPathId: null,
       selectedMeasurementId: null,
       activeVertex: null,
-      openPoiId: null,
-      openRegionId: null,
+      openPlaces: [],
       selectedAssemblyIds: [],
       activeColor: undefined,
       legend: [],
@@ -713,7 +717,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
             mapActiveEngine = engineForNode(id);
@@ -728,8 +732,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                selectedPathId: null,
                selectedMeasurementId: null,
                activeVertex: null,
-               openPoiId: null,
-               openRegionId: null,
+               openPlaces: [],
                selectedAssemblyIds: [],
                legend: [],
                dimmedLegendKeys: [],
@@ -762,8 +765,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                selectedPathId: null,
                selectedMeasurementId: null,
                activeVertex: null,
-               openPoiId: null,
-               openRegionId: null,
+               openPlaces: [],
                status: 'loading',
                tool: 'select',
             }));
@@ -778,7 +780,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             mapActiveEngine = engineForNode(target.id);
             const runId = ++navRunId;
             beginTransition('back', null);
-            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select' }));
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select' }));
             void loadNode(target.id, runId);
          },
          goUp: () => {
@@ -798,7 +800,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                if (get().transition) set({ transition: null });
                mapActiveEngine = engineForNode(targetId);
                const runId = ++navRunId;
-               set({ nav: { trail, currentNodeId: targetId }, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPoiId: null, openRegionId: null, status: 'loading', tool: 'select', transition: null });
+               set({ nav: { trail, currentNodeId: targetId }, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select', transition: null });
                await loadNode(targetId, runId);
                if (runId !== navRunId || get().nav.currentNodeId !== targetId) return; // superseded mid-load
             }
@@ -806,7 +808,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!pin) return;
             const marker = get().pins.find((entry) => entry.id === pin);
             if (!marker) return; // stale/absent POI: node opened, reveal is a graceful no-op
-            if (marker.kind === 'poi') set({ openPoiId: marker.id, openRegionId: null, selectedPinId: marker.id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null });
+            if (marker.kind === 'poi') set((state) => ({ openPlaces: addOrFocus(state.openPlaces, { kind: 'poi', id: marker.id }), selectedPinId: marker.id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }));
             else set({ selectedPinId: marker.id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null });
             set((state) => ({ centerNonce: state.centerNonce + 1, centerTarget: { x: marker.x, y: marker.y } }));
          },
@@ -824,8 +826,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const { region, child } = await createRegionWithChild(parentId, shape, transform, '', get().activeColor);
             // A fresh region opens its detail window (in edit, via the window's default-name heuristic) so it
             // can be named, mirroring a freshly-placed POI. It also becomes the selection, so closing the window
-            // leaves it selected (and the selection toolbar available). Closes any open POI window (one at a time).
-            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'select', openRegionId: region.id, openPoiId: null, selectedRegionId: region.id, selectedPinId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }));
+            // leaves it selected (and the selection toolbar available). Other open windows stay open.
+            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'select', openPlaces: addOrFocus(state.openPlaces, { kind: 'region', id: region.id }), selectedRegionId: region.id, selectedPinId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }));
             await runMapMutation(createAddRegionCommand(region, child), { additive: true });
          },
          createRegion: async (bounds) => {
@@ -837,7 +839,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             // Optimistic remove; the command snapshots the whole subtree before the cascade, so undo restores it.
             set((state) => ({
                regions: state.regions.filter((region) => region.id !== regionId),
-               openRegionId: state.openRegionId === regionId ? null : state.openRegionId,
+               openPlaces: removeOpenPlace(state.openPlaces, 'region', regionId),
                selectedRegionId: state.selectedRegionId === regionId ? null : state.selectedRegionId,
             }));
             await runMapMutation(createDeleteRegionCommand(regionId), { additive: true });
@@ -958,15 +960,19 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             patchRegionShapeInMemory(id, after);
             void runMapMutation(createRegionRowCommand(id, { shape: before }, { shape: after }), { additive: true });
          },
-         // Opening a region's window also selects it, so closing (openRegion(null)) leaves it selected. Mirrors openPoi.
-         openRegion: (id) => set({ openRegionId: id, openPoiId: null, ...(id ? { selectedRegionId: id } : {}) }),
+         // Opening (or refocusing) a region's window also selects it, so closing leaves it selected. Mirrors openPoi.
+         openRegion: (id) => {
+            if (id === null) return; // closing is closePlace; a null open is a no-op
+            set((state) => ({ openPlaces: addOrFocus(state.openPlaces, { kind: 'region', id }), selectedRegionId: id }));
+         },
          placePoi: async (x, y) => {
             const mapId = get().nav.currentNodeId;
             if (!mapId) return;
             // A fresh POI adopts the toolbar's armed colour (when set).
             const poi = await createPoi({ mapId, x, y, name: DEFAULT_POI_NAME, color: get().activeColor });
             if (get().nav.currentNodeId === mapId) {
-               set((state) => ({ pins: [...state.pins, poi], selectedPinId: poi.id, openPoiId: poi.id, openRegionId: null, tool: 'select' }));
+               set((state) => ({ pins: [...state.pins, poi], tool: 'select' }));
+               get().actions.openPoi(poi.id); // opens (or focuses) its window and selects it
             }
             await runMapMutation(createAddPinCommand(poi), { additive: true });
          },
@@ -999,7 +1005,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             set((state) => ({
                pins: state.pins.filter((entry) => entry.id !== id),
                selectedPinId: state.selectedPinId === id ? null : state.selectedPinId,
-               openPoiId: state.openPoiId === id ? null : state.openPoiId,
+               openPlaces: removeOpenPlace(state.openPlaces, 'poi', id),
             }));
             await runMapMutation(createDeletePinCommand(pin), { additive: true });
          },
@@ -1190,7 +1196,24 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          },
          toggleMapMode: () => { void get().actions.setMapMode(get().viewLocked ? 'edit' : 'view'); },
          setSnapIndicator: (value) => set((state) => (state.snapIndicator === value ? {} : { snapIndicator: value })),
-         openPoi: (id) => set({ openPoiId: id, openRegionId: null, ...(id ? { selectedPinId: id } : {}) }),
+         openPoi: (id) => {
+            if (id === null) return; // closing is closePlace; a null open is a no-op
+            set((state) => ({ openPlaces: addOrFocus(state.openPlaces, { kind: 'poi', id }), selectedPinId: id }));
+         },
+         // Open/close/focus are UI ephemerals: plain set()s, never routed through the command engine / undo / revision.
+         closePlace: (kind, id) => set((state) => ({ openPlaces: removeOpenPlace(state.openPlaces, kind, id) })),
+         closeAllPlaces: () => set((state) => (state.openPlaces.length === 0 ? {} : { openPlaces: [] })),
+         focusPlace: (kind, id) =>
+            set((state) => ({
+               openPlaces: moveToFront(state.openPlaces, kind, id),
+               // The front window is always the selected element's window: reselect it, clearing the siblings.
+               ...(kind === 'poi'
+                  ? { selectedPinId: id, selectedRegionId: null }
+                  : { selectedRegionId: id, selectedPinId: null }),
+               selectedPathId: null,
+               selectedMeasurementId: null,
+               activeVertex: null,
+            })),
          createQuickPinType: async (input) => {
             const type: QuickPinType = { key: cuid(), shape: input.shape, color: input.color, label: input.label, ...(input.icon ? { icon: input.icon } : {}) };
             const rootId = get().activeMapId;
@@ -1265,7 +1288,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                await updateAssembly(node.id, { images: [seed] });
                if (get().nav.currentNodeId === node.id) set((state) => (state.map ? { map: { ...state.map, assembly: { images: [seed] } } } : {}));
             }
-            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [], openPoiId: null, openRegionId: null });
+            set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [], openPlaces: [] });
             bumpRevision();
          },
          addAssemblyImage: async (file) => {

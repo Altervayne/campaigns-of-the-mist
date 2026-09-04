@@ -34,6 +34,9 @@ import type { LucideIcon } from 'lucide-react';
 
 const WINDOW_WIDTH = 360;
 
+/** Per-window screen stagger so windows for near/identical anchors don't stack exactly (from the array index). */
+const CASCADE_OFFSET = 24;
+
 interface MapPlaceWindowProps {
    /** The place's id, the `mapLocation` tag join entityId. */
    placeId: string;
@@ -47,6 +50,12 @@ interface MapPlaceWindowProps {
    clipRect: { left: number; top: number; width: number; height: number };
    /** Absolute screen anchor near the place; the window clamps itself to `clipRect`. */
    initialScreen: { x: number; y: number };
+   /** This window's position in the open-set; drives the cascade stagger and (via `zIndex`) the stack order. */
+   cascadeIndex: number;
+   /** Per-window z-index (front-most highest). */
+   zIndex: number;
+   /** Brings this window to front (on a pointer-down anywhere in it). */
+   onFocus: () => void;
    initialEditing: boolean;
    untitledLabel: string;
    deleteLabel: string;
@@ -70,7 +79,7 @@ const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
 const FIELD = 'w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none';
 
 export function MapPlaceWindow(props: MapPlaceWindowProps) {
-   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras, readOnly, persistKey } = props;
+   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, cascadeIndex, zIndex, onFocus, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras, readOnly, persistKey } = props;
    const { t } = useTranslation();
    const { tags } = useEntityTags('mapLocation', placeId);
    const { url: coverUrl } = useAssetObjectUrl(coverAssetHash ?? null);
@@ -82,12 +91,18 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
    const [nameBuffer, setNameBuffer] = useState(name);
    const [bodyBuffer, setBodyBuffer] = useState(body ?? '');
 
+   // Stagger the seeded anchor by the open-set index so windows for near/identical anchors don't stack exactly
+   // (pure from the index, so it survives StrictMode); the adapter's surface clamp then keeps it in view.
+   const seededScreen = { x: initialScreen.x + cascadeIndex * CASCADE_OFFSET, y: initialScreen.y + cascadeIndex * CASCADE_OFFSET };
+
    return (
       <BoardFloatingWindow
-         initialScreen={initialScreen}
+         initialScreen={seededScreen}
          clipRect={clipRect}
          width={WINDOW_WIDTH}
          persistKey={persistKey}
+         zIndex={zIndex}
+         onFocus={onFocus}
          title={name.trim() || untitledLabel}
          leading={
             <span
