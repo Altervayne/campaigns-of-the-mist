@@ -45,6 +45,8 @@ const FILTERABLE_ITEM_TYPES: GeneralItemType[] = [
    'STORY_THEME_TRACKER',
    'IMAGE_CARD',
    'FULL_BOARD',
+   'NOTE',
+   'JOURNAL',
    'ROLL_TABLE',
    'PDF',
 ];

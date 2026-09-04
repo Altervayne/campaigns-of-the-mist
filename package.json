@@ -11,6 +11,7 @@
     "postbuild": "node scripts/check-precache.mjs",
     "check:precache": "node scripts/check-precache.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "gen:locale": "node scripts/gen-locale-incomplete.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",

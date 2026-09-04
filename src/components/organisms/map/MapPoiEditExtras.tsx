@@ -31,7 +31,7 @@ import type { MapPoi } from '@/lib/types/map';
  * edited by the region tool - so only the POI wrapper passes this. Discrete picks persist immediately.
  */
 
-const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
+const SECTION_LABEL = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground';
 
 export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
    const { t } = useTranslation();

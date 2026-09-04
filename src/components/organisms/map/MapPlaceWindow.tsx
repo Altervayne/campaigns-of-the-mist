@@ -8,7 +8,7 @@ import { ImagePlus, Pencil, Trash2, X } from 'lucide-react';
 // -- Component Imports --
 import { BoardFloatingWindow } from '@/components/organisms/board/windows/BoardFloatingWindow';
 import { TagPicker } from '@/components/molecules/tags/TagPicker';
-import { TagGlyph } from '@/components/molecules/tags/TagGlyph';
+import { TagChip } from '@/components/molecules/tags/TagChip';
 import MarkdownContent from '@/components/molecules/MarkdownContent';
 
 // -- Hook Imports --
@@ -28,8 +28,10 @@ import type { LucideIcon } from 'lucide-react';
  * description, and an optional cover image; it differs only in its ACTION (a POI opens its target, a region
  * enters its child) and its edit EXTRAS (a POI adds appearance + target; a region has none). Reuses
  * `BoardFloatingWindow` (drag + pointer-bubble stop), the `mapLocation` tag join, and the shared image
- * pipeline. View-first: cover hero + tags + description + the action button; a pencil flips to edit. A tall
- * body scrolls inside the window. Chrome is theme-tokened.
+ * pipeline. The window body carries no padding, so the tall content scrolls edge-to-edge while a footer stays
+ * pinned to the bottom in both modes - the action button in view (only when there is one), the Done button in
+ * edit. View-first: full-bleed cover hero + tag chips + description; a pencil flips to a sectioned edit form.
+ * Chrome is theme-tokened.
  */
 
 const WINDOW_WIDTH = 360;
@@ -75,8 +77,12 @@ interface MapPlaceWindowProps {
    persistKey: string;
 }
 
-const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
+const SECTION_LABEL = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground';
 const FIELD = 'w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none';
+/** One edit-form group: own edge padding, hairline-separated from its neighbours by the column's `divide-y`. */
+const SECTION = 'flex flex-col gap-1.5 p-3';
+/** A footer pinned to the window bottom in both modes: flush, opaque over the frosted window surface, hairline-topped. */
+const FOOTER = 'shrink-0 sticky bottom-0 border-t border-border bg-popover';
 
 export function MapPlaceWindow(props: MapPlaceWindowProps) {
    const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, cascadeIndex, zIndex, onFocus, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras, readOnly, persistKey } = props;
@@ -115,10 +121,10 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
          onClose={onClose}
       >
          {editing ? (
-            <div className="flex flex-col">
-               <div className="flex flex-col gap-3 p-3">
+            <div className="flex min-h-full flex-col">
+               <div className="flex-1 divide-y divide-border">
                   {/* Cover: preview + set/replace/remove. */}
-                  <div className="flex flex-col gap-1">
+                  <div className={SECTION}>
                      <span className={SECTION_LABEL}>{t('MapView.place.coverLabel')}</span>
                      {coverUrl ? <img src={coverUrl} alt="" className="h-28 w-full rounded-md border border-border object-cover" /> : null}
                      <div className="flex items-center gap-2">
@@ -135,7 +141,7 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                   </div>
 
                   {/* Name */}
-                  <label className="flex flex-col gap-1">
+                  <label className={SECTION}>
                      <span className={SECTION_LABEL}>{t('MapView.place.nameLabel')}</span>
                      <input
                         value={nameBuffer}
@@ -146,10 +152,11 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                      />
                   </label>
 
-                  {editExtras}
+                  {/* Kind extras (a POI's appearance + target; a region's fill + texture). Framed like the others; internals owned by the slot. */}
+                  {editExtras ? <div className="flex flex-col gap-3 p-3">{editExtras}</div> : null}
 
                   {/* Description */}
-                  <label className="flex flex-col gap-1">
+                  <label className={SECTION}>
                      <span className={SECTION_LABEL}>{t('MapView.place.descriptionLabel')}</span>
                      <textarea
                         value={bodyBuffer}
@@ -162,7 +169,7 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                   </label>
 
                   {/* Tags (global library, mapLocation join) */}
-                  <div className="flex flex-col gap-1">
+                  <div className={SECTION}>
                      <span className={SECTION_LABEL}>{t('MapView.place.tagsLabel')}</span>
                      <div className="overflow-hidden rounded-md border border-border">
                         <TagPicker entityType="mapLocation" entityId={placeId} />
@@ -170,7 +177,7 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                   </div>
                </div>
 
-               <div className="flex justify-end gap-2 border-t border-border px-3 py-2">
+               <div className={`${FOOTER} flex justify-end gap-2 px-3 py-2`}>
                   <button type="button" onClick={() => setEditing(false)} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90">
                      {t('MapView.place.done')}
                   </button>
@@ -181,43 +188,43 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                {cropperDialog}
             </div>
          ) : (
-            <div className="flex flex-col">
-               {/* Cover hero (absent = no slot). */}
-               {coverUrl ? <img src={coverUrl} alt="" className="h-40 w-full object-cover" /> : null}
+            <div className="flex min-h-full flex-col">
+               <div className="flex-1">
+                  {/* Cover hero (absent = no slot), full-bleed against the flush body. */}
+                  {coverUrl ? <img src={coverUrl} alt="" className="h-40 w-full object-cover" /> : null}
 
-               <div className="flex flex-col gap-3 p-3">
-                  <div className="flex items-start justify-between gap-2">
-                     <div className="flex min-w-0 flex-wrap gap-1">
-                        {tags.map((tag) => (
-                           <span key={tag.id} className="flex items-center gap-1 rounded-full border border-border bg-muted/50 py-0.5 pl-0.5 pr-2 text-xs text-foreground">
-                              <TagGlyph tag={tag} className="h-4 w-4" />
-                              <span className="max-w-[9rem] truncate">{tag.name}</span>
-                           </span>
-                        ))}
-                     </div>
-                     {/* Edit + delete are authoring: hidden in the map's locked View mode. */}
-                     {!readOnly ? (
-                        <div className="flex shrink-0 gap-1">
-                           <button type="button" title={t('Common.edit')} aria-label={t('Common.edit')} onClick={() => setEditing(true)} className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
-                              <Pencil className="h-4 w-4" />
-                           </button>
-                           <button type="button" title={deleteLabel} aria-label={deleteLabel} onClick={onDelete} className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
-                              <Trash2 className="h-4 w-4" />
-                           </button>
+                  <div className="flex flex-col gap-3 p-3">
+                     <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap gap-1">
+                           {tags.map((tag) => (
+                              <TagChip key={tag.id} tag={tag} size="sm" />
+                           ))}
                         </div>
-                     ) : null}
-                  </div>
-
-                  {body ? (
-                     <div className="text-sm text-foreground [&_p:last-child]:mb-0">
-                        <MarkdownContent content={body} />
+                        {/* Edit + delete are authoring: hidden in the map's locked View mode. */}
+                        {!readOnly ? (
+                           <div className="flex shrink-0 gap-1">
+                              <button type="button" title={t('Common.edit')} aria-label={t('Common.edit')} onClick={() => setEditing(true)} className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+                                 <Pencil className="h-4 w-4" />
+                              </button>
+                              <button type="button" title={deleteLabel} aria-label={deleteLabel} onClick={onDelete} className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+                                 <Trash2 className="h-4 w-4" />
+                              </button>
+                           </div>
+                        ) : null}
                      </div>
-                  ) : (
-                     <p className="text-sm italic text-muted-foreground">{t('MapView.place.emptyBody')}</p>
-                  )}
 
-                  {actionSlot}
+                     {body ? (
+                        <div className="text-sm text-foreground [&_p:last-child]:mb-0">
+                           <MarkdownContent content={body} />
+                        </div>
+                     ) : (
+                        <p className="text-sm italic text-muted-foreground">{t('MapView.place.emptyBody')}</p>
+                     )}
+                  </div>
                </div>
+
+               {/* The action (a POI's Open, a region's Enter) pins to the bottom; a POI with no target passes none, so no empty footer. */}
+               {actionSlot ? <div className={`${FOOTER} flex flex-col p-3`}>{actionSlot}</div> : null}
             </div>
          )}
       </BoardFloatingWindow>

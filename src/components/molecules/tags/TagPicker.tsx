@@ -36,7 +36,7 @@ import type { TaggableEntityType } from '@/lib/tags/tagRecords';
 const INLINE_CREATE_ICON = 'tag';
 
 const ITEM_CLASS =
-   'flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm text-popover-foreground outline-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground';
+   'flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm text-popover-foreground outline-none data-[selected=true]:bg-muted';
 
 export function TagPicker({
    entityType,

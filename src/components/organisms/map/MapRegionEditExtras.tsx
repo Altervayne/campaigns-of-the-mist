@@ -33,7 +33,7 @@ import type { MapRegion, RegionTexture } from '@/lib/types/map';
  * geometry is the shape (edited by the region tool), so no appearance beyond fill here.
  */
 
-const SECTION_LABEL = 'text-xs font-medium text-muted-foreground';
+const SECTION_LABEL = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground';
 
 export function MapRegionEditExtras({ region }: { region: MapRegion }) {
    const { t } = useTranslation();
