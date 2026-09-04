@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 // -- Hook Imports --
 import { useMapRegionShapeTangentDrag, type TangentSide } from './useMapRegionShapeTangentDrag';
 
+// -- Store Imports --
+import { useMapStore } from '@/lib/stores/mapStore';
+
 // -- Geometry Imports --
 import { vertexCount } from '@/lib/maps/mapPathEdit';
 import { resolveTangentPointsClosed } from '@/lib/maps/mapPathSmooth';
@@ -19,10 +22,11 @@ import type { Viewport } from '@/lib/types/board';
 import type { MapRegion } from '@/lib/types/map';
 
 /*
- * The selected path region's per-vertex bezier tangent arms (screen-space overlay projected from the region's LOCAL
- * geometry through its transform). Mirrors the route's `MapPathTangentHandles` for a CLOSED ring: EVERY vertex shows
- * both an incoming and an outgoing arm (the ring wraps, so no vertex is an endpoint). A manual (hand-tuned) arm reads
- * at full strength; an auto arm (following the fixed region smoothness) is dimmed. Dragging an arm sets that vertex's
+ * The selected path region's bezier tangent arms (screen-space overlay projected from the region's LOCAL geometry
+ * through its transform). Mirrors the route's `MapPathTangentHandles` for a CLOSED ring: only the ACTIVE vertex shows
+ * its arms, and it shows both an incoming and an outgoing arm (the ring wraps, so no vertex is an endpoint); the rest
+ * show only their anchor dots, so a many-vertex outline stays light. A manual (hand-tuned) arm reads at full strength;
+ * an auto arm (following the fixed region smoothness) is dimmed. Dragging an arm sets that vertex's
  * manual tangent; only the arm dots take pointer events, and they sit UNDER the anchor dots so an overlapping anchor
  * grab wins (see the render order in MapImageLayer). Arms are visually smaller than anchors to stay distinct.
  */
@@ -34,6 +38,8 @@ const ARM_HIT_R = 9;
 export function MapRegionPathTangentHandles({ region, viewport }: { region: MapRegion; viewport: Viewport }) {
    const { t } = useTranslation();
    const onArmPointerDown = useMapRegionShapeTangentDrag(region, viewport.zoom);
+   const activeVertex = useMapStore((s) => s.activeVertex);
+   const activeIndex = activeVertex?.pathId === region.id ? activeVertex.index : null;
 
    if (region.shape.kind !== 'path') return null;
    const shape = region.shape;
@@ -69,12 +75,14 @@ export function MapRegionPathTangentHandles({ region, viewport }: { region: MapR
 
    return (
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
-         {tangents.map((tangent, index) => (
-            <g key={`tangent-${index}`}>
-               {arm(index, 'out', tangent.out)}
-               {arm(index, 'in', tangent.in)}
-            </g>
-         ))}
+         {tangents.map((tangent, index) =>
+            index === activeIndex ? (
+               <g key={`tangent-${index}`}>
+                  {arm(index, 'out', tangent.out)}
+                  {arm(index, 'in', tangent.in)}
+               </g>
+            ) : null,
+         )}
       </svg>
    );
 }

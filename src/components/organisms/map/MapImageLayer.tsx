@@ -244,15 +244,28 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                 ? { onPointerDown: pathDraw.onPointerDown, onPointerMove: pathDraw.onPointerMove, onPointerUp: pathDraw.onPointerUp, onDoubleClick: pathDraw.onDoubleClick }
                 : { onPointerDown: handleSelectPointerDown };
 
-   // Delete/Backspace removes the active path vertex (when one is), else the current selection, while the
-   // select tool is active (ignored while typing). The active vertex takes precedence so it never nukes the
-   // whole route out from under an in-progress edit.
+   // Delete/Backspace removes the active path vertex (when one is), else the current selection; Escape peels off
+   // an active outline vertex (leaving the shape selected). All while the select tool is active (ignored while
+   // typing). The active vertex takes precedence so a delete never nukes the whole route out from under an edit.
    useEffect(() => {
       if (!selecting || !editable) return; // View never deletes via the keyboard
       const onKey = (event: KeyboardEvent) => {
-         if (event.key !== 'Delete' && event.key !== 'Backspace') return;
          const el = document.activeElement as HTMLElement | null;
-         if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+         const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+         // Esc deselects an active vertex first (keeping the shape selected), ahead of the workspace-level Esc
+         // that would otherwise drop the tool or ascend a level.
+         if (event.key === 'Escape') {
+            if (typing) return;
+            const { selectedRegionId, selectedPathId, activeVertex, actions } = useMapStore.getState();
+            if (activeVertex && (activeVertex.pathId === selectedPathId || activeVertex.pathId === selectedRegionId)) {
+               event.preventDefault();
+               event.stopImmediatePropagation(); // beat the workspace Esc listener (registered after this child's)
+               actions.setActiveVertex(null);
+            }
+            return;
+         }
+         if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+         if (typing) return;
          const { selectedPinId, selectedRegionId, selectedPathId, selectedMeasurementId, activeVertex, actions } = useMapStore.getState();
          if (activeVertex && activeVertex.pathId === selectedPathId) {
             event.preventDefault();

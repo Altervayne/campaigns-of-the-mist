@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 // -- Hook Imports --
 import { useMapPathTangentDrag, type TangentSide } from './useMapPathTangentDrag';
 
+// -- Store Imports --
+import { useMapStore } from '@/lib/stores/mapStore';
+
 // -- Geometry Imports --
 import { vertexCount } from '@/lib/maps/mapPathEdit';
 import { resolveTangentPoints } from '@/lib/maps/mapPathSmooth';
@@ -17,9 +20,10 @@ import type { Viewport } from '@/lib/types/board';
 import type { MapPath } from '@/lib/types/map';
 
 /*
- * The selected route's per-vertex bezier tangent arms (screen-space overlay projected from the world points, so a
- * handle stays a constant grab size at any zoom). Each vertex shows a small round handle on a thin stalk at each
- * of its tangents - the outgoing arm on every vertex but the last, the incoming arm on every vertex but the first.
+ * The selected route's bezier tangent arms (screen-space overlay projected from the world points, so a handle
+ * stays a constant grab size at any zoom). Only the ACTIVE vertex shows its arms - a small round handle on a thin
+ * stalk at each of its tangents (the outgoing arm on every vertex but the last, the incoming arm on every vertex
+ * but the first); the rest show only their anchor dots, so a many-vertex route stays light.
  * A manual (hand-tuned) arm reads at full strength; an auto arm (still following the smoothness slider) is dimmed,
  * so it hints where the curve heads without competing with the anchors. Dragging an arm sets that vertex's manual
  * tangent; only the arm dots take pointer events, and they sit UNDER the anchor dots so an overlapping anchor grab
@@ -33,6 +37,8 @@ const ARM_HIT_R = 9;
 export function MapPathTangentHandles({ path, viewport }: { path: MapPath; viewport: Viewport }) {
    const { t } = useTranslation();
    const onArmPointerDown = useMapPathTangentDrag(path.id, path.points, path.smoothness, path.handles, viewport.zoom);
+   const activeVertex = useMapStore((s) => s.activeVertex);
+   const activeIndex = activeVertex?.pathId === path.id ? activeVertex.index : null;
 
    const count = vertexCount(path.points);
    if (count < 2) return null;
@@ -63,12 +69,14 @@ export function MapPathTangentHandles({ path, viewport }: { path: MapPath; viewp
 
    return (
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
-         {tangents.map((tangent, index) => (
-            <g key={`tangent-${index}`}>
-               {index < count - 1 ? arm(index, 'out', tangent.out) : null}
-               {index > 0 ? arm(index, 'in', tangent.in) : null}
-            </g>
-         ))}
+         {tangents.map((tangent, index) =>
+            index === activeIndex ? (
+               <g key={`tangent-${index}`}>
+                  {index < count - 1 ? arm(index, 'out', tangent.out) : null}
+                  {index > 0 ? arm(index, 'in', tangent.in) : null}
+               </g>
+            ) : null,
+         )}
       </svg>
    );
 }
