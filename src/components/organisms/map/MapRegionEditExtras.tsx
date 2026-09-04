@@ -27,23 +27,21 @@ import { useMapActions } from '@/lib/stores/mapStore';
 import type { MapRegion, RegionTexture } from '@/lib/types/map';
 
 /*
- * The region-only edit extras that ride the shared place window: fill COLOUR (the same picker POIs use),
- * TEXTURE (a swatch grid, previewed in the colour), and a texture SCALE stepper (coarser/finer tiles, shown
- * only for pattern textures). All apply live - the region re-skins on the map as they change. A region's
- * geometry is the shape (edited by the region tool), so no appearance beyond fill here.
+ * The region-only edit pieces of the shared place window, split across the form: the fill COLOUR swatch rides
+ * the name row as a compact adornment, and the TEXTURE (a swatch grid, previewed in the colour) + a texture
+ * SCALE slider (coarser/finer tiles, pattern textures only) sit after the description. All apply live - the
+ * region re-skins on the map as they change. A region's geometry is the shape (edited by the region tool).
  */
 
 const SECTION_LABEL = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground';
 
-export function MapRegionEditExtras({ region }: { region: MapRegion }) {
+/** Compact fill-colour swatch for the name row (the same picker POIs use). */
+export function MapRegionAppearance({ region }: { region: MapRegion }) {
    const { t } = useTranslation();
-   const { updateRegionDetail, previewRegionTextureScale } = useMapActions();
+   const { updateRegionDetail } = useMapActions();
 
    const [colorOpen, setColorOpen] = useState(false);
    const [pendingColor, setPendingColor] = useState<string | undefined>(region.color);
-   const texture: RegionTexture = region.texture ?? 'none';
-   const scale = clampTextureScale(region.textureScale);
-   const scalable = textureNeedsPattern(texture);
 
    // Persist on the picker's COMMIT (drag release / swatch / hex / remove), never per-mousemove or on close.
    const commitColor = (color: string | undefined) => {
@@ -53,25 +51,33 @@ export function MapRegionEditExtras({ region }: { region: MapRegion }) {
    };
 
    return (
-      <div className="flex flex-col gap-3">
-         {/* Fill colour */}
-         <div className="flex flex-col gap-1">
-            <span className={SECTION_LABEL}>{t('MapView.region.colorLabel')}</span>
-            <ColorPickerPopover
-               open={colorOpen}
-               onOpenChange={(next) => { if (next) setPendingColor(region.color); setColorOpen(next); }}
-               activeColor={region.color}
-               palette={MAP_COLOR_PALETTE}
-               recent={readRecentColors()}
-               recentLabel={t('BoardView.recentColors')}
-               onApply={(color) => setPendingColor(color)}
-               onCommit={commitColor}
-               trigger={
-                  <button type="button" title={t('MapView.region.colorLabel')} aria-label={t('MapView.region.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : region.color) || MAP_ACCENT_HEX }} />
-               }
-            />
-         </div>
+      <ColorPickerPopover
+         open={colorOpen}
+         onOpenChange={(next) => { if (next) setPendingColor(region.color); setColorOpen(next); }}
+         activeColor={region.color}
+         palette={MAP_COLOR_PALETTE}
+         recent={readRecentColors()}
+         recentLabel={t('BoardView.recentColors')}
+         onApply={(color) => setPendingColor(color)}
+         onCommit={commitColor}
+         trigger={
+            <button type="button" title={t('MapView.region.colorLabel')} aria-label={t('MapView.region.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : region.color) || MAP_ACCENT_HEX }} />
+         }
+      />
+   );
+}
 
+/** Texture picker + scale slider, a full section after the description. */
+export function MapRegionTextureExtras({ region }: { region: MapRegion }) {
+   const { t } = useTranslation();
+   const { updateRegionDetail, previewRegionTextureScale } = useMapActions();
+
+   const texture: RegionTexture = region.texture ?? 'none';
+   const scale = clampTextureScale(region.textureScale);
+   const scalable = textureNeedsPattern(texture);
+
+   return (
+      <div className="flex flex-col gap-3">
          {/* Texture */}
          <div className="flex flex-col gap-1">
             <span className={SECTION_LABEL}>{t('MapView.region.textureLabel')}</span>

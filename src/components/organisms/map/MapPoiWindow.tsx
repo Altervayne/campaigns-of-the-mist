@@ -6,7 +6,7 @@ import { ArrowUpRight, Link2Off } from 'lucide-react';
 
 // -- Component Imports --
 import { MapPlaceWindow } from './MapPlaceWindow';
-import { MapPoiEditExtras } from './MapPoiEditExtras';
+import { MapPoiAppearance, MapPoiTarget } from './MapPoiEditExtras';
 
 // -- Icon Resolver Imports --
 import { resolvePortalIcon } from '@/lib/board/portalIcons';
@@ -26,8 +26,9 @@ import type { NoteHeading } from '@/lib/notes/noteOutline';
 
 /*
  * The POI detail window: a thin wrapper over the shared `MapPlaceWindow`. Its action is Open (runs the
- * `cotm://` target through the shared link core), and its edit extras are the POI's appearance + target.
- * A freshly-placed POI (still the default name, no target/body) opens straight in edit.
+ * `cotm://` target through the shared link core); its appearance (colour + icon) rides the name row and its
+ * target sits after the description. A freshly-placed POI (still the default name, no target/body) opens
+ * straight in edit.
  */
 
 const NO_HEADINGS: NoteHeading[] = [];
@@ -86,7 +87,8 @@ export function MapPoiWindow({ poi, clipRect, viewport, cascadeIndex, zIndex, on
          onSetCover={(coverAssetHash) => void updatePoi(poi.id, { coverAssetHash })}
          onRemoveCover={() => void updatePoi(poi.id, { coverAssetHash: undefined })}
          readOnly={!editable}
-         editExtras={<MapPoiEditExtras poi={poi} />}
+         nameAdornment={<MapPoiAppearance poi={poi} />}
+         editExtras={<MapPoiTarget poi={poi} />}
          actionSlot={
             linkTarget ? (
                targetDead ? (

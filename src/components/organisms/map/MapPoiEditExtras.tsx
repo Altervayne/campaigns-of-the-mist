@@ -26,21 +26,21 @@ import { useMapActions } from '@/lib/stores/mapStore';
 import type { MapPoi } from '@/lib/types/map';
 
 /*
- * The POI-only edit extras that ride the shared place window: appearance (marker colour + icon) and the
- * `cotm://` target (via the shared link picker). A region has none of these - its geometry is the shape,
- * edited by the region tool - so only the POI wrapper passes this. Discrete picks persist immediately.
+ * The POI-only edit pieces of the shared place window, split across the form: APPEARANCE (marker colour +
+ * icon) rides the name row as a compact adornment, and the `cotm://` TARGET (via the shared link picker) sits
+ * after the description. Discrete picks persist immediately.
  */
 
 const SECTION_LABEL = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground';
 
-export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
+/** Compact colour swatch + icon-only button for the name row. Icon-only keeps it narrow beside the name input. */
+export function MapPoiAppearance({ poi }: { poi: MapPoi }) {
    const { t } = useTranslation();
    const { updatePoi } = useMapActions();
 
    const [colorOpen, setColorOpen] = useState(false);
    const [iconOpen, setIconOpen] = useState(false);
    const [pendingColor, setPendingColor] = useState<string | undefined>(poi.color);
-   const [targetOpen, setTargetOpen] = useState(false);
 
    const IconPreview = resolvePortalIcon(poi.icon || 'map-pin');
    const swatch = poi.color;
@@ -53,59 +53,60 @@ export function MapPoiEditExtras({ poi }: { poi: MapPoi }) {
    };
 
    return (
-      <>
-         {/* Appearance: colour + icon */}
-         <div className="flex flex-col gap-1">
-            <span className={SECTION_LABEL}>{t('MapView.poi.appearance')}</span>
-            <div className="flex items-center gap-2">
-               <ColorPickerPopover
-                  open={colorOpen}
-                  onOpenChange={(next) => { if (next) setPendingColor(poi.color); setColorOpen(next); }}
-                  activeColor={swatch}
-                  palette={MAP_COLOR_PALETTE}
-                  recent={readRecentColors()}
-                  recentLabel={t('BoardView.recentColors')}
-                  onApply={(color) => setPendingColor(color)}
-                  onCommit={commitColor}
-                  trigger={
-                     <button type="button" title={t('MapView.poi.colorLabel')} aria-label={t('MapView.poi.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : swatch) || MAP_ACCENT_HEX }} />
-                  }
-               />
-               <Popover open={iconOpen} onOpenChange={setIconOpen}>
-                  <PopoverTrigger asChild>
-                     <button type="button" title={t('MapView.poi.iconLabel')} aria-label={t('MapView.poi.iconLabel')} className="flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-sm text-foreground hover:bg-accent">
-                        {/* eslint-disable-next-line react-hooks/static-components */}
-                        <IconPreview className="h-4 w-4" style={swatch ? { color: readableTextColor(swatch) } : undefined} />
-                        <span className="text-xs text-muted-foreground">{t('MapView.poi.iconLabel')}</span>
-                     </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-64 p-0">
-                     <IconPicker value={poi.icon ?? ''} onPick={(icon) => { void updatePoi(poi.id, { icon }); setIconOpen(false); }} />
-                  </PopoverContent>
-               </Popover>
-            </div>
-         </div>
-
-         {/* Target */}
-         <div className="flex flex-col gap-1">
-            <span className={SECTION_LABEL}>{t('MapView.poi.targetLabel')}</span>
-            <div className="flex items-center gap-2">
-               <button type="button" onClick={() => setTargetOpen((v) => !v)} className="flex flex-1 items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-sm text-foreground hover:bg-accent">
-                  <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{poi.target ? t('MapView.poi.targetChange') : t('MapView.poi.targetSet')}</span>
+      <div className="flex shrink-0 items-center gap-1.5">
+         <ColorPickerPopover
+            open={colorOpen}
+            onOpenChange={(next) => { if (next) setPendingColor(poi.color); setColorOpen(next); }}
+            activeColor={swatch}
+            palette={MAP_COLOR_PALETTE}
+            recent={readRecentColors()}
+            recentLabel={t('BoardView.recentColors')}
+            onApply={(color) => setPendingColor(color)}
+            onCommit={commitColor}
+            trigger={
+               <button type="button" title={t('MapView.poi.colorLabel')} aria-label={t('MapView.poi.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : swatch) || MAP_ACCENT_HEX }} />
+            }
+         />
+         <Popover open={iconOpen} onOpenChange={setIconOpen}>
+            <PopoverTrigger asChild>
+               <button type="button" title={t('MapView.poi.iconLabel')} aria-label={t('MapView.poi.iconLabel')} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent">
+                  {/* eslint-disable-next-line react-hooks/static-components */}
+                  <IconPreview className="h-4 w-4" style={swatch ? { color: readableTextColor(swatch) } : undefined} />
                </button>
-               {poi.target ? (
-                  <button type="button" title={t('MapView.poi.targetClear')} aria-label={t('MapView.poi.targetClear')} onClick={() => void updatePoi(poi.id, { target: undefined })} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground">
-                     <Link2Off className="h-4 w-4" />
-                  </button>
-               ) : null}
-            </div>
-            {targetOpen ? (
-               <div className="mt-1 overflow-hidden rounded-md border border-border">
-                  <LinkTargetList onPick={(target) => { void updatePoi(poi.id, { target: buildLinkHref(target) }); setTargetOpen(false); }} />
-               </div>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64 p-0">
+               <IconPicker value={poi.icon ?? ''} onPick={(icon) => { void updatePoi(poi.id, { icon }); setIconOpen(false); }} />
+            </PopoverContent>
+         </Popover>
+      </div>
+   );
+}
+
+/** The `cotm://` target control (set / change / clear), a full section after the description. */
+export function MapPoiTarget({ poi }: { poi: MapPoi }) {
+   const { t } = useTranslation();
+   const { updatePoi } = useMapActions();
+   const [targetOpen, setTargetOpen] = useState(false);
+
+   return (
+      <div className="flex flex-col gap-1">
+         <span className={SECTION_LABEL}>{t('MapView.poi.targetLabel')}</span>
+         <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setTargetOpen((v) => !v)} className="flex flex-1 items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-sm text-foreground hover:bg-accent">
+               <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+               <span className="truncate">{poi.target ? t('MapView.poi.targetChange') : t('MapView.poi.targetSet')}</span>
+            </button>
+            {poi.target ? (
+               <button type="button" title={t('MapView.poi.targetClear')} aria-label={t('MapView.poi.targetClear')} onClick={() => void updatePoi(poi.id, { target: undefined })} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground">
+                  <Link2Off className="h-4 w-4" />
+               </button>
             ) : null}
          </div>
-      </>
+         {targetOpen ? (
+            <div className="mt-1 overflow-hidden rounded-md border border-border">
+               <LinkTargetList onPick={(target) => { void updatePoi(poi.id, { target: buildLinkHref(target) }); setTargetOpen(false); }} />
+            </div>
+         ) : null}
+      </div>
    );
 }

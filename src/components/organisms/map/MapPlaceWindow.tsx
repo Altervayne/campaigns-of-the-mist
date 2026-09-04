@@ -26,12 +26,13 @@ import type { LucideIcon } from 'lucide-react';
 /*
  * The shared "map place" detail window for both POIs and regions - a place has a name, tags, a markdown
  * description, and an optional cover image; it differs only in its ACTION (a POI opens its target, a region
- * enters its child) and its edit EXTRAS (a POI adds appearance + target; a region has none). Reuses
+ * enters its child), a compact appearance control on the name row (a POI's colour + icon, a region's fill
+ * colour), and its edit EXTRAS after the description (a POI's target, a region's texture + scale). Reuses
  * `BoardFloatingWindow` (drag + pointer-bubble stop), the `mapLocation` tag join, and the shared image
  * pipeline. The window body carries no padding, so the tall content scrolls edge-to-edge while a footer stays
  * pinned to the bottom in both modes - the action button in view (only when there is one), the Done button in
- * edit. View-first: full-bleed cover hero + tag chips + description; a pencil flips to a sectioned edit form.
- * Chrome is theme-tokened.
+ * edit. Edit order: Cover · [appearance + Name] · Description · {kind extras} · Tags. View-first: full-bleed
+ * cover hero + tag chips + description; a pencil flips to a sectioned edit form. Chrome is theme-tokened.
  */
 
 const WINDOW_WIDTH = 360;
@@ -69,7 +70,9 @@ interface MapPlaceWindowProps {
    onRemoveCover: () => void;
    /** The kind-specific action button, shown in view mode (Open / Enter). */
    actionSlot: ReactNode;
-   /** Kind-specific extra edit controls (a POI's appearance + target); a region passes none. */
+   /** Compact appearance control rendered on the name row, before the name input (a POI's colour + icon, a region's fill). */
+   nameAdornment?: ReactNode;
+   /** Kind-specific extra edit controls after the description (a POI's target, a region's texture + scale). */
    editExtras?: ReactNode;
    /** When true (the map's locked View mode), the window is display-only: no edit flip, rename, extras, or delete; the body, cover, and action stay. */
    readOnly?: boolean;
@@ -85,7 +88,7 @@ const SECTION = 'flex flex-col gap-1.5 p-3';
 const FOOTER = 'shrink-0 sticky bottom-0 border-t border-border bg-popover';
 
 export function MapPlaceWindow(props: MapPlaceWindowProps) {
-   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, cascadeIndex, zIndex, onFocus, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, editExtras, readOnly, persistKey } = props;
+   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, cascadeIndex, zIndex, onFocus, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, nameAdornment, editExtras, readOnly, persistKey } = props;
    const { t } = useTranslation();
    const { tags } = useEntityTags('mapLocation', placeId);
    const { url: coverUrl } = useAssetObjectUrl(coverAssetHash ?? null);
@@ -123,37 +126,43 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
          {editing ? (
             <div className="flex min-h-full flex-col">
                <div className="flex-1 divide-y divide-border">
-                  {/* Cover: preview + set/replace/remove. */}
+                  {/* Cover: a full-width dashed dropzone when empty; the image with hover replace/remove when set. */}
                   <div className={SECTION}>
                      <span className={SECTION_LABEL}>{t('MapView.place.coverLabel')}</span>
-                     {coverUrl ? <img src={coverUrl} alt="" className="h-28 w-full rounded-md border border-border object-cover" /> : null}
-                     <div className="flex items-center gap-2">
-                        <button type="button" onClick={openCoverPicker} disabled={coverProcessing} className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-sm text-foreground hover:bg-accent disabled:opacity-60">
-                           <ImagePlus className="h-4 w-4 text-muted-foreground" />
-                           {coverAssetHash ? t('MapView.place.coverReplace') : t('MapView.place.coverSet')}
+                     {coverUrl ? (
+                        <div className="group relative overflow-hidden rounded-md border border-border">
+                           <img src={coverUrl} alt="" className="h-36 w-full object-cover" />
+                           <div className="absolute right-2 top-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+                              <button type="button" onClick={openCoverPicker} disabled={coverProcessing} title={t('MapView.place.coverReplace')} aria-label={t('MapView.place.coverReplace')} className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-popover text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60">
+                                 <ImagePlus className="h-4 w-4" />
+                              </button>
+                              <button type="button" onClick={onRemoveCover} title={t('MapView.place.coverRemove')} aria-label={t('MapView.place.coverRemove')} className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-popover text-muted-foreground hover:bg-accent hover:text-foreground">
+                                 <X className="h-4 w-4" />
+                              </button>
+                           </div>
+                        </div>
+                     ) : (
+                        <button type="button" onClick={openCoverPicker} disabled={coverProcessing} className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground disabled:cursor-default disabled:opacity-60">
+                           <ImagePlus className="h-6 w-6" />
+                           <span className="text-sm">{t('MapView.place.coverSet')}</span>
                         </button>
-                        {coverAssetHash ? (
-                           <button type="button" onClick={onRemoveCover} title={t('MapView.place.coverRemove')} aria-label={t('MapView.place.coverRemove')} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground">
-                              <X className="h-4 w-4" />
-                           </button>
-                        ) : null}
-                     </div>
+                     )}
                   </div>
 
-                  {/* Name */}
+                  {/* Name: the compact appearance control (if any) rides the row before the flex-filling input. */}
                   <label className={SECTION}>
                      <span className={SECTION_LABEL}>{t('MapView.place.nameLabel')}</span>
-                     <input
-                        value={nameBuffer}
-                        onChange={(event) => setNameBuffer(event.target.value)}
-                        onBlur={() => nameBuffer !== name && onRename(nameBuffer)}
-                        placeholder={t('MapView.place.namePlaceholder')}
-                        className={FIELD}
-                     />
+                     <div className="flex items-center gap-2">
+                        {nameAdornment}
+                        <input
+                           value={nameBuffer}
+                           onChange={(event) => setNameBuffer(event.target.value)}
+                           onBlur={() => nameBuffer !== name && onRename(nameBuffer)}
+                           placeholder={t('MapView.place.namePlaceholder')}
+                           className={cn(FIELD, 'min-w-0 flex-1')}
+                        />
+                     </div>
                   </label>
-
-                  {/* Kind extras (a POI's appearance + target; a region's fill + texture). Framed like the others; internals owned by the slot. */}
-                  {editExtras ? <div className="flex flex-col gap-3 p-3">{editExtras}</div> : null}
 
                   {/* Description */}
                   <label className={SECTION}>
@@ -167,6 +176,9 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                         className={`${FIELD} resize-y`}
                      />
                   </label>
+
+                  {/* Kind extras (a POI's target, a region's texture + scale). Framed like the others; internals owned by the slot. */}
+                  {editExtras ? <div className="flex flex-col gap-3 p-3">{editExtras}</div> : null}
 
                   {/* Tags (global library, mapLocation join) */}
                   <div className={SECTION}>

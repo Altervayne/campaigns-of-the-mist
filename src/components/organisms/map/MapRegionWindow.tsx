@@ -6,7 +6,7 @@ import { ChevronRight, ChevronsRight } from 'lucide-react';
 
 // -- Component Imports --
 import { MapPlaceWindow } from './MapPlaceWindow';
-import { MapRegionEditExtras } from './MapRegionEditExtras';
+import { MapRegionAppearance, MapRegionTextureExtras } from './MapRegionEditExtras';
 
 // -- Geometry Imports --
 import { regionCentroidWorld, regionWorldAABB } from '@/lib/maps/regionGeometry';
@@ -20,8 +20,9 @@ import type { MapRegion } from '@/lib/types/map';
 /*
  * The region detail window: a thin wrapper over the shared `MapPlaceWindow`. A region is a place whose
  * ACTION is Enter (descends into its child map via the fly-in, seeded with the region's projected bbox);
- * it has no target/appearance edit extras (its geometry is the shape, edited by the region tool). A
- * freshly-drawn region (no name yet) opens straight in edit so it can be named.
+ * its appearance is a fill colour (on the name row) plus a texture + scale (after the description), with no
+ * target - its geometry is the shape, edited by the region tool. A freshly-drawn region (no name yet) opens
+ * straight in edit so it can be named.
  */
 
 interface MapRegionWindowProps {
@@ -79,7 +80,8 @@ export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zInd
          onSetCover={(coverAssetHash) => void updateRegionDetail(region.id, { coverAssetHash })}
          onRemoveCover={() => void updateRegionDetail(region.id, { coverAssetHash: undefined })}
          readOnly={!editable}
-         editExtras={<MapRegionEditExtras region={region} />}
+         nameAdornment={<MapRegionAppearance region={region} />}
+         editExtras={<MapRegionTextureExtras region={region} />}
          actionSlot={
             <button
                type="button"
