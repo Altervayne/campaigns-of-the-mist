@@ -7,7 +7,7 @@ import { Layers, MapPin, Maximize, MousePointer2, Ruler, Spline, SquareDashedMou
 
 // -- Component Imports --
 import { MapToolButton } from './MapToolButton';
-import { MapToolSubStrip } from './MapToolSubStrip';
+import { MapToolContextSection } from './MapToolContextSection';
 import { MapChromeScaleToggle } from './MapChromeScaleToggle';
 import { MapMeasurementsToggle } from './MapMeasurementsToggle';
 import { QuickPinPicker } from './QuickPinPicker';
@@ -26,15 +26,16 @@ import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStor
 import type { MapTool } from '@/lib/stores/mapStore';
 
 /*
- * The map authoring toolbar: a bottom-center frosted column (board-parity). The main bar leads with the labeled
- * Select tool, then an icon-only group of the creation tools (Pin / Region / Path / Measure - their glyphs are
- * self-evident, and clicking one opens the detail sub-bar), then the view cluster on the right: fit, a live zoom
+ * The map authoring toolbar: a single bottom-center frosted bar (board-parity), reading left-to-right. It leads
+ * with the labeled Select tool, then an icon-only group of the creation tools (Pin / Region / Path / Measure -
+ * their glyphs are self-evident), then the active placement tool's contextual arming section (its hint,
+ * subtype/shape toggles, side stepper, and colour swatch), and finally the view cluster: fit, a live zoom
  * readout, the display toggles (chrome-scale, measurements visibility - view prefs, so they stay in View mode),
- * and Assemble (a base-map editor, so it sits with the view controls). All per-tool details - the hint,
- * subtype/shape toggles, the colour swatch, delete, and the path/measurement editors - live in the sub-bar above,
- * which vanishes when there is nothing to show. Pin remembers its last-used subtype (POI | Quick). Calibrate is
- * armed from the scale bar. Panning rides every tool (right/middle/Space-Alt drag). Shown only when the current
- * node has an image (assemble swaps in its own toolbar).
+ * and Assemble (a base-map editor, so it sits with the view controls). The contextual section folds away when
+ * nothing is armed and in the locked View mode. Pin remembers its last-used subtype (POI | Quick). Calibrate is
+ * armed from the scale bar. Panning rides every tool (right/middle/Space-Alt drag). The bar grows to fit its
+ * contents and, when they exceed the surface, scrolls horizontally inside (the wheel drives it) rather than
+ * clipping. Shown only when the current node has an image (assemble swaps in its own toolbar).
  */
 
 /** Pin's default subtype the first time it is armed. */
@@ -54,60 +55,86 @@ export function MapToolbar() {
       if (tool === 'poi' || tool === 'quick') lastPinToolRef.current = tool;
    }, [tool]);
 
+   // A vertical wheel over the bar scrolls it horizontally when it overflows, and never reaches the canvas
+   // zoom. Native listener so it can preventDefault (React's onWheel is passive). Edge scroll arrows are
+   // deferred - the scroll itself works without them.
+   const scrollRef = useRef<HTMLDivElement | null>(null);
+   useEffect(() => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const onWheel = (event: WheelEvent) => {
+         event.stopPropagation();
+         if (el.scrollWidth <= el.clientWidth) return;
+         el.scrollLeft += event.deltaY;
+         event.preventDefault();
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+   }, []);
+
    return (
-      <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
+      <div className="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100%-2.5rem)] -translate-x-1/2 flex-col items-center gap-1.5">
          {tool === 'quick' ? <QuickPinPicker /> : null}
-         <MapToolSubStrip />
 
-         {/* Main bar: Select, a divider, the icon-only creation tools, a divider, then the view cluster. */}
-         <div className={cn('flex items-center gap-0.5 rounded-xl p-1.5', MAP_FROST)}>
-            <MapToolButton active={tool === 'select'} title={t('MapView.tool.select')} label={t('MapView.tool.select')} onClick={() => setTool('select')}>
-               <MousePointer2 className="h-4 w-4" />
-            </MapToolButton>
+         {/* Single bar: Select, the icon-only creation tools, the contextual arming section, then the view
+             cluster. Stops the pointer so scrolling or using the bar never pans the map. The inner region is
+             the only scrollable element, capped to the surface (min-w-0) with a hidden scrollbar. */}
+         <div onPointerDown={(event) => event.stopPropagation()} className={cn('flex w-fit max-w-full items-center overflow-x-clip rounded-xl', MAP_FROST)}>
+            <div ref={scrollRef} className="min-w-0 overflow-x-auto overscroll-x-contain scrollbar-hide">
+               <div className="flex w-max items-center gap-0.5 p-1.5">
+                  <MapToolButton active={tool === 'select'} title={t('MapView.tool.select')} label={t('MapView.tool.select')} onClick={() => setTool('select')}>
+                     <MousePointer2 className="h-4 w-4" />
+                  </MapToolButton>
 
-            {/* Authoring tools: hidden in the locked View mode (Select + the view cluster stay). */}
-            {editable ? (
-               <>
-                  <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+                  {/* Authoring tools: hidden in the locked View mode (Select + the view cluster stay). */}
+                  {editable ? (
+                     <>
+                        <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
 
-                  <MapToolButton active={pinActive} title={t('MapView.tool.pin')} onClick={() => setTool(lastPinToolRef.current)}>
-                     <MapPin className="h-4 w-4" />
-                  </MapToolButton>
-                  <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} onClick={() => setTool('region')}>
-                     <SquareDashedMousePointer className="h-4 w-4" />
-                  </MapToolButton>
-                  <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} onClick={() => setTool('path')}>
-                     <Spline className="h-4 w-4" />
-                  </MapToolButton>
-                  <MapToolButton active={tool === 'measure'} title={t('MapView.tool.measure')} onClick={() => setTool('measure')}>
-                     <Ruler className="h-4 w-4" />
-                  </MapToolButton>
-               </>
-            ) : null}
+                        <MapToolButton active={pinActive} title={t('MapView.tool.pin')} onClick={() => setTool(lastPinToolRef.current)}>
+                           <MapPin className="h-4 w-4" />
+                        </MapToolButton>
+                        <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} onClick={() => setTool('region')}>
+                           <SquareDashedMousePointer className="h-4 w-4" />
+                        </MapToolButton>
+                        <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} onClick={() => setTool('path')}>
+                           <Spline className="h-4 w-4" />
+                        </MapToolButton>
+                        <MapToolButton active={tool === 'measure'} title={t('MapView.tool.measure')} onClick={() => setTool('measure')}>
+                           <Ruler className="h-4 w-4" />
+                        </MapToolButton>
+                     </>
+                  ) : null}
 
-            {/* View cluster: fit + zoom + display toggles + Assemble (all stay in the locked View mode bar). */}
-            <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-            <Tooltip>
-               <TooltipTrigger asChild>
-                  <button
-                     type="button"
-                     onClick={requestFit}
-                     className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                     aria-label={t('MapView.fitToView')}
-                  >
-                     <Maximize className="h-4 w-4" />
-                  </button>
-               </TooltipTrigger>
-               <TooltipContent>{t('MapView.fitToView')}</TooltipContent>
-            </Tooltip>
-            <span className="px-1.5 text-xs tabular-nums text-muted-foreground">{Math.round(liveZoom * 100)}%</span>
-            <MapChromeScaleToggle />
-            <MapMeasurementsToggle />
-            {editable ? (
-               <MapToolButton active={tool === 'assemble'} title={t('MapView.tool.assemble')} onClick={() => void enterAssemble()}>
-                  <Layers className="h-4 w-4" />
-               </MapToolButton>
-            ) : null}
+                  {/* The active placement tool's arming controls, inline off a leading divider (empty in Select
+                      and in View mode, so the divider folds with it). */}
+                  <MapToolContextSection />
+
+                  {/* View cluster: fit + zoom + display toggles + Assemble (all stay in the locked View mode bar). */}
+                  <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
+                  <Tooltip>
+                     <TooltipTrigger asChild>
+                        <button
+                           type="button"
+                           onClick={requestFit}
+                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                           aria-label={t('MapView.fitToView')}
+                        >
+                           <Maximize className="h-4 w-4" />
+                        </button>
+                     </TooltipTrigger>
+                     <TooltipContent>{t('MapView.fitToView')}</TooltipContent>
+                  </Tooltip>
+                  <span className="shrink-0 px-1.5 text-xs tabular-nums text-muted-foreground">{Math.round(liveZoom * 100)}%</span>
+                  <MapChromeScaleToggle />
+                  <MapMeasurementsToggle />
+                  {editable ? (
+                     <MapToolButton active={tool === 'assemble'} title={t('MapView.tool.assemble')} onClick={() => void enterAssemble()}>
+                        <Layers className="h-4 w-4" />
+                     </MapToolButton>
+                  ) : null}
+               </div>
+            </div>
          </div>
       </div>
    );

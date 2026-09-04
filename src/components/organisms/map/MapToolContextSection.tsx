@@ -16,21 +16,20 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
-import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
 import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStore';
 
 /*
- * The contextual second tier above the main bar: the active PLACEMENT tool's controls. It holds the tool's
- * one-line hint, its subtype/shape sub-toggle (Pin's POI|Quick, Region's rect|ellipse, Measure's ruler|compass),
- * and the arming colour swatch (the colour a new placement adopts). Selection editing (recolour, path style,
- * delete) lives on the floating {@link MapSelectionToolbar} anchored to the object, not here. Hidden entirely
- * when there is nothing to show, so nothing floats above the bar in plain select. Sections are divider-separated.
- * Theme-tokened + frosted.
+ * The active PLACEMENT tool's arming controls, rendered inline inside the main toolbar (between the tool
+ * cluster and the view cluster). It emits a leading divider, the tool's one-line hint as a subordinate muted
+ * note, then the tool's subtype/shape sub-toggle (Pin's POI|Quick, Region's shapes, Measure's ruler|compass),
+ * the regular-polygon side stepper, and the arming colour swatch (the colour a new placement adopts). Returns
+ * null in the locked View mode and in the Select tool, so the divider and controls fold away with it. Selection
+ * editing (recolour, path style, delete) lives on the floating {@link MapSelectionToolbar}, not here.
  */
 
-export function MapToolSubStrip() {
+export function MapToolContextSection() {
    const { t } = useTranslation();
    const tool = useMapStore((state) => state.tool);
    const regionKind = useMapStore((state) => state.regionKind);
@@ -54,10 +53,10 @@ export function MapToolSubStrip() {
       : tool === 'measure' ? (measureKind === 'compass' ? t('MapView.measure.compassHint') : t('MapView.measure.rulerHint'))
       : null;
 
-   const sections: ReactNode[] = [];
-   if (hint) sections.push(<span className="text-xs text-muted-foreground">{hint}</span>);
+   // Real controls only; the hint sits ahead of these as a subordinate note, not a peer section.
+   const controls: ReactNode[] = [];
    if (tool === 'poi' || tool === 'quick') {
-      sections.push(
+      controls.push(
          <>
             <SubToggle active={tool === 'poi'} title={t('MapView.tool.poi')} label={t('MapView.tool.poi')} onClick={() => setTool('poi')}>
                <MapPin className="h-3.5 w-3.5" />
@@ -69,7 +68,7 @@ export function MapToolSubStrip() {
       );
    }
    if (tool === 'region') {
-      sections.push(
+      controls.push(
          <>
             <SubToggle active={regionKind === 'rect'} title={t('MapView.tool.shapeRect')} label={t('MapView.tool.shapeRect')} onClick={() => setRegionKind('rect')}>
                <Square className="h-3.5 w-3.5" />
@@ -91,7 +90,7 @@ export function MapToolSubStrip() {
       );
    }
    if (tool === 'measure') {
-      sections.push(
+      controls.push(
          <>
             <SubToggle active={measureKind === 'ruler'} title={t('MapView.measure.ruler')} label={t('MapView.measure.ruler')} onClick={() => setMeasureKind('ruler')}>
                <Ruler className="h-3.5 w-3.5" />
@@ -102,18 +101,22 @@ export function MapToolSubStrip() {
          </>,
       );
    }
-   if (showSwatch) sections.push(<MapColorSwatch />);
-   if (sections.length === 0) return null;
+   if (showSwatch) controls.push(<MapColorSwatch />);
+
+   // Nothing to arm (Select, or a tool with neither hint nor controls): fold the whole section, divider and all.
+   if (!hint && controls.length === 0) return null;
 
    return (
-      <div className={cn('flex items-center gap-1.5 rounded-lg px-2 py-1.5', MAP_FROST)}>
-         {sections.map((section, index) => (
+      <>
+         <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
+         {hint ? <span className="mr-1.5 shrink-0 text-xs text-muted-foreground">{hint}</span> : null}
+         {controls.map((control, index) => (
             <Fragment key={index}>
                {index > 0 ? <span className="mx-0.5 h-5 w-px shrink-0 bg-border" aria-hidden /> : null}
-               {section}
+               {control}
             </Fragment>
          ))}
-      </div>
+      </>
    );
 }
 
