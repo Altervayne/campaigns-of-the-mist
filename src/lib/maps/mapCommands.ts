@@ -1,13 +1,13 @@
 // -- Map Data Layer Imports --
 import { getMap, putMapNode, updateAssembly, updateMeasurements, updatePaths, updateRootLegend, renameMap } from './mapRepository';
 import { putRegionRow, updateRegion } from './mapRegionRepository';
-import { deletePin, deletePinRow, deleteQuickPinTypeCascade, listQuickPinsByLegendKey, patchPin, putPinRow, restorePin, restoreQuickPinType } from './mapPinRepository';
+import { deletePin, deletePinRow, deleteQuickPinTypeCascade, listQuickPinsByLegendKey, patchPin, putPinRow, restorePin, restoreQuickPinType, swapPinRow } from './mapPinRepository';
 import { collectSubtreeMapIds, deleteRegionAndChild, restoreRegionSubtree, snapshotRegionSubtree, type RegionSubtreeSnapshot } from './mapCascade';
 import { listAssignmentsForEntities } from '@/lib/tags/tagRepository';
 
 // -- Type Imports --
 import type { Command } from '@/lib/history/commandEngine';
-import type { MapAssembly, MapMeasurement, MapNode, MapPath, MapPin, MapQuickPin, MapRegion, QuickPinType } from '@/lib/types/map';
+import type { MapAssembly, MapMeasurement, MapNode, MapPath, MapPin, MapPoi, MapQuickPin, MapRegion, QuickPinType } from '@/lib/types/map';
 import type { TagAssignmentRecord } from '@/lib/tags/tagRecords';
 
 /*
@@ -254,6 +254,36 @@ class DeletePinCommand implements Command {
 /** Delete a pin (POI or quick stamp), reversibly; see {@link DeletePinCommand}. */
 export function createDeletePinCommand(pin: MapPin): Command {
    return new DeletePinCommand(pin);
+}
+
+/**
+ * Promote a quick stamp to a POI in ONE step: remove the stamp, add the POI at the same position. The POI was
+ * minted (and persisted) by the action; `do()` swaps the stamp out for it, and `undo()` swaps it back. Both
+ * sides are captured verbatim and id-stable, so redo re-promotes the same rows. Neither carries tag joins (a
+ * stamp has none; the fresh POI is untagged), so the swap needs no assignment handling.
+ */
+class PromotePinCommand implements Command {
+   readonly label = 'map-promote-pin';
+   private readonly quickPin: MapQuickPin;
+   private readonly poi: MapPoi;
+
+   constructor(quickPin: MapQuickPin, poi: MapPoi) {
+      this.quickPin = quickPin;
+      this.poi = poi;
+   }
+
+   async do(): Promise<void> {
+      await swapPinRow(this.quickPin.id, this.poi);
+   }
+
+   async undo(): Promise<void> {
+      await swapPinRow(this.poi.id, this.quickPin);
+   }
+}
+
+/** Promote a quick stamp to a POI (remove the stamp, add the POI) as one reversible step; see {@link PromotePinCommand}. */
+export function createPromotePinCommand(quickPin: MapQuickPin, poi: MapPoi): Command {
+   return new PromotePinCommand(quickPin, poi);
 }
 
 /**

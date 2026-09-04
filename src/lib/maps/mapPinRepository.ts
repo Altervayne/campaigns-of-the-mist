@@ -22,8 +22,8 @@ function isValidPin(pin: MapPin): boolean {
    return (pin.kind === 'poi' || pin.kind === 'quick') && Number.isFinite(pin.x) && Number.isFinite(pin.y);
 }
 
-/** Creates a POI on `mapId` at (x, y) with a default-ish name (and optional colour) and returns it. */
-export async function createPoi(input: { mapId: string; x: number; y: number; name: string; color?: string }): Promise<MapPoi> {
+/** Creates a POI on `mapId` at (x, y) with a default-ish name (and optional colour/icon) and returns it. */
+export async function createPoi(input: { mapId: string; x: number; y: number; name: string; color?: string; icon?: string }): Promise<MapPoi> {
    const now = Date.now();
    const poi: MapPoi = {
       id: cuid(),
@@ -36,6 +36,7 @@ export async function createPoi(input: { mapId: string; x: number; y: number; na
       createdAt: now,
       updatedAt: now,
       ...(input.color ? { color: input.color } : {}),
+      ...(input.icon ? { icon: input.icon } : {}),
    };
    await db.mapPins.add(poi);
    return poi;
@@ -144,6 +145,18 @@ export async function putPinRow(pin: MapPin): Promise<void> {
 /** Deletes a pin row by id, without touching tag joins (the inverse of a fresh {@link putPinRow}). Idempotent. */
 export async function deletePinRow(id: string): Promise<void> {
    await db.mapPins.delete(id);
+}
+
+/**
+ * Swaps one pin row for another in ONE transaction: deletes `deleteId`, then puts `pin`. Powers the reversible
+ * promote (quick stamp -> POI) and its own inverse (swap the arguments). Neither side carries tag joins - a
+ * quick stamp has none, and a freshly promoted POI is untagged - so no assignment reaping is needed. Idempotent.
+ */
+export function swapPinRow(deleteId: string, pin: MapPin): Promise<void> {
+   return db.transaction('rw', db.mapPins, async () => {
+      await db.mapPins.delete(deleteId);
+      await db.mapPins.put(pin);
+   });
 }
 
 /** Moves a pin to (x, y), refreshing `updatedAt`. A no-op when absent. */

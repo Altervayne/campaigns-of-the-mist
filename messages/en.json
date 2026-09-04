@@ -151,7 +151,8 @@
          "iconSet": "Add icon",
          "iconChange": "Change icon",
          "iconClear": "Remove icon",
-         "deleteStamp": "Remove stamp"
+         "deleteStamp": "Remove stamp",
+         "promote": "Promote to POI"
       },
       "legend": {
          "title": "Legend",

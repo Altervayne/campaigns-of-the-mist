@@ -3,7 +3,7 @@ import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Trash2 } from 'lucide-react';
+import { MapPin, Trash2 } from 'lucide-react';
 
 // -- Component Imports --
 import { MapColorSwatch } from './MapColorSwatch';
@@ -63,7 +63,7 @@ export function MapSelectionToolbar({ viewport, clipRect }: {
    const regions = useMapStore((state) => state.regions);
    const paths = useMapStore((state) => state.map?.paths);
    const measurements = useMapStore((state) => state.map?.measurements);
-   const { deleteSelection } = useMapActions();
+   const { deleteSelection, promoteQuickPin } = useMapActions();
 
    // The bar is projected as constant-size chrome, so its own on-screen size drives centring + clamp: measure
    // it live (re-measured when the content changes with the selection kind).
@@ -130,6 +130,25 @@ export function MapSelectionToolbar({ viewport, clipRect }: {
    const sections: ReactNode[] = [];
    if (kind !== 'quick') sections.push(<MapColorSwatch key="swatch" />); // a quick stamp draws its colour from the legend
    if (kind === 'path' && selectedPath) sections.push(<MapPathEditControls key="path" path={selectedPath} />);
+   // A quick stamp can graduate into a full POI (its own name/target/description); POIs and other kinds don't.
+   if (kind === 'quick' && selectedPinId) {
+      const stampId = selectedPinId;
+      sections.push(
+         <Tooltip key="promote">
+            <TooltipTrigger asChild>
+               <button
+                  type="button"
+                  onClick={() => void promoteQuickPin(stampId)}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={t('MapView.quickPin.promote')}
+               >
+                  <MapPin className="h-4 w-4" />
+               </button>
+            </TooltipTrigger>
+            <TooltipContent>{t('MapView.quickPin.promote')}</TooltipContent>
+         </Tooltip>,
+      );
+   }
    sections.push(
       <Tooltip key="delete">
          <TooltipTrigger asChild>

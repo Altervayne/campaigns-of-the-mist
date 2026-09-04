@@ -15,8 +15,8 @@ import type { MapQuickPin, QuickPinType } from '@/lib/types/map';
  * A quick-pin stamp in screen space, CENTERED on its projected world point. Sized in screen px - constant by
  * default, or scaled with the camera zoom via `chromeScale` (size only; the anchor stays put). Its shape/icon/colour come from the tree-local legend `type`, so
  * restyling the type re-skins every stamp at once. Drag repositions it (optimistic); a hover reveals the
- * type label (there is no detail window - promoting a stamp to a POI is deferred). Selecting it raises the
- * shared selection toolbar, which carries delete. A dimmed stamp (filtered out in the legend) fades and goes inert.
+ * type label (a stamp has no detail window of its own). Selecting it raises the shared selection toolbar, which
+ * carries delete and promote-to-POI. A dimmed stamp (filtered out in the legend) fades and goes inert.
  */
 
 /** Movement (screen px) under which a pointer press counts as a click, not a drag. */

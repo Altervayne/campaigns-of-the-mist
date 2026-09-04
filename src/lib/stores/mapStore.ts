@@ -20,12 +20,12 @@ import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
 import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState, type TrailNode } from '@/lib/maps/mapNavigation';
-import { createNodeFieldCommand, createRegionRowCommand, createPinRowCommand, createAddPinCommand, createAddRegionCommand, createDeletePinCommand, createDeleteRegionCommand, createDeleteQuickPinTypeCommand, type RegionChildRename } from '@/lib/maps/mapCommands';
+import { createNodeFieldCommand, createRegionRowCommand, createPinRowCommand, createAddPinCommand, createAddRegionCommand, createDeletePinCommand, createDeleteRegionCommand, createDeleteQuickPinTypeCommand, createPromotePinCommand, type RegionChildRename } from '@/lib/maps/mapCommands';
 import { createCommandEngine, type Command, type CommandEngine } from '@/lib/history/commandEngine';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 
 // -- Type Imports --
-import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPathHandle, MapPin, MapPoi, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape, RegionTransform } from '@/lib/types/map';
+import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPathHandle, MapPin, MapPoi, MapQuickPin, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape, RegionTransform } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
 
 /*
@@ -218,6 +218,8 @@ export interface MapStoreState {
       updatePoi: (id: string, patch: Partial<Pick<MapPoi, 'name' | 'icon' | 'color' | 'target' | 'body' | 'coverAssetHash'>>) => Promise<void>;
       /** Deletes a pin and (for a POI) its tag assignments, then refreshes pins. */
       deletePin: (id: string) => Promise<void>;
+      /** Promotes a quick stamp to a POI at the same spot (snapshotting the legend type's icon+colour), selects it, and opens its detail for naming. One undoable step. */
+      promoteQuickPin: (id: string) => Promise<void>;
       /** Sets the ephemerally-selected pin (a ring), or clears it with `null`. Clears any region/path selection. */
       selectPin: (id: string | null) => void;
       /** Sets the ephemerally-selected region (a highlight), or clears it with `null`. Clears any pin/path selection. */
@@ -1008,6 +1010,20 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                openPlaces: removeOpenPlace(state.openPlaces, 'poi', id),
             }));
             await runMapMutation(createDeletePinCommand(pin), { additive: true });
+         },
+         promoteQuickPin: async (id) => {
+            const pin = get().pins.find((entry): entry is MapQuickPin => entry.id === id && entry.kind === 'quick');
+            if (!pin) return;
+            // Snapshot the legend type's look (icon + colour) so the POI stays recognizable; it then stands alone,
+            // with no lingering legend link. A type with no icon leaves the POI iconless (its generic marker shows).
+            const type = get().legend.find((entry) => entry.key === pin.legendKey);
+            const poi = await createPoi({ mapId: pin.mapId, x: pin.x, y: pin.y, name: DEFAULT_POI_NAME, color: type?.color, icon: type?.icon });
+            // Optimistic swap: drop the stamp, add the POI, select + open its window for naming (mirrors placePoi).
+            if (get().nav.currentNodeId === pin.mapId) {
+               set((state) => ({ pins: [...state.pins.filter((entry) => entry.id !== id), poi], tool: 'select' }));
+               get().actions.openPoi(poi.id);
+            }
+            await runMapMutation(createPromotePinCommand(pin, poi), { additive: true });
          },
          selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),
          selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),

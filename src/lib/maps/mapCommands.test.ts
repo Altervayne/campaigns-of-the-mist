@@ -15,6 +15,7 @@ import {
    createDeleteRegionCommand,
    createNodeFieldCommand,
    createPinRowCommand,
+   createPromotePinCommand,
    createRegionRowCommand,
 } from './mapCommands';
 
@@ -259,6 +260,29 @@ describe('reversible delete commands', () => {
       await command.do(); // redo strips it again
       expect((await getMap(root.id))?.legend).toEqual([typeA]);
       expect(await db.mapPins.count()).toBe(1);
+   });
+});
+
+describe('promote pin command', () => {
+   it('promote: do swaps stamp for POI, undo restores the stamp, redo re-promotes (ids stable)', async () => {
+      const node = await createMap();
+      const stamp = await createQuickPin({ mapId: node.id, legendKey: 'trap', x: 7, y: 8 });
+      // The action mints (and persists) the POI before the command runs; it snapshots the type's icon+colour.
+      const poi = await createPoi({ mapId: node.id, x: stamp.x, y: stamp.y, name: 'New point', color: '#ef4444', icon: 'map-pinned' });
+
+      const command = createPromotePinCommand(stamp, poi);
+      await command.do();
+      expect(await getPin(stamp.id)).toBeUndefined();
+      expect(await getPin(poi.id)).toMatchObject({ id: poi.id, kind: 'poi', x: 7, y: 8, color: '#ef4444', icon: 'map-pinned' });
+
+      await command.undo();
+      expect(await getPin(poi.id)).toBeUndefined();
+      expect(await getPin(stamp.id)).toMatchObject({ id: stamp.id, kind: 'quick', legendKey: 'trap', x: 7, y: 8 });
+
+      await command.do(); // redo re-promotes, same ids
+      expect(await getPin(stamp.id)).toBeUndefined();
+      expect(await getPin(poi.id)).toMatchObject({ id: poi.id, kind: 'poi', icon: 'map-pinned' });
+      expect(await db.mapPins.count()).toBe(1); // exactly one row at every step
    });
 });
 
