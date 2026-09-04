@@ -823,8 +823,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             // A fresh region adopts the toolbar's armed colour (when set).
             const { region, child } = await createRegionWithChild(parentId, shape, transform, '', get().activeColor);
             // A fresh region opens its detail window (in edit, via the window's default-name heuristic) so it
-            // can be named, mirroring a freshly-placed POI. Closes any open POI window (one place window at a time).
-            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'select', openRegionId: region.id, openPoiId: null }));
+            // can be named, mirroring a freshly-placed POI. It also becomes the selection, so closing the window
+            // leaves it selected (and the selection toolbar available). Closes any open POI window (one at a time).
+            if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'select', openRegionId: region.id, openPoiId: null, selectedRegionId: region.id, selectedPinId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }));
             await runMapMutation(createAddRegionCommand(region, child), { additive: true });
          },
          createRegion: async (bounds) => {
@@ -957,7 +958,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             patchRegionShapeInMemory(id, after);
             void runMapMutation(createRegionRowCommand(id, { shape: before }, { shape: after }), { additive: true });
          },
-         openRegion: (id) => set({ openRegionId: id, openPoiId: null }),
+         // Opening a region's window also selects it, so closing (openRegion(null)) leaves it selected. Mirrors openPoi.
+         openRegion: (id) => set({ openRegionId: id, openPoiId: null, ...(id ? { selectedRegionId: id } : {}) }),
          placePoi: async (x, y) => {
             const mapId = get().nav.currentNodeId;
             if (!mapId) return;

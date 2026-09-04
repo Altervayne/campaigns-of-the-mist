@@ -14,7 +14,7 @@ import type { Viewport } from '@/lib/types/board';
 /*
  * The pin overlay: projects the current node's pins into screen space over the world layer. POIs render as
  * teardrop markers (click selects, drag moves, double-click opens); quick stamps render as legend-styled
- * glyphs (click selects, drag moves, hover-delete), looked up by `legendKey` against the tree-wide legend and
+ * glyphs (click selects, drag moves), looked up by `legendKey` against the tree-wide legend and
  * faded when their type is filtered out. Interactive only in the select tool, so placing a POI / stamping /
  * drawing a region never disturbs an existing pin.
  */
@@ -24,7 +24,7 @@ export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive, 
    const legend = useMapStore((state) => state.legend);
    const dimmedLegendKeys = useMapStore((state) => state.dimmedLegendKeys);
    const selectedPinId = useMapStore((state) => state.selectedPinId);
-   const { selectPin, openPoi, movePin, deletePin } = useMapActions();
+   const { selectPin, openPoi, movePin } = useMapActions();
 
    return (
       <>
@@ -54,14 +54,13 @@ export const MapPinsLayer = memo(function MapPinsLayer({ viewport, interactive, 
                   pin={pin}
                   type={type}
                   viewport={viewport}
-                  // A stamp has no detail to read; its only interaction (select-to-delete) is authoring, so View makes it inert.
+                  // A stamp has no detail to read; its interactions (select, move) are authoring, so View makes it inert.
                   interactive={interactive && editable}
                   selected={selectedPinId === pin.id}
                   dimmed={dimmedLegendKeys.includes(pin.legendKey)}
                   chromeScale={chromeScale}
                   onSelect={selectPin}
                   onMove={movePin}
-                  onDelete={(id) => void deletePin(id)}
                />
             );
          })}
