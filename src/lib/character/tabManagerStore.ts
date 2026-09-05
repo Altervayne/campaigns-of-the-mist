@@ -32,7 +32,6 @@ import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance, setActiveP
 import { deletePdf, getPdf } from '@/lib/pdf/pdfRepository';
 import { useMapStore } from '@/lib/stores/mapStore';
 import { createMap, getMap } from '@/lib/maps/mapRepository';
-import { deleteMapSubtree } from '@/lib/maps/mapCascade';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -740,13 +739,10 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
                .then(() => deletePdf(id))
                .catch((error) => { console.error('Failed to flush/reap closed pdf record:', error); });
          } else if (closing.type === 'map') {
-            // Clear the singleton if it holds this map (flushes its pending viewport), then reap the whole
-            // tree: the root plus every descendant node and their regions. Images/tiles are left for the
-            // reference-counted GC. A map is not yet a drawer aggregate, so closing is "for good".
+            // `db.maps` is the durable source, so closing PARKS the map: its subtree persists and its
+            // images/tiles stay referenced for the GC. Clear the singleton if it holds this map, which
+            // flushes its pending viewport; a background tab was already flushed when parked on switch-away.
             if (useMapStore.getState().activeMapId === id) pointActiveMap(null);
-            void deleteMapSubtree(id).catch((error) => {
-               console.error('Failed to delete closed map subtree:', error);
-            });
          } else {
             // Discard the handle WITHOUT flushing (no point saving what we delete).
             discardPersistenceHandle(id);

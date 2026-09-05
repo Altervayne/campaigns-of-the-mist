@@ -23,6 +23,9 @@ import {
    setActiveBoardInstance,
 } from '@/lib/board/boardStoreRegistry';
 import { createBoard, getBoard } from '@/lib/board/boardRepository';
+import { createRegionWithChild } from '@/lib/maps/mapRegionRepository';
+import { createPoi } from '@/lib/maps/mapPinRepository';
+import { useMapStore } from '@/lib/stores/mapStore';
 import * as deviceTypeModule from '@/hooks/useDeviceType';
 
 // -- Type Imports --
@@ -592,6 +595,38 @@ describe('board tabs (plumbing, no UI)', () => {
       expect(getActiveBoardStore()).toBeNull();
       expect(getBoardInstanceIds()).toEqual([]); // no board instance hydrated
       expect(getActiveCharacterStore()).toBe(getOrCreateInstance(SINGLE_ACTIVE_INSTANCE_ID));
+   });
+});
+
+describe('map tabs (parking on close)', () => {
+   afterEach(() => {
+      // Release the map singleton so a closed/left-over map never bleeds into the next test.
+      useMapStore.getState().actions.point(null);
+   });
+
+   it('closeTab PARKS the map: its subtree (map + region + pin) survives close', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+      expect(useTabManagerStore.getState().openTabs.find((t) => t.id === mapId)?.type).toBe('map');
+
+      // Seed a region (+ its child node) and a pin so we can prove the whole subtree persists.
+      const { region, child } = await createRegionWithChild(
+         mapId,
+         { kind: 'rect' },
+         { x: 0, y: 0, scaleX: 100, scaleY: 100, rotation: 0 },
+      );
+      const pin = await createPoi({ mapId, x: 10, y: 20, name: 'Tavern' });
+
+      actions.closeTab(mapId);
+      await new Promise((resolve) => setTimeout(resolve, 0)); // settle any fire-and-forget work
+
+      // The tab is gone but every durable row remains: closing parks, it does not reap.
+      expect(useTabManagerStore.getState().openTabs.map((t) => t.id)).not.toContain(mapId);
+      expect(await drawerDatabase.maps.get(mapId)).toBeDefined();
+      expect(await drawerDatabase.maps.get(child.id)).toBeDefined();
+      expect(await drawerDatabase.mapRegions.get(region.id)).toBeDefined();
+      expect(await drawerDatabase.mapPins.get(pin.id)).toBeDefined();
    });
 });
 
