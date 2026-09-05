@@ -65,8 +65,14 @@ export const DEFAULT_POI_NAME = 'New point';
 /** The shape the region tool draws: a box-dragged rect / ellipse / regular polygon, or a click-authored freeform polygon / closed curve. */
 export type RegionKind = 'rect' | 'ellipse' | 'regularPolygon' | 'polygon' | 'path';
 
+/** Canonical region-shape order: the toolbar's sub-toggle order and the hotkey-repeat cycle order. */
+export const REGION_KIND_ORDER: readonly RegionKind[] = ['rect', 'ellipse', 'regularPolygon', 'polygon', 'path'];
+
 /** The measurement the measure tool draws: a two-point ruler or a center + edge compass. */
 export type MeasureKind = 'ruler' | 'compass';
+
+/** Canonical measurement-kind order: the toolbar's sub-toggle order and the hotkey-repeat cycle order. */
+export const MEASURE_KIND_ORDER: readonly MeasureKind[] = ['ruler', 'compass'];
 
 /** A rectangle in the surface's screen (client) space; the region's on-screen box at enter time. */
 export interface ScreenRect {

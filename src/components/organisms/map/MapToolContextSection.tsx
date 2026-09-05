@@ -58,10 +58,10 @@ export function MapToolContextSection() {
    if (tool === 'poi' || tool === 'quick') {
       controls.push(
          <>
-            <SubToggle active={tool === 'poi'} title={t('MapView.tool.poi')} label={t('MapView.tool.poi')} onClick={() => setTool('poi')}>
+            <SubToggle active={tool === 'poi'} title={t('MapView.tool.poi')} label={t('MapView.tool.poi')} shortcut="P" onClick={() => setTool('poi')}>
                <MapPin className="h-3.5 w-3.5" />
             </SubToggle>
-            <SubToggle active={tool === 'quick'} title={t('MapView.tool.quick')} label={t('MapView.tool.quick')} onClick={() => setTool('quick')}>
+            <SubToggle active={tool === 'quick'} title={t('MapView.tool.quick')} label={t('MapView.tool.quick')} shortcut="Q" onClick={() => setTool('quick')}>
                <Stamp className="h-3.5 w-3.5" />
             </SubToggle>
          </>,
@@ -147,8 +147,9 @@ function SidesStepper({ sides, onChange, label }: { sides: number; onChange: (si
    );
 }
 
-/** A compact labeled toggle for a tool's sub-option (subtype / shape). */
-function SubToggle({ active, title, label, onClick, children }: { active: boolean; title: string; label: string; onClick: () => void; children: ReactNode }) {
+/** A compact labeled toggle for a tool's sub-option (subtype / shape); an optional `shortcut` trails the
+    tooltip as a muted keycap (kept out of the a11y label). */
+function SubToggle({ active, title, label, shortcut, onClick, children }: { active: boolean; title: string; label: string; shortcut?: string; onClick: () => void; children: ReactNode }) {
    return (
       <Tooltip>
          <TooltipTrigger asChild>
@@ -166,7 +167,10 @@ function SubToggle({ active, title, label, onClick, children }: { active: boolea
                <span>{label}</span>
             </button>
          </TooltipTrigger>
-         <TooltipContent>{title}</TooltipContent>
+         <TooltipContent>
+            {title}
+            {shortcut ? <span className="ml-1.5 text-primary-foreground/60">{shortcut}</span> : null}
+         </TooltipContent>
       </Tooltip>
    );
 }

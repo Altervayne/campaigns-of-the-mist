@@ -45,6 +45,7 @@ import { regionWorldAABB } from '@/lib/maps/regionGeometry';
 import { pathRegionFromWorldPoints, polygonRegionFromWorldPoints } from '@/lib/maps/regionAuthoring';
 import { unitsPerPxFromSegment } from '@/lib/maps/mapScale';
 import { chromeScaleFor } from '@/lib/maps/chromeScale';
+import { resolveMapKeyAction } from '@/lib/maps/mapKeyBindings';
 
 // -- Store Imports --
 import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStore';
@@ -96,7 +97,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const activeColor = useMapStore((state) => state.activeColor);
    const measureKind = useMapStore((state) => state.measureKind);
    const revision = useMapStore((state) => state.revision);
-   const { enterRegion, openRegion, createRegion, createRegionShape, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement, focusPlace } = useMapActions();
+   const { enterRegion, openRegion, createRegion, createRegionShape, placePoi, stampQuickPin, selectRegion, clearSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement, focusPlace } = useMapActions();
    // The legend tag filter, resolved once for the surface: which places are excluded, and how they render.
    const { excludedPlaceIds, filterMode: tagFilterMode } = useMapTagMembership();
    // One snap controller shared by the create tools (mutually exclusive): its target set is (re)built at arm.
@@ -253,47 +254,88 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                 ? { onPointerDown: pathDraw.onPointerDown, onPointerMove: pathDraw.onPointerMove, onPointerUp: pathDraw.onPointerUp, onDoubleClick: pathDraw.onDoubleClick }
                 : { onPointerDown: handleSelectPointerDown };
 
-   // Delete/Backspace removes the active path vertex (when one is), else the current selection; Escape peels off
-   // an active outline vertex (leaving the shape selected). All while the select tool is active (ignored while
-   // typing). The active vertex takes precedence so a delete never nukes the whole route out from under an edit.
+   // The surface's single keydown handler, registered once so it always sits ahead of the workspace-level Esc
+   // listener (a parent effect, so it registers after this child's on mount): single-key tool switching,
+   // Enter-to-open on a selection, plus the select-tool edits (Delete removes the active vertex or the whole
+   // selection; Esc peels off an active outline vertex, leaving the shape selected). Everything reads live
+   // state via getState() so the listener never re-registers and lose its ordering. Ignored while typing.
    useEffect(() => {
-      if (!selecting || !editable) return; // View never deletes via the keyboard
       const onKey = (event: KeyboardEvent) => {
          const el = document.activeElement as HTMLElement | null;
          const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
-         // Esc deselects an active vertex first (keeping the shape selected), ahead of the workspace-level Esc
-         // that would otherwise drop the tool or ascend a level.
-         if (event.key === 'Escape') {
-            if (typing) return;
-            const { selectedRegionId, selectedPathId, activeVertex, actions } = useMapStore.getState();
-            if (activeVertex && (activeVertex.pathId === selectedPathId || activeVertex.pathId === selectedRegionId)) {
+         if (typing) return; // a focused field owns every key, including the shortcuts
+         const state = useMapStore.getState();
+         const editModeOn = !state.viewLocked;
+         const onSelect = !editModeOn || state.tool === 'select'; // View is always the reading select tool
+         const modified = event.ctrlKey || event.metaKey || event.altKey;
+
+         // Select-tool keyboard edits (Edit only): the active vertex takes precedence so a delete never nukes
+         // the whole route out from under an edit.
+         if (onSelect && editModeOn) {
+            if (event.key === 'Escape') {
+               // Esc deselects an active vertex first (keeping the shape selected), ahead of the workspace-level
+               // Esc that would otherwise drop the tool or ascend a level.
+               const { selectedRegionId, selectedPathId, activeVertex, actions } = state;
+               if (activeVertex && (activeVertex.pathId === selectedPathId || activeVertex.pathId === selectedRegionId)) {
+                  event.preventDefault();
+                  event.stopImmediatePropagation(); // beat the workspace Esc listener (registered after this child's)
+                  actions.setActiveVertex(null);
+               }
+               return;
+            }
+            if (event.key === 'Delete' || event.key === 'Backspace') {
+               const { selectedPinId, selectedRegionId, selectedPathId, selectedMeasurementId, activeVertex, actions } = state;
+               if (activeVertex && activeVertex.pathId === selectedPathId) {
+                  event.preventDefault();
+                  actions.deletePathVertex(activeVertex.pathId, activeVertex.index);
+                  return;
+               }
+               // A path region's active outline vertex deletes on its own (never nuking the whole region mid-edit).
+               if (activeVertex && activeVertex.pathId === selectedRegionId) {
+                  event.preventDefault();
+                  actions.removeRegionVertex(activeVertex.pathId, activeVertex.index);
+                  return;
+               }
+               if (!selectedPinId && !selectedRegionId && !selectedPathId && !selectedMeasurementId) return;
                event.preventDefault();
-               event.stopImmediatePropagation(); // beat the workspace Esc listener (registered after this child's)
-               actions.setActiveVertex(null);
+               void actions.deleteSelection();
+               return;
+            }
+         }
+
+         // Enter opens the selected element's detail (both modes, select tool only). Quick stamps / paths /
+         // measurements have no detail window, so Enter is a no-op there.
+         if (event.key === 'Enter' && !modified && state.tool === 'select') {
+            const { selectedPinId, selectedRegionId, pins, actions } = state;
+            if (selectedPinId) {
+               if (pins.find((pin) => pin.id === selectedPinId)?.kind === 'poi') {
+                  event.preventDefault();
+                  actions.openPoi(selectedPinId);
+               }
+            } else if (selectedRegionId) {
+               event.preventDefault();
+               actions.openRegion(selectedRegionId);
             }
             return;
          }
-         if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-         if (typing) return;
-         const { selectedPinId, selectedRegionId, selectedPathId, selectedMeasurementId, activeVertex, actions } = useMapStore.getState();
-         if (activeVertex && activeVertex.pathId === selectedPathId) {
-            event.preventDefault();
-            actions.deletePathVertex(activeVertex.pathId, activeVertex.index);
-            return;
-         }
-         // A path region's active outline vertex deletes on its own (never nuking the whole region mid-edit).
-         if (activeVertex && activeVertex.pathId === selectedRegionId) {
-            event.preventDefault();
-            actions.removeRegionVertex(activeVertex.pathId, activeVertex.index);
-            return;
-         }
-         if (!selectedPinId && !selectedRegionId && !selectedPathId && !selectedMeasurementId) return;
+
+         // Single-key tool switching: authoring keys arm only in Edit; Select + Fit stay live in View. Repeating
+         // an active tool's own key cycles its subkind (Region shape, Measure kind) instead of re-arming.
+         if (modified) return;
+         const action = resolveMapKeyAction(event.key, editModeOn, { tool: state.tool, regionKind: state.regionKind, measureKind: state.measureKind });
+         if (!action) return;
          event.preventDefault();
-         void deleteSelection();
+         switch (action.type) {
+            case 'fit': state.actions.requestFit(); break;
+            case 'assemble': void state.actions.enterAssemble(); break;
+            case 'setTool': state.actions.setTool(action.tool); break;
+            case 'setRegionKind': state.actions.setRegionKind(action.kind); break;
+            case 'setMeasureKind': state.actions.setMeasureKind(action.kind); break;
+         }
       };
       window.addEventListener('keydown', onKey);
       return () => window.removeEventListener('keydown', onKey);
-   }, [selecting, editable, deleteSelection]);
+   }, []);
 
    // The selected region gets the transform gizmo + outline handles, but only in Edit's select tool (View
    // reads a selection without any authoring affordance).

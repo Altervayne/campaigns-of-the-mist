@@ -82,7 +82,7 @@ export function MapToolbar() {
          <div onPointerDown={(event) => event.stopPropagation()} className={cn('flex w-fit max-w-full items-center overflow-x-clip rounded-xl', MAP_FROST)}>
             <div ref={scrollRef} className="min-w-0 overflow-x-auto overscroll-x-contain scrollbar-hide">
                <div className="flex w-max items-center gap-0.5 p-1.5">
-                  <MapToolButton active={tool === 'select'} title={t('MapView.tool.select')} label={t('MapView.tool.select')} onClick={() => setTool('select')}>
+                  <MapToolButton active={tool === 'select'} title={t('MapView.tool.select')} label={t('MapView.tool.select')} shortcut="V" onClick={() => setTool('select')}>
                      <MousePointer2 className="h-4 w-4" />
                   </MapToolButton>
 
@@ -94,13 +94,13 @@ export function MapToolbar() {
                         <MapToolButton active={pinActive} title={t('MapView.tool.pin')} onClick={() => setTool(lastPinToolRef.current)}>
                            <MapPin className="h-4 w-4" />
                         </MapToolButton>
-                        <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} onClick={() => setTool('region')}>
+                        <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} shortcut="R" shortcutHint={t('MapView.tool.repeatCycles')} onClick={() => setTool('region')}>
                            <SquareDashedMousePointer className="h-4 w-4" />
                         </MapToolButton>
-                        <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} onClick={() => setTool('path')}>
+                        <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} shortcut="T" onClick={() => setTool('path')}>
                            <Spline className="h-4 w-4" />
                         </MapToolButton>
-                        <MapToolButton active={tool === 'measure'} title={t('MapView.tool.measure')} onClick={() => setTool('measure')}>
+                        <MapToolButton active={tool === 'measure'} title={t('MapView.tool.measure')} shortcut="M" shortcutHint={t('MapView.tool.repeatCycles')} onClick={() => setTool('measure')}>
                            <Ruler className="h-4 w-4" />
                         </MapToolButton>
                      </>
@@ -123,13 +123,16 @@ export function MapToolbar() {
                            <Maximize className="h-4 w-4" />
                         </button>
                      </TooltipTrigger>
-                     <TooltipContent>{t('MapView.fitToView')}</TooltipContent>
+                     <TooltipContent>
+                        {t('MapView.fitToView')}
+                        <span className="ml-1.5 text-primary-foreground/60">F</span>
+                     </TooltipContent>
                   </Tooltip>
                   <span className="shrink-0 px-1.5 text-xs tabular-nums text-muted-foreground">{Math.round(liveZoom * 100)}%</span>
                   <MapChromeScaleToggle />
                   <MapMeasurementsToggle />
                   {editable ? (
-                     <MapToolButton active={tool === 'assemble'} title={t('MapView.tool.assemble')} onClick={() => void enterAssemble()}>
+                     <MapToolButton active={tool === 'assemble'} title={t('MapView.tool.assemble')} shortcut="A" onClick={() => void enterAssemble()}>
                         <Layers className="h-4 w-4" />
                      </MapToolButton>
                   ) : null}
