@@ -6,9 +6,11 @@ import { CARD_PALETTE_GAMES } from '@/lib/theme/cardPalettes';
 import type { CardPalette } from '@/lib/theme/cardPalettes';
 import type { RollTableContent } from '@/lib/rolltable/types';
 import type { PdfDocument } from '@/lib/types/pdf';
+import type { FullMap } from '@/lib/types/map';
 import type { TagDisplayMode } from '@/lib/tags/tagRecords';
 import { APP_VERSION } from '../config';
 import { getAsset, storeAsset } from '@/lib/assets/assetRepository';
+import { getMapAsset, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { getPdfBlob } from '@/lib/pdf/pdfAssetRepository';
 import { hashBytes } from '@/lib/assets/processImage';
 import type { ProcessedImage } from '@/lib/assets/processImage';
@@ -17,8 +19,8 @@ import { collectFromNote } from '@/lib/notes/noteAssets';
 // `CUSTOM_THEME` is a 2.0-native type (themes live in app settings, not the drawer); it rides the same
 // envelope as everything else. A board (`FULL_BOARD`) rides it too. `STENCIL` is a library entry (its mask
 // bytes ride the envelope's `assets` map, unlike the pure-JSON theme/palette exports).
-export type ExportableItemType = GeneralItemType | 'CUSTOM_THEME' | 'CARD_PALETTE' | 'STENCIL' | 'TAG';
-export type ExportableContent = Card | Tracker | Character | Folder | Drawer | Board | CustomTheme | CardPalette | PostItNote | Journal | Note | RollTableContent | ExportedStencil | ExportedTag;
+export type ExportableItemType = GeneralItemType | 'CUSTOM_THEME' | 'CARD_PALETTE' | 'STENCIL' | 'TAG' | 'FULL_MAP';
+export type ExportableContent = Card | Tracker | Character | Folder | Drawer | Board | CustomTheme | CardPalette | PostItNote | Journal | Note | RollTableContent | ExportedStencil | ExportedTag | FullMap;
 
 /**
  * The content of a stencil-library export: the entry's name plus the hash of its owned mask asset. Unlike a
@@ -95,6 +97,12 @@ export interface ExportFile {
     * elements carries it; every other export omits it.
     */
    embedded?: EmbeddedEntities;
+   /**
+    * Bytes of every MAP-store image the content references (node backgrounds + assembly layer sources),
+    * keyed by hash. Rehydrated via `storeMapAsset`, NOT `storeAsset` (a different store). Only a `FULL_MAP`
+    * carries it; every other export omits it.
+    */
+   mapAssets?: Record<string, EmbeddedAsset>;
 };
 
 /**
@@ -201,6 +209,10 @@ export function generateExportFilename(game: GameSystem, type: ExportableItemTyp
       case "TAG":
          textType = "Tag"
          break;
+
+      case "FULL_MAP":
+         textType = "Map"
+         break;
    }
 
    const baseName = textGame ? `${textGame}_${textType}` : textType;
@@ -235,8 +247,8 @@ export function deriveExportHandle(content: ExportableContent, fallback?: string
  * the `.cotm` envelope, so it must not fall through to `exportToFile`.
  */
 export function toExportableItemContent(type: GeneralItemType, content: DrawerItemContent): ExportableContent | null {
-   // PDF exports its raw file separately; a MAP item is a REFERENCE (`{ rootMapId }`), not a copy, so it has
-   // no exportable payload - a naive export would emit a dangling pointer (a `.cotm` map export is future work).
+   // PDF exports its raw file separately; a MAP item is a REFERENCE (`{ rootMapId }`), not a copy, so it has no
+   // in-place payload - its `.cotm` export reads the tree from the repositories via `exportMapById`, never this.
    if (type === 'PDF' || type === 'MAP') return null;
    return content as ExportableContent;
 }
@@ -393,7 +405,7 @@ export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
  * ids from embedded entities). A referenced asset that is missing from the store (e.g.
  * a dangling reference) is skipped, not fatal. Returns `undefined` when nothing embeds.
  */
-async function buildEmbeddedAssets(ids: Set<string>): Promise<Record<string, EmbeddedAsset> | undefined> {
+export async function buildEmbeddedAssets(ids: Set<string>): Promise<Record<string, EmbeddedAsset> | undefined> {
    if (ids.size === 0) return undefined;
 
    const assets: Record<string, EmbeddedAsset> = {};
@@ -405,6 +417,31 @@ async function buildEmbeddedAssets(ids: Set<string>): Promise<Record<string, Emb
       }
       assets[id] = {
          mimeType: record.mimeType,
+         width: record.width,
+         height: record.height,
+         base64: await blobToBase64(record.blob),
+      };
+   }
+   return Object.keys(assets).length > 0 ? assets : undefined;
+}
+
+/**
+ * The `mapAssets` twin of {@link buildEmbeddedAssets}: reads each referenced MAP-store image's bytes (node
+ * backgrounds + assembly layer sources) and base64-encodes them. A missing hash is skipped, not fatal. Returns
+ * `undefined` when nothing embeds. Kept separate because map images live in a different store than shared assets.
+ */
+export async function buildEmbeddedMapAssets(ids: Set<string>): Promise<Record<string, EmbeddedAsset> | undefined> {
+   if (ids.size === 0) return undefined;
+
+   const assets: Record<string, EmbeddedAsset> = {};
+   for (const id of ids) {
+      const record = await getMapAsset(id);
+      if (!record) {
+         console.warn(`Export: referenced map asset ${id} is missing from the store; skipping embed.`);
+         continue;
+      }
+      assets[id] = {
+         mimeType: record.mime,
          width: record.width,
          height: record.height,
          base64: await blobToBase64(record.blob),
@@ -441,6 +478,28 @@ export async function rehydrateEmbeddedAssets(assets: Record<string, EmbeddedAss
          await storeAsset(processed);
       } catch (error) {
          console.error(`Import: failed to rehydrate embedded asset ${hash}:`, error);
+      }
+   }
+}
+
+/**
+ * The `mapAssets` twin of {@link rehydrateEmbeddedAssets}: re-stores every embedded MAP-store image so an
+ * imported map's node/layer references resolve locally, through `storeMapAsset` (a different store than shared
+ * assets). Dedup-aware and content-addressed, so re-importing the same map collapses to one row set. Freshly
+ * stored rows get `createdAt: now`, so the map-asset GC grace window protects them even before the node rows land.
+ */
+export async function rehydrateEmbeddedMapAssets(assets: Record<string, EmbeddedAsset>): Promise<void> {
+   for (const [hash, embedded] of Object.entries(assets)) {
+      try {
+         const bytes = base64ToBytes(embedded.base64);
+         const blob = new Blob([bytes], { type: embedded.mimeType });
+         const actual = await hashBytes(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+         if (actual !== hash) {
+            console.warn(`Import: embedded map asset hash mismatch (key ${hash}, bytes ${actual}); storing under the referenced key.`);
+         }
+         await storeMapAsset({ hash, blob, mime: embedded.mimeType, width: embedded.width, height: embedded.height, byteSize: blob.size });
+      } catch (error) {
+         console.error(`Import: failed to rehydrate embedded map asset ${hash}:`, error);
       }
    }
 }
@@ -671,6 +730,7 @@ export function importFromFile(file: File): Promise<ExportFile> {
 
             const file = parsedData as ExportFile;
             if (file.assets) await rehydrateEmbeddedAssets(file.assets);
+            if (file.mapAssets) await rehydrateEmbeddedMapAssets(file.mapAssets);
 
             resolve(file);
          } catch (error) {

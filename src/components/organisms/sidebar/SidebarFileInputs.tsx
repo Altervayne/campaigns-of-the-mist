@@ -18,6 +18,10 @@ interface SidebarFileInputsProps {
    noteFormRef: RefObject<HTMLFormElement | null>;
    noteUpdateInputRef: RefObject<HTMLInputElement | null>;
    noteUpdateFormRef: RefObject<HTMLFormElement | null>;
+   mapImportInputRef: RefObject<HTMLInputElement | null>;
+   mapFormRef: RefObject<HTMLFormElement | null>;
+   mapUpdateInputRef: RefObject<HTMLInputElement | null>;
+   mapUpdateFormRef: RefObject<HTMLFormElement | null>;
    workspaceImportInputRef: RefObject<HTMLInputElement | null>;
    workspaceFormRef: RefObject<HTMLFormElement | null>;
    onCharacterFileSelected: ChangeEventHandler<HTMLInputElement>;
@@ -27,6 +31,8 @@ interface SidebarFileInputsProps {
    onBoardUpdateFileSelected: ChangeEventHandler<HTMLInputElement>;
    onNoteFileSelected: ChangeEventHandler<HTMLInputElement>;
    onNoteUpdateFileSelected: ChangeEventHandler<HTMLInputElement>;
+   onMapFileSelected: ChangeEventHandler<HTMLInputElement>;
+   onMapUpdateFileSelected: ChangeEventHandler<HTMLInputElement>;
    onWorkspaceFileSelected: ChangeEventHandler<HTMLInputElement>;
 }
 
@@ -47,6 +53,10 @@ export function SidebarFileInputs({
    noteFormRef,
    noteUpdateInputRef,
    noteUpdateFormRef,
+   mapImportInputRef,
+   mapFormRef,
+   mapUpdateInputRef,
+   mapUpdateFormRef,
    workspaceImportInputRef,
    workspaceFormRef,
    onCharacterFileSelected,
@@ -56,6 +66,8 @@ export function SidebarFileInputs({
    onBoardUpdateFileSelected,
    onNoteFileSelected,
    onNoteUpdateFileSelected,
+   onMapFileSelected,
+   onMapUpdateFileSelected,
    onWorkspaceFileSelected,
 }: SidebarFileInputsProps) {
    return (
@@ -114,6 +126,22 @@ export function SidebarFileInputs({
                ref={noteUpdateInputRef}
                onChange={onNoteUpdateFileSelected}
                accept={ACCEPT_NOTE_IMPORT}
+            />
+         </form>
+         <form ref={mapFormRef} className="hidden">
+            <input
+               type="file"
+               ref={mapImportInputRef}
+               onChange={onMapFileSelected}
+               accept={ACCEPT_ENTITY_IMPORT}
+            />
+         </form>
+         <form ref={mapUpdateFormRef} className="hidden">
+            <input
+               type="file"
+               ref={mapUpdateInputRef}
+               onChange={onMapUpdateFileSelected}
+               accept={ACCEPT_ENTITY_IMPORT}
             />
          </form>
          <form ref={workspaceFormRef} className="hidden">

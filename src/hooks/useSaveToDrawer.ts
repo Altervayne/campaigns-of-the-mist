@@ -13,11 +13,16 @@ import { getActiveNoteStore } from '@/lib/notes/noteStoreRegistry';
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
 import { stampNoteReferencesDrawerSource } from '@/lib/board/refreezeNoteReferences';
 import { forkBoardToDrawerItem, forkCharacterToDrawerItem, forkNoteToDrawerItem } from '@/lib/saveAs/forkToDrawer';
+import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
+import { saveMapTree } from '@/lib/maps/mapDrawerItem';
+import { cloneMapSubtree } from '@/lib/maps/mapClone';
 
 // -- Store and Hook Imports --
 import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
 import { useDrawerActions, useDrawerStore } from '@/lib/stores/drawerStore';
 import { useAppGeneralStateStore, useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
+import { useMapStore } from '@/lib/stores/mapStore';
+import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
 /*
  * Save-to-drawer for the active character / board / note, shared by the sidebar Save buttons and the command
@@ -35,6 +40,7 @@ export function useSaveToDrawer() {
    const drawerCurrentFolderId = useDrawerStore((state) => state.currentFolderId);
    const { loadCharacter, setHasUnsavedChanges } = useCharacterActions();
    const { initiateItemDrop, reloadCurrentFolder } = useDrawerActions();
+   const { openMapTab } = useTabManagerActions();
    const isDrawerOpen = useAppGeneralStateStore((state) => state.isDrawerOpen);
    const { setDrawerOpen } = useAppGeneralStateActions();
 
@@ -351,5 +357,37 @@ export function useSaveToDrawer() {
       });
    };
 
-   return { saveCharacterToDrawer, saveCharacterAsToDrawer, saveBoardToDrawer, saveBoardAsToDrawer, saveNoteToDrawer, saveNoteAsToDrawer, savePdfToDrawer };
+   // A map is a REFERENCE drawer item (auto-minted at creation), and every edit persists optimistically, so
+   // Save is a reconcile of the item's name/date - never a serialize of the tree. Save-As deep-copies the tree
+   // to a fresh identity (new drawer item in the current folder) and opens the copy.
+   const saveMapToDrawer = async () => {
+      const rootMapId = useMapStore.getState().activeMapId;
+      if (!rootMapId) return;
+      try {
+         await saveMapTree(rootMapId);
+         await reloadCurrentFolder();
+         const itemId = (await getMapItemIdMap()).get(rootMapId);
+         if (itemId) {
+            const itemPath = await getDrawerItemDisplayPath(itemId);
+            toast.success(`${tNotifications('Notifications.map.saved')} ${itemPath}`);
+         }
+      } catch {
+         toast.error(tNotifications('Notifications.drawer.actionFailed'));
+      }
+   };
+
+   const saveMapAsToDrawer = async () => {
+      const rootMapId = useMapStore.getState().activeMapId;
+      if (!rootMapId) return;
+      try {
+         const newRootId = await cloneMapSubtree(rootMapId, drawerCurrentFolderId ?? null);
+         await reloadCurrentFolder();
+         await openMapTab(newRootId);
+         toast.success(tNotifications('Notifications.map.duplicated'));
+      } catch {
+         toast.error(tNotifications('Notifications.drawer.actionFailed'));
+      }
+   };
+
+   return { saveCharacterToDrawer, saveCharacterAsToDrawer, saveBoardToDrawer, saveBoardAsToDrawer, saveNoteToDrawer, saveNoteAsToDrawer, savePdfToDrawer, saveMapToDrawer, saveMapAsToDrawer };
 }

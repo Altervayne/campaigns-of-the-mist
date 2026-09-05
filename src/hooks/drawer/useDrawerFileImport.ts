@@ -14,6 +14,7 @@ import { harmonizeData } from '@/lib/harmonization';
 import { noteFromMarkdown } from '@/lib/notes/noteMarkdownFile';
 import { ACCEPT_DRAWER_IMPORT } from '@/lib/utils/fileAccept';
 import { importPdfFile } from '@/lib/pdf/importPdfFile';
+import { importMapTree } from '@/lib/maps/mapImport';
 import { estimateStorageUsage, STORAGE_SOFT_CAP_BYTES } from '@/lib/assets/assetGarbageCollector';
 
 // -- Store Imports --
@@ -22,6 +23,7 @@ import { exportEntireDrawerAsNestedTree } from '@/lib/drawer/drawerRepository';
 
 // -- Type Imports --
 import type { Folder as FolderType, DrawerItemContent, Drawer as DrawerType } from '@/lib/types/drawer';
+import type { FullMap } from '@/lib/types/map';
 
 
 
@@ -44,7 +46,7 @@ import type { Folder as FolderType, DrawerItemContent, Drawer as DrawerType } fr
  */
 export function useDrawerFileImport(currentFolderId: string | null) {
    const { t: tNotifications } = useTranslation();
-   const { importDrawerAsFolder, addImportedFolder, addImportedItem } = useDrawerActions();
+   const { importDrawerAsFolder, addImportedFolder, addImportedItem, reloadCurrentFolder } = useDrawerActions();
 
    const formRef = useRef<HTMLFormElement>(null);
    const fileInputRef = useRef<HTMLInputElement>(null);
@@ -105,6 +107,14 @@ export function useDrawerFileImport(currentFolderId: string | null) {
                toast.success(tNotifications('Notifications.drawer.importSuccess'));
                break;
 
+            case 'FULL_MAP':
+               // A map is a durable tree, not an inline item copy: materialize it into the map repositories and
+               // mint its reference in the open folder (no tab opened - a drawer import lands in the drawer).
+               await importMapTree(importedData.content as FullMap, currentFolderId ?? null);
+               await reloadCurrentFolder();
+               toast.success(tNotifications('Notifications.map.fileImported'));
+               break;
+
             case 'CUSTOM_THEME':
             case 'CARD_PALETTE':
             case 'STENCIL':
@@ -126,7 +136,7 @@ export function useDrawerFileImport(currentFolderId: string | null) {
          toast.error(tNotifications('Notifications.general.importFailed'));
          console.error("Failed to import file:", error);
       }
-   }, [currentFolderId, addImportedFolder, addImportedItem, importDrawerAsFolder, tNotifications]);
+   }, [currentFolderId, addImportedFolder, addImportedItem, importDrawerAsFolder, reloadCurrentFolder, tNotifications]);
 
    const onFiles = useCallback((files: File[]) => {
       processFile(files[0]);

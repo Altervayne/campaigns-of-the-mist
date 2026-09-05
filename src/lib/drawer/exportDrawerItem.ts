@@ -5,10 +5,11 @@ import toast from 'react-hot-toast';
 import { deriveExportHandle, exportPdfBytes, exportToFile, generateExportFilename, toExportableItemContent } from '@/lib/utils/export-import';
 import { exportPdfMarkup } from '@/lib/pdf/pdfMarkupTransfer';
 import { hasAnnotations } from '@/lib/pdf/annotations';
+import { exportMapById } from '@/lib/maps/mapExport';
 
 // -- Type Imports --
 import type { TFunction } from 'i18next';
-import type { DrawerItem } from '@/lib/types/drawer';
+import type { DrawerItem, MapReferenceContent } from '@/lib/types/drawer';
 import type { PdfDocument } from '@/lib/types/pdf';
 
 /**
@@ -22,6 +23,13 @@ export async function exportDrawerItem(item: Pick<DrawerItem, 'content' | 'type'
       if (type === 'PDF') {
          await exportPdfBytes(content as PdfDocument, name);
          toast.success(t('Notifications.pdf.exported'));
+         return;
+      }
+
+      if (type === 'MAP') {
+         // A MAP item is a reference; its `.cotm` reads the tree from the repositories by root id.
+         await exportMapById((content as MapReferenceContent).rootMapId);
+         toast.success(t('Notifications.drawer.itemExported'));
          return;
       }
 

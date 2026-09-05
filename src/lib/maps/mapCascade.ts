@@ -123,3 +123,57 @@ export function restoreRegionSubtree(snapshot: RegionSubtreeSnapshot): Promise<v
       await restoreAssignments(snapshot.assignments);
    });
 }
+
+/**
+ * A verbatim capture of a whole map subtree ROOTED at a node: the root node, its descendants, and the regions
+ * and pins on any of them. Excludes tag assignments by design (map tag joins do not travel). Backs export,
+ * clone, and the update-in-place retained snapshot.
+ */
+export interface MapTreeSnapshot {
+   maps: MapNode[];
+   regions: MapRegion[];
+   pins: MapPin[];
+}
+
+/**
+ * Captures the subtree rooted at `rootId` (root + descendants + their regions + pins), or `null` when the root
+ * node is absent. A sibling of {@link snapshotRegionSubtree} minus the parent region and the tag assignments.
+ */
+export async function snapshotMapSubtree(rootId: string): Promise<MapTreeSnapshot | null> {
+   const ids = await collectSubtreeMapIds(rootId);
+   const [maps, regions, pins] = await Promise.all([
+      db.maps.where('id').anyOf(ids).toArray(),
+      db.mapRegions.where('parentMapId').anyOf(ids).toArray(),
+      db.mapPins.where('mapId').anyOf(ids).toArray(),
+   ]);
+   if (!maps.some((node) => node.id === rootId)) return null;
+   return { maps, regions, pins };
+}
+
+/** Writes a subtree verbatim (bulkPut across maps/mapRegions/mapPins) in ONE transaction. Idempotent. */
+export function writeMapSubtree(snapshot: MapTreeSnapshot): Promise<void> {
+   return db.transaction('rw', [db.maps, db.mapRegions, db.mapPins], async () => {
+      await db.maps.bulkPut(snapshot.maps);
+      await db.mapRegions.bulkPut(snapshot.regions);
+      await db.mapPins.bulkPut(snapshot.pins);
+   });
+}
+
+/**
+ * Replaces the subtree rooted at `rootId`: reaps the old subtree (rows + the `mapLocation` joins of its regions
+ * and pins, like {@link deleteMapSubtree}), then writes `snapshot`, in ONE transaction. For update-in-place.
+ */
+export function replaceMapSubtree(rootId: string, snapshot: MapTreeSnapshot): Promise<void> {
+   return db.transaction('rw', [db.maps, db.mapRegions, db.mapPins, db.tagAssignments], async () => {
+      const ids = await collectSubtreeMapIds(rootId);
+      const pinIds = (await db.mapPins.where('mapId').anyOf(ids).primaryKeys()) as string[];
+      const regionIds = (await db.mapRegions.where('parentMapId').anyOf(ids).primaryKeys()) as string[];
+      await reapEntityAssignmentsBulk('mapLocation', [...pinIds, ...regionIds]);
+      await db.mapPins.where('mapId').anyOf(ids).delete();
+      await db.mapRegions.where('parentMapId').anyOf(ids).delete();
+      await db.maps.bulkDelete(ids);
+      await db.maps.bulkPut(snapshot.maps);
+      await db.mapRegions.bulkPut(snapshot.regions);
+      await db.mapPins.bulkPut(snapshot.pins);
+   });
+}

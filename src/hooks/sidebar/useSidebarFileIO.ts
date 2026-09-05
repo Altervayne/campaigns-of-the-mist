@@ -21,16 +21,25 @@ import { importNote } from '@/lib/notes/noteRepository';
 import { exportActiveNote } from '@/lib/notes/noteExport';
 import { reIdNote } from '@/lib/notes/reIdNote';
 import { reIdCharacterAggregate } from '@/lib/character/reIdCharacterAggregate';
+import { exportMapById } from '@/lib/maps/mapExport';
+import { importMapTree } from '@/lib/maps/mapImport';
+import { normalizeFullMap } from '@/lib/maps/normalizeFullMap';
+import { reIdMapTree } from '@/lib/maps/reIdMapTree';
+import { replaceMapSubtree, snapshotMapSubtree } from '@/lib/maps/mapCascade';
+import { reconcileMapItemOnPark } from '@/lib/maps/mapDrawerItem';
+import { notifyMapUpdated } from '@/lib/maps/mapUpdateToast';
 
 // -- Store and Hook Imports --
 import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import { useDrawerActions } from '@/lib/stores/drawerStore';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
+import { useMapStore } from '@/lib/stores/mapStore';
 
 // -- Type Imports --
 import type { Character, Card as CardData, Tracker } from '@/lib/types/character';
 import type { Board, Note } from '@/lib/types/board';
+import type { FullMap } from '@/lib/types/map';
 
 interface UseSidebarFileIOArgs {
    onImportNoteMarkdownFile: (file: File) => Promise<void>;
@@ -48,7 +57,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
    // drawerItemId), not a tab open, so it stays a per-character action. Opening a *different* character
    // (file import) and returning to the menu go through the TabManager.
    const { loadCharacter, addImportedCard, addImportedTracker, setHasUnsavedChanges } = useCharacterActions();
-   const { openCharacterTab, openBoardTab, openNoteTab } = useTabManagerActions();
+   const { openCharacterTab, openBoardTab, openNoteTab, openMapTab } = useTabManagerActions();
    const { reloadCurrentFolder } = useDrawerActions();
 
    const characterImportInputRef = useRef<HTMLInputElement>(null);
@@ -65,6 +74,10 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
    const noteFormRef = useRef<HTMLFormElement>(null);
    const noteUpdateInputRef = useRef<HTMLInputElement>(null);
    const noteUpdateFormRef = useRef<HTMLFormElement>(null);
+   const mapImportInputRef = useRef<HTMLInputElement>(null);
+   const mapFormRef = useRef<HTMLFormElement>(null);
+   const mapUpdateInputRef = useRef<HTMLInputElement>(null);
+   const mapUpdateFormRef = useRef<HTMLFormElement>(null);
    const workspaceImportInputRef = useRef<HTMLInputElement>(null);
    const workspaceFormRef = useRef<HTMLFormElement>(null);
 
@@ -123,6 +136,13 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
                await importNote(note, null);
                await openNoteTab(note.id);
                toast.success(tNotifications('Notifications.note.imported'));
+               break;
+            }
+            case 'FULL_MAP': {
+               const rootId = await importMapTree(importedData.content as FullMap);
+               await reloadCurrentFolder();
+               await openMapTab(rootId);
+               toast.success(tNotifications('Notifications.map.fileImported'));
                break;
             }
             default:
@@ -210,6 +230,37 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
       }
 
       boardFormRef.current?.reset();
+   };
+
+   const handleExportMap = async () => {
+      const rootMapId = useMapStore.getState().activeMapId;
+      if (!rootMapId) return;
+      try {
+         await exportMapById(rootMapId);
+         toast.success(tNotifications('Notifications.map.fileExported'));
+      } catch {
+         toast.error(tNotifications('Notifications.general.exportError'));
+      }
+   };
+
+   const handleMapFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+         const importedData = await importFromFile(file);
+         if (importedData.fileType === 'FULL_MAP') {
+            const rootId = await importMapTree(importedData.content as FullMap);
+            await reloadCurrentFolder();
+            await openMapTab(rootId);
+            toast.success(tNotifications('Notifications.map.fileImported'));
+         } else {
+            toast.error(tNotifications('Notifications.general.importFailed'));
+         }
+      } catch (error) {
+         console.error("Failed to import map file:", error);
+         toast.error(tNotifications('Notifications.general.importFailed'));
+      }
+      mapFormRef.current?.reset();
    };
 
    const handleExportNote = () => exportActiveNote(tNotifications);
@@ -322,6 +373,8 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
    // A note update stashes the incoming content plus whether it replaces the cover: a `.cotm` update
    // replaces everything (cover included); a `.md` update carries no cover, so it keeps the existing one.
    const [pendingNoteUpdate, setPendingNoteUpdate] = useState<{ note: Note; replaceCover: boolean } | null>(null);
+   // A map update stashes the parsed tree; the confirm dialog is the destructive gate. No re-id until confirm.
+   const [pendingMapUpdate, setPendingMapUpdate] = useState<FullMap | null>(null);
 
    const handleCharacterUpdateFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
@@ -388,6 +441,24 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
       noteUpdateFormRef.current?.reset();
    };
 
+   const handleMapUpdateFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+         const importedData = await importFromFile(file);
+         const hasActiveMap = !!useMapStore.getState().activeMapId;
+         if (importedData.fileType !== 'FULL_MAP' || !hasActiveMap) {
+            toast.error(tNotifications('Notifications.general.importFailed'));
+         } else {
+            setPendingMapUpdate(importedData.content as FullMap);
+         }
+      } catch (error) {
+         console.error("Failed to read map file:", error);
+         toast.error(tNotifications('Notifications.general.importFailed'));
+      }
+      mapUpdateFormRef.current?.reset();
+   };
+
    const confirmCharacterUpdate = () => {
       if (!pendingCharacterUpdate || !character) { setPendingCharacterUpdate(null); return; }
       // Keep this character's identity + drawer link; take everything else from the file. The same id
@@ -435,6 +506,45 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
       toast.success(tNotifications('Notifications.note.updated'));
    };
 
+   const confirmMapUpdate = async () => {
+      const existingRootId = useMapStore.getState().activeMapId;
+      if (!pendingMapUpdate || !existingRootId) { setPendingMapUpdate(null); return; }
+      const pending = pendingMapUpdate;
+      setPendingMapUpdate(null);
+      try {
+         // Retain the current tree so the update is undoable (a map has no drawer copy to fall back on).
+         const old = await snapshotMapSubtree(existingRootId);
+         const normalized = normalizeFullMap(pending);
+         // Preserve the ROOT id so the drawer-item link and any inbound `cotm://map/<root>` portal survive;
+         // every descendant gets fresh ids.
+         const reIded = reIdMapTree(normalized, { forcedRootId: existingRootId });
+         const oldRoot = old?.maps.find((node) => node.id === existingRootId);
+         const root = reIded.maps.find((node) => node.parentMapId === null);
+         if (root && oldRoot) {
+            // Keep the identity-stable root fields; take image/legend/lock/children/name from the file.
+            root.order = oldRoot.order;
+            root.createdAt = oldRoot.createdAt;
+            root.parentMapId = null;
+            root.updatedAt = Date.now();
+         }
+         await replaceMapSubtree(existingRootId, reIded);
+         await reconcileMapItemOnPark(existingRootId);
+         useMapStore.getState().actions.reloadActiveMap();
+         if (old) {
+            notifyMapUpdated(async () => {
+               await replaceMapSubtree(existingRootId, old);
+               await reconcileMapItemOnPark(existingRootId);
+               useMapStore.getState().actions.reloadActiveMap();
+            });
+         } else {
+            toast.success(tNotifications('Notifications.map.updatedFromFile'));
+         }
+      } catch (error) {
+         console.error("Failed to update map from file:", error);
+         toast.error(tNotifications('Notifications.general.importFailed'));
+      }
+   };
+
    return {
       // File-input refs (each input ref pairs with its hidden form ref).
       characterImportInputRef,
@@ -451,12 +561,17 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
       noteFormRef,
       noteUpdateInputRef,
       noteUpdateFormRef,
+      mapImportInputRef,
+      mapFormRef,
+      mapUpdateInputRef,
+      mapUpdateFormRef,
       workspaceImportInputRef,
       workspaceFormRef,
 
       // Export handlers.
       handleExportCharacter,
       handleExportBoard,
+      handleExportMap,
       handleExportNote,
       handleExportPdf,
       handleExportPdfAnnotations,
@@ -467,10 +582,12 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
       handleCharacterFileSelected,
       handleBoardFileSelected,
       handleNoteFileSelected,
+      handleMapFileSelected,
       handleComponentFileSelected,
       handleCharacterUpdateFileSelected,
       handleBoardUpdateFileSelected,
       handleNoteUpdateFileSelected,
+      handleMapUpdateFileSelected,
 
       // Pending update state + setters (drive the confirm dialogs).
       pendingCharacterUpdate,
@@ -479,10 +596,13 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
       setPendingBoardUpdate,
       pendingNoteUpdate,
       setPendingNoteUpdate,
+      pendingMapUpdate,
+      setPendingMapUpdate,
 
       // Update-in-place confirms.
       confirmCharacterUpdate,
       confirmBoardUpdate,
       confirmNoteUpdate,
+      confirmMapUpdate,
    };
 }

@@ -67,7 +67,7 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
 
    // Save-to-drawer (Save + Save-As, character + board + note) lives in a shared hook so the sidebar and
    // the command palette drive one implementation.
-   const { saveCharacterToDrawer, saveCharacterAsToDrawer, saveBoardToDrawer, saveBoardAsToDrawer, saveNoteToDrawer, saveNoteAsToDrawer, savePdfToDrawer } = useSaveToDrawer();
+   const { saveCharacterToDrawer, saveCharacterAsToDrawer, saveBoardToDrawer, saveBoardAsToDrawer, saveNoteToDrawer, saveNoteAsToDrawer, savePdfToDrawer, saveMapToDrawer, saveMapAsToDrawer } = useSaveToDrawer();
 
    const {
       characterImportInputRef,
@@ -84,10 +84,15 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
       noteFormRef,
       noteUpdateInputRef,
       noteUpdateFormRef,
+      mapImportInputRef,
+      mapFormRef,
+      mapUpdateInputRef,
+      mapUpdateFormRef,
       workspaceImportInputRef,
       workspaceFormRef,
       handleExportCharacter,
       handleExportBoard,
+      handleExportMap,
       handleExportNote,
       handleExportPdf,
       handleExportPdfAnnotations,
@@ -96,19 +101,24 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
       handleCharacterFileSelected,
       handleBoardFileSelected,
       handleNoteFileSelected,
+      handleMapFileSelected,
       handleComponentFileSelected,
       handleCharacterUpdateFileSelected,
       handleBoardUpdateFileSelected,
       handleNoteUpdateFileSelected,
+      handleMapUpdateFileSelected,
       pendingCharacterUpdate,
       setPendingCharacterUpdate,
       pendingBoardUpdate,
       setPendingBoardUpdate,
       pendingNoteUpdate,
       setPendingNoteUpdate,
+      pendingMapUpdate,
+      setPendingMapUpdate,
       confirmCharacterUpdate,
       confirmBoardUpdate,
       confirmNoteUpdate,
+      confirmMapUpdate,
    } = useSidebarFileIO({ onImportNoteMarkdownFile });
 
    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -189,7 +199,14 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
                }
 
                { activeWindow === 'MAP' &&
-                  <SidebarMapActions isCollapsed={isCollapsed} />
+                  <SidebarMapActions
+                     isCollapsed={isCollapsed}
+                     saveMapToDrawer={saveMapToDrawer}
+                     saveMapAsToDrawer={saveMapAsToDrawer}
+                     onExportMap={handleExportMap}
+                     mapImportInputRef={mapImportInputRef}
+                     mapUpdateInputRef={mapUpdateInputRef}
+                  />
                }
 
                { activeWindow === 'NOTE' &&
@@ -244,6 +261,10 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
                noteFormRef={noteFormRef}
                noteUpdateInputRef={noteUpdateInputRef}
                noteUpdateFormRef={noteUpdateFormRef}
+               mapImportInputRef={mapImportInputRef}
+               mapFormRef={mapFormRef}
+               mapUpdateInputRef={mapUpdateInputRef}
+               mapUpdateFormRef={mapUpdateFormRef}
                workspaceImportInputRef={workspaceImportInputRef}
                workspaceFormRef={workspaceFormRef}
                onCharacterFileSelected={handleCharacterFileSelected}
@@ -253,6 +274,8 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
                onBoardUpdateFileSelected={handleBoardUpdateFileSelected}
                onNoteFileSelected={handleNoteFileSelected}
                onNoteUpdateFileSelected={handleNoteUpdateFileSelected}
+               onMapFileSelected={handleMapFileSelected}
+               onMapUpdateFileSelected={handleMapUpdateFileSelected}
                onWorkspaceFileSelected={handleWorkspaceFileSelected}
             />
          </div>
@@ -269,9 +292,12 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
             setPendingBoardUpdate={setPendingBoardUpdate}
             pendingNoteUpdate={pendingNoteUpdate}
             setPendingNoteUpdate={setPendingNoteUpdate}
+            pendingMapUpdate={pendingMapUpdate}
+            setPendingMapUpdate={setPendingMapUpdate}
             onConfirmCharacterUpdate={confirmCharacterUpdate}
             onConfirmBoardUpdate={confirmBoardUpdate}
             onConfirmNoteUpdate={confirmNoteUpdate}
+            onConfirmMapUpdate={confirmMapUpdate}
          />
       </aside>
    );

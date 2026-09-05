@@ -78,6 +78,27 @@ export async function discardMapScratchIfEmpty(rootMapId: string): Promise<boole
 }
 
 /**
+ * Save for a map: ensures the active tree has a drawer item (mints one in the current folder if missing) and
+ * otherwise reconciles the linked item's name/date from the fresh root. A map has no dirty working buffer -
+ * every edit persists optimistically through the repositories - so Save is light. The item stays a REFERENCE
+ * forever; the aggregate is never serialized into it. The missing-item branch is an edge case (an item
+ * discarded while the tab lingered), since maps auto-mint at creation, import, and clone.
+ */
+export async function saveMapTree(rootMapId: string): Promise<void> {
+   const itemId = (await getMapItemIdMap()).get(rootMapId);
+   if (!itemId) {
+      const node = await getMap(rootMapId);
+      if (node) {
+         const parentFolderId = useDrawerStore.getState().currentFolderId ?? null;
+         await mintMapDrawerItem({ rootMapId, name: node.name, parentFolderId });
+      }
+   } else {
+      await reconcileMapItemOnPark(rootMapId);
+   }
+   reloadDrawerIfOpen();
+}
+
+/**
  * The reference-aware delete for a `MAP` drawer item: reaps the whole map subtree (`db.maps` + regions + pins
  * + tag joins) AND the drawer item row, so no orphaned map rows survive. Intentionally NON-undoable - the
  * generic item-delete undo would restore only the item row, stranding the map aggregate. Idempotent on the

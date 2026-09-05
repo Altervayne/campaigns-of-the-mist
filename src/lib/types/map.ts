@@ -325,6 +325,25 @@ export interface MapMeasurement {
    color?: string;
 }
 
+/**
+ * The serialized form of a whole map TREE: the root node, every descendant, and their rows. The envelope
+ * (`fileType: 'FULL_MAP'`) carries this as its content, plus two asset channels (node/layer image bytes in
+ * `mapAssets`, cover/body images in the shared `assets`). Node id === map id, so `maps[i].parentMapId`,
+ * `regions[i].parentMapId`/`childMapId`, and `pins[i].mapId` all resolve within `maps`.
+ */
+export interface FullMap {
+   /** The tree root's node id (=== map id). Exactly one `maps[i].parentMapId === null`; that node is the root. */
+   rootId: string;
+   /** Denormalized root name, for the filename and the "Imported from" paths that need no DB read. */
+   name: string;
+   /** Root + every descendant node, verbatim rows. Exactly ONE has `parentMapId === null`. */
+   maps: MapNode[];
+   /** Every region authored on any node in `maps` (parentMapId and childMapId both in `maps`). */
+   regions: MapRegion[];
+   /** Every pin on any node in `maps` (mapId in `maps`). */
+   pins: MapPin[];
+}
+
 /** One map node: an image and the camera onto it, positioned in a tree by {@link MapNode.parentMapId}. */
 export interface MapNode {
    /** Stable node id (cuid). */

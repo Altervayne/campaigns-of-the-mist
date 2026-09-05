@@ -32,6 +32,10 @@ const refs = () => ({
    noteFormRef: createRef<HTMLFormElement>(),
    noteUpdateInputRef: createRef<HTMLInputElement>(),
    noteUpdateFormRef: createRef<HTMLFormElement>(),
+   mapImportInputRef: createRef<HTMLInputElement>(),
+   mapFormRef: createRef<HTMLFormElement>(),
+   mapUpdateInputRef: createRef<HTMLInputElement>(),
+   mapUpdateFormRef: createRef<HTMLFormElement>(),
    workspaceImportInputRef: createRef<HTMLInputElement>(),
    workspaceFormRef: createRef<HTMLFormElement>(),
 });
@@ -50,6 +54,8 @@ function renderInputs() {
          onBoardUpdateFileSelected={noop}
          onNoteFileSelected={noop}
          onNoteUpdateFileSelected={noop}
+         onMapFileSelected={noop}
+         onMapUpdateFileSelected={noop}
          onWorkspaceFileSelected={noop}
       />
    );
@@ -59,7 +65,7 @@ function renderInputs() {
 describe('SidebarFileInputs accept strings', () => {
    it('offers the envelope alone on every entity import and update', () => {
       const r = renderInputs();
-      const entityInputs = [r.characterImportInputRef, r.componentImportInputRef, r.boardImportInputRef, r.characterUpdateInputRef, r.boardUpdateInputRef];
+      const entityInputs = [r.characterImportInputRef, r.componentImportInputRef, r.boardImportInputRef, r.characterUpdateInputRef, r.boardUpdateInputRef, r.mapImportInputRef, r.mapUpdateInputRef];
       for (const ref of entityInputs) {
          expect(ref.current?.getAttribute('accept')).toBe(ACCEPT_ENTITY_IMPORT);
       }

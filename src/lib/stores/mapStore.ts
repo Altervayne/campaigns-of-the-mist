@@ -173,6 +173,12 @@ export interface MapStoreState {
    actions: {
       /** Points the store at the ROOT map `id` (or clears it with `null`), initializing the descent at the root. */
       point: (id: string | null) => void;
+      /**
+       * Re-loads the active tab's tree from persisted truth, resetting the descent to the root. For an external
+       * rewrite of the open map (update-from-file), where the displayed descendant may have been re-id'd away.
+       * Bypasses `point`'s same-id early-return. A no-op when no map is active.
+       */
+      reloadActiveMap: () => void;
       /** Descends into `region`'s child node within the same tab, running the fly-in from `fromRect`. */
       enterRegion: (region: MapRegion, fromRect?: ScreenRect) => void;
       /** Ascends (or descends) to the trail entry at `index`, restoring that node's saved viewport. */
@@ -788,6 +794,43 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             });
             void loadNode(id, runId);
             void loadLegend(id, runId);
+         },
+         reloadActiveMap: () => {
+            const rootId = get().activeMapId;
+            if (rootId === null) return;
+            flushPendingViewport();
+            if (get().transition) set({ transition: null });
+            cancelActiveTiler();
+            viewportCache = {};
+            clearMapEngines();
+            const runId = ++navRunId;
+            mapActiveEngine = engineForNode(rootId);
+            set({
+               nav: { trail: [{ id: rootId, name: '' }], currentNodeId: rootId },
+               map: null,
+               regions: [],
+               pins: [],
+               selectedPinId: null,
+               selectedRegionId: null,
+               selectedPathId: null,
+               selectedMeasurementId: null,
+               activeVertex: null,
+               openPlaces: [],
+               selectedAssemblyIds: [],
+               legend: [],
+               dimmedLegendKeys: [],
+               hiddenTagIds: [],
+               legendVisibilityMode: 'dim',
+               armedLegendKey: null,
+               viewLocked: false,
+               status: 'loading',
+               tool: 'select',
+               transition: null,
+               importing: false,
+               tiling: null,
+            });
+            void loadNode(rootId, runId);
+            void loadLegend(rootId, runId);
          },
          enterRegion: (region, fromRect) => {
             const currentNodeId = get().nav.currentNodeId;

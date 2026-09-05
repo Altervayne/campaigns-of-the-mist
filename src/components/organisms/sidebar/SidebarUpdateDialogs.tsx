@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 // -- Type Imports --
 import type { Character } from '@/lib/types/character';
 import type { Board, Note } from '@/lib/types/board';
+import type { FullMap } from '@/lib/types/map';
 
 interface SidebarUpdateDialogsProps {
    isResetDialogOpen: boolean;
@@ -19,9 +20,12 @@ interface SidebarUpdateDialogsProps {
    setPendingBoardUpdate: Dispatch<SetStateAction<Board | null>>;
    pendingNoteUpdate: { note: Note; replaceCover: boolean } | null;
    setPendingNoteUpdate: Dispatch<SetStateAction<{ note: Note; replaceCover: boolean } | null>>;
+   pendingMapUpdate: FullMap | null;
+   setPendingMapUpdate: Dispatch<SetStateAction<FullMap | null>>;
    onConfirmCharacterUpdate: () => void;
    onConfirmBoardUpdate: () => void;
    onConfirmNoteUpdate: () => void;
+   onConfirmMapUpdate: () => void;
 }
 
 // The destructive-confirm dialogs: reset-character and the three update-in-place confirms. Each update
@@ -36,9 +40,12 @@ export function SidebarUpdateDialogs({
    setPendingBoardUpdate,
    pendingNoteUpdate,
    setPendingNoteUpdate,
+   pendingMapUpdate,
+   setPendingMapUpdate,
    onConfirmCharacterUpdate,
    onConfirmBoardUpdate,
    onConfirmNoteUpdate,
+   onConfirmMapUpdate,
 }: SidebarUpdateDialogsProps) {
    const { t } = useTranslation();
 
@@ -94,6 +101,19 @@ export function SidebarUpdateDialogs({
                <AlertDialogFooter>
                   <AlertDialogCancel className="cursor-pointer">{t('Common.cancel')}</AlertDialogCancel>
                   <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer" onClick={onConfirmNoteUpdate}>{t('WorkspacePage.SidebarMenu.updateConfirmButton')}</AlertDialogAction>
+               </AlertDialogFooter>
+            </AlertDialogContent>
+         </AlertDialog>
+
+         <AlertDialog open={pendingMapUpdate !== null} onOpenChange={(open) => { if (!open) setPendingMapUpdate(null); }}>
+            <AlertDialogContent>
+               <AlertDialogHeader>
+                  <AlertDialogTitle>{t('WorkspacePage.SidebarMenu.updateMapConfirmTitle')}</AlertDialogTitle>
+                  <AlertDialogDescription>{t('WorkspacePage.SidebarMenu.updateMapConfirmDescription')}</AlertDialogDescription>
+               </AlertDialogHeader>
+               <AlertDialogFooter>
+                  <AlertDialogCancel className="cursor-pointer">{t('Common.cancel')}</AlertDialogCancel>
+                  <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer" onClick={onConfirmMapUpdate}>{t('WorkspacePage.SidebarMenu.updateConfirmButton')}</AlertDialogAction>
                </AlertDialogFooter>
             </AlertDialogContent>
          </AlertDialog>
