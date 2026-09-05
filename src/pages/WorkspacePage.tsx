@@ -79,7 +79,7 @@ function DesktopWorkspacePage() {
    // Maps use a singleton store rather than a per-tab context; a non-null active id means a map tab is active.
    const activeMapId = useActiveMapId();
    // The active workspace's saved drawer item, if any - drives the sidebar's single Find-in-Drawer button.
-   const findInDrawerItemId = useActiveWorkspaceDrawerItemId({ note: activeNote, pdf: activePdf, board: activeBoard });
+   const findInDrawerItemId = useActiveWorkspaceDrawerItemId({ note: activeNote, pdf: activePdf, board: activeBoard, map: activeMapId });
    const isBootHydrating = useIsBootHydrating();
    const { updateCharacterName, addStatus, addStoryTag, addPortrait, addJournal } = useCharacterActions();
 
