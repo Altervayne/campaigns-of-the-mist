@@ -236,7 +236,9 @@ function toNestedItem(record: DrawerItemRecord): DrawerItem {
  * shape, ordered by `order`. Runs inside the active read transaction.
  */
 async function buildNestedFolder(folderRecord: DrawerFolderRecord): Promise<Folder> {
-   const items = (await orderedChildItems(folderRecord.id)).map(toNestedItem);
+   // A MAP item is a reference to a durable map tree, not a copy, so it has no exportable payload; skip it
+   // (a `.cotm` map export is a separate future feature) rather than emit a dangling pointer.
+   const items = (await orderedChildItems(folderRecord.id)).filter((item) => item.type !== 'MAP').map(toNestedItem);
    const childFolderRecords = await orderedChildFolders(folderRecord.id);
 
    const folders: Folder[] = [];
@@ -387,6 +389,21 @@ export async function getBoardItemIdMap(): Promise<Map<string, string>> {
    for (const item of items) {
       const boardId = (item.content as { id?: string }).id;
       if (boardId) map.set(boardId, item.id);
+   }
+   return map;
+}
+
+/**
+ * Maps every referenced map tree's ROOT id to the drawer item id that references it (MAP items only). A MAP
+ * item's content is a `{ rootMapId }` reference, so this reads that pointer rather than a serialized aggregate.
+ * Backs the map open-from-drawer / name-sync / delete paths. On an id collision the last item wins.
+ */
+export async function getMapItemIdMap(): Promise<Map<string, string>> {
+   const items = await db.items.where('type').equals('MAP').toArray();
+   const map = new Map<string, string>();
+   for (const item of items) {
+      const rootMapId = (item.content as { rootMapId?: string }).rootMapId;
+      if (rootMapId) map.set(rootMapId, item.id);
    }
    return map;
 }
@@ -800,7 +817,8 @@ export function exportFolderAsNestedTree(folderId: string): Promise<Folder> {
 /** Reassembles the entire drawer back into the nested {@link Drawer} shape (for full export). */
 export function exportEntireDrawerAsNestedTree(): Promise<Drawer> {
    return runReadTransaction([db.folders, db.items], async () => {
-      const rootItems = (await orderedChildItems(DRAWER_ROOT_PARENT_ID)).map(toNestedItem);
+      // MAP items are references, not copies (see {@link buildNestedFolder}); skip them from the export tree.
+      const rootItems = (await orderedChildItems(DRAWER_ROOT_PARENT_ID)).filter((item) => item.type !== 'MAP').map(toNestedItem);
       const rootFolderRecords = await orderedChildFolders(DRAWER_ROOT_PARENT_ID);
 
       const folders: Folder[] = [];

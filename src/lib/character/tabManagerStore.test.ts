@@ -25,6 +25,8 @@ import {
 import { createBoard, getBoard } from '@/lib/board/boardRepository';
 import { createRegionWithChild } from '@/lib/maps/mapRegionRepository';
 import { createPoi } from '@/lib/maps/mapPinRepository';
+import { renameMap } from '@/lib/maps/mapRepository';
+import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
 import { useMapStore } from '@/lib/stores/mapStore';
 import * as deviceTypeModule from '@/hooks/useDeviceType';
 
@@ -599,9 +601,102 @@ describe('board tabs (plumbing, no UI)', () => {
 });
 
 describe('map tabs (parking on close)', () => {
+   // Close's map bookkeeping (discard / park reconcile) runs as fire-and-forget IndexedDB chains; poll a
+   // predicate rather than guessing a fixed delay.
+   const settleUntil = async (predicate: () => Promise<boolean>): Promise<void> => {
+      for (let attempt = 0; attempt < 100; attempt++) {
+         if (await predicate()) return;
+         await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+   };
+
+   beforeEach(async () => {
+      // Map tables aren't in the shared beforeEach sweep; clear them (+ drawer items) so per-test map/item
+      // queries never read a prior test's rows.
+      await drawerDatabase.maps.clear();
+      await drawerDatabase.mapRegions.clear();
+      await drawerDatabase.mapPins.clear();
+      await drawerDatabase.items.clear();
+   });
    afterEach(() => {
       // Release the map singleton so a closed/left-over map never bleeds into the next test.
       useMapStore.getState().actions.point(null);
+   });
+
+   it('createMapTab mints a MAP reference drawer item for the new root (no aggregate serialized)', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+
+      const itemId = (await getMapItemIdMap()).get(mapId);
+      expect(itemId).toBeDefined();
+      const item = await drawerDatabase.items.get(itemId!);
+      expect(item?.type).toBe('MAP');
+      expect(item?.game).toBe('NEUTRAL');
+      expect(item?.name).toBe('New map');
+      // A reference, never a copy: the content is exactly the root pointer.
+      expect(item?.content).toEqual({ rootMapId: mapId });
+   });
+
+   it('closeTab DISCARDS a blank scratch map entirely (subtree + its drawer item)', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+      const itemId = (await getMapItemIdMap()).get(mapId)!;
+
+      actions.closeTab(mapId);
+      // The discard chains several IndexedDB transactions off a fire-and-forget close; poll until it settles.
+      await settleUntil(async () => (await drawerDatabase.maps.get(mapId)) === undefined);
+
+      // Empty (no image / assembly / regions / pins): the map row and its drawer item are both reaped.
+      expect(await drawerDatabase.maps.get(mapId)).toBeUndefined();
+      expect(await drawerDatabase.items.get(itemId)).toBeUndefined();
+   });
+
+   it('closeTab reconciles the parked map item name from the fresh root (park freshness)', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+      const itemId = (await getMapItemIdMap()).get(mapId)!;
+
+      // Make it non-empty so it PARKS, and rename the node straight through the repository (bypassing the
+      // store's own rename-sync) so only the park reconcile can carry the new name onto the item.
+      await createRegionWithChild(mapId, { kind: 'rect' }, { x: 0, y: 0, scaleX: 100, scaleY: 100, rotation: 0 });
+      await renameMap(mapId, 'Parked Atlas');
+
+      actions.closeTab(mapId);
+      // The park reconcile is fire-and-forget off close; poll until the item name catches up.
+      await settleUntil(async () => (await drawerDatabase.items.get(itemId))?.name === 'Parked Atlas');
+
+      expect(await drawerDatabase.maps.get(mapId)).toBeDefined(); // parked, not discarded
+      expect((await drawerDatabase.items.get(itemId))?.name).toBe('Parked Atlas');
+   });
+
+   it('a ROOT rename syncs the denormalized MAP item name', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+      const itemId = (await getMapItemIdMap()).get(mapId)!;
+      // Let the store finish loading the node before renaming (rename reads the current node).
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      await useMapStore.getState().actions.rename('Renamed Realm');
+      await new Promise((resolve) => setTimeout(resolve, 0)); // settle the fire-and-forget item sync
+
+      expect((await drawerDatabase.items.get(itemId))?.name).toBe('Renamed Realm');
+   });
+
+   it('dropMapTab removes an open map tab and clears the singleton without reaping rows', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+
+      actions.dropMapTab(mapId);
+
+      expect(useTabManagerStore.getState().openTabs.map((t) => t.id)).not.toContain(mapId);
+      expect(useMapStore.getState().activeMapId).toBeNull();
+      // The drop is tab-only: the durable rows are the delete path's job, so they still exist here.
+      expect(await drawerDatabase.maps.get(mapId)).toBeDefined();
    });
 
    it('closeTab PARKS the map: its subtree (map + region + pin) survives close', async () => {

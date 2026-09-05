@@ -58,6 +58,13 @@ export const DrawerModificationWindow = React.forwardRef<HTMLInputElement, Drawe
       const [inputValue, setInputValue] = useState(initialName);
 
       const isFolder = action.type.includes('folder');
+      // A MAP item's delete reaps its whole map tree and is NOT undoable, so its confirm copy says so.
+      const isMapItem = action.type === 'delete-item' && action.target && 'type' in action.target && action.target.type === 'MAP';
+      const deleteMessageKey = isFolder
+         ? 'Drawer.Actions.deleteFolderMessage'
+         : isMapItem
+            ? 'Drawer.Actions.deleteMapItemMessage'
+            : 'Drawer.Actions.deleteItemMessage';
       let title = '';
       let confirmText = '';
       let isDelete = false;
@@ -126,7 +133,7 @@ export const DrawerModificationWindow = React.forwardRef<HTMLInputElement, Drawe
                   <Input ref={ref} id="item-name" value={inputValue} onChange={(e) => setInputValue(e.target.value)} />
                </form>
             ) : (
-               <p className="text-sm text-muted-foreground">{t(isFolder ? 'Drawer.Actions.deleteFolderMessage' : 'Drawer.Actions.deleteItemMessage', { name: (action.target && 'name' in action.target) ? action.target.name : '' })}</p>
+               <p className="text-sm text-muted-foreground">{t(deleteMessageKey, { name: (action.target && 'name' in action.target) ? action.target.name : '' })}</p>
             )}
             <div className="flex justify-end gap-2 mt-4">
                <Button variant="ghost" onClick={onClose} className="cursor-pointer">{t('Common.cancel')}</Button>

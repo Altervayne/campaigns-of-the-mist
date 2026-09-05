@@ -37,7 +37,7 @@ import type { PdfDocument } from '@/lib/types/pdf';
 export function routeGenerousTabLane(
    event: DragEndEvent,
    { wasOverTabLane, dragKind }: DragEndSnapshot,
-   { openCharacterTab, openBoardTab, openNoteTab, openPdfTab, setContextualGame, contractIfExpanded }: DragEndDeps,
+   { openCharacterTab, openBoardTab, openNoteTab, openPdfTab, openMapTab, setContextualGame, contractIfExpanded }: DragEndDeps,
 ): boolean {
    if (!wasOverTabLane || (dragKind !== 'drawer-character' && dragKind !== 'drawer-openable')) return false;
 
@@ -58,6 +58,12 @@ export function routeGenerousTabLane(
    } else if (draggedItem?.type === 'PDF') {
       const pdfData = draggedItem.content as PdfDocument;
       void importPdf(pdfData, draggedItem.id).then(() => openPdfTab(pdfData.id));
+      contractIfExpanded();
+   } else if (draggedItem?.type === 'MAP') {
+      // A MAP item is a REFERENCE (`content = { rootMapId }`), so it opens DIRECTLY - no import step, unlike
+      // board/note/pdf. `openMapTab` focuses-or-opens the same durable map tree by its root id.
+      const rootMapId = (draggedItem.content as { rootMapId: string }).rootMapId;
+      void openMapTab(rootMapId);
       contractIfExpanded();
    }
    return true;

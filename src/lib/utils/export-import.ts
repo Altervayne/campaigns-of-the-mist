@@ -235,7 +235,9 @@ export function deriveExportHandle(content: ExportableContent, fallback?: string
  * the `.cotm` envelope, so it must not fall through to `exportToFile`.
  */
 export function toExportableItemContent(type: GeneralItemType, content: DrawerItemContent): ExportableContent | null {
-   if (type === 'PDF') return null;
+   // PDF exports its raw file separately; a MAP item is a REFERENCE (`{ rootMapId }`), not a copy, so it has
+   // no exportable payload - a naive export would emit a dangling pointer (a `.cotm` map export is future work).
+   if (type === 'PDF' || type === 'MAP') return null;
    return content as ExportableContent;
 }
 

@@ -39,6 +39,7 @@ import { hasDrawerItemCapability } from '@/lib/drawer/drawerItemCapabilities';
 // -- Utils Imports --
 import { exportToFile, generateExportFilename } from '@/lib/utils/export-import';
 import { canExportPdfMarkup, exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
+import { deleteMapDrawerItem } from '@/lib/maps/mapDrawerItem';
 
 // -- Utils Imports --
 import { readSafeAreaInsetBottom } from '@/lib/utils/safeArea';
@@ -205,6 +206,13 @@ export default function MobileDrawerContextMenu({
 			if (isFolder) {
 				await deleteFolder(target.id);
 				toast.success(t('Notifications.drawer.folderDeleted'));
+			} else if (item?.type === 'MAP') {
+				// A MAP item reaps its whole map tree through the reference-aware, NON-undoable path (the generic
+				// item delete would restore only the row and orphan the map). No map tab is ever open on mobile.
+				const rootMapId = (item.content as { rootMapId?: string }).rootMapId;
+				if (rootMapId) await deleteMapDrawerItem(rootMapId, target.id);
+				else await deleteItem(target.id);
+				toast.success(t('Notifications.drawer.itemDeleted'));
 			} else {
 				await deleteItem(target.id);
 				toast.success(t('Notifications.drawer.itemDeleted'));
@@ -480,7 +488,9 @@ export default function MobileDrawerContextMenu({
                         <p className="text-sm text-muted-foreground mt-2">
                            {isFolder
                               ? t('Drawer.Actions.deleteFolderMessage')
-                              : t('Drawer.Actions.deleteItemMessage')}
+                              : item?.type === 'MAP'
+                                 ? t('Drawer.Actions.deleteMapItemMessage')
+                                 : t('Drawer.Actions.deleteItemMessage')}
                         </p>
                      </div>
 

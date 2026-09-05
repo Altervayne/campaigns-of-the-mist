@@ -58,6 +58,8 @@ const mocks = vi.hoisted(() => {
          openCharacterTab: write('openCharacterTab'),
          openBoardTab: write('openBoardTab'),
          openNoteTab: write('openNoteTab'),
+         openPdfTab: write('openPdfTab'),
+         openMapTab: write('openMapTab'),
          reorderTabs: write('reorderTabs'),
          setActiveTab: write('setActiveTab'),
       },
@@ -182,6 +184,21 @@ describe('handleDragEnd pre-guard routes', () => {
       dnd.end('i1', itemDrag(item), null);
 
       expect(mocks.ledger).toEqual(['openCharacterTab', 'setContextualGame']);
+   });
+
+   it('opens a MAP directly (by rootMapId) with no import step when released in the generous lane', () => {
+      mountRect('data-tab-strip', { left: 0, top: 0, right: 800, bottom: 40 });
+      const item = drawerItem('i1', 'MAP', 'NEUTRAL', { rootMapId: 'root-9' });
+      const dnd = mountDnD();
+
+      dnd.start('i1', itemDrag(item));
+      dnd.move(100, 30);
+      dnd.end('i1', itemDrag(item), null);
+
+      // A MAP item is a reference, so it opens directly - never through an import (the ledger would carry
+      // 'importBoard'/'importNote' if any import ran).
+      expect(mocks.ledger).toEqual(['openMapTab']);
+      expect(mocks.tabActions.openMapTab).toHaveBeenCalledWith('root-9');
    });
 
    it('reorders a folder onto a slot in the same view without ever moving it', () => {

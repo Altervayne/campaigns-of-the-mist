@@ -1191,7 +1191,8 @@
             "POST_IT": "Pense-bête",
             "JOURNAL": "Journal",
             "ROLL_TABLE": "Table aléatoire",
-            "PDF": "PDF"
+            "PDF": "PDF",
+            "MAP": "[TO COMPLETE]"
          }
       },
       "toggleView": "Change la vue des Objets du tiroir entre prévisualisation riche et liste simple",
@@ -1233,6 +1234,7 @@
          "deleteItemTitle": "Êtes-vous certain de vouloir supprimer cet Objet ?",
          "deleteFolderMessage": "Le Dossier ainsi que tout ce qu'il contient sera supprimé.",
          "deleteItemMessage": "L'Objet sera supprimé de votre Tiroir.",
+         "deleteMapItemMessage": "[TO COMPLETE]",
          "confirmDelete": "Supprimer",
          "moveVerb": "Déplacement en cours",
          "moveHere": "Déplacer ici",
@@ -1290,6 +1292,7 @@
          "NOTE": "Note",
          "ROLL_TABLE": "Table aléatoire",
          "PDF": "PDF",
+         "MAP": "[TO COMPLETE]",
          "boardItemCount": "{{count}} élément(s)",
          "journalPageCount": "{{count}} page(s)",
          "pdfPageCount": "{{count}} page(s)",

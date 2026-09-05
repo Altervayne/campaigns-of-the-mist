@@ -31,7 +31,9 @@ import { createNote, deleteNote, getNote } from '@/lib/notes/noteRepository';
 import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { deletePdf, getPdf } from '@/lib/pdf/pdfRepository';
 import { useMapStore } from '@/lib/stores/mapStore';
+import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { createMap, getMap } from '@/lib/maps/mapRepository';
+import { discardMapScratchIfEmpty, mintMapDrawerItem, reconcileMapItemOnPark, reloadDrawerIfOpen } from '@/lib/maps/mapDrawerItem';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -137,6 +139,12 @@ interface TabManagerState {
       createMapTab: () => Promise<void>;
       /** Opens map `mapId`; focuses its tab if already open, else appends + activates (the store hydrates it). Desktop-only. */
       openMapTab: (mapId: string) => Promise<void>;
+      /**
+       * Drops the tab for root map `rootId` WITHOUT parking or discarding: clears the singleton if it holds this
+       * map, removes the tab, and activates a neighbour (or the menu). Backs the reference-aware drawer delete,
+       * which reaps the map rows itself; a no-op when no tab is open for the root. Desktop-only.
+       */
+      dropMapTab: (rootId: string) => void;
       /** Closes tab `id` (dispose + delete its record) and activates a neighbour, or the menu when none remain. */
       closeTab: (id: string) => void;
       /** Convenience: closes the currently active tab. */
@@ -391,6 +399,36 @@ function appendAndActivateMap(id: string, name: string): void {
          : [...state.openTabs, { id, type: 'map', title: name }],
       activeTabId: id,
    }));
+   persistWorkspace();
+}
+
+/**
+ * Removes tab `id` from `openTabs` and, when it was the active tab, activates its right neighbour (else the
+ * left, else the menu), coordinating the pointers for whichever kind lands active. Assumes the caller has
+ * already torn down `id`'s own instance/kind state. Shared by `closeTab` (after its per-kind teardown) and
+ * the map drawer-delete drop.
+ */
+function dropTabAndReactivate(id: string): void {
+   const { openTabs, activeTabId } = useTabManagerStore.getState();
+   const index = openTabs.findIndex((tab) => tab.id === id);
+   if (index === -1) return;
+   const remaining = openTabs.filter((tab) => tab.id !== id);
+
+   if (activeTabId !== id) {
+      // Closed a background tab: the active one is untouched.
+      useTabManagerStore.setState({ openTabs: remaining });
+      persistWorkspace();
+      return;
+   }
+
+   const nextTab = openTabs[index + 1] ?? openTabs[index - 1] ?? null;
+   if (nextTab) {
+      activatePointersForTab(nextTab);
+      useTabManagerStore.setState({ openTabs: remaining, activeTabId: nextTab.id });
+   } else {
+      activateMenuPointers();
+      useTabManagerStore.setState({ openTabs: remaining, activeTabId: null });
+   }
    persistWorkspace();
 }
 
@@ -679,6 +717,11 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
       createMapTab: async () => {
          // The map row must exist before we can key a tab by its id.
          const map = await createMap();
+         // A map is a drawer item from creation (a REFERENCE to the root node), so closing its tab parks it
+         // rather than losing it - there is no "unsaved -> lost" gap. Mint it in the current drawer folder.
+         const parentFolderId = useDrawerStore.getState().currentFolderId ?? null;
+         await mintMapDrawerItem({ rootMapId: map.id, name: map.name, parentFolderId });
+         reloadDrawerIfOpen();
          // Activating the tab points the singleton map store at the id, which loads the (empty) node.
          appendAndActivateMap(map.id, map.name);
       },
@@ -693,10 +736,9 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          appendAndActivateMap(mapId, map.name);
       },
       closeTab: (id) => {
-         const { openTabs, activeTabId } = useTabManagerStore.getState();
-         const index = openTabs.findIndex((tab) => tab.id === id);
-         if (index === -1) return;
-         const closing = openTabs[index];
+         const { openTabs } = useTabManagerStore.getState();
+         const closing = openTabs.find((tab) => tab.id === id);
+         if (!closing) return;
 
          // Closing is "for good": dispose the instance and delete the working record so
          // the store stays in sync with the open tabs. A drawer-saved copy survives and
@@ -740,9 +782,23 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
                .catch((error) => { console.error('Failed to flush/reap closed pdf record:', error); });
          } else if (closing.type === 'map') {
             // `db.maps` is the durable source, so closing PARKS the map: its subtree persists and its
-            // images/tiles stay referenced for the GC. Clear the singleton if it holds this map, which
-            // flushes its pending viewport; a background tab was already flushed when parked on switch-away.
+            // images/tiles stay referenced for the GC. Read the import flag BEFORE clearing the singleton
+            // (which resets `importing`), then clear it if it holds this map - flushing its pending viewport;
+            // a background tab was already flushed when parked on switch-away.
+            const wasImporting = useMapStore.getState().importing;
             if (useMapStore.getState().activeMapId === id) pointActiveMap(null);
+            if (wasImporting) {
+               // An in-flight image import could read pre-image state and wrongly discard, so just reconcile.
+               void reconcileMapItemOnPark(id).catch((error) => {
+                  console.error('Failed to reconcile parked map item:', error);
+               });
+            } else {
+               // Discard a blank scratch map entirely so empty "New map" tabs don't accumulate; otherwise
+               // park it, refreshing its drawer item's name/date from the fresh root.
+               void discardMapScratchIfEmpty(id)
+                  .then((discarded) => (discarded ? undefined : reconcileMapItemOnPark(id)))
+                  .catch((error) => { console.error('Failed to discard/reconcile closed map item:', error); });
+            }
          } else {
             // Discard the handle WITHOUT flushing (no point saving what we delete).
             discardPersistenceHandle(id);
@@ -753,26 +809,16 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             });
          }
 
-         const remaining = openTabs.filter((tab) => tab.id !== id);
-
-         if (activeTabId !== id) {
-            // Closed a background tab: the active one is untouched.
-            useTabManagerStore.setState({ openTabs: remaining });
-            persistWorkspace();
-            return;
-         }
-
-         // Closed the active tab: activate the right neighbour, else the left, else the
-         // menu - coordinating both pointers for whichever kind the new active tab is.
-         const nextTab = openTabs[index + 1] ?? openTabs[index - 1] ?? null;
-         if (nextTab) {
-            activatePointersForTab(nextTab);
-            useTabManagerStore.setState({ openTabs: remaining, activeTabId: nextTab.id });
-         } else {
-            activateMenuPointers();
-            useTabManagerStore.setState({ openTabs: remaining, activeTabId: null });
-         }
-         persistWorkspace();
+         // Remove the tab and activate a neighbour (or the menu), coordinating pointers for its kind.
+         dropTabAndReactivate(id);
+      },
+      dropMapTab: (rootId) => {
+         const { openTabs } = useTabManagerStore.getState();
+         if (!openTabs.some((tab) => tab.id === rootId)) return;
+         // Clear the singleton if it holds this map, so the surface stops reading rows the delete is about to
+         // reap; the neighbour/menu activation in `dropTabAndReactivate` re-points cleanly for either case.
+         if (useMapStore.getState().activeMapId === rootId) pointActiveMap(null);
+         dropTabAndReactivate(rootId);
       },
       closeActiveTab: () => {
          const { activeTabId } = useTabManagerStore.getState();

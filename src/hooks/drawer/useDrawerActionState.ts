@@ -8,6 +8,11 @@ import toast from 'react-hot-toast';
 
 // -- Store Imports --
 import { useDrawerStore, useDrawerActions } from '@/lib/stores/drawerStore';
+import { useTabManagerStore } from '@/lib/character/tabManagerStore';
+
+// -- Drawer / Map Data Layer Imports --
+import { getItem } from '@/lib/drawer/drawerRepository';
+import { deleteMapDrawerItem } from '@/lib/maps/mapDrawerItem';
 
 // -- Type Imports --
 import type { PendingDrawerItem } from '@/lib/stores/drawerStore';
@@ -53,6 +58,22 @@ function isItemSummaryTarget(target: ActiveActionTarget | undefined): target is 
 /** A pending dropped item carries `defaultName`. */
 function isPendingTarget(target: ActiveActionTarget | undefined): target is PendingDrawerItem {
    return !!target && 'defaultName' in target;
+}
+
+/**
+ * The reference-aware delete for a `MAP` drawer item, distinct from the generic (undoable) item delete whose
+ * undo would restore only the item row and orphan the map aggregate. Closes an open tab for the map first
+ * (so the singleton stops rendering rows about to be reaped), then reaps the whole subtree + the item row.
+ * Intentionally NON-undoable. A `MAP` item somehow lacking its `rootMapId` falls back to a plain row delete.
+ */
+async function deleteMapItemTarget(itemId: string): Promise<void> {
+   const item = await getItem(itemId);
+   const rootMapId = (item?.content as { rootMapId?: string } | undefined)?.rootMapId;
+   if (!rootMapId) return useDrawerStore.getState().actions.deleteItem(itemId);
+   if (useTabManagerStore.getState().openTabs.some((tab) => tab.id === rootMapId)) {
+      useTabManagerStore.getState().actions.dropMapTab(rootMapId);
+   }
+   await deleteMapDrawerItem(rootMapId, itemId);
 }
 
 
@@ -158,7 +179,10 @@ export function useDrawerActionState(currentFolderId: string | null) {
 
             case 'delete-item':
                if (isItemTarget(target) || isItemSummaryTarget(target)) {
-                  await deleteItem(target.id);
+                  // A MAP item deletes through the reference-aware, NON-undoable path (reaps the whole map
+                  // subtree, not just the item row); every other type uses the generic undoable delete.
+                  if (target.type === 'MAP') await deleteMapItemTarget(target.id);
+                  else await deleteItem(target.id);
                   toast.success(tNotifications('Notifications.drawer.itemDeleted'));
                }
                break;

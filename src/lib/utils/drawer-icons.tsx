@@ -1,4 +1,4 @@
-import { FileUser, IdCard, FileText, FileType, FileHeart, CreditCard, RectangleEllipsis, WalletCards, Image, LayoutGrid, Skull, StickyNote, NotebookText, NotebookPen, ListOrdered } from 'lucide-react';
+import { FileUser, IdCard, FileText, FileType, FileHeart, CreditCard, RectangleEllipsis, WalletCards, Image, LayoutGrid, Skull, StickyNote, NotebookText, NotebookPen, ListOrdered, Map as MapIcon } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { GameSystem, GeneralItemType } from '@/lib/types/drawer';
 
@@ -37,6 +37,8 @@ export function getItemTypeIconComponent(type: GeneralItemType): LucideIcon {
          return ListOrdered;
       case 'PDF':
          return FileType;
+      case 'MAP':
+         return MapIcon;
       case 'FULL_BOARD':
          return LayoutGrid;
       default:
@@ -51,7 +53,7 @@ export function getItemTypeIconComponent(type: GeneralItemType): LucideIcon {
  * label key, not one per game.
  */
 export function getItemTypeLabelKey(game: GameSystem, type: GeneralItemType): string {
-   return type === 'IMAGE_CARD' || type === 'FULL_BOARD' || type === 'POST_IT' || type === 'JOURNAL' || type === 'NOTE' || type === 'ROLL_TABLE' || type === 'PDF'
+   return type === 'IMAGE_CARD' || type === 'FULL_BOARD' || type === 'POST_IT' || type === 'JOURNAL' || type === 'NOTE' || type === 'ROLL_TABLE' || type === 'PDF' || type === 'MAP'
       ? type
       : `${game}_${type}`;
 }
@@ -113,6 +115,9 @@ export function getItemIdentityAccent(type: GeneralItemType, game: GameSystem): 
          return IDENTITY_ACCENTS.slate;
       case 'PDF':
          return IDENTITY_ACCENTS.red;
+      case 'MAP':
+         // Maps carry their own fixed gold/amber identity (the sanctioned map accent), regardless of game.
+         return IDENTITY_ACCENTS.amber;
       default:
          return IDENTITY_ACCENTS[GAME_ACCENT_KEY[game]];
    }

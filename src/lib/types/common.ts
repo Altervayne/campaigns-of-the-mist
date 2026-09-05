@@ -20,6 +20,7 @@ export type GeneralItemType =
    | 'NOTE'
    | 'ROLL_TABLE'
    | 'PDF'
+   | 'MAP'
    | 'FULL_CHARACTER_SHEET'
    | 'FULL_BOARD';
 

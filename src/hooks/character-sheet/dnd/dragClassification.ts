@@ -41,8 +41,8 @@ export function classifyDrag(active: DragStartEvent['active']): DragKind {
    if (type === DRAG_TYPES.DRAWER_ITEM) {
       const item = active.data.current?.item as DrawerItem | undefined;
       if (item?.type === 'FULL_CHARACTER_SHEET') return 'drawer-character';
-      // A board / note / pdf opens as its own tab like a character, so it gets the open-feedback layer.
-      if (item?.type === 'FULL_BOARD' || item?.type === 'NOTE' || item?.type === 'PDF') return 'drawer-openable';
+      // A board / note / pdf / map opens as its own tab like a character, so it gets the open-feedback layer.
+      if (item?.type === 'FULL_BOARD' || item?.type === 'NOTE' || item?.type === 'PDF' || item?.type === 'MAP') return 'drawer-openable';
       return 'drawer-component';
    }
    if (typeof type === 'string' && type.startsWith('sheet-')) return 'sheet-item';

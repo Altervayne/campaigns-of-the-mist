@@ -50,6 +50,19 @@ export async function deleteMapSubtree(rootId: string): Promise<void> {
 }
 
 /**
+ * Whether the subtree rooted at `rootId` holds no authored content at all: no node carries an image
+ * (`imageAssetHash`) or a source assembly, and there are zero regions and zero pins across the WHOLE subtree.
+ * Backs the empty-scratch discard, which reaps a blank "New map" tab so it never lingers as drawer clutter.
+ */
+export async function isMapSubtreeEmpty(rootId: string): Promise<boolean> {
+   const ids = await collectSubtreeMapIds(rootId);
+   const nodes = await db.maps.where('id').anyOf(ids).toArray();
+   if (nodes.some((node) => node.imageAssetHash || node.assembly)) return false;
+   if ((await db.mapRegions.where('parentMapId').anyOf(ids).count()) > 0) return false;
+   return (await db.mapPins.where('mapId').anyOf(ids).count()) === 0;
+}
+
+/**
  * Deletes a region AND the child subtree it opens: reaps the region's own tag assignments, removes the
  * region row, then the whole subtree rooted at its child. A no-op when the region is already gone.
  */

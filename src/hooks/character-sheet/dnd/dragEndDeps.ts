@@ -50,6 +50,7 @@ export interface DragEndDeps {
    openBoardTab: ReturnType<typeof useTabManagerActions>['openBoardTab'];
    openNoteTab: ReturnType<typeof useTabManagerActions>['openNoteTab'];
    openPdfTab: ReturnType<typeof useTabManagerActions>['openPdfTab'];
+   openMapTab: ReturnType<typeof useTabManagerActions>['openMapTab'];
    reorderTabs: ReturnType<typeof useTabManagerActions>['reorderTabs'];
    setActiveTab: ReturnType<typeof useTabManagerActions>['setActiveTab'];
    setContextualGame: ReturnType<typeof useAppSettingsActions>['setContextualGame'];

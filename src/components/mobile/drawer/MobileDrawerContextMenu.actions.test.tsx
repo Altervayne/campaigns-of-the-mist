@@ -43,6 +43,7 @@ const OFFERS_ADD_TO_CHARACTER: Record<GeneralItemType, boolean> = {
    NOTE: false,
    ROLL_TABLE: false,
    PDF: false,
+   MAP: false,
    FULL_CHARACTER_SHEET: false,
    FULL_BOARD: false,
 };

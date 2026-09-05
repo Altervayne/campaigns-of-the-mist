@@ -128,7 +128,7 @@ export function routeDrawerDrag(
    { over, activeType, overType, overIdStr, dropPointer }: DragEndTarget,
    {
       character, currentFolderView, tNotifications, contractIfExpanded,
-      reorderItems, openCharacterTab, openBoardTab, openNoteTab, openPdfTab, setActiveTab, setContextualGame,
+      reorderItems, openCharacterTab, openBoardTab, openNoteTab, openPdfTab, openMapTab, setActiveTab, setContextualGame,
       addImportedCard, addImportedTracker, addImportedJournal,
    }: DragEndDeps,
 ): boolean {
@@ -200,6 +200,11 @@ export function routeDrawerDrag(
             void importPdf(pdfData, draggedItem.id).then(() => openPdfTab(pdfData.id));
          }
          contractIfExpanded();
+      } else if (draggedItem?.type === 'MAP') {
+         // A MAP item is a REFERENCE (`content = { rootMapId }`), so it opens DIRECTLY by its root id - no
+         // import step (the durable map tree already lives in `db.maps`). `openMapTab` focuses-or-opens it.
+         void openMapTab((draggedItem.content as { rootMapId: string }).rootMapId);
+         contractIfExpanded();
       }
       return true;
    }
@@ -233,6 +238,10 @@ export function routeDrawerDrag(
          // drawer item), then focus-or-open its read-only reader tab (by pdf id).
          const pdfData = draggedItem.content as PdfDocument;
          void importPdf(pdfData, draggedItem.id).then(() => openPdfTab(pdfData.id));
+         contractIfExpanded();
+      } else if (draggedItem?.type === 'MAP') {
+         // A MAP item is a REFERENCE, so it opens DIRECTLY by its root id - no import step (see SCENARIO 1.1).
+         void openMapTab((draggedItem.content as { rootMapId: string }).rootMapId);
          contractIfExpanded();
       }
       return true;

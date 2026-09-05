@@ -22,6 +22,7 @@ import { CharacterSheetPreview } from '@/components/molecules/CharacterSheetPrev
 import { StoryThemeTrackerCard } from '@/components/organisms/trackers/StoryThemeTracker';
 import { NoteMarkdown } from '@/components/molecules/NoteMarkdown';
 import { PdfPreview, PdfPreviewBadges } from '@/components/organisms/drawer/PdfPreview';
+import { MapPreview } from '@/components/organisms/drawer/MapPreview';
 import { ChallengeCardPreview } from '@/components/organisms/drawer/ChallengeCardPreview';
 import { RollTableReadView } from '@/components/organisms/board/items/rolltable/RollTableReadView';
 import { computeEntryLabels, normalizeRollTableContent } from '@/lib/rolltable/rollTableDisplay';
@@ -45,6 +46,7 @@ import type { DrawerItem, Folder as FolderType } from '@/lib/types/drawer';
 import type { Board, ConnectionBoardContent, Journal, Note, PinBoardContent, PostItBoardContent, PostItNote, Viewport, ZoneBoardContent } from '@/lib/types/board';
 import type { RollTableContent } from '@/lib/rolltable/types';
 import type { PdfDocument } from '@/lib/types/pdf';
+import type { MapReferenceContent } from '@/lib/types/drawer';
 
 
 
@@ -421,6 +423,10 @@ export function DrawerItemPreview({
 
          if (type === 'PDF') {
             return <PdfPreview pdf={content as PdfDocument} drawerItemId={item.id} />;
+         }
+
+         if (type === 'MAP') {
+            return <MapPreview rootMapId={(content as MapReferenceContent).rootMapId} />;
          }
       }
 

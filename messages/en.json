@@ -1191,7 +1191,8 @@
             "POST_IT": "Post-it",
             "JOURNAL": "Journal",
             "ROLL_TABLE": "Roll table",
-            "PDF": "PDF"
+            "PDF": "PDF",
+            "MAP": "Map"
          }
       },
       "toggleView": "Toggle view mode between rich preview and list entry for Drawer Items",
@@ -1233,6 +1234,7 @@
          "deleteItemTitle": "Are you sure you want to delete this Item?",
          "deleteFolderMessage": "The Folder and everything contained within will be deleted forever.",
          "deleteItemMessage": "The Item will be deleted forever.",
+         "deleteMapItemMessage": "The map and everything on it - its regions, points, and images - will be permanently deleted. This can't be undone.",
          "confirmDelete": "Delete",
          "moveVerb": "Currently moving",
          "moveHere": "Move here",
@@ -1290,6 +1292,7 @@
          "NOTE": "Note",
          "ROLL_TABLE": "Roll table",
          "PDF": "PDF",
+         "MAP": "Map",
          "boardItemCount": "{{count}} item(s)",
          "journalPageCount": "{{count}} page(s)",
          "pdfPageCount": "{{count}} page(s)",

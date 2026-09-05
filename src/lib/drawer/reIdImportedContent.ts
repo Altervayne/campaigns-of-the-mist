@@ -28,7 +28,8 @@ import type { Character } from '@/lib/types/character';
  *   - everything else is a cross-ref-free card / tracker / post-it, deep-re-ID'd so the copy is independent.
  */
 export function reIdImportedItemContent(type: GeneralItemType, content: DrawerItemContent): DrawerItemContent {
-   if (type === 'FULL_BOARD' || type === 'JOURNAL' || type === 'NOTE' || type === 'ROLL_TABLE' || type === 'PDF') return content;
+   // A MAP item is a REFERENCE (`{ rootMapId }`); reminting that pointer would orphan it, so keep it verbatim.
+   if (type === 'FULL_BOARD' || type === 'JOURNAL' || type === 'NOTE' || type === 'ROLL_TABLE' || type === 'PDF' || type === 'MAP') return content;
    if (type === 'FULL_CHARACTER_SHEET') return reIdCharacterAggregate(content as Character);
    return deepReId(content);
 }

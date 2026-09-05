@@ -25,10 +25,12 @@ export const PREVIEW_PAGE = `${PREVIEW_PAGE_WIDTH} min-h-[500px]`;
  */
 export function drawerPreviewStage(type: GeneralItemType): { stageClassName: string; fit: 'cover' | 'contain'; allowUpscale?: boolean } {
    switch (type) {
-      // Paper-surfaced documents: the parchment page fills and bleeds off the faded bottom.
+      // Paper-surfaced documents: the parchment page fills and bleeds off the faded bottom. A MAP shows its
+      // cover image (or the folded-map vignette when blank) on the same parchment stage.
       case 'NOTE':
       case 'JOURNAL':
       case 'PDF':
+      case 'MAP':
          return { stageClassName: 'bg-paper-background', fit: 'cover' };
 
       // Fixed-size game cards: upscaled to fill the stage width, cropping off the faded bottom. The stage

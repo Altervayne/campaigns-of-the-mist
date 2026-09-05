@@ -14,6 +14,7 @@ import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } fr
 import { DEFAULT_REGULAR_SIDES, clampRegularSides, regionShapeFromBounds } from '@/lib/maps/regionAuthoring';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, listPins } from '@/lib/maps/mapPinRepository';
 import { collectSubtreeMapIds, snapshotRegionSubtree } from '@/lib/maps/mapCascade';
+import { syncMapItemName } from '@/lib/maps/mapDrawerItem';
 import { notifyRegionDeleted } from '@/lib/maps/regionDeleteToast';
 import { addOrFocus, moveToFront, remove as removeOpenPlace, type OpenPlace, type OpenPlaceKind } from '@/lib/maps/mapOpenPlaces';
 import type { SnapTarget } from '@/lib/maps/mapSnap';
@@ -1480,6 +1481,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (get().map?.parentMapId) {
                const region = await getRegionByChild(id);
                if (region) await updateRegion(region.id, { label: name });
+            } else if (get().activeMapId === id) {
+               // A ROOT rename is the tab's name: sync the denormalized `MAP` drawer item (db.maps is the source).
+               void syncMapItemName(id, name).catch((error) => {
+                  console.error('Failed to sync map drawer item name:', error);
+               });
             }
             if (get().nav.currentNodeId === id) {
                set((state) => ({
