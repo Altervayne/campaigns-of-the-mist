@@ -46,7 +46,7 @@ export function MapToolbar() {
    const tool = useMapStore((state) => state.tool);
    const liveZoom = useMapStore((state) => state.liveZoom);
    const editable = useMapEditable();
-   const { setTool, requestFit, enterAssemble } = useMapActions();
+   const { setTool, requestFit, requestResetZoom, enterAssemble } = useMapActions();
 
    const pinActive = tool === 'poi' || tool === 'quick';
    // Remembers the last-used pin subtype so the Pin button re-arms it (mirrors the board's Draw button).
@@ -128,7 +128,19 @@ export function MapToolbar() {
                         <span className="ml-1.5 text-primary-foreground/60">F</span>
                      </TooltipContent>
                   </Tooltip>
-                  <span className="shrink-0 px-1.5 text-xs tabular-nums text-muted-foreground">{Math.round(liveZoom * 100)}%</span>
+                  <Tooltip>
+                     <TooltipTrigger asChild>
+                        <button
+                           type="button"
+                           onClick={requestResetZoom}
+                           className="shrink-0 rounded-md px-1.5 py-1 text-xs tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                           aria-label={t('MapView.resetZoom')}
+                        >
+                           {Math.round(liveZoom * 100)}%
+                        </button>
+                     </TooltipTrigger>
+                     <TooltipContent>{t('MapView.resetZoom')}</TooltipContent>
+                  </Tooltip>
                   <MapChromeScaleToggle />
                   <MapMeasurementsToggle />
                   {editable ? (

@@ -68,6 +68,21 @@ export function useMapCamera(surfaceRef: RefObject<HTMLElement | null>, mapId: s
       fitToView();
    }, [fitNonce, fitToView]);
 
+   // Honor the toolbar's zoom-reset request: set zoom to 100% around the surface center, so the same world
+   // point stays centered. Persists like a wheel zoom.
+   const resetZoomNonce = useMapStore((state) => state.resetZoomNonce);
+   const seenResetZoomNonce = useRef(resetZoomNonce);
+   useEffect(() => {
+      if (resetZoomNonce === seenResetZoomNonce.current) return;
+      seenResetZoomNonce.current = resetZoomNonce;
+      const clip = measureClip();
+      setViewport((v) => {
+         const next = zoomToCursor(v, clip.width / 2, clip.height / 2, 1);
+         saveViewport(mapId, next);
+         return next;
+      });
+   }, [resetZoomNonce, measureClip, mapId, saveViewport]);
+
    // Honor the minimap's recenter request: keep zoom, place the target world point at the surface center.
    const centerNonce = useMapStore((state) => state.centerNonce);
    const seenCenterNonce = useRef(centerNonce);

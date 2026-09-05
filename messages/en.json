@@ -16,6 +16,7 @@
       "loading": "Loading map...",
       "loadingImage": "Loading image...",
       "fitToView": "Fit to view",
+      "resetZoom": "Reset zoom to 100%",
       "sharpening": "Sharpening… {{done}}/{{total}}",
       "tilingFailed": "Couldn't sharpen this map — the overview is still usable.",
       "region": {
@@ -933,7 +934,9 @@
          "imported": "Image added to the map.",
          "storageHigh": "Storage is getting full. You can free space from Reclaim space in Settings.",
          "baking": "Compositing the map…",
-         "baked": "Map assembled."
+         "baked": "Map assembled.",
+         "regionDeleted": "Deleted “{{name}}”.",
+         "regionDeletedNested": "Deleted “{{name}}” and its {{count}} nested items."
       },
       "link": {
          "targetNotFound": "That link's target no longer exists.",

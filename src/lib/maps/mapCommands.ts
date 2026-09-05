@@ -295,10 +295,11 @@ export function createPromotePinCommand(quickPin: MapQuickPin, poi: MapPoi): Com
 class DeleteRegionCommand implements Command {
    readonly label = 'map-delete-region';
    private readonly regionId: string;
-   private snapshot: RegionSubtreeSnapshot | null = null;
+   private snapshot: RegionSubtreeSnapshot | null;
 
-   constructor(regionId: string) {
+   constructor(regionId: string, snapshot: RegionSubtreeSnapshot | null = null) {
       this.regionId = regionId;
+      this.snapshot = snapshot;
    }
 
    async do(): Promise<void> {
@@ -311,9 +312,12 @@ class DeleteRegionCommand implements Command {
    }
 }
 
-/** Delete a region and its child subtree, reversibly; see {@link DeleteRegionCommand}. */
-export function createDeleteRegionCommand(regionId: string): Command {
-   return new DeleteRegionCommand(regionId);
+/**
+ * Delete a region and its child subtree, reversibly; see {@link DeleteRegionCommand}. A pre-captured `snapshot`
+ * (e.g. one the caller already took to size a toast) is adopted verbatim, so the subtree is read only once.
+ */
+export function createDeleteRegionCommand(regionId: string, snapshot: RegionSubtreeSnapshot | null = null): Command {
+   return new DeleteRegionCommand(regionId, snapshot);
 }
 
 /**

@@ -13,7 +13,8 @@ import { alignPositions, distributePositions, type AlignEdge, type DistributeAxi
 import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
 import { DEFAULT_REGULAR_SIDES, clampRegularSides, regionShapeFromBounds } from '@/lib/maps/regionAuthoring';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, listPins } from '@/lib/maps/mapPinRepository';
-import { collectSubtreeMapIds } from '@/lib/maps/mapCascade';
+import { collectSubtreeMapIds, snapshotRegionSubtree } from '@/lib/maps/mapCascade';
+import { notifyRegionDeleted } from '@/lib/maps/regionDeleteToast';
 import { addOrFocus, moveToFront, remove as removeOpenPlace, type OpenPlace, type OpenPlaceKind } from '@/lib/maps/mapOpenPlaces';
 import type { SnapTarget } from '@/lib/maps/mapSnap';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
@@ -156,6 +157,8 @@ export interface MapStoreState {
    liveZoom: number;
    /** Bumped by the toolbar's Fit control; the surface watches it and re-frames (a one-way request signal). */
    fitNonce: number;
+   /** Bumped by the toolbar's zoom readout; the surface watches it and resets zoom to 100%, keeping the view center (a one-way request signal). */
+   resetZoomNonce: number;
    /** Bumped by the minimap to recenter the camera on {@link centerTarget} (a one-way request signal). */
    centerNonce: number;
    /** The world (level-0) point the pending {@link centerNonce} recenters onto, or `null`. */
@@ -359,6 +362,8 @@ export interface MapStoreState {
       setLiveZoom: (zoom: number) => void;
       /** Requests a fit-to-view on the resident surface (from the toolbar's Fit control). */
       requestFit: () => void;
+      /** Requests a zoom reset to 100% on the resident surface, keeping the view center (from the toolbar's zoom readout). */
+      requestResetZoom: () => void;
       /** Requests a recenter of the resident surface onto world (x, y) (from the minimap). */
       centerOn: (x: number, y: number) => void;
       /** Reverts the current node's most recent reversible command, then resyncs the displayed node (ready-gated). */
@@ -728,6 +733,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       transition: null,
       liveZoom: 1,
       fitNonce: 0,
+      resetZoomNonce: 0,
       centerNonce: 0,
       centerTarget: null,
       importing: false,
@@ -871,13 +877,21 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             await get().actions.createRegionShape(shape, transform);
          },
          deleteRegion: async (regionId) => {
-            // Optimistic remove; the command snapshots the whole subtree before the cascade, so undo restores it.
+            const target = get().regions.find((entry) => entry.id === regionId);
+            // Snapshot the subtree ONCE up front: it seeds the command's undo capture and sizes the undo toast.
+            const snapshot = await snapshotRegionSubtree(regionId);
+            // Optimistic remove; the command restores the snapshot on undo.
             set((state) => ({
                regions: state.regions.filter((region) => region.id !== regionId),
                openPlaces: removeOpenPlace(state.openPlaces, 'region', regionId),
                selectedRegionId: state.selectedRegionId === regionId ? null : state.selectedRegionId,
             }));
-            await runMapMutation(createDeleteRegionCommand(regionId), { additive: true });
+            await runMapMutation(createDeleteRegionCommand(regionId, snapshot), { additive: true });
+            if (snapshot) {
+               // Nested = descendant regions + every pin in the subtree (the region's own child map is implicit).
+               const nested = snapshot.regions.length + snapshot.pins.length;
+               notifyRegionDeleted(target?.label ?? '', nested, () => void get().actions.undo());
+            }
          },
          updateRegionDetail: async (id, patch) => {
             const region = get().regions.find((entry) => entry.id === id);
@@ -1484,6 +1498,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          flushViewport: () => flushPendingViewport(),
          setLiveZoom: (zoom) => { if (get().liveZoom !== zoom) set({ liveZoom: zoom }); },
          requestFit: () => set((state) => ({ fitNonce: state.fitNonce + 1 })),
+         requestResetZoom: () => set((state) => ({ resetZoomNonce: state.resetZoomNonce + 1 })),
          centerOn: (x, y) => set((state) => ({ centerNonce: state.centerNonce + 1, centerTarget: { x, y } })),
          undo: async () => {
             // Gate on a fully loaded node: nav swaps the stack synchronously but `loadNode` is async, so a

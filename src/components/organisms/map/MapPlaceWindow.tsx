@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
@@ -99,6 +99,22 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
    const editing = editingState && !readOnly;
    const [nameBuffer, setNameBuffer] = useState(name);
    const [bodyBuffer, setBodyBuffer] = useState(body ?? '');
+   const nameInputRef = useRef<HTMLInputElement>(null);
+
+   // A fresh-create window opens in edit; focus the name and select its default so the first keystroke replaces
+   // it. The window shell opts out of the package's focus-on-open, so this explicit focus wins; a rAF lets it
+   // land after the pop-in mounts the input.
+   useEffect(() => {
+      if (!editing || !initialEditing) return;
+      const raf = requestAnimationFrame(() => {
+         const input = nameInputRef.current;
+         if (!input) return;
+         input.focus();
+         input.select();
+      });
+      return () => cancelAnimationFrame(raf);
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time on mount for the fresh-create case
+   }, []);
 
    // Stagger the seeded anchor by the open-set index so windows for near/identical anchors don't stack exactly
    // (pure from the index, so it survives StrictMode); the adapter's surface clamp then keeps it in view.
@@ -155,6 +171,7 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                      <div className="flex items-center gap-2">
                         {nameAdornment}
                         <input
+                           ref={nameInputRef}
                            value={nameBuffer}
                            onChange={(event) => setNameBuffer(event.target.value)}
                            onBlur={() => nameBuffer !== name && onRename(nameBuffer)}
