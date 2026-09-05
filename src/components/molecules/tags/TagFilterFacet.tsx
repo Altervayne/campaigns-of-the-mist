@@ -83,11 +83,14 @@ export function TagFilterFacet({
    onChange,
    wide = false,
    touch = false,
+   showLabel = true,
 }: {
    filter: TagFilter;
    onChange: (next: TagFilter) => void;
    wide?: boolean;
    touch?: boolean;
+   /** Whether to render the "Tags" heading + hint above the chips (a host may supply its own section header). */
+   showLabel?: boolean;
 }) {
    const { t } = useTranslation();
    const library = useActiveTags();
@@ -98,8 +101,12 @@ export function TagFilterFacet({
 
    return (
       <div className={cn('flex flex-col gap-1', wide && 'col-span-full')}>
-         <span className="text-xs font-medium text-muted-foreground">{t('Drawer.filters.tags')}</span>
-         <span className="text-xs text-muted-foreground/80">{t('Drawer.filters.tagFilterHint')}</span>
+         {showLabel ? (
+            <>
+               <span className="text-xs font-medium text-muted-foreground">{t('Drawer.filters.tags')}</span>
+               <span className="text-xs text-muted-foreground/80">{t('Drawer.filters.tagFilterHint')}</span>
+            </>
+         ) : null}
          <div className="flex flex-wrap gap-1">
             {library.map((tag) => (
                <TagFilterChipButton

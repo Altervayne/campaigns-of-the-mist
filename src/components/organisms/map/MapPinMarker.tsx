@@ -39,6 +39,8 @@ interface MapPinMarkerProps {
    interactive: boolean;
    /** When false (the locked View mode), a press can still select/open but never drags the marker. */
    editable: boolean;
+   /** When true (excluded by the legend tag filter's dim mode), the marker fades but stays fully interactive. */
+   dimmed: boolean;
    /** On-screen size factor (1 = constant size); scales the teardrop about its tip, anchor unchanged. */
    chromeScale: number;
    onSelect: (id: string) => void;
@@ -46,7 +48,7 @@ interface MapPinMarkerProps {
    onMove: (id: string, x: number, y: number) => void;
 }
 
-export function MapPinMarker({ poi, viewport, selected, interactive, editable, chromeScale, onSelect, onOpen, onMove }: MapPinMarkerProps) {
+export function MapPinMarker({ poi, viewport, selected, interactive, editable, dimmed, chromeScale, onSelect, onOpen, onMove }: MapPinMarkerProps) {
    const { t } = useTranslation();
    const dragRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
 
@@ -86,7 +88,9 @@ export function MapPinMarker({ poi, viewport, selected, interactive, editable, c
 
    return (
       <div
-         className={cn('group absolute', interactive ? 'cursor-pointer' : 'pointer-events-none')}
+         // A dimmed POI (tag-filtered in dim mode) fades but keeps every interaction, so its window/toolbar
+         // still work; this is intentional and unlike the inert quick stamps.
+         className={cn('group absolute', interactive ? 'cursor-pointer' : 'pointer-events-none', dimmed && 'opacity-40')}
          // Scale about the tip so the teardrop grows/shrinks while its point stays pinned to the world anchor.
          style={{ left: screenX, top: screenY, transform: `translate(-50%, -100%) scale(${chromeScale})`, transformOrigin: 'bottom center' }}
          onPointerDown={handlePointerDown}

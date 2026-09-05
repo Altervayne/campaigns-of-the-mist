@@ -23,6 +23,7 @@ import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNav
 import { createNodeFieldCommand, createRegionRowCommand, createPinRowCommand, createAddPinCommand, createAddRegionCommand, createDeletePinCommand, createDeleteRegionCommand, createDeleteQuickPinTypeCommand, createPromotePinCommand, type RegionChildRename } from '@/lib/maps/mapCommands';
 import { createCommandEngine, type Command, type CommandEngine } from '@/lib/history/commandEngine';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
+import { useTagsStore } from '@/lib/stores/tagsStore';
 
 // -- Type Imports --
 import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPathHandle, MapPin, MapPoi, MapQuickPin, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape, RegionTransform } from '@/lib/types/map';
@@ -121,8 +122,12 @@ export interface MapStoreState {
    legend: QuickPinType[];
    /** The tab's view-lock mode (loaded from the ROOT node, shared tree-wide): true = locked View, false/absent = Edit. */
    viewLocked: boolean;
-   /** Legend keys the user has DIMMED (an ephemeral filter - dim-not-hide; stamps stay, just faded). */
+   /** Legend keys the user has DIMMED (an ephemeral filter; dim or hide per {@link legendVisibilityMode}). */
    dimmedLegendKeys: string[];
+   /** Tag ids the user has HIDDEN from the legend (POIs/regions carrying any of them are filtered, via the `mapLocation` join). Ephemeral, never persisted; survives descent within a tab (tags are a tree-wide library) but resets on a tab-root change. */
+   hiddenTagIds: string[];
+   /** How the WHOLE legend renders filtered items (both dimmed types and hidden tags): fade-but-keep-usable, or omit entirely. */
+   legendVisibilityMode: 'dim' | 'hide';
    /** The legend type the quick tool stamps, or `null`. Set by the picker, kept armed for rapid stamping. */
    armedLegendKey: string | null;
    /** Load state of {@link map}. */
@@ -298,10 +303,18 @@ export interface MapStoreState {
       armLegendKey: (key: string | null) => void;
       /** Stamps a quick-pin of the armed legend type at (x, y) on the current node. A no-op with nothing armed. */
       stampQuickPin: (x: number, y: number) => Promise<void>;
-      /** Toggles a legend key's DIMMED filter state (dim-not-hide). */
+      /** Toggles a legend key's DIMMED filter state (rendered per {@link legendVisibilityMode}). */
       toggleLegendDim: (key: string) => void;
       /** Clears the dimmed-legend filter (shows every type at full strength). */
       clearLegendDim: () => void;
+      /** Toggles a tag id's HIDDEN state (its POIs/regions become filtered). */
+      toggleTagHidden: (tagId: string) => void;
+      /** Spotlights one tag: hides every OTHER in-use tag, showing only this one. Re-soloing restores all. */
+      soloTag: (tagId: string, inUseTagIds: string[]) => void;
+      /** Clears the hidden-tag filter (shows every place). */
+      clearHiddenTags: () => void;
+      /** Sets how the whole legend renders filtered items (dim / hide). */
+      setLegendVisibilityMode: (mode: 'dim' | 'hide') => void;
       /** Sets the toolbar swatch's armed colour (adopted by new placements), or clears it with `undefined`. */
       setActiveColor: (color: string | undefined) => void;
       /** Imports an image onto the CURRENT node: decode + store + point the node at it. Shows the overlay. */
@@ -669,6 +682,16 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    const captureMeasurementsBefore = (): void => { if (measurementsDragBefore === null) measurementsDragBefore = get().map?.measurements ?? []; };
    const captureAssemblyBefore = (): void => { if (assemblyDragBefore === null) assemblyDragBefore = get().map?.assembly?.images ?? []; };
 
+   // Prune the hidden-tag set to the live library whenever tags change: a deleted tag's row vanishes from the
+   // legend anyway, so drop its id too and keep the set clean. Cheap: writes only on a real deletion.
+   useTagsStore.subscribe((tagsState) => {
+      const { hiddenTagIds } = get();
+      if (hiddenTagIds.length === 0) return;
+      const live = new Set(tagsState.tags.map((tag) => tag.id));
+      const pruned = hiddenTagIds.filter((id) => live.has(id));
+      if (pruned.length !== hiddenTagIds.length) set({ hiddenTagIds: pruned });
+   });
+
    return {
       activeMapId: null,
       nav: EMPTY_NAV,
@@ -685,6 +708,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       activeColor: undefined,
       legend: [],
       dimmedLegendKeys: [],
+      hiddenTagIds: [],
+      legendVisibilityMode: 'dim',
       armedLegendKey: null,
       viewLocked: false,
       status: 'idle',
@@ -719,7 +744,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], hiddenTagIds: [], legendVisibilityMode: 'dim', armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
             mapActiveEngine = engineForNode(id);
@@ -738,6 +763,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                selectedAssemblyIds: [],
                legend: [],
                dimmedLegendKeys: [],
+               hiddenTagIds: [],
+               legendVisibilityMode: 'dim',
                armedLegendKey: null,
                viewLocked: false,
                status: 'loading',
@@ -1281,6 +1308,21 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                   : [...state.dimmedLegendKeys, key],
             })),
          clearLegendDim: () => set({ dimmedLegendKeys: [] }),
+         toggleTagHidden: (tagId) =>
+            set((state) => ({
+               hiddenTagIds: state.hiddenTagIds.includes(tagId)
+                  ? state.hiddenTagIds.filter((id) => id !== tagId)
+                  : [...state.hiddenTagIds, tagId],
+            })),
+         soloTag: (tagId, inUseTagIds) =>
+            set((state) => {
+               const others = inUseTagIds.filter((id) => id !== tagId);
+               // Already spotlit on this tag (every other in-use tag hidden, this one shown): re-soloing restores.
+               const alreadySolo = others.length > 0 && !state.hiddenTagIds.includes(tagId) && others.every((id) => state.hiddenTagIds.includes(id));
+               return { hiddenTagIds: alreadySolo ? [] : others };
+            }),
+         clearHiddenTags: () => set({ hiddenTagIds: [] }),
+         setLegendVisibilityMode: (mode) => set({ legendVisibilityMode: mode }),
          setActiveColor: (color) => set({ activeColor: color }),
          setImage: async (file) => {
             const id = get().nav.currentNodeId;

@@ -4,8 +4,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { useMapStore } from './mapStore';
+import { useTagsStore } from './tagsStore';
 import { createMap, getMap } from '@/lib/maps/mapRepository';
 import { createQuickPin } from '@/lib/maps/mapPinRepository';
+
+// -- Type Imports --
+import type { TagRecord } from '@/lib/tags/tagRecords';
+
+/** A minimal live-tag stand-in for driving the store's tags-revision prune subscription. */
+const liveTag = (id: string): TagRecord => ({ id } as TagRecord);
 
 /*
  * The map store's quick-pin legend surface against fake-indexeddb: a legend TYPE lives tree-wide on the root
@@ -97,6 +104,68 @@ describe('mapStore quick-pin legend', () => {
 
       useMapStore.getState().actions.clearLegendDim();
       expect(useMapStore.getState().dimmedLegendKeys).toHaveLength(0);
+   });
+});
+
+describe('mapStore legend tag filter', () => {
+   afterEach(() => {
+      useMapStore.getState().actions.clearHiddenTags();
+      useTagsStore.setState({ tags: [] });
+   });
+
+   it('defaults to Dim visibility and toggles a tag hidden then visible', () => {
+      expect(useMapStore.getState().legendVisibilityMode).toBe('dim');
+
+      useMapStore.getState().actions.toggleTagHidden('a');
+      expect(useMapStore.getState().hiddenTagIds).toEqual(['a']);
+      useMapStore.getState().actions.toggleTagHidden('a');
+      expect(useMapStore.getState().hiddenTagIds).toEqual([]);
+   });
+
+   it('sets the visibility mode for the whole legend', () => {
+      useMapStore.getState().actions.setLegendVisibilityMode('hide');
+      expect(useMapStore.getState().legendVisibilityMode).toBe('hide');
+      useMapStore.getState().actions.setLegendVisibilityMode('dim');
+      expect(useMapStore.getState().legendVisibilityMode).toBe('dim');
+   });
+
+   it('solos a tag by hiding every other in-use tag, and restores on re-solo', () => {
+      const inUse = ['a', 'b', 'c'];
+      useMapStore.getState().actions.soloTag('a', inUse);
+      expect(useMapStore.getState().hiddenTagIds.sort()).toEqual(['b', 'c']);
+
+      // Re-soloing the spotlit tag restores all visible.
+      useMapStore.getState().actions.soloTag('a', inUse);
+      expect(useMapStore.getState().hiddenTagIds).toEqual([]);
+   });
+
+   it('clearHiddenTags shows every place again', () => {
+      useMapStore.getState().actions.toggleTagHidden('a');
+      useMapStore.getState().actions.toggleTagHidden('b');
+      useMapStore.getState().actions.clearHiddenTags();
+      expect(useMapStore.getState().hiddenTagIds).toEqual([]);
+   });
+
+   it('prunes a deleted tag out of the hidden set when the library changes', () => {
+      useMapStore.getState().actions.toggleTagHidden('a');
+      useMapStore.getState().actions.toggleTagHidden('gone');
+
+      // The library loses 'gone'; the tags-revision subscription drops it from the hidden set.
+      useTagsStore.setState({ tags: [liveTag('a')] });
+      expect(useMapStore.getState().hiddenTagIds).toEqual(['a']);
+   });
+
+   it('resets the hidden set and visibility mode on a tab-root change', async () => {
+      const root = await createMap();
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      useMapStore.getState().actions.toggleTagHidden('a');
+      useMapStore.getState().actions.setLegendVisibilityMode('hide');
+
+      useMapStore.getState().actions.point(null); // close the tab
+      const state = useMapStore.getState();
+      expect(state.hiddenTagIds).toEqual([]);
+      expect(state.legendVisibilityMode).toBe('dim');
    });
 });
 

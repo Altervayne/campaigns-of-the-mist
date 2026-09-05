@@ -38,12 +38,16 @@ interface MapRegionChromeProps {
    interactive: boolean;
    /** The currently-selected region id (a highlight), or `null`. */
    selectedId: string | null;
+   /** Region ids excluded by the legend tag filter (via the `mapLocation` join). */
+   excludedPlaceIds: ReadonlySet<string>;
+   /** How an excluded region's pill renders: faded-but-clickable, or not rendered at all. */
+   filterMode: 'dim' | 'hide';
    /** On-screen size factor (1 = constant size); scales each pill about its corner anchor, position unchanged. */
    chromeScale: number;
    onEnter: (region: MapRegion) => void;
 }
 
-export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport, clipRect, interactive, selectedId, chromeScale, onEnter }: MapRegionChromeProps) {
+export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport, clipRect, interactive, selectedId, excludedPlaceIds, filterMode, chromeScale, onEnter }: MapRegionChromeProps) {
    const { t } = useTranslation();
 
    // Keep a pill press from reaching the surface (a left press there deselects; a right/middle press pans).
@@ -52,6 +56,8 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
    return (
       <>
          {regions.map((region) => {
+            const excluded = excludedPlaceIds.has(region.id);
+            if (excluded && filterMode === 'hide') return null; // hide mode drops the enter pill too
             const aabb = regionWorldAABB(region);
             const box = {
                x: viewport.x + aabb.x * viewport.zoom,
@@ -77,6 +83,8 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
                      interactive
                         ? 'cursor-pointer hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                         : 'pointer-events-none opacity-80',
+                     // Dim mode: fade the pill but keep it clickable, so a filtered region stays enterable.
+                     excluded && 'opacity-40',
                      selectedId === region.id && 'border-ring ring-2 ring-ring',
                   )}
                   // Scale about the corner anchor so the pill grows/shrinks without leaving its region.

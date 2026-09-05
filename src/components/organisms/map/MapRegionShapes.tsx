@@ -65,14 +65,20 @@ interface MapRegionShapesProps {
    editable: boolean;
    /** The currently-selected region id (a highlight), or `null`. */
    selectedId: string | null;
+   /** Region ids excluded by the legend tag filter (via the `mapLocation` join). */
+   excludedPlaceIds: ReadonlySet<string>;
+   /** How an excluded region renders: faded-but-interactive, or not rendered at all. */
+   filterMode: 'dim' | 'hide';
    onSelect: (region: MapRegion) => void;
    onOpenDetails: (region: MapRegion) => void;
    onContextMenu: (region: MapRegion, event: ReactMouseEvent) => void;
    onMove: (id: string, x: number, y: number) => void;
 }
 
-export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, zoom, interactive, editable, selectedId, onSelect, onOpenDetails, onContextMenu, onMove }: MapRegionShapesProps) {
-   const textured = regions.filter((region) => textureNeedsPattern(region.texture));
+export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, zoom, interactive, editable, selectedId, excludedPlaceIds, filterMode, onSelect, onOpenDetails, onContextMenu, onMove }: MapRegionShapesProps) {
+   // Hide mode drops excluded regions entirely; dim mode keeps them (faded, still enterable/openable).
+   const hidden = (id: string): boolean => filterMode === 'hide' && excludedPlaceIds.has(id);
+   const textured = regions.filter((region) => textureNeedsPattern(region.texture) && !hidden(region.id));
 
    return (
       <svg
@@ -91,20 +97,24 @@ export const MapRegionShapes = memo(function MapRegionShapes({ regions, dims, zo
             </defs>
          ) : null}
 
-         {regions.map((region) => (
-            <MapRegionShape
-               key={region.id}
-               region={region}
-               zoom={zoom}
-               interactive={interactive}
-               editable={editable}
-               selected={selectedId === region.id}
-               onSelect={onSelect}
-               onOpenDetails={onOpenDetails}
-               onContextMenu={onContextMenu}
-               onMove={onMove}
-            />
-         ))}
+         {regions.map((region) => {
+            if (hidden(region.id)) return null;
+            return (
+               <MapRegionShape
+                  key={region.id}
+                  region={region}
+                  zoom={zoom}
+                  interactive={interactive}
+                  editable={editable}
+                  selected={selectedId === region.id}
+                  dimmed={excludedPlaceIds.has(region.id)}
+                  onSelect={onSelect}
+                  onOpenDetails={onOpenDetails}
+                  onContextMenu={onContextMenu}
+                  onMove={onMove}
+               />
+            );
+         })}
       </svg>
    );
 });

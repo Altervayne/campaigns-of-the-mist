@@ -34,6 +34,7 @@ import { useMapCalibrate } from './useMapCalibrate';
 import { useMapMeasureDraw } from './useMapMeasureDraw';
 import { useMapPathDraw } from './useMapPathDraw';
 import { useMapSnap } from './useMapSnap';
+import { useMapTagMembership } from './useMapTagMembership';
 import { useBoardPanKeys } from '@/hooks/board/useBoardPanKeys';
 
 // -- Constant Imports --
@@ -96,6 +97,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const measureKind = useMapStore((state) => state.measureKind);
    const revision = useMapStore((state) => state.revision);
    const { enterRegion, openRegion, createRegion, createRegionShape, placePoi, stampQuickPin, selectRegion, clearSelection, deleteSelection, deleteRegion, setScale, setTool, moveRegion, addPath, addMeasurement, focusPlace } = useMapActions();
+   // The legend tag filter, resolved once for the surface: which places are excluded, and how they render.
+   const { excludedPlaceIds, filterMode: tagFilterMode } = useMapTagMembership();
    // One snap controller shared by the create tools (mutually exclusive): its target set is (re)built at arm.
    const createSnap = useMapSnap();
    // The click-authored kinds share the freeform gesture: a straight polygon or a closed bezier curve.
@@ -369,7 +372,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                   {/* Region shapes (SVG, in the world layer): in the select tool a click selects, a drag moves,
                       a double-click opens the detail window, a right-click opens the context menu. Inert while
                       a creation/calibrate tool is armed. */}
-                  <MapRegionShapes regions={regions} dims={dims} zoom={viewport.zoom} interactive={interactive} editable={editable} selectedId={selectedRegionId} onSelect={handleSelectRegion} onOpenDetails={handleOpenRegion} onContextMenu={handleRegionContextMenu} onMove={moveRegion} />
+                  <MapRegionShapes regions={regions} dims={dims} zoom={viewport.zoom} interactive={interactive} editable={editable} selectedId={selectedRegionId} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} onSelect={handleSelectRegion} onOpenDetails={handleOpenRegion} onContextMenu={handleRegionContextMenu} onMove={moveRegion} />
                </div>
             ) : (
                <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -378,7 +381,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             )}
 
             {/* Region chrome (screen-space, upright): glyph + name; a click enters the child map. */}
-            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} chromeScale={chromeScale} onEnter={handleEnter} /> : null}
+            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} chromeScale={chromeScale} onEnter={handleEnter} /> : null}
 
             {/* Transform gizmo (screen-space) for the selected region: scale grips + rotate knob, above the body. */}
             {baseUrl && selectedRegion ? <MapRegionGizmo region={selectedRegion} viewport={viewport} clipRect={clipRect} /> : null}
@@ -393,7 +396,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
 
             {/* POI markers (screen-space): click selects, drag moves, double-click opens detail; inert while a
                 creation tool is armed. */}
-            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} editable={editable} chromeScale={chromeScale} /> : null}
+            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} editable={editable} chromeScale={chromeScale} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} /> : null}
 
             {/* Saved paths (world layer): casing + coloured core, click-select + vertex handles in the select tool. */}
             {baseUrl ? <MapPathsLayer viewport={viewport} interactive={interactive} editable={editable} scale={map.scale} chromeScale={chromeScale} suppressMenuRef={suppressMenuRef} /> : null}

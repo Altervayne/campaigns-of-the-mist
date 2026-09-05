@@ -14,6 +14,9 @@ import { regularPolygonVertices } from '@/lib/maps/regionGeometry';
 import { closedPathD } from '@/lib/maps/mapPathSmooth';
 import { REGION_PATH_SMOOTHNESS } from '@/lib/maps/regionAuthoring';
 
+// -- Utils Imports --
+import { cn } from '@/lib/utils';
+
 // -- Type Imports --
 import type { Vec2 } from '@/lib/geometry/vector';
 import type { MapPathHandle, MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
@@ -110,13 +113,15 @@ interface MapRegionShapeProps {
    /** When false (the locked View mode), a press can still select/open/enter but never drags the region. */
    editable: boolean;
    selected: boolean;
+   /** When true (excluded by the legend tag filter's dim mode), the region fades but stays fully interactive (openable/enterable). */
+   dimmed: boolean;
    onSelect: (region: MapRegion) => void;
    onOpenDetails: (region: MapRegion) => void;
    onContextMenu: (region: MapRegion, event: ReactMouseEvent) => void;
    onMove: (id: string, x: number, y: number) => void;
 }
 
-export function MapRegionShape({ region, zoom, interactive, editable, selected, onSelect, onOpenDetails, onContextMenu, onMove }: MapRegionShapeProps) {
+export function MapRegionShape({ region, zoom, interactive, editable, selected, dimmed, onSelect, onOpenDetails, onContextMenu, onMove }: MapRegionShapeProps) {
    const dragRef = useRef<{ startX: number; startY: number; startWX: number; startWY: number; moved: boolean } | null>(null);
 
    const handlePointerDown = (event: ReactPointerEvent) => {
@@ -147,7 +152,9 @@ export function MapRegionShape({ region, zoom, interactive, editable, selected, 
    return (
       <g
          transform={regionPlacement(region.transform)}
-         className={interactive ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}
+         // A dimmed region (tag-filtered in dim mode) fades but keeps every interaction, so it stays
+         // enterable/openable; this is intentional.
+         className={cn(interactive ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none', dimmed && 'opacity-40')}
          onPointerDown={interactive ? handlePointerDown : undefined}
          onDoubleClick={interactive ? () => onOpenDetails(region) : undefined}
          onContextMenu={interactive ? (event) => onContextMenu(region, event) : undefined}

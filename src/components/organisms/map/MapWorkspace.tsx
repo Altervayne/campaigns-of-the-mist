@@ -26,6 +26,9 @@ import { cn } from '@/lib/utils';
 // -- Store Imports --
 import { useMapStore } from '@/lib/stores/mapStore';
 
+// -- Hook Imports --
+import { useMapLocationMembership } from './useMapTagMembership';
+
 // -- Utils Imports --
 import { estimateStorageUsage, STORAGE_SOFT_CAP_BYTES } from '@/lib/assets/assetGarbageCollector';
 
@@ -46,6 +49,9 @@ export function MapWorkspace() {
    const importing = useMapStore((state) => state.importing);
    const tool = useMapStore((state) => state.tool);
    const hasLegend = useMapStore((state) => state.legend.length > 0);
+   // The legend panel also lists the tags in use on this node, so a tagged-but-typeless map still needs it.
+   const { inUseTagIds } = useMapLocationMembership();
+   const hasInUseTags = inUseTagIds.size > 0;
    const tilesetStatus = useMapStore((state) => state.map?.tileset?.status);
    const { setImage, flushViewport, goUp, setTool, enterAssemble, bakeAssembly } = useMapStore((state) => state.actions);
    const assembling = tool === 'assemble';
@@ -119,7 +125,7 @@ export function MapWorkspace() {
          {map?.imageAssetHash && !assembling ? <MapToolbar /> : null}
          {assembling ? <MapAssembleToolbar onBake={() => void handleBake()} /> : null}
          {map?.imageAssetHash && !assembling ? <MapScaleBar /> : null}
-         {map?.imageAssetHash && hasLegend && !assembling ? <MapLegendPanel /> : null}
+         {map?.imageAssetHash && (hasLegend || hasInUseTags) && !assembling ? <MapLegendPanel inUseTagIds={inUseTagIds} /> : null}
          <MapTileProgressChip />
          {tilesetStatus === 'error' ? (
             <div className={cn('absolute bottom-4 left-4 z-10 rounded-lg px-3 py-1.5 text-xs text-muted-foreground', MAP_FROST)}>

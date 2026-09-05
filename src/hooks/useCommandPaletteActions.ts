@@ -320,6 +320,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       { id: 'mapPathTool', scope: 'map', label: t('CommandPalette.commands.mapPathTool'), keywords: ['path', 'route', 'trail', 'line', 'draw', 'road', 'map'], icon: Spline, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.setTool('path') },
       { id: 'mapMeasureTool', scope: 'map', label: t('CommandPalette.commands.mapMeasureTool'), keywords: ['measure', 'ruler', 'compass', 'distance', 'radius', 'area', 'circle', 'map'], icon: Ruler, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.setTool('measure') },
       { id: 'mapGoUp', scope: 'map', label: t('CommandPalette.commands.mapGoUp'), keywords: ['up', 'back', 'parent', 'ascend', 'level', 'map'], icon: CornerLeftUp, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.goUp() },
+      { id: 'mapClearFilter', scope: 'map', label: t('CommandPalette.commands.mapClearFilter'), keywords: ['clear', 'filter', 'tag', 'legend', 'dim', 'hide', 'show', 'all', 'reset', 'map'], icon: X, group: t('CommandPalette.groups.map'), action: () => { const actions = useMapStore.getState().actions; actions.clearHiddenTags(); actions.clearLegendDim(); } },
 
       // #################################
       // ###   CHARACTER SHEET GROUP   ###

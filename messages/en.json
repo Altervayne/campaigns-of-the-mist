@@ -151,7 +151,6 @@
          "iconSet": "Add icon",
          "iconChange": "Change icon",
          "iconClear": "Remove icon",
-         "deleteStamp": "Remove stamp",
          "promote": "Promote to POI"
       },
       "legend": {
@@ -162,13 +161,24 @@
          "showAll": "Show all",
          "deleteAction": "Delete",
          "deleteConfirm": "Delete \"{{label}}\"?",
-         "deleteConfirmStamps": "Delete \"{{label}}\" and its {{count}} stamp(s)?"
+         "deleteConfirmStamps": "Delete \"{{label}}\" and its {{count}} stamp(s)?",
+         "types": "Types",
+         "tags": "Tags",
+         "tagShow": "Show {{name}}",
+         "tagHide": "Hide {{name}}",
+         "tagSolo": "Only",
+         "tagSoloAria": "Show only {{name}}",
+         "filterActive": "Legend filter active",
+         "visibilityModeLabel": "Filtered items",
+         "visibilityDim": "Dim",
+         "visibilityHide": "Hide",
+         "visibilityDimHint": "Fade filtered types and places, keeping them usable",
+         "visibilityHideHint": "Remove filtered types and places from the map"
       },
       "poi": {
          "untitled": "Untitled point",
          "nameLabel": "Name",
          "namePlaceholder": "Name this point",
-         "appearance": "Appearance",
          "colorLabel": "Colour",
          "colorClear": "Default colour",
          "iconLabel": "Icon",
@@ -1986,6 +1996,7 @@
          "mapPathTool": "Draw path",
          "mapMeasureTool": "Measure distance or area",
          "mapGoUp": "Up one level",
+         "mapClearFilter": "Clear map filter",
          "toggleNoteOutline": "Toggle: Note Outline",
          "jumpToSection": "Jump: Section...",
          "insertLink": "Insert: Link...",
