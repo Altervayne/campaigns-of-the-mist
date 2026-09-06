@@ -34,6 +34,9 @@ export async function loadMapLinkChildren(nodeId: string): Promise<MapLinkChildr
    const [pins, regions] = await Promise.all([listPins(nodeId), listRegions(nodeId)]);
    return {
       pois: pins.filter((pin): pin is MapPoi => pin.kind === 'poi').map((pin) => ({ id: pin.id, name: pin.name })),
-      areas: regions.map((region) => ({ childMapId: region.childMapId, label: region.label })),
+      areas: regions.map((region) => ({
+         childMapId: region.target.kind === 'owned' ? region.target.childMapId : region.target.mapId,
+         label: region.label,
+      })),
    };
 }

@@ -399,7 +399,7 @@ describe('collectReferencedAssetHashes', () => {
 
    it('finds a map region\'s and a POI\'s cover image, and drops them once the place rows are gone', async () => {
       await drawerDatabase.mapRegions.add({
-         id: 'region-1', parentMapId: 'map-1', childMapId: 'child-1',
+         id: 'region-1', parentMapId: 'map-1', target: { kind: 'owned', childMapId: 'child-1' },
          shape: { kind: 'rect' }, transform: { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 },
          label: 'Duchy', coverAssetHash: 'cover-region', createdAt: 0, updatedAt: 0,
       });

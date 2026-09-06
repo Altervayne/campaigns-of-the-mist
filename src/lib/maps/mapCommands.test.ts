@@ -153,7 +153,7 @@ describe('verbatim create commands', () => {
       const root = await createMap();
       const now = Date.now();
       const child: MapNode = { id: 'child-1', parentMapId: root.id, name: 'Area', imageAssetHash: null, dims: null, tileset: null, viewport: null, order: now, createdAt: now, updatedAt: now };
-      const region: MapRegion = { id: 'region-1', parentMapId: root.id, childMapId: child.id, shape: { kind: 'rect' }, transform: { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 }, label: 'Area', createdAt: now, updatedAt: now };
+      const region: MapRegion = { id: 'region-1', parentMapId: root.id, target: { kind: 'owned', childMapId: child.id }, shape: { kind: 'rect' }, transform: { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 }, label: 'Area', createdAt: now, updatedAt: now };
 
       const command = createAddRegionCommand(region, child);
       await command.do();
@@ -291,7 +291,7 @@ describe('create-region orphan fix', () => {
       const root = await createMap({ name: 'Kingdom' });
       const now = Date.now();
       const child: MapNode = { id: 'child-x', parentMapId: root.id, name: 'Area', imageAssetHash: null, dims: null, tileset: null, viewport: null, order: now, createdAt: now, updatedAt: now };
-      const region: MapRegion = { id: 'region-x', parentMapId: root.id, childMapId: child.id, shape: { kind: 'rect' }, transform: { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 }, label: 'Area', createdAt: now, updatedAt: now };
+      const region: MapRegion = { id: 'region-x', parentMapId: root.id, target: { kind: 'owned', childMapId: child.id }, shape: { kind: 'rect' }, transform: { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 }, label: 'Area', createdAt: now, updatedAt: now };
 
       const command = createAddRegionCommand(region, child);
       await command.do(); // the region + empty child land

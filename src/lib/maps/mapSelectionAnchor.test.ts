@@ -53,7 +53,7 @@ describe('selectionAnchorWorld', () => {
    it('falls back to a zero box at the centroid for a zero-area region (no NaN)', () => {
       // A rect scaled to zero has no extent; the anchor must still be a finite point.
       const region: MapRegion = {
-         id: 'r', parentMapId: 'p', childMapId: 'c', shape: { kind: 'rect' },
+         id: 'r', parentMapId: 'p', target: { kind: 'owned', childMapId: 'c' }, shape: { kind: 'rect' },
          transform: { x: 200, y: 120, scaleX: 0, scaleY: 0, rotation: 0 }, label: '', createdAt: 0, updatedAt: 0,
       };
       const anchor = selectionAnchorWorld({ region });

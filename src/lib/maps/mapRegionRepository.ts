@@ -8,6 +8,9 @@ import { clampTextureScale } from '@/lib/maps/regionTexture';
 // -- Type Imports --
 import type { MapNode, MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
 
+/** A stored region row, possibly still in the legacy pre-union shape (a bare `childMapId`, no `target`). */
+type StoredRegion = MapRegion & { childMapId?: string };
+
 /*
  * Framework-agnostic data-access layer for map regions and the child maps they open. Pure persistence:
  * no React, no zustand, no toasts, no console. A region is a rectangle on a parent node that opens a child
@@ -47,7 +50,7 @@ export function createRegionWithChild(
       const region: MapRegion = {
          id: cuid(),
          parentMapId,
-         childMapId: child.id,
+         target: { kind: 'owned', childMapId: child.id },
          shape,
          transform,
          label,
@@ -62,27 +65,44 @@ export function createRegionWithChild(
 }
 
 /**
- * Whether a stored region carries a usable `shape` + `transform`. Regions are native shape/transform now;
- * any row lacking valid geometry (e.g. a disposable pre-shape test row) is ignored on read, not converted.
+ * Upgrades a legacy region row (`{ childMapId }`, no `target`) to the union in place, on read. Every
+ * pre-union region owned its child, so the bare pointer becomes an owned target. An already-migrated row is
+ * returned untouched. Map rows are live IndexedDB (not the localStorage migration), so this runs forever at
+ * the read boundary rather than as a one-shot upgrade.
+ */
+export function normalizeRegionTarget(row: StoredRegion): MapRegion {
+   if (row.target) return row;
+   const { childMapId, ...rest } = row;
+   return { ...rest, target: { kind: 'owned', childMapId: childMapId! } };
+}
+
+/**
+ * Whether a stored region carries a usable `shape` + `transform` and a resolvable target. Regions are native
+ * shape/transform now; any row lacking valid geometry or a target pointer (e.g. a disposable pre-shape test
+ * row) is ignored on read, not converted.
  */
 function hasValidGeometry(region: MapRegion): boolean {
    const t = region.transform;
+   const target = region.target;
+   const targetOk = target?.kind === 'owned' ? !!target.childMapId : target?.kind === 'link' ? !!target.mapId : false;
    return (
-      !!region.shape && typeof region.shape.kind === 'string' &&
+      targetOk && !!region.shape && typeof region.shape.kind === 'string' &&
       !!t && Number.isFinite(t.x) && Number.isFinite(t.y) && t.scaleX > 0 && t.scaleY > 0 && Number.isFinite(t.rotation)
    );
 }
 
 /** Loads a region by id, or `undefined` when absent or lacking valid geometry. */
 export async function getRegion(id: string): Promise<MapRegion | undefined> {
-   const region = await db.mapRegions.get(id);
-   return region && hasValidGeometry(region) ? region : undefined;
+   const row = await db.mapRegions.get(id);
+   if (!row) return undefined;
+   const region = normalizeRegionTarget(row);
+   return hasValidGeometry(region) ? region : undefined;
 }
 
 /** Lists the geometry-valid regions drawn on `parentMapId`, oldest first (invalid rows are ignored). */
 export async function listRegions(parentMapId: string): Promise<MapRegion[]> {
    const regions = await db.mapRegions.where('parentMapId').equals(parentMapId).sortBy('createdAt');
-   return regions.filter(hasValidGeometry);
+   return regions.map(normalizeRegionTarget).filter(hasValidGeometry);
 }
 
 /** Patches a region's editable fields (name/description/cover/colour/texture/geometry), refreshing `updatedAt`. A no-op when absent. */
@@ -102,14 +122,23 @@ export async function deleteRegionRow(id: string): Promise<void> {
    await db.mapRegions.delete(id);
 }
 
-/** The region whose child map is `childMapId`, or `undefined`. Keeps a child map's name in sync with its region label. */
+/**
+ * The OWNED region whose child map is `childMapId`, or `undefined`. A link region never owns a child (a linked
+ * root has no owning region), so it is skipped. Keeps a child map's name in sync with its region label.
+ */
 export function getRegionByChild(childMapId: string): Promise<MapRegion | undefined> {
-   return db.mapRegions.filter((region) => region.childMapId === childMapId).first();
+   return db.mapRegions
+      .filter((row) => {
+         const { target } = normalizeRegionTarget(row);
+         return target.kind === 'owned' && target.childMapId === childMapId;
+      })
+      .first()
+      .then((row) => (row ? normalizeRegionTarget(row) : undefined));
 }
 
 /** Lists EVERY region, for the reference scan / cascade collection. Reads the whole table (rare path). */
-export function listAllRegions(): Promise<MapRegion[]> {
-   return db.mapRegions.toArray();
+export async function listAllRegions(): Promise<MapRegion[]> {
+   return (await db.mapRegions.toArray()).map(normalizeRegionTarget);
 }
 
 /** Deletes every region row (powers "Reset app"). */

@@ -9,9 +9,11 @@ import type { FullMap, MapPin } from '@/lib/types/map';
 
 /*
  * Tree-aware re-identification of a map tree, for importing/cloning it as a fresh, independent copy. The generic
- * `deepReId` is WRONG here (as it is for a board): it remints every `id` independently, so `parentMapId` /
- * `childMapId` / `mapId` cross-references would no longer resolve. This builds ONE old->new id map over NODE ids
- * and rewrites every reference through it, keeping the region<->child 1:1 and exactly-one-root invariants.
+ * `deepReId` is WRONG here (as it is for a board): it remints every `id` independently, so `parentMapId`, an
+ * owned target's `childMapId`, and a pin's `mapId` cross-references would no longer resolve. This builds ONE
+ * old->new id map over NODE ids and rewrites every reference through it, keeping the region<->child 1:1 and
+ * exactly-one-root invariants. A LINK target's `mapId` points at an external root outside the envelope, so it
+ * is left unmapped - it dangles on import like an external `cotm://` portal, repaired by broken-link repair.
  *
  * Regions and pins get fresh ids too, but they are not indexed by anything within the tree (a region/POI id is
  * only a `mapLocation` entityId, and those joins do not travel), so they need no id map. Legend keys and a quick
@@ -43,7 +45,10 @@ export function reIdMapTree(tree: FullMap, opts: ReIdMapTreeOptions = {}): FullM
       ...region,
       id: cuid(),
       parentMapId: idMap.get(region.parentMapId) ?? region.parentMapId,
-      childMapId: idMap.get(region.childMapId) ?? region.childMapId,
+      // Owned children ride the id map (they are nodes in this envelope); a link's external root is left as-is.
+      target: region.target.kind === 'owned'
+         ? { kind: 'owned' as const, childMapId: idMap.get(region.target.childMapId) ?? region.target.childMapId }
+         : region.target,
       ...(region.body !== undefined ? { body: rewriteMapBody(region.body, idMap) } : {}),
    }));
 

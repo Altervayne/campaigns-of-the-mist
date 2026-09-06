@@ -246,6 +246,12 @@ describe('mapStore lineage navigation', () => {
       return region;
    }
 
+   /** The child node id an owned region opens (every region created here is owned). */
+   function ownedChildId(region: MapRegion): string {
+      if (region.target.kind !== 'owned') throw new Error('expected an owned region');
+      return region.target.childMapId;
+   }
+
    /** Forges a link-style hop onto the trail (a linked map as its own lineage root), for the pre-Data-union plumbing. */
    function forgeCrossing(rootId: string, name: string): void {
       useMapStore.setState((state) => ({ nav: { trail: [...state.nav.trail, { id: rootId, name, lineageRootId: rootId }], currentNodeId: state.nav.currentNodeId } }));
@@ -261,7 +267,7 @@ describe('mapStore lineage navigation', () => {
       await settle();
 
       const state = useMapStore.getState();
-      expect(state.nav.currentNodeId).toBe(region.childMapId);
+      expect(state.nav.currentNodeId).toBe(ownedChildId(region));
       expect(state.activeMapId).toBe(root.id);
       expect(displayedRootId(state.nav)).toBe(root.id); // same lineage, deeper
    });
@@ -311,7 +317,7 @@ describe('mapStore lineage navigation', () => {
       await useMapStore.getState().actions.rename('New Area');
       await settle();
 
-      expect((await getRegionByChild(region.childMapId))?.label).toBe('New Area');
+      expect((await getRegionByChild(ownedChildId(region)))?.label).toBe('New Area');
    });
 
    it('syncs a displayed root drawer item on rename even when it is not the tab root', async () => {

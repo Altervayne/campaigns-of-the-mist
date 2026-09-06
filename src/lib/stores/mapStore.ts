@@ -885,13 +885,22 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const curHop = get().nav.trail[get().nav.trail.length - 1];
             if (!curHop || curHop.id !== region.parentMapId) return; // stale region
             flushPendingViewport(); // persist the outgoing node's camera before the marker moves
+            // An owned region descends within the same lineage (legend + view lock carry over); a link crosses into
+            // the referenced map's OWN lineage (it is its own root, so its tree-wide settings reload).
+            const owned = region.target.kind === 'owned';
+            const destId = region.target.kind === 'owned' ? region.target.childMapId : region.target.mapId;
+            const lineageRootId = owned ? curHop.lineageRootId : destId;
             // Point the active stack at the destination node synchronously, in the same tick as the nav.
-            setActiveEngine(engineForNode(region.childMapId));
+            setActiveEngine(engineForNode(destId));
             const runId = ++navRunId;
             beginTransition('enter', fromRect ?? null);
-            // Owned descent: the child stays in the parent's lineage (same root, so legend + view lock carry over).
             set((state) => ({
-               nav: descend(state.nav, { id: region.childMapId, name: region.label, lineageRootId: curHop.lineageRootId }),
+               nav: descend(state.nav, {
+                  id: destId,
+                  name: region.label,
+                  lineageRootId,
+                  ...(owned ? {} : { arrivedViaLinkRegionId: region.id }),
+               }),
                map: null,
                regions: [],
                pins: [],
@@ -904,7 +913,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                status: 'loading',
                tool: 'select',
             }));
-            void loadNode(region.childMapId, runId);
+            void loadNode(destId, runId);
+            // Crossing a link enters another lineage; reload its legend + view lock (owned descent keeps them).
+            if (!owned) void loadLineageSettings(lineageRootId, runId);
          },
          goToTrailNode: (index) => {
             const nav = get().nav;
@@ -1003,12 +1014,14 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             // prefer the pre-preview snapshot for `before` when it matches this region.
             if ('textureScale' in patch) before.textureScale = regionTexturePreviewBefore?.id === id ? regionTexturePreviewBefore.textureScale : region.textureScale;
             regionTexturePreviewBefore = null;
-            // A region's label IS its child map's name; keep the child in sync (so the breadcrumb shows the name
-            // you gave the region), and revert both together.
+            // An OWNED region's label IS its child map's name; keep the child in sync (so the breadcrumb shows the
+            // name you gave the region), and revert both together. A link region's label is its own - it must never
+            // rename the shared linked map.
             let childRename: RegionChildRename | undefined;
-            if (patch.label !== undefined) {
-               const child = await getMap(region.childMapId);
-               if (child) childRename = { childMapId: region.childMapId, before: child.name, after: patch.label };
+            if (patch.label !== undefined && region.target.kind === 'owned') {
+               const childMapId = region.target.childMapId;
+               const child = await getMap(childMapId);
+               if (child) childRename = { childMapId, before: child.name, after: patch.label };
             }
             set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)) }));
             await runMapMutation(createRegionRowCommand(id, before, patch, { childRename }), { additive: true });

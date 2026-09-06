@@ -21,7 +21,7 @@ import type { MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
  */
 
 function region(shape: RegionShape, transform: RegionTransform): MapRegion {
-   return { id: 'r', parentMapId: 'p', childMapId: 'c', shape, transform, label: '', createdAt: 0, updatedAt: 0 };
+   return { id: 'r', parentMapId: 'p', target: { kind: 'owned', childMapId: 'c' }, shape, transform, label: '', createdAt: 0, updatedAt: 0 };
 }
 const RECT: RegionShape = { kind: 'rect' };
 const xf = (x: number, y: number, scaleX: number, scaleY: number, rotation = 0): RegionTransform => ({ x, y, scaleX, scaleY, rotation });

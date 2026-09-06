@@ -1,3 +1,6 @@
+// -- Local Imports --
+import { normalizeRegionTarget } from './mapRegionRepository';
+
 // -- Type Imports --
 import type { FullMap } from '@/lib/types/map';
 
@@ -7,7 +10,10 @@ import type { FullMap } from '@/lib/types/map';
  * model change adds its forward step so old `.cotm` map files stay importable. It enforces the tree invariants
  * a file must satisfy and defensively resets derived state:
  *   - exactly one root (parentMapId null) - zero or many is corrupt, so it throws (the caller toasts a failure)
- *   - region <-> child 1:1 - drop a region whose parent or child node is not in the tree
+ *   - region target upgrade - a legacy `{ childMapId }` row becomes an owned target, so any `.cotm` exported
+ *     before the union stays importable (the FOREVER-import contract)
+ *   - region <-> child 1:1 - drop a region whose parent node is missing, or an OWNED region whose child node is
+ *     not in the tree; a LINK region's `mapId` is an EXTERNAL root by design, so it is KEPT (possibly broken)
  *   - pin locality - drop a pin whose node is not in the tree
  *   - tileset status reset to `pending` - tiles are derived and never travel, so every oversized node re-tiles
  *     on first open (a stale `ready` from the origin machine would render blank here)
@@ -32,10 +38,17 @@ export function normalizeFullMap(tree: FullMap): FullMap {
       node.tileset ? { ...node, tileset: { ...node.tileset, status: 'pending' as const } } : node,
    );
 
-   const regions = tree.regions.filter((region) => {
-      const kept = nodeIds.has(region.parentMapId) && nodeIds.has(region.childMapId);
-      if (!kept) console.warn(`Import: dropping region ${region.id} with a node outside the tree.`);
-      return kept;
+   const regions = tree.regions.map(normalizeRegionTarget).filter((region) => {
+      if (!nodeIds.has(region.parentMapId)) {
+         console.warn(`Import: dropping region ${region.id} whose host node is outside the tree.`);
+         return false;
+      }
+      // An owned child must be in the tree; a link's root is external by design and is kept.
+      if (region.target.kind === 'owned' && !nodeIds.has(region.target.childMapId)) {
+         console.warn(`Import: dropping owned region ${region.id} whose child is outside the tree.`);
+         return false;
+      }
+      return true;
    });
 
    const pins = tree.pins.filter((pin) => {

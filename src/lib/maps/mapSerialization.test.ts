@@ -46,7 +46,21 @@ function region(id: string, parentMapId: string, childMapId: string, extra: Part
    return {
       id,
       parentMapId,
-      childMapId,
+      target: { kind: 'owned', childMapId },
+      shape: { kind: 'rect' },
+      transform: { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 },
+      label: id,
+      createdAt: T,
+      updatedAt: T,
+      ...extra,
+   };
+}
+
+function linkRegion(id: string, parentMapId: string, mapId: string, extra: Partial<MapRegion> = {}): MapRegion {
+   return {
+      id,
+      parentMapId,
+      target: { kind: 'link', mapId },
       shape: { kind: 'rect' },
       transform: { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 },
       label: id,
@@ -118,6 +132,22 @@ describe('normalizeFullMap', () => {
       expect(out.regions.map((r) => r.id)).toEqual(['reg']);
       expect(out.pins.map((p) => p.id)).toEqual(['p', 'q']);
    });
+
+   it('keeps a link region whose target root is outside the tree (external by design)', () => {
+      const tree = sampleTree();
+      tree.regions.push(linkRegion('lreg', 'r', 'external-root'));
+      const out = normalizeFullMap(tree);
+      expect(out.regions.map((r) => r.id)).toEqual(['reg', 'lreg']);
+      expect(out.regions.find((r) => r.id === 'lreg')?.target).toEqual({ kind: 'link', mapId: 'external-root' });
+   });
+
+   it('upgrades a legacy region row (bare childMapId, no target) to an owned target', () => {
+      const tree = sampleTree();
+      const legacy = { ...region('legacy', 'r', 'c'), target: undefined, childMapId: 'c' } as unknown as MapRegion;
+      tree.regions = [legacy];
+      const out = normalizeFullMap(tree);
+      expect(out.regions[0].target).toEqual({ kind: 'owned', childMapId: 'c' });
+   });
 });
 
 describe('reIdMapTree', () => {
@@ -135,7 +165,7 @@ describe('reIdMapTree', () => {
 
       const reg = out.regions[0];
       expect(reg.parentMapId).toBe(newRoot.id);
-      expect(reg.childMapId).toBe(newChild.id); // region <-> child 1:1 preserved
+      expect(reg.target).toEqual({ kind: 'owned', childMapId: newChild.id }); // region <-> child 1:1 preserved
       expect(out.pins.every((p) => ids.has(p.mapId))).toBe(true);
    });
 
@@ -147,6 +177,15 @@ describe('reIdMapTree', () => {
       expect(p.body).toContain(`cotm://map/${newChildId}`);
       expect(p.body).toContain('cotm://map/stranger'); // external inbound ref left for repair
       expect(out.regions[0].body).toBe(`Down into [the vault](cotm://map/${newChildId}).`);
+   });
+
+   it('remaps an owned child but leaves a link region\'s external mapId unmapped', () => {
+      const tree = sampleTree();
+      tree.regions.push(linkRegion('lreg', 'r', 'external-root'));
+      const out = reIdMapTree(normalizeFullMap(tree));
+      const newChildId = out.maps.find((m) => m.parentMapId !== null)!.id;
+      expect(out.regions.find((r) => r.target.kind === 'owned')?.target).toEqual({ kind: 'owned', childMapId: newChildId });
+      expect(out.regions.find((r) => r.target.kind === 'link')?.target).toEqual({ kind: 'link', mapId: 'external-root' });
    });
 
    it('leaves legend keys and a quick stamp legendKey unchanged', () => {
@@ -177,7 +216,7 @@ describe('importMapTree', () => {
       const children = await drawerDatabase.maps.where('parentMapId').equals(rootId).toArray();
       expect(children).toHaveLength(1);
       const regions = await drawerDatabase.mapRegions.where('parentMapId').equals(rootId).toArray();
-      expect(regions[0].childMapId).toBe(children[0].id);
+      expect(regions[0].target).toEqual({ kind: 'owned', childMapId: children[0].id });
       const pins = await drawerDatabase.mapPins.where('mapId').equals(rootId).toArray();
       expect(pins).toHaveLength(2);
 

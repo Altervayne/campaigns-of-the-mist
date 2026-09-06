@@ -63,13 +63,15 @@ export async function isMapSubtreeEmpty(rootId: string): Promise<boolean> {
 }
 
 /**
- * Deletes a region AND the child subtree it opens: reaps the region's own tag assignments, removes the
- * region row, then the whole subtree rooted at its child. A no-op when the region is already gone.
+ * Deletes a region AND, for an OWNED region, the child subtree it opens: reaps the region's own tag
+ * assignments and removes the region row, plus the whole subtree rooted at its child. A LINK region owns no
+ * subtree - the linked map is an independent drawer citizen - so only its own row and joins go. A no-op when
+ * the region is already gone.
  */
 export async function deleteRegionAndChild(regionId: string): Promise<void> {
    const region = await getRegion(regionId);
    if (!region) return;
-   await deleteMapSubtree(region.childMapId);
+   if (region.target.kind === 'owned') await deleteMapSubtree(region.target.childMapId);
    await db.transaction('rw', [db.mapRegions, db.tagAssignments], async () => {
       await reapEntityAssignmentsBulk('mapLocation', [regionId]);
       await db.mapRegions.delete(regionId);
@@ -99,7 +101,12 @@ export interface RegionSubtreeSnapshot {
 export async function snapshotRegionSubtree(regionId: string): Promise<RegionSubtreeSnapshot | null> {
    const region = await getRegion(regionId);
    if (!region) return null;
-   const subtreeIds = await collectSubtreeMapIds(region.childMapId);
+   if (region.target.kind !== 'owned') {
+      // A link region owns no subtree; capture only its own row and tag joins.
+      const assignments = await listAssignmentsForEntities('mapLocation', [region.id]);
+      return { region, maps: [], regions: [], pins: [], assignments };
+   }
+   const subtreeIds = await collectSubtreeMapIds(region.target.childMapId);
    const [maps, regions, pins] = await Promise.all([
       db.maps.where('id').anyOf(subtreeIds).toArray(),
       db.mapRegions.where('parentMapId').anyOf(subtreeIds).toArray(),

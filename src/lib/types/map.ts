@@ -103,17 +103,29 @@ export interface RegionTransform {
 }
 
 /**
- * A region: a SHAPE on a PARENT node that opens a CHILD map when entered. The child is a full
- * {@link MapNode} in its own right (its own image, tileset, regions), linked back by `parentMapId`.
- * Entering a region is navigation within the same map tab - descending the tree - not a new tab.
+ * What a region opens. `owned` is a child node in the SAME tree (child.parentMapId === region.parentMapId,
+ * the hard 1:1 tree edge, garbage-collected by reference like any other map); `link` is a live reference to a
+ * STANDALONE map's root (its own drawer item and lineage, no back-pointer, many regions may reference one
+ * root). Additive only - a kind is never renamed. The union makes "owned has a child, link has a map, never
+ * both" unrepresentable-otherwise.
+ */
+export type RegionTarget =
+   | { kind: 'owned'; childMapId: string }
+   | { kind: 'link'; mapId: string };
+
+/**
+ * A region: a SHAPE on a PARENT node that opens a target when entered. An OWNED target is a child
+ * {@link MapNode} in the same tree (its own image, tileset, regions), linked back by `parentMapId`; a LINK
+ * target is a standalone map referenced live. Entering an owned region descends within the same map tab; a
+ * link crosses into the referenced map's own lineage.
  */
 export interface MapRegion {
    /** Stable region id (cuid). */
    id: string;
    /** The node this region is drawn on. */
    parentMapId: string;
-   /** The child node this region opens. */
-   childMapId: string;
+   /** What this region opens: an owned child node, or a live link to a standalone map. */
+   target: RegionTarget;
    /** The region's primitive shape, in unit/local space. */
    shape: RegionShape;
    /** Where the shape sits in the parent's source (level-0) space. */
@@ -329,7 +341,7 @@ export interface MapMeasurement {
  * The serialized form of a whole map TREE: the root node, every descendant, and their rows. The envelope
  * (`fileType: 'FULL_MAP'`) carries this as its content, plus two asset channels (node/layer image bytes in
  * `mapAssets`, cover/body images in the shared `assets`). Node id === map id, so `maps[i].parentMapId`,
- * `regions[i].parentMapId`/`childMapId`, and `pins[i].mapId` all resolve within `maps`.
+ * `regions[i].parentMapId`, an owned region's `target.childMapId`, and `pins[i].mapId` all resolve within `maps`.
  */
 export interface FullMap {
    /** The tree root's node id (=== map id). Exactly one `maps[i].parentMapId === null`; that node is the root. */
@@ -338,7 +350,7 @@ export interface FullMap {
    name: string;
    /** Root + every descendant node, verbatim rows. Exactly ONE has `parentMapId === null`. */
    maps: MapNode[];
-   /** Every region authored on any node in `maps` (parentMapId and childMapId both in `maps`). */
+   /** Every region authored on any node in `maps` (parentMapId in `maps`; an owned target's childMapId too). */
    regions: MapRegion[];
    /** Every pin on any node in `maps` (mapId in `maps`). */
    pins: MapPin[];

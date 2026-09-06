@@ -43,9 +43,9 @@ describe('loadMapLinkChildren', () => {
       const map = await createMap({ name: 'Kingdom' });
       const { region, child } = await createRegionWithChild(map.id, SHAPE, TRANSFORM, 'Duchy');
 
+      expect(region.target).toEqual({ kind: 'owned', childMapId: child.id });
       const { areas } = await loadMapLinkChildren(map.id);
-      expect(areas).toEqual([{ childMapId: region.childMapId, label: 'Duchy' }]);
-      expect(region.childMapId).toBe(child.id);
+      expect(areas).toEqual([{ childMapId: child.id, label: 'Duchy' }]);
    });
 
    it('surfaces every POI on the node', async () => {
