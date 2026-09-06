@@ -21,7 +21,7 @@ import type { SnapTarget } from '@/lib/maps/mapSnap';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
-import { EMPTY_NAV, ascendTo, descend, parentIndex, renameTrailNode, type MapNavState, type TrailNode } from '@/lib/maps/mapNavigation';
+import { EMPTY_NAV, ascendTo, descend, displayedRootId, parentIndex, renameTrailNode, type MapNavState, type TrailNode } from '@/lib/maps/mapNavigation';
 import { createNodeFieldCommand, createRegionRowCommand, createPinRowCommand, createAddPinCommand, createAddRegionCommand, createDeletePinCommand, createDeleteRegionCommand, createDeleteQuickPinTypeCommand, createPromotePinCommand, type RegionChildRename } from '@/lib/maps/mapCommands';
 import { createCommandEngine, type Command, type CommandEngine } from '@/lib/history/commandEngine';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
@@ -126,9 +126,9 @@ export interface MapStoreState {
    selectedAssemblyIds: string[];
    /** The toolbar swatch's armed colour: new POIs/regions adopt it, and it mirrors a selection's colour. */
    activeColor: string | undefined;
-   /** The tree's quick-pin legend (loaded from the ROOT node, shared across every node of the tab). */
+   /** The displayed map's quick-pin legend (loaded from its lineage root, shared across every node of that tree). */
    legend: QuickPinType[];
-   /** The tab's view-lock mode (loaded from the ROOT node, shared tree-wide): true = locked View, false/absent = Edit. */
+   /** The displayed map's view-lock mode (loaded from its lineage root, shared across its tree): true = locked View, false/absent = Edit. */
    viewLocked: boolean;
    /** Legend keys the user has DIMMED (an ephemeral filter; dim or hide per {@link legendVisibilityMode}). */
    dimmedLegendKeys: string[];
@@ -449,6 +449,12 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    // In-session per-node camera cache: freshest viewport for instant ascend-restore, kept out of store
    // state so per-frame pan never triggers a render. Cleared when the tab's root changes.
    let viewportCache: Record<string, Viewport> = {};
+   // In-session per-lineage-root legend + view-lock cache, applied SYNCHRONOUSLY when a descent crosses into
+   // another lineage so the edit gate never flashes the wrong mode for a frame. `loadedLineageRoot` is the root
+   // whose settings are currently in the store, so a within-lineage move can skip the reload. Both cleared with
+   // the viewport cache on a tab-root change.
+   let legendCache: Record<string, { legend: QuickPinType[]; viewLocked: boolean }> = {};
+   let loadedLineageRoot: string | null = null;
    // Pending viewport save, held so a park/unmount/descent can flush it before the marker moves.
    let pendingViewport: { mapId: string; viewport: Viewport } | null = null;
    let viewportTimer: ReturnType<typeof setTimeout> | null = null;
@@ -555,14 +561,22 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    };
 
    /**
-    * Loads the tree-wide root settings (quick-pin legend + view-lock mode) into the store. Both live on the
-    * root node only but are shared tree-wide, so they load once per tab (at `point`) and survive descent/ascent.
-    * Guarded by `runId` + the active root so a superseding tab switch never adopts stale settings.
+    * Loads a lineage's tree-wide settings (quick-pin legend + view-lock mode) into the store from its root node.
+    * Both live on the root only but are shared across that tree, so a within-lineage descent/ascent keeps them and
+    * only a crossing into another lineage reloads. The cache applies synchronously first (no flicker on the edit
+    * gate), then the async read refreshes. Guarded by `runId` + the live displayed root so a superseding move never
+    * adopts stale settings.
     */
-   const loadLegend = async (rootId: string, runId: number): Promise<void> => {
+   const loadLineageSettings = async (rootId: string, runId: number): Promise<void> => {
+      const cached = legendCache[rootId];
+      if (cached) set({ legend: cached.legend, viewLocked: cached.viewLocked });
       const root = await getMap(rootId);
-      if (runId !== navRunId || get().activeMapId !== rootId) return;
-      set({ legend: root?.legend ?? [], viewLocked: root?.viewLocked ?? false });
+      if (runId !== navRunId || displayedRootId(get().nav) !== rootId) return;
+      const legend = root?.legend ?? [];
+      const viewLocked = root?.viewLocked ?? false;
+      legendCache[rootId] = { legend, viewLocked };
+      loadedLineageRoot = rootId;
+      set({ legend, viewLocked });
    };
 
    /** Begins a node transition, returning its run id (the fly-in controller ends it). */
@@ -704,7 +718,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
     */
    const resyncDisplayedNode = async (): Promise<void> => {
       const nodeId = get().nav.currentNodeId;
-      const rootId = get().activeMapId;
+      const rootId = displayedRootId(get().nav);
       if (!nodeId) return;
       const [node, regions, pins] = await Promise.all([getMap(nodeId), listRegions(nodeId), listPins(nodeId)]);
       if (get().nav.currentNodeId !== nodeId) return;
@@ -715,7 +729,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       }));
       if (rootId) {
          const root = await getMap(rootId);
-         if (get().activeMapId === rootId) set({ legend: root?.legend ?? [] });
+         if (displayedRootId(get().nav) === rootId) {
+            const legend = root?.legend ?? [];
+            legendCache[rootId] = { legend, viewLocked: root?.viewLocked ?? false };
+            set({ legend });
+         }
       }
       bumpRevision();
    };
@@ -784,6 +802,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (get().transition) set({ transition: null });
             cancelActiveTiler();
             viewportCache = {};
+            legendCache = {};
+            loadedLineageRoot = null;
             // The tab's root changed (or closed): discard every node's undo history so the reused singleton
             // never carries one map's stacks into another.
             clearMapEngines();
@@ -796,7 +816,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             setActiveEngine(engineForNode(id));
             set({
                activeMapId: id,
-               nav: { trail: [{ id, name: '' }], currentNodeId: id },
+               nav: { trail: [{ id, name: '', lineageRootId: id }], currentNodeId: id },
                map: null,
                regions: [],
                pins: [],
@@ -820,7 +840,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                tiling: null,
             });
             void loadNode(id, runId);
-            void loadLegend(id, runId);
+            void loadLineageSettings(id, runId);
          },
          reloadActiveMap: () => {
             const rootId = get().activeMapId;
@@ -829,11 +849,13 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (get().transition) set({ transition: null });
             cancelActiveTiler();
             viewportCache = {};
+            legendCache = {};
+            loadedLineageRoot = null;
             clearMapEngines();
             const runId = ++navRunId;
             setActiveEngine(engineForNode(rootId));
             set({
-               nav: { trail: [{ id: rootId, name: '' }], currentNodeId: rootId },
+               nav: { trail: [{ id: rootId, name: '', lineageRootId: rootId }], currentNodeId: rootId },
                map: null,
                regions: [],
                pins: [],
@@ -857,18 +879,19 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                tiling: null,
             });
             void loadNode(rootId, runId);
-            void loadLegend(rootId, runId);
+            void loadLineageSettings(rootId, runId);
          },
          enterRegion: (region, fromRect) => {
-            const currentNodeId = get().nav.currentNodeId;
-            if (!currentNodeId || currentNodeId !== region.parentMapId) return; // stale region
+            const curHop = get().nav.trail[get().nav.trail.length - 1];
+            if (!curHop || curHop.id !== region.parentMapId) return; // stale region
             flushPendingViewport(); // persist the outgoing node's camera before the marker moves
             // Point the active stack at the destination node synchronously, in the same tick as the nav.
             setActiveEngine(engineForNode(region.childMapId));
             const runId = ++navRunId;
             beginTransition('enter', fromRect ?? null);
+            // Owned descent: the child stays in the parent's lineage (same root, so legend + view lock carry over).
             set((state) => ({
-               nav: descend(state.nav, { id: region.childMapId, name: region.label }),
+               nav: descend(state.nav, { id: region.childMapId, name: region.label, lineageRootId: curHop.lineageRootId }),
                map: null,
                regions: [],
                pins: [],
@@ -894,6 +917,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             beginTransition('back', null);
             set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select' }));
             void loadNode(target.id, runId);
+            // Restore the destination lineage's legend + view lock only when the move crosses into another lineage.
+            if (target.lineageRootId !== loadedLineageRoot) void loadLineageSettings(target.lineageRootId, runId);
          },
          goUp: () => {
             const index = parentIndex(get().nav);
@@ -1318,12 +1343,13 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             bumpRevision();
          },
          setMapMode: async (mode) => {
-            const rootId = get().activeMapId;
+            const rootId = displayedRootId(get().nav);
             if (!rootId) return;
             const next = mode === 'view';
             if (get().viewLocked === next) return;
             await setMapViewLocked(rootId, next);
-            if (get().activeMapId !== rootId) return;
+            if (displayedRootId(get().nav) !== rootId) return;
+            legendCache[rootId] = { legend: get().legend, viewLocked: next };
             // Locking to View forces the select tool and drops authoring-only ephemerals; a reading selection stays.
             set(next ? { viewLocked: true, tool: 'select', activeVertex: null, selectedAssemblyIds: [], snapIndicator: null } : { viewLocked: false });
             bumpRevision();
@@ -1350,29 +1376,35 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             })),
          createQuickPinType: async (input) => {
             const type: QuickPinType = { key: cuid(), shape: input.shape, color: input.color, label: input.label, ...(input.icon ? { icon: input.icon } : {}) };
-            const rootId = get().activeMapId;
+            const rootId = displayedRootId(get().nav);
             const before = get().legend;
             const after = [...before, type];
             set({ legend: after, armedLegendKey: type.key });
-            if (rootId) await runMapMutation(createNodeFieldCommand(rootId, 'legend', before, after), { additive: true });
+            if (rootId) {
+               legendCache[rootId] = { legend: after, viewLocked: get().viewLocked };
+               await runMapMutation(createNodeFieldCommand(rootId, 'legend', before, after), { additive: true });
+            }
             return type.key;
          },
          updateQuickPinType: async (key, patch) => {
             // A stamp carries only its `legendKey`, so patching the type re-skins every stamp of it at once.
-            const rootId = get().activeMapId;
+            const rootId = displayedRootId(get().nav);
             const before = get().legend;
             const after = before.map((type) => (type.key === key ? { ...type, ...patch } : type));
             set({ legend: after });
-            if (rootId) await runMapMutation(createNodeFieldCommand(rootId, 'legend', before, after), { additive: true });
+            if (rootId) {
+               legendCache[rootId] = { legend: after, viewLocked: get().viewLocked };
+               await runMapMutation(createNodeFieldCommand(rootId, 'legend', before, after), { additive: true });
+            }
          },
          countStampsOfType: async (key) => {
-            const rootId = get().activeMapId;
+            const rootId = displayedRootId(get().nav);
             if (!rootId) return 0;
             const mapIds = await collectSubtreeMapIds(rootId);
             return countQuickPinsByLegendKey(mapIds, key);
          },
          deleteQuickPinType: async (key) => {
-            const rootId = get().activeMapId;
+            const rootId = displayedRootId(get().nav);
             // Optimistic remove of the type + its stamps tree-wide (a stamp with no backing type has no style);
             // the command captures the type and every stamp before delete, so undo restores them.
             set((state) => ({
@@ -1381,7 +1413,10 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                dimmedLegendKeys: state.dimmedLegendKeys.filter((dimmed) => dimmed !== key),
                armedLegendKey: state.armedLegendKey === key ? null : state.armedLegendKey,
             }));
-            if (rootId) await runMapMutation(createDeleteQuickPinTypeCommand(rootId, key), { additive: true });
+            if (rootId) {
+               legendCache[rootId] = { legend: get().legend, viewLocked: get().viewLocked };
+               await runMapMutation(createDeleteQuickPinTypeCommand(rootId, key), { additive: true });
+            }
          },
          armLegendKey: (key) => set({ armedLegendKey: key }),
          stampQuickPin: async (x, y) => {
@@ -1547,12 +1582,13 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const id = get().nav.currentNodeId;
             if (!id) return;
             await renameMap(id, name);
+            const node = get().map;
             // A child node's name IS its parent region's label; sync the region so entering it again shows this name.
-            if (get().map?.parentMapId) {
+            if (node?.parentMapId) {
                const region = await getRegionByChild(id);
                if (region) await updateRegion(region.id, { label: name });
-            } else if (get().activeMapId === id) {
-               // A ROOT rename is the tab's name: sync the denormalized `MAP` drawer item (db.maps is the source).
+            } else if (node && node.parentMapId == null) {
+               // A root's name is its own drawer item's name: sync the denormalized `MAP` item (db.maps is the source).
                void syncMapItemName(id, name).catch((error) => {
                   console.error('Failed to sync map drawer item name:', error);
                });
@@ -1603,6 +1639,9 @@ export const useMapActions = () => useMapStore((state) => state.actions);
 
 /** The active map tab's root id, reactive - drives the workspace surface switch. */
 export const useActiveMapId = (): string | null => useMapStore((state) => state.activeMapId);
+
+/** The displayed node's lineage root id, reactive. Keys every tree-wide read; equals `activeMapId` on owned-only trees. */
+export const useDisplayedMapRootId = (): string | null => useMapStore((state) => displayedRootId(state.nav));
 
 /** The tab's edit gate, reactive: true when authoring is allowed, false in the locked View mode. */
 export const useMapEditable = (): boolean => useMapStore((state) => !state.viewLocked);

@@ -20,7 +20,8 @@ export async function openMapTarget(nodeId: string, pin: string | undefined, dep
    const rootId = ancestry[0].id;
    await deps.actions.openMapTab(rootId);
 
-   const trail = ancestry.map((node) => ({ id: node.id, name: node.name }));
+   // A structural ancestry never crosses a link, so every hop shares the one lineage root.
+   const trail = ancestry.map((node) => ({ id: node.id, name: node.name, lineageRootId: rootId }));
    await useMapStore.getState().actions.revealNode(trail, pin);
    deps.onNavigated?.();
 }

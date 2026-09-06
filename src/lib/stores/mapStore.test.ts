@@ -7,9 +7,15 @@ import { useMapStore } from './mapStore';
 import { useTagsStore } from './tagsStore';
 import { createMap, getMap } from '@/lib/maps/mapRepository';
 import { createQuickPin } from '@/lib/maps/mapPinRepository';
+import { createRegionWithChild, getRegionByChild } from '@/lib/maps/mapRegionRepository';
+import { regionShapeFromBounds, DEFAULT_REGULAR_SIDES } from '@/lib/maps/regionAuthoring';
+import { mintMapDrawerItem } from '@/lib/maps/mapDrawerItem';
+import { getItem, getMapItemIdMap } from '@/lib/drawer/drawerRepository';
+import { displayedRootId } from '@/lib/maps/mapNavigation';
 
 // -- Type Imports --
 import type { TagRecord } from '@/lib/tags/tagRecords';
+import type { MapRegion } from '@/lib/types/map';
 
 /** A minimal live-tag stand-in for driving the store's tags-revision prune subscription. */
 const liveTag = (id: string): TagRecord => ({ id } as TagRecord);
@@ -224,5 +230,109 @@ describe('mapStore view/edit mode', () => {
       useMapStore.getState().actions.point(root.id);
       await settle();
       expect(useMapStore.getState().viewLocked).toBe(true);
+   });
+});
+
+/*
+ * The lineage-aware navigation plumbing: the trail carries each hop's lineage root, tree-wide reads follow the
+ * DISPLAYED root (not the tab root), and crossing into another lineage reloads that root's legend + view lock
+ * synchronously from a per-root cache. On owned-only trees the displayed root always equals the tab root.
+ */
+describe('mapStore lineage navigation', () => {
+   /** Adds an owned region (+ its child node) to `parentMapId`, so a descent has somewhere to go. */
+   async function addRegion(parentMapId: string, label = ''): Promise<MapRegion> {
+      const { shape, transform } = regionShapeFromBounds('rect', { x: 0, y: 0, width: 100, height: 100 }, DEFAULT_REGULAR_SIDES);
+      const { region } = await createRegionWithChild(parentMapId, shape, transform, label);
+      return region;
+   }
+
+   /** Forges a link-style hop onto the trail (a linked map as its own lineage root), for the pre-Data-union plumbing. */
+   function forgeCrossing(rootId: string, name: string): void {
+      useMapStore.setState((state) => ({ nav: { trail: [...state.nav.trail, { id: rootId, name, lineageRootId: rootId }], currentNodeId: state.nav.currentNodeId } }));
+   }
+
+   it('an owned descent keeps the displayed root on the tab root', async () => {
+      const root = await createMap();
+      const region = await addRegion(root.id);
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+
+      useMapStore.getState().actions.enterRegion(region);
+      await settle();
+
+      const state = useMapStore.getState();
+      expect(state.nav.currentNodeId).toBe(region.childMapId);
+      expect(state.activeMapId).toBe(root.id);
+      expect(displayedRootId(state.nav)).toBe(root.id); // same lineage, deeper
+   });
+
+   it('reloads a crossed lineage legend + view lock, and restores them from cache on return', async () => {
+      const rootA = await createMap();
+      const rootB = await createMap();
+
+      // Give B its own persisted legend + View lock, then leave the tab.
+      useMapStore.getState().actions.point(rootB.id);
+      await settle();
+      await useMapStore.getState().actions.createQuickPinType({ shape: 'dot', color: '#ef4444', label: 'Trap' });
+      await useMapStore.getState().actions.setMapMode('view');
+      await settle();
+      useMapStore.getState().actions.point(null);
+
+      // Open A (empty legend, Edit), then cross into B: B's settings load (cache miss).
+      useMapStore.getState().actions.point(rootA.id);
+      await settle();
+      forgeCrossing(rootB.id, 'Linked ruins');
+      useMapStore.getState().actions.goToTrailNode(1);
+      await settle();
+
+      let state = useMapStore.getState();
+      expect(displayedRootId(state.nav)).toBe(rootB.id);
+      expect(state.activeMapId).toBe(rootA.id); // tab root unchanged by the crossing
+      expect(state.viewLocked).toBe(true);
+      expect(state.legend).toHaveLength(1);
+
+      // Ascend back to A: its settings restore (cache hit).
+      useMapStore.getState().actions.goToTrailNode(0);
+      await settle();
+      state = useMapStore.getState();
+      expect(displayedRootId(state.nav)).toBe(rootA.id);
+      expect(state.viewLocked).toBe(false);
+      expect(state.legend).toHaveLength(0);
+   });
+
+   it('syncs a region label when renaming a descended child (child branch)', async () => {
+      const root = await createMap();
+      const region = await addRegion(root.id, 'Old Area');
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      useMapStore.getState().actions.enterRegion(region);
+      await settle();
+
+      await useMapStore.getState().actions.rename('New Area');
+      await settle();
+
+      expect((await getRegionByChild(region.childMapId))?.label).toBe('New Area');
+   });
+
+   it('syncs a displayed root drawer item on rename even when it is not the tab root', async () => {
+      await drawerDatabase.items.clear();
+      const rootA = await createMap();
+      const rootB = await createMap();
+      await mintMapDrawerItem({ rootMapId: rootB.id, name: rootB.name, parentFolderId: null });
+
+      // Cross from A's tab into B (a root that is NOT this tab's root), then rename it.
+      useMapStore.getState().actions.point(rootA.id);
+      await settle();
+      forgeCrossing(rootB.id, 'Linked ruins');
+      useMapStore.getState().actions.goToTrailNode(1);
+      await settle();
+      expect(useMapStore.getState().activeMapId).toBe(rootA.id); // gate keys off parentMapId, not this
+
+      await useMapStore.getState().actions.rename('Haunted Keep');
+      await settle();
+
+      const itemId = (await getMapItemIdMap()).get(rootB.id);
+      expect(itemId).toBeDefined();
+      expect((await getItem(itemId!))?.name).toBe('Haunted Keep');
    });
 });

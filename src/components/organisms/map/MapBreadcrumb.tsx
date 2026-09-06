@@ -59,7 +59,8 @@ export function MapBreadcrumb() {
                const isCurrent = index === currentIndex;
                const label = node.name.trim() || (index === 0 ? t('MapView.breadcrumb.root') : t('MapView.breadcrumb.area'));
                return (
-                  <Fragment key={node.id}>
+                  // Positional key: a reused map can appear twice in one trail, so its id is not unique here.
+                  <Fragment key={`${node.id}:${index}`}>
                      {index > 0 ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" /> : null}
                      {isCurrent && editing ? (
                         <input
