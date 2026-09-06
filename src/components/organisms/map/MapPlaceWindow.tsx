@@ -74,6 +74,10 @@ interface MapPlaceWindowProps {
    nameAdornment?: ReactNode;
    /** Kind-specific extra edit controls after the description (a POI's target, a region's texture + scale). */
    editExtras?: ReactNode;
+   /** Kind-specific top-level edit SECTIONS after {@link editExtras} (a region's Sub-area); each frames like the built-ins. */
+   extraSections?: ReactNode;
+   /** Kind-specific view-mode indicator rendered under the description (a region's linked-map / broken-link row). */
+   viewExtras?: ReactNode;
    /** When true (the map's locked View mode), the window is display-only: no edit flip, rename, extras, or delete; the body, cover, and action stay. */
    readOnly?: boolean;
    /** Stable key under which this place kind's window size is remembered (POI vs region). */
@@ -88,7 +92,7 @@ const SECTION = 'flex flex-col gap-1.5 p-3';
 const FOOTER = 'shrink-0 sticky bottom-0 border-t border-border bg-popover';
 
 export function MapPlaceWindow(props: MapPlaceWindowProps) {
-   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, cascadeIndex, zIndex, onFocus, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, nameAdornment, editExtras, readOnly, persistKey } = props;
+   const { placeId, name, body, coverAssetHash, headerIcon: HeaderIcon, headerColor, clipRect, initialScreen, cascadeIndex, zIndex, onFocus, initialEditing, untitledLabel, deleteLabel, onClose, onDelete, onRename, onEditBody, onSetCover, onRemoveCover, actionSlot, nameAdornment, editExtras, extraSections, viewExtras, readOnly, persistKey } = props;
    const { t } = useTranslation();
    const { tags } = useEntityTags('mapLocation', placeId);
    const { url: coverUrl } = useAssetObjectUrl(coverAssetHash ?? null);
@@ -197,6 +201,9 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                   {/* Kind extras (a POI's target, a region's texture + scale). Framed like the others; internals owned by the slot. */}
                   {editExtras ? <div className="flex flex-col gap-3 p-3">{editExtras}</div> : null}
 
+                  {/* Kind top-level sections (a region's Sub-area): rendered raw so each participates in the column divider. */}
+                  {extraSections}
+
                   {/* Tags (global library, mapLocation join) */}
                   <div className={SECTION}>
                      <span className={SECTION_LABEL}>{t('MapView.place.tagsLabel')}</span>
@@ -249,6 +256,9 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                      ) : (
                         <p className="text-sm italic text-muted-foreground">{t('MapView.place.emptyBody')}</p>
                      )}
+
+                     {/* Kind view indicator (a region's linked-map / broken-link state). */}
+                     {viewExtras}
                   </div>
                </div>
 

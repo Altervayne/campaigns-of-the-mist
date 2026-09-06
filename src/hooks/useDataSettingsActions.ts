@@ -7,22 +7,17 @@ import toast from 'react-hot-toast';
 
 // -- Store and Hook Imports --
 import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
-import { clearAllCharacterData } from '@/lib/character/characterRepository';
-import { clearAllAssets } from '@/lib/assets/assetRepository';
-import { clearAllStencils } from '@/lib/assets/stencilRepository';
-import { clearAllBoards } from '@/lib/board/boardRepository';
-import { clearAllNotes } from '@/lib/notes/noteRepository';
-import { clearAllPdfs } from '@/lib/pdf/pdfRepository';
-import { clearAllPdfAssets } from '@/lib/pdf/pdfAssetRepository';
 import { runSweep, estimateStorageUsage } from '@/lib/assets/assetGarbageCollector';
 import { runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
+import { runMapSweep } from '@/lib/maps/mapGarbageCollector';
+import { runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
 import { clearWorkspace } from '@/lib/character/workspaceSession';
 import { clearAllDrawerData } from '@/lib/drawer/drawerRepository';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
 import { getLegacyBlobRemovalState } from '@/lib/drawer/runDrawerMigration';
 import { getCharacterLegacyBlobRemovalState } from '@/lib/character/runCharacterMigration';
 import { useLegacyBlobRemovable } from '@/hooks/useLegacyBlobRemovable';
-import { exportFullBackup, parseFullBackup, applyFullBackup, type FullBackupFile } from '@/lib/backup/fullBackup';
+import { clearAllNonMetaTables, exportFullBackup, parseFullBackup, applyFullBackup, type FullBackupFile } from '@/lib/backup/fullBackup';
 import { readFileAsText } from '@/lib/utils/export-import';
 
 /*
@@ -45,15 +40,10 @@ export function useDataSettingsActions() {
    const { removable: legacyCharacterRemovable, refresh: refreshLegacyCharacterRemovable } = useLegacyBlobRemovable(getCharacterLegacyBlobRemovalState);
 
    const handleAppReset = async () => {
-      await clearAllCharacterData();
-      await clearAllAssets();
-      await clearAllStencils();
-      await clearAllBoards();
-      await clearAllNotes();
-      await clearAllPdfs();
-      await clearAllPdfAssets();
+      // Wipe every non-meta Dexie store in one pass (same set a restore replaces), then the in-memory
+      // command history and the localStorage-backed workspace + app settings.
+      await clearAllNonMetaTables();
       clearWorkspace();
-      await clearAllDrawerData();
       drawerCommandEngine.clear();
       useAppSettingsStore.persist.clearStorage();
       setTimeout(() => window.location.reload(), 500);
@@ -117,10 +107,15 @@ export function useDataSettingsActions() {
    const handleReclaimImageSpace = async () => {
       setIsReclaiming(true);
       try {
-         // Reclaim images and PDFs together: two parallel collectors, one combined readout.
-         const [images, pdfs] = await Promise.all([runSweep('manual'), runPdfSweep('manual')]);
-         const deleted = images.deleted + pdfs.deleted;
-         const reclaimedBytes = images.reclaimedBytes + pdfs.reclaimedBytes;
+         // Reclaim images, PDFs, and map images + tiles together: parallel collectors, one combined readout.
+         const [images, pdfs, maps, tiles] = await Promise.all([
+            runSweep('manual'),
+            runPdfSweep('manual'),
+            runMapSweep('manual'),
+            runMapTileSweep('manual'),
+         ]);
+         const deleted = images.deleted + pdfs.deleted + maps.deleted + tiles.deleted;
+         const reclaimedBytes = images.reclaimedBytes + pdfs.reclaimedBytes + maps.reclaimedBytes + tiles.reclaimedBytes;
          setStorageUsageBytes(await estimateStorageUsage());
          if (deleted > 0) {
             toast.success(t('SettingsDialog.storage.reclaimed', { count: deleted, mb: formatMegabytes(reclaimedBytes) }));

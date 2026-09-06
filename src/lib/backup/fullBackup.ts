@@ -65,6 +65,23 @@ export interface FullBackupFile {
    localStorage: Record<string, string>;
 }
 
+/** Every Dexie store a full wipe touches: all stores except the origin-specific `meta` bookkeeping. */
+function nonMetaTables() {
+   return drawerDatabase.tables.filter((table) => table.name !== META_TABLE);
+}
+
+/**
+ * Clears every non-`meta` Dexie store in one transaction. The DB wipe shared by a full-backup restore and
+ * "Reset app", so the two can never drift on which stores a full clear covers. `meta` is preserved:
+ * clearing the migration flags would let a retained legacy blob re-import on the next load.
+ */
+export async function clearAllNonMetaTables(): Promise<void> {
+   const tables = nonMetaTables();
+   await drawerDatabase.transaction('rw', tables, async () => {
+      for (const table of tables) await table.clear();
+   });
+}
+
 /** Serializes an asset row for the file, replacing its blob with base64 bytes and keeping the rest verbatim. */
 async function assetRowToEmbedded(record: AssetRecord): Promise<EmbeddedBackupAsset> {
    const { blob, hash, mimeType, width, height, byteSize, createdAt } = record;
@@ -136,7 +153,7 @@ export function parseFullBackup(text: string): FullBackupFile {
  * connection (clear + bulkAdd), never a delete-and-reopen.
  */
 export async function applyFullBackup(backup: FullBackupFile): Promise<void> {
-   const targetTables = drawerDatabase.tables.filter((table) => table.name !== META_TABLE);
+   const targetTables = nonMetaTables();
    const nonAssetTables = targetTables.filter((table) => table.name !== ASSETS_TABLE);
 
    // Clear everything and restore the non-asset stores in one transaction; assets restore after (their

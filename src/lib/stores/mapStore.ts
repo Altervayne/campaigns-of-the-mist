@@ -13,7 +13,9 @@ import { alignPositions, distributePositions, type AlignEdge, type DistributeAxi
 import { createRegionWithChild, getRegionByChild, listRegions, updateRegion } from '@/lib/maps/mapRegionRepository';
 import { DEFAULT_REGULAR_SIDES, clampRegularSides, regionShapeFromBounds } from '@/lib/maps/regionAuthoring';
 import { countQuickPinsByLegendKey, createPoi, createQuickPin, listPins } from '@/lib/maps/mapPinRepository';
-import { collectSubtreeMapIds, snapshotRegionSubtree } from '@/lib/maps/mapCascade';
+import { collectSubtreeMapIds, isMapSubtreeEmpty, snapshotRegionSubtree } from '@/lib/maps/mapCascade';
+import { extractRegionSubmap, linkMapToRegion } from '@/lib/maps/mapExtractLink';
+import { convertLinkToOwned, isLinkBroken } from '@/lib/maps/mapBrokenLink';
 import { syncMapItemName } from '@/lib/maps/mapDrawerItem';
 import { notifyRegionDeleted } from '@/lib/maps/regionDeleteToast';
 import { addOrFocus, moveToFront, remove as removeOpenPlace, type OpenPlace, type OpenPlaceKind } from '@/lib/maps/mapOpenPlaces';
@@ -108,6 +110,12 @@ export interface MapStoreState {
    map: MapNode | null;
    /** The displayed node's child-regions. */
    regions: MapRegion[];
+   /** Ids of displayed link regions whose target no longer resolves (drives the broken affordance). Recomputed on load. */
+   brokenLinkRegionIds: string[];
+   /** Ids of displayed OWNED regions whose child holds content (Extract is offered only for these). Recomputed on load. */
+   extractableRegionIds: string[];
+   /** A pending Extract/Link flow the coordinator renders (from the menu, the detail window, or the palette), or `null`. */
+   regionOpRequest: { op: 'extract' | 'link'; regionId: string } | null;
    /** The displayed node's pins. */
    pins: MapPin[];
    /** The ephemerally-selected pin id (a ring), or `null`. */
@@ -235,6 +243,22 @@ export interface MapStoreState {
       clearRegionVertexHandle: (id: string, index: number) => void;
       /** Opens (or brings to front) the detail window for region `id`, and selects it. A `null` id is a no-op. */
       openRegion: (id: string | null) => void;
+      /** Selects `regionId` and opens an Extract/Link flow for it (the coordinator renders the dialog/picker). */
+      requestRegionOp: (op: 'extract' | 'link', regionId: string) => void;
+      /** Dismisses a pending Extract/Link flow. */
+      clearRegionOp: () => void;
+      /**
+       * Promotes an owned region's child subtree to a standalone map named `name` in `parentFolderId`, then repoints
+       * the region to it as a link. Refreshes the displayed node; returns the new root id and a reversal closure.
+       */
+      extractRegion: (regionId: string, name: string, parentFolderId: string | null) => Promise<{ newRootId: string; undo: () => Promise<void> } | null>;
+      /**
+       * Points a region at the standalone map `targetMapId`. A non-empty owned child is reaped only with `confirmReap`
+       * (the caller gates on the confirm). Refreshes the displayed node; returns whether content was reaped and a reversal.
+       */
+      linkRegion: (regionId: string, targetMapId: string, confirmReap: boolean) => Promise<{ reapedNonEmpty: boolean; undo: () => Promise<void> } | null>;
+      /** Converts a link region back to a fresh empty owned area (Unlink / broken-link Convert). Refreshes the node. */
+      convertRegionLink: (regionId: string) => Promise<void>;
       /** Places a POI at (x, y) on the current node, selects it, and opens its detail window for editing. */
       placePoi: (x: number, y: number) => Promise<void>;
       /** Moves a pin to (x, y): optimistic in-memory update + debounced-free persist. */
@@ -557,6 +581,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          pins,
          nav: renameTrailNode(state.nav, nodeId, node.name),
       }));
+      void refreshRegionLinkStates(nodeId);
       void resumeTilingIfNeeded(node);
    };
 
@@ -727,6 +752,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          regions,
          pins,
       }));
+      void refreshRegionLinkStates(nodeId);
       if (rootId) {
          const root = await getMap(rootId);
          if (displayedRootId(get().nav) === rootId) {
@@ -736,6 +762,26 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          }
       }
       bumpRevision();
+   };
+
+   /**
+    * Resolves each displayed region's link state (a link's target may be gone; an owned child may hold content) and
+    * publishes the two id sets that drive the region affordance + menu branching. Async reads per link/owned region,
+    * so it runs after the node's regions are in the store; guarded by `nodeId` so a superseding load never applies.
+    */
+   const refreshRegionLinkStates = async (nodeId: string): Promise<void> => {
+      const regions = get().regions;
+      const broken: string[] = [];
+      const extractable: string[] = [];
+      for (const region of regions) {
+         if (region.target.kind === 'link') {
+            if (await isLinkBroken(region)) broken.push(region.id);
+         } else if (!(await isMapSubtreeEmpty(region.target.childMapId))) {
+            extractable.push(region.id);
+         }
+      }
+      if (get().nav.currentNodeId !== nodeId) return;
+      set({ brokenLinkRegionIds: broken, extractableRegionIds: extractable });
    };
 
    // Fill a drag/slider's "before" slot on its FIRST in-memory mutation; the matching commit consumes it.
@@ -758,6 +804,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       nav: EMPTY_NAV,
       map: null,
       regions: [],
+      brokenLinkRegionIds: [],
+      extractableRegionIds: [],
+      regionOpRequest: null,
       pins: [],
       selectedPinId: null,
       selectedRegionId: null,
@@ -810,7 +859,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             const runId = ++navRunId;
 
             if (id === null) {
-               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], hiddenTagIds: [], legendVisibilityMode: 'dim', armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
+               set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], brokenLinkRegionIds: [], extractableRegionIds: [], regionOpRequest: null, pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], hiddenTagIds: [], legendVisibilityMode: 'dim', armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
             setActiveEngine(engineForNode(id));
@@ -884,6 +933,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          enterRegion: (region, fromRect) => {
             const curHop = get().nav.trail[get().nav.trail.length - 1];
             if (!curHop || curHop.id !== region.parentMapId) return; // stale region
+            // A broken link opens nothing; surface its detail window (the broken state) instead of descending.
+            if (region.target.kind === 'link' && get().brokenLinkRegionIds.includes(region.id)) {
+               get().actions.openRegion(region.id);
+               return;
+            }
             flushPendingViewport(); // persist the outgoing node's camera before the marker moves
             // An owned region descends within the same lineage (legend + view lock carry over); a link crosses into
             // the referenced map's OWN lineage (it is its own root, so its tree-wide settings reload).
@@ -1122,6 +1176,41 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          openRegion: (id) => {
             if (id === null) return; // closing is closePlace; a null open is a no-op
             set((state) => ({ openPlaces: addOrFocus(state.openPlaces, { kind: 'region', id }), selectedRegionId: id }));
+         },
+         requestRegionOp: (op, regionId) => set({ regionOpRequest: { op, regionId }, selectedRegionId: regionId }),
+         clearRegionOp: () => set({ regionOpRequest: null }),
+         extractRegion: async (regionId, name, parentFolderId) => {
+            const region = get().regions.find((entry) => entry.id === regionId);
+            if (!region || region.target.kind !== 'owned') return null;
+            const childId = region.target.childMapId;
+            // The dialog's name is the standalone map's name; apply it to the child before it is promoted (the mint
+            // reads the child row). A no-op when unchanged. Keep the original so undo can reverse the rename too:
+            // the op's snapshot is taken after this rename, so its undo alone would revive the child under the new name.
+            const originalName = (await getMap(childId))?.name;
+            const trimmed = name.trim();
+            const renamed = !!trimmed && trimmed !== originalName;
+            if (renamed) await renameMap(childId, trimmed);
+            const { newRootId, undo } = await extractRegionSubmap(regionId, parentFolderId);
+            await resyncDisplayedNode();
+            return {
+               newRootId,
+               undo: async () => {
+                  await undo();
+                  if (renamed && originalName !== undefined) await renameMap(childId, originalName);
+                  await resyncDisplayedNode();
+               },
+            };
+         },
+         linkRegion: async (regionId, targetMapId, confirmReap) => {
+            if (!get().regions.some((entry) => entry.id === regionId)) return null;
+            const { reapedNonEmpty, undo } = await linkMapToRegion(regionId, targetMapId, { confirmReap });
+            await resyncDisplayedNode();
+            return { reapedNonEmpty, undo: async () => { await undo(); await resyncDisplayedNode(); } };
+         },
+         convertRegionLink: async (regionId) => {
+            if (!get().regions.some((entry) => entry.id === regionId)) return;
+            await convertLinkToOwned(regionId);
+            await resyncDisplayedNode();
          },
          placePoi: async (x, y) => {
             const mapId = get().nav.currentNodeId;

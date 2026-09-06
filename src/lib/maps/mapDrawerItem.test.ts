@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // -- Under Test --
-import { deleteMapDrawerItem, mintMapDrawerItem, syncMapItemName } from './mapDrawerItem';
+import { deleteMapDrawerItem, mintMapDrawerItem, shouldWarnOnTransientMapClose, syncMapItemName } from './mapDrawerItem';
 import { isMapSubtreeEmpty } from './mapCascade';
 
 // -- Data Layer Imports --
@@ -70,6 +70,25 @@ describe('isMapSubtreeEmpty', () => {
       const map = await createMap();
       await createPoi({ mapId: map.id, x: 1, y: 2, name: 'Keep' });
       expect(await isMapSubtreeEmpty(map.id)).toBe(false);
+   });
+});
+
+describe('shouldWarnOnTransientMapClose', () => {
+   it('does not warn for an empty, not-importing map', async () => {
+      const map = await createMap();
+      expect(await shouldWarnOnTransientMapClose(map.id, false)).toBe(false);
+   });
+
+   it('warns once the subtree holds content', async () => {
+      const map = await createMap();
+      await createRegionWithChild(map.id, { kind: 'rect' }, { x: 0, y: 0, scaleX: 100, scaleY: 100, rotation: 0 });
+      expect(await shouldWarnOnTransientMapClose(map.id, false)).toBe(true);
+   });
+
+   it('treats an in-flight import as non-empty (warns even on a still-empty subtree)', async () => {
+      const map = await createMap();
+      expect(await isMapSubtreeEmpty(map.id)).toBe(true);
+      expect(await shouldWarnOnTransientMapClose(map.id, true)).toBe(true);
    });
 });
 

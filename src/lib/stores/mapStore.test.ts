@@ -8,6 +8,7 @@ import { useTagsStore } from './tagsStore';
 import { createMap, getMap } from '@/lib/maps/mapRepository';
 import { createQuickPin } from '@/lib/maps/mapPinRepository';
 import { createRegionWithChild, getRegionByChild } from '@/lib/maps/mapRegionRepository';
+import { willLinkReapOwnedContent } from '@/lib/maps/mapExtractLink';
 import { regionShapeFromBounds, DEFAULT_REGULAR_SIDES } from '@/lib/maps/regionAuthoring';
 import { mintMapDrawerItem } from '@/lib/maps/mapDrawerItem';
 import { getItem, getMapItemIdMap } from '@/lib/drawer/drawerRepository';
@@ -340,5 +341,150 @@ describe('mapStore lineage navigation', () => {
       const itemId = (await getMapItemIdMap()).get(rootB.id);
       expect(itemId).toBeDefined();
       expect((await getItem(itemId!))?.name).toBe('Haunted Keep');
+   });
+});
+
+/*
+ * The store wiring for region Extract/Link (Slice 3b): loading a node resolves each region's link state into the
+ * two id sets that drive the affordance + menu (extractable owned regions, broken links), and the extract/link/
+ * convert actions run the ops and re-sync the displayed node so those sets and the region's target update.
+ */
+describe('mapStore region extract/link', () => {
+   beforeEach(async () => {
+      await Promise.all([drawerDatabase.mapRegions.clear(), drawerDatabase.folders.clear(), drawerDatabase.items.clear()]);
+   });
+
+   const RECT = regionShapeFromBounds('rect', { x: 0, y: 0, width: 100, height: 100 }, DEFAULT_REGULAR_SIDES);
+
+   /** Waits for `predicate` to hold: the link-state refresh runs after a node loads, over several DB reads. */
+   async function waitFor(predicate: () => boolean): Promise<void> {
+      for (let attempt = 0; attempt < 40 && !predicate(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+   }
+
+   /** An owned region on `parentMapId`; when `withContent`, its child gets a sub-region so it is non-empty. */
+   async function addOwned(parentMapId: string, label: string, withContent: boolean): Promise<MapRegion> {
+      const { region, child } = await createRegionWithChild(parentMapId, RECT.shape, RECT.transform, label);
+      if (withContent) await createRegionWithChild(child.id, RECT.shape, RECT.transform, 'inner');
+      return region;
+   }
+
+   it('marks only an owned region with content as extractable', async () => {
+      const root = await createMap();
+      const full = await addOwned(root.id, 'Keep', true);
+      const empty = await addOwned(root.id, 'Blank', false);
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      await waitFor(() => useMapStore.getState().extractableRegionIds.length > 0);
+
+      const state = useMapStore.getState();
+      expect(state.extractableRegionIds).toContain(full.id);
+      expect(state.extractableRegionIds).not.toContain(empty.id);
+      expect(state.brokenLinkRegionIds).toHaveLength(0);
+   });
+
+   it('extracts an owned region to a standalone root and flips it to a link', async () => {
+      const root = await createMap();
+      const region = await addOwned(root.id, 'Sunless Citadel', true);
+      const childId = region.target.kind === 'owned' ? region.target.childMapId : '';
+      expect((await getMap(childId))?.name).toBe('New area'); // the child starts on the default name
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+
+      // A dialog name distinct from the child's default, so the rename actually fires.
+      const result = await useMapStore.getState().actions.extractRegion(region.id, 'Sunless Citadel', null);
+      await settle();
+
+      expect(result?.newRootId).toBe(childId); // a move, not a copy: the child id is kept
+      expect((await getMap(childId))?.parentMapId).toBeNull(); // now a standalone root
+      expect((await getMap(childId))?.name).toBe('Sunless Citadel'); // the typed name renames the new root
+      const itemId = (await getMapItemIdMap()).get(childId);
+      expect(itemId).toBeDefined(); // minted its own drawer item
+      expect((await getItem(itemId!))?.name).toBe('Sunless Citadel'); // the drawer item carries the typed name
+      const stored = useMapStore.getState().regions.find((entry) => entry.id === region.id);
+      expect(stored?.target.kind).toBe('link'); // the region now links out
+      expect(useMapStore.getState().extractableRegionIds).not.toContain(region.id); // a link is not extractable
+   });
+
+   it('undoes an extract back to an owned region, restoring the original child name', async () => {
+      const root = await createMap();
+      const region = await addOwned(root.id, 'Cave', true);
+      const childId = region.target.kind === 'owned' ? region.target.childMapId : '';
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+
+      // Rename in the dialog, so undo has both the promotion AND the rename to reverse.
+      const result = await useMapStore.getState().actions.extractRegion(region.id, 'Cavern of Echoes', null);
+      await settle();
+      expect((await getMap(childId))?.name).toBe('Cavern of Echoes');
+      await result!.undo();
+      await settle();
+
+      expect((await getMap(childId))?.parentMapId).toBe(root.id); // re-parented back under the host
+      expect((await getMap(childId))?.name).toBe('New area'); // and back to its original name
+      expect((await getMapItemIdMap()).get(childId)).toBeUndefined(); // the minted item is gone
+      expect(useMapStore.getState().regions.find((entry) => entry.id === region.id)?.target.kind).toBe('owned');
+   });
+
+   it('links over an empty owned child silently, and detects a broken link when the target is deleted', async () => {
+      const root = await createMap();
+      const target = await createMap({ name: 'Shared dungeon' });
+      await mintMapDrawerItem({ rootMapId: target.id, name: target.name, parentFolderId: null });
+      const region = await addOwned(root.id, 'Door', false);
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+
+      const result = await useMapStore.getState().actions.linkRegion(region.id, target.id, false);
+      await settle();
+      expect(result?.reapedNonEmpty).toBe(false);
+      expect(useMapStore.getState().regions.find((entry) => entry.id === region.id)?.target.kind).toBe('link');
+      expect(useMapStore.getState().brokenLinkRegionIds).not.toContain(region.id); // target still lives
+
+      // Delete the linked map's row, then reload: the region's link now dangles.
+      await drawerDatabase.maps.delete(target.id);
+      useMapStore.getState().actions.point(null);
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      await waitFor(() => useMapStore.getState().brokenLinkRegionIds.includes(region.id));
+      expect(useMapStore.getState().brokenLinkRegionIds).toContain(region.id);
+   });
+
+   it('gates a re-link over a non-empty owned child on confirmReap, then restores it on undo', async () => {
+      const root = await createMap();
+      const target = await createMap({ name: 'Elsewhere' });
+      const region = await addOwned(root.id, 'Vault', true);
+      const childId = region.target.kind === 'owned' ? region.target.childMapId : '';
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+
+      expect(await willLinkReapOwnedContent(region.id)).toBe(true); // drives the destructive confirm
+      await expect(useMapStore.getState().actions.linkRegion(region.id, target.id, false)).rejects.toBeTruthy();
+
+      const result = await useMapStore.getState().actions.linkRegion(region.id, target.id, true);
+      await settle();
+      expect(result?.reapedNonEmpty).toBe(true);
+      expect(await getMap(childId)).toBeUndefined(); // the old owned subtree was reaped
+
+      await result!.undo();
+      await settle();
+      expect((await getMap(childId))?.parentMapId).toBe(root.id); // the reaped subtree came back
+      expect(useMapStore.getState().regions.find((entry) => entry.id === region.id)?.target.kind).toBe('owned');
+   });
+
+   it('converts a link region back to a fresh empty owned area', async () => {
+      const root = await createMap();
+      const target = await createMap({ name: 'Ruins' });
+      const region = await addOwned(root.id, 'Gate', false);
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      await useMapStore.getState().actions.linkRegion(region.id, target.id, false);
+      await settle();
+
+      await useMapStore.getState().actions.convertRegionLink(region.id);
+      await settle();
+
+      const stored = useMapStore.getState().regions.find((entry) => entry.id === region.id);
+      expect(stored?.target.kind).toBe('owned'); // detached back to a normal owned area
+      const childId = stored?.target.kind === 'owned' ? stored.target.childMapId : '';
+      expect((await getMap(childId))?.parentMapId).toBe(root.id); // a fresh child under the host
    });
 });

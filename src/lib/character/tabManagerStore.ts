@@ -31,9 +31,10 @@ import { createNote, deleteNote, getNote } from '@/lib/notes/noteRepository';
 import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { deletePdf, getPdf } from '@/lib/pdf/pdfRepository';
 import { useMapStore } from '@/lib/stores/mapStore';
-import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { createMap, getMap } from '@/lib/maps/mapRepository';
-import { discardMapScratchIfEmpty, mintMapDrawerItem, reconcileMapItemOnPark, reloadDrawerIfOpen } from '@/lib/maps/mapDrawerItem';
+import { deleteMapSubtree } from '@/lib/maps/mapCascade';
+import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
+import { reconcileMapItemOnPark, reloadDrawerIfOpen } from '@/lib/maps/mapDrawerItem';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -565,11 +566,26 @@ function runMobileEviction(): void {
 /**
  * Refreshes the denormalized display fields on tab `id` from its live instance. A cold tab (no
  * instance, or an instance with a null document) keeps its last-known denorm untouched. Type-aware:
- * a note takes its title from `note.title` and carries no game; a character takes name + game.
+ * a note takes its title from `note.title` and carries no game; a map takes its name from the singleton
+ * store only while it is the resident one and carries no game; a character takes name + game.
  */
 function refreshTabDenorm(id: string): void {
    const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === id);
    if (!tab) return;
+
+   if (tab.type === 'map') {
+      // The singleton holds only the active map, so a cold map tab (not the resident one) keeps its
+      // last-known title. Maps carry no game.
+      const store = useMapStore.getState();
+      if (store.activeMapId !== id || !store.map) return;
+      const name = store.map.name;
+      useTabManagerStore.setState((current) => ({
+         openTabs: current.openTabs.map((openTab) =>
+            openTab.id === id ? { ...openTab, title: name, game: undefined } : openTab,
+         ),
+      }));
+      return;
+   }
 
    if (tab.type === 'note') {
       const state = peekNoteInstance(id)?.getState();
@@ -715,14 +731,10 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          await instance.getState().actions.hydrate(pdfId);
       },
       createMapTab: async () => {
-         // The map row must exist before we can key a tab by its id.
+         // The map row must exist before we can key a tab by its id. A new map is TRANSIENT: only its
+         // `db.maps` rows exist, no drawer item, until the first Save mints one. Activating the tab points the
+         // singleton map store at the id, which loads the (empty) node.
          const map = await createMap();
-         // A map is a drawer item from creation (a REFERENCE to the root node), so closing its tab parks it
-         // rather than losing it - there is no "unsaved -> lost" gap. Mint it in the current drawer folder.
-         const parentFolderId = useDrawerStore.getState().currentFolderId ?? null;
-         await mintMapDrawerItem({ rootMapId: map.id, name: map.name, parentFolderId });
-         reloadDrawerIfOpen();
-         // Activating the tab points the singleton map store at the id, which loads the (empty) node.
          appendAndActivateMap(map.id, map.name);
       },
       openMapTab: async (mapId) => {
@@ -781,24 +793,15 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
                .then(() => deletePdf(id))
                .catch((error) => { console.error('Failed to flush/reap closed pdf record:', error); });
          } else if (closing.type === 'map') {
-            // `db.maps` is the durable source, so closing PARKS the map: its subtree persists and its
-            // images/tiles stay referenced for the GC. Read the import flag BEFORE clearing the singleton
-            // (which resets `importing`), then clear it if it holds this map - flushing its pending viewport;
-            // a background tab was already flushed when parked on switch-away.
-            const wasImporting = useMapStore.getState().importing;
+            // Clear the singleton if it holds this map, flushing its pending viewport; a background tab was
+            // already flushed when parked on switch-away.
             if (useMapStore.getState().activeMapId === id) pointActiveMap(null);
-            if (wasImporting) {
-               // An in-flight image import could read pre-image state and wrongly discard, so just reconcile.
-               void reconcileMapItemOnPark(id).catch((error) => {
-                  console.error('Failed to reconcile parked map item:', error);
-               });
-            } else {
-               // Discard a blank scratch map entirely so empty "New map" tabs don't accumulate; otherwise
-               // park it, refreshing its drawer item's name/date from the fresh root.
-               void discardMapScratchIfEmpty(id)
-                  .then((discarded) => (discarded ? undefined : reconcileMapItemOnPark(id)))
-                  .catch((error) => { console.error('Failed to discard/reconcile closed map item:', error); });
-            }
+            // A SAVED map (a MAP item references its root) parks: reconcile the item name/date, subtree stays.
+            // An UNSAVED map has no item and is discarded; the warn-gate in `MapTab` already took the user's
+            // confirmation (or the subtree was empty and closed silently).
+            void getMapItemIdMap()
+               .then((itemIds) => (itemIds.get(id) ? reconcileMapItemOnPark(id) : deleteMapSubtree(id).then(reloadDrawerIfOpen)))
+               .catch((error) => { console.error('Failed to park/discard closed map:', error); });
          } else {
             // Discard the handle WITHOUT flushing (no point saving what we delete).
             discardPersistenceHandle(id);
@@ -1144,6 +1147,24 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
 
 /** Selector hook for the TabManager action bag (a stable reference). */
 export const useTabManagerActions = () => useTabManagerStore((state) => state.actions);
+
+// Keep an open map tab's denormalized title in sync with the live map name. Maps use a singleton store
+// (only the displayed map is resident) and desktop tab switching never refreshes the denorm, so a rename
+// mirrors onto the tab here instead. Only a ROOT node backs a tab; a submap rename is a region label and
+// never touches a tab title. Keyed on the displayed node id, so renaming a displayed LINKED map root updates
+// its own tab even when a different tab is active. Guarded on name/id change so unrelated map mutations skip.
+useMapStore.subscribe((state, prev) => {
+   const node = state.map;
+   if (!node || node.parentMapId != null) return;
+   if (node.id === prev.map?.id && node.name === prev.map?.name) return;
+   const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === node.id && openTab.type === 'map');
+   if (!tab || tab.title === node.name) return;
+   useTabManagerStore.setState((current) => ({
+      openTabs: current.openTabs.map((openTab) =>
+         openTab.id === node.id ? { ...openTab, title: node.name, game: undefined } : openTab,
+      ),
+   }));
+});
 
 /** The active tab's sheet zoom factor (default 1). Reactive. */
 export const useActiveSheetZoom = (): number =>

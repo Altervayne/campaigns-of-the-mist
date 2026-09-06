@@ -37,6 +37,39 @@
             "rotate": "[TO COMPLETE]"
          }
       },
+      "subArea": {
+         "label": "[TO COMPLETE]",
+         "extract": "[TO COMPLETE]",
+         "link": "[TO COMPLETE]",
+         "change": "[TO COMPLETE]",
+         "unlink": "[TO COMPLETE]",
+         "openInTab": "[TO COMPLETE]",
+         "fixBroken": "[TO COMPLETE]",
+         "convert": "[TO COMPLETE]",
+         "brokenTitle": "[TO COMPLETE]",
+         "brokenBody": "[TO COMPLETE]",
+         "linkedTo": "[TO COMPLETE]",
+         "open": "[TO COMPLETE]"
+      },
+      "extract": {
+         "title": "[TO COMPLETE]",
+         "body": "[TO COMPLETE]",
+         "nameLabel": "[TO COMPLETE]",
+         "folderLabel": "[TO COMPLETE]",
+         "confirm": "[TO COMPLETE]"
+      },
+      "linkPicker": {
+         "placeholder": "[TO COMPLETE]",
+         "empty": "[TO COMPLETE]",
+         "reasonSelf": "[TO COMPLETE]",
+         "reasonCycle": "[TO COMPLETE]"
+      },
+      "replaceConfirm": {
+         "title": "[TO COMPLETE]",
+         "body": "[TO COMPLETE]",
+         "bodyGeneric": "[TO COMPLETE]",
+         "confirm": "[TO COMPLETE]"
+      },
       "place": {
          "nameLabel": "[TO COMPLETE]",
          "namePlaceholder": "[TO COMPLETE]",
@@ -941,7 +974,12 @@
          "duplicated": "[TO COMPLETE]",
          "fileImported": "[TO COMPLETE]",
          "fileExported": "[TO COMPLETE]",
-         "updatedFromFile": "[TO COMPLETE]"
+         "updatedFromFile": "[TO COMPLETE]",
+         "regionExtracted": "[TO COMPLETE]",
+         "regionLinked": "[TO COMPLETE]",
+         "regionLinkReplaced": "[TO COMPLETE]",
+         "linkConverted": "[TO COMPLETE]",
+         "linkFailed": "[TO COMPLETE]"
       },
       "link": {
          "targetNotFound": "La cible de ce lien n'existe plus.",
@@ -2019,6 +2057,8 @@
          "mapToggleViewLock": "[TO COMPLETE]",
          "mapGoUp": "[TO COMPLETE]",
          "mapClearFilter": "[TO COMPLETE]",
+         "mapExtractRegion": "[TO COMPLETE]",
+         "mapLinkRegion": "[TO COMPLETE]",
          "toggleNoteOutline": "Basculer le plan de la note",
          "jumpToSection": "Aller à la section...",
          "insertLink": "Insérer un lien...",

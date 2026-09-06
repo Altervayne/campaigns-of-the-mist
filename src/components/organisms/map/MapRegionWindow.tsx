@@ -2,17 +2,18 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { ChevronRight, ChevronsRight } from 'lucide-react';
+import { ChevronRight, ChevronsRight, Link2, Link2Off } from 'lucide-react';
 
 // -- Component Imports --
 import { MapPlaceWindow } from './MapPlaceWindow';
 import { MapRegionAppearance, MapRegionTextureExtras } from './MapRegionEditExtras';
+import { MapRegionSubAreaEdit, MapRegionSubAreaView } from './MapRegionSubAreaSection';
 
 // -- Geometry Imports --
 import { regionCentroidWorld, regionWorldAABB } from '@/lib/maps/regionGeometry';
 
 // -- Store Imports --
-import { useMapActions, useMapEditable } from '@/lib/stores/mapStore';
+import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStore';
 
 // -- Type Imports --
 import type { MapRegion } from '@/lib/types/map';
@@ -39,6 +40,9 @@ export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zInd
    const { t } = useTranslation();
    const { closePlace, deleteRegion, updateRegionDetail, enterRegion } = useMapActions();
    const editable = useMapEditable();
+   const broken = useMapStore((state) => state.brokenLinkRegionIds).includes(region.id);
+   // The header square carries the state: owned keeps the enter chevron; a link shows the link glyph, broken the dead one.
+   const headerIcon = region.target.kind === 'owned' ? ChevronsRight : broken ? Link2Off : Link2;
 
    const enter = () => {
       const aabb = regionWorldAABB(region);
@@ -62,7 +66,7 @@ export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zInd
          name={region.label}
          body={region.body}
          coverAssetHash={region.coverAssetHash}
-         headerIcon={ChevronsRight}
+         headerIcon={headerIcon}
          headerColor={region.color}
          clipRect={clipRect}
          initialScreen={initialScreen}
@@ -82,6 +86,8 @@ export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zInd
          readOnly={!editable}
          nameAdornment={<MapRegionAppearance region={region} />}
          editExtras={<MapRegionTextureExtras region={region} />}
+         extraSections={<MapRegionSubAreaEdit region={region} />}
+         viewExtras={<MapRegionSubAreaView region={region} />}
          actionSlot={
             <button
                type="button"

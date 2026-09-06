@@ -17,8 +17,8 @@ import type { MapReferenceContent } from '@/lib/types/drawer';
  * The glue between a map tree and its drawer item. A map is a first-class drawer item from creation, but the
  * item is a REFERENCE (`content = { rootMapId }`), never a serialized copy: the durable source stays in
  * `db.maps` / `db.mapRegions` / `db.mapPins`. This module owns minting that reference, keeping its
- * denormalized name/date in sync with the root node, discarding a blank scratch map, and the reference-aware
- * delete (which reaps the whole subtree, unlike the generic item delete). Pure logic over the repositories.
+ * denormalized name/date in sync with the root node, and the reference-aware delete (which reaps the whole
+ * subtree, unlike the generic item delete). Pure logic over the repositories.
  */
 
 /** Reloads the browse folder view when the drawer is open, so a name/date/list change shows at once. */
@@ -29,8 +29,8 @@ export function reloadDrawerIfOpen(): void {
 }
 
 /**
- * Mints the `MAP` reference item for a freshly created root map, in the current drawer folder (root fallback),
- * so a map is a drawer citizen from creation - closing its tab parks it rather than losing it. `game` is
+ * Mints the `MAP` reference item for a root map, in the current drawer folder (root fallback), turning a
+ * transient working map into a durable drawer citizen. Called by first Save, extract, and clone. `game` is
  * `NEUTRAL` (maps are game-agnostic); the name is the denormalized copy of `db.maps.name` (the authority).
  */
 export function mintMapDrawerItem(input: { rootMapId: string; name: string; parentFolderId: string | null }): Promise<DrawerItemRecord> {
@@ -63,18 +63,14 @@ export async function reconcileMapItemOnPark(rootMapId: string): Promise<void> {
 }
 
 /**
- * Discards a blank scratch map ENTIRELY (subtree + its drawer item) when the whole subtree is empty, so a
- * closed-but-untouched "New map" tab never lingers as clutter. Returns whether it discarded. The caller must
- * skip this while an image import is in flight (an in-flight import could read pre-image state and wrongly
- * discard). Reloads the drawer when it is open.
+ * Whether closing a TRANSIENT (unsaved) map should warn before discarding. Warns when content would be lost:
+ * the subtree is non-empty, OR an image import is in flight (its content is landing, and the pre-image subtree
+ * still reads empty). An empty, not-importing map is nothing, so it closes silently. Saved maps never reach
+ * this - they park.
  */
-export async function discardMapScratchIfEmpty(rootMapId: string): Promise<boolean> {
-   if (!(await isMapSubtreeEmpty(rootMapId))) return false;
-   const itemId = (await getMapItemIdMap()).get(rootMapId);
-   await deleteMapSubtree(rootMapId);
-   if (itemId) await deleteItem(itemId);
-   reloadDrawerIfOpen();
-   return true;
+export async function shouldWarnOnTransientMapClose(rootMapId: string, importing: boolean): Promise<boolean> {
+   if (importing) return true;
+   return !(await isMapSubtreeEmpty(rootMapId));
 }
 
 /**

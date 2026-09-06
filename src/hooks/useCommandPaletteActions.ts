@@ -12,7 +12,7 @@ import { useDeviceType } from '@/hooks/useDeviceType';
 import toast from 'react-hot-toast';
 
 // -- Icon Imports --
-import { FileUp, FileText, Import, Save, SaveAll, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeft, PanelLeftOpen, BookOpen, FlipHorizontal, Type, Sun, Moon, Palette, SwatchBook, Undo2, Redo2, FilePlus, ListPlus, ListTree, Dices, UserPlus, LayoutGrid, Layers, Combine, Link, X, ChevronRight, ChevronLeft, Skull, NotebookText, NotebookPen, MousePointer2, Pen, Slash, Waypoints, Pentagon, Shapes, BoxSelect, Eraser, Brush, Highlighter, MessagesSquare, Square, Grip, Grid3x3, Rows3, Columns3, Hexagon, LocateFixed, FolderSearch, DatabaseBackup, ZoomIn, ZoomOut, RotateCcw, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Search, Image as ImageIcon, Tag, Map as MapIcon, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp, Stamp, Spline, Ruler, Lock } from 'lucide-react';
+import { FileUp, FileText, Import, Save, SaveAll, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeft, PanelLeftOpen, BookOpen, FlipHorizontal, Type, Sun, Moon, Palette, SwatchBook, Undo2, Redo2, FilePlus, ListPlus, ListTree, Dices, UserPlus, LayoutGrid, Layers, Combine, Link, X, ChevronRight, ChevronLeft, Skull, NotebookText, NotebookPen, MousePointer2, Pen, Slash, Waypoints, Pentagon, Shapes, BoxSelect, Eraser, Brush, Highlighter, MessagesSquare, Square, Grip, Grid3x3, Rows3, Columns3, Hexagon, LocateFixed, FolderSearch, DatabaseBackup, ZoomIn, ZoomOut, RotateCcw, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Search, Image as ImageIcon, Tag, Map as MapIcon, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp, Stamp, Spline, Ruler, Lock, Link2, PackageOpen } from 'lucide-react';
 
 // -- Utils Imports --
 import { exportCharacterSheet, exportDrawer, exportToFile, generateExportFilename } from '@/lib/utils/export-import';
@@ -199,6 +199,14 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    // The portrait is a sheet singleton, so its create command hides once one exists (like the add menu's row).
    const showCreatePortrait = !!character && !character.cards.some((c) => c.cardType === 'IMAGE_CARD');
 
+   // The selected region drives the Extract/Link commands (map scope): both need a region selected in Edit mode,
+   // and Extract additionally needs an owned region with content. Reactive so the commands appear/vanish live.
+   const mapSelectedRegionId = useMapStore((state) => state.selectedRegionId);
+   const mapRegionEditable = useMapStore((state) => !state.viewLocked);
+   const mapExtractableRegionIds = useMapStore((state) => state.extractableRegionIds);
+   const showMapLinkRegion = !!mapSelectedRegionId && mapRegionEditable;
+   const showMapExtractRegion = showMapLinkRegion && mapExtractableRegionIds.includes(mapSelectedRegionId);
+
    // Labels are clean i18n text; cmdk narrows on `keywords` (English alias tokens) too.
    const allCommands: ScopedCommand[] = [
 
@@ -340,6 +348,14 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       { id: 'mapToggleViewLock', scope: 'map', label: t('CommandPalette.commands.mapToggleViewLock'), keywords: ['view', 'edit', 'lock', 'mode', 'toggle', 'read', 'author', 'map'], icon: Lock, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.toggleMapMode() },
       { id: 'mapGoUp', scope: 'map', label: t('CommandPalette.commands.mapGoUp'), keywords: ['up', 'back', 'parent', 'ascend', 'level', 'map'], icon: CornerLeftUp, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.goUp() },
       { id: 'mapClearFilter', scope: 'map', label: t('CommandPalette.commands.mapClearFilter'), keywords: ['clear', 'filter', 'tag', 'legend', 'dim', 'hide', 'show', 'all', 'reset', 'map'], icon: X, group: t('CommandPalette.groups.map'), action: () => { const actions = useMapStore.getState().actions; actions.clearHiddenTags(); actions.clearLegendDim(); } },
+      // Selected-region ops: they open the shared Extract/Link flow on the selected region. Present only when a
+      // region is selected in Edit mode (Extract also requires an owned region with content), so they never no-op.
+      ...(showMapExtractRegion ? [
+         { id: 'mapExtractRegion', scope: 'map' as const, label: t('CommandPalette.commands.mapExtractRegion'), keywords: ['extract', 'region', 'area', 'promote', 'standalone', 'submap', 'map'], icon: PackageOpen, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.requestRegionOp('extract', mapSelectedRegionId) },
+      ] : []),
+      ...(showMapLinkRegion ? [
+         { id: 'mapLinkRegion', scope: 'map' as const, label: t('CommandPalette.commands.mapLinkRegion'), keywords: ['link', 'region', 'area', 'existing', 'reference', 'connect', 'map'], icon: Link2, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.requestRegionOp('link', mapSelectedRegionId) },
+      ] : []),
 
       // #################################
       // ###   CHARACTER SHEET GROUP   ###

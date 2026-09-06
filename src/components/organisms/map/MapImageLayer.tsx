@@ -1,11 +1,12 @@
 // -- React Imports --
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
 import { MapTiles } from './MapTiles';
 import { MapRegionShapes } from './MapRegionShapes';
 import { MapRegionChrome } from './MapRegionChrome';
+import { MapRegionOpFlow } from './MapRegionOpFlow';
 import { MapRegionGizmo } from './MapRegionGizmo';
 import { MapRegionPathTangentHandles } from './MapRegionPathTangentHandles';
 import { MapRegionPathVertexHandles } from './MapRegionPathVertexHandles';
@@ -90,6 +91,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
    const regions = useMapStore((state) => state.regions);
    const pins = useMapStore((state) => state.pins);
    const selectedRegionId = useMapStore((state) => state.selectedRegionId);
+   const brokenLinkRegionIds = useMapStore((state) => state.brokenLinkRegionIds);
    const selectedPinId = useMapStore((state) => state.selectedPinId);
    const selectedPathId = useMapStore((state) => state.selectedPathId);
    const selectedMeasurementId = useMapStore((state) => state.selectedMeasurementId);
@@ -135,6 +137,8 @@ export function MapImageLayer({ map }: { map: MapNode }) {
       });
    }, [enterRegion, viewport]);
    const handleOpenRegion = useCallback((region: MapRegion) => openRegion(region.id), [openRegion]);
+   // Stable set for the memoized pill chrome (broken-link ids change only when a node's link states are recomputed).
+   const brokenIdSet = useMemo(() => new Set(brokenLinkRegionIds), [brokenLinkRegionIds]);
    const handleSelectRegion = useCallback((region: MapRegion) => selectRegion(region.id), [selectRegion]);
 
    // The region right-click menu (screen coords), or null. A right-DRAG pans and sets `suppressMenuRef` so the
@@ -423,7 +427,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             )}
 
             {/* Region chrome (screen-space, upright): glyph + name; a click enters the child map. */}
-            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} chromeScale={chromeScale} onEnter={handleEnter} /> : null}
+            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} chromeScale={chromeScale} brokenIds={brokenIdSet} onEnter={handleEnter} /> : null}
 
             {/* Transform gizmo (screen-space) for the selected region: scale grips + rotate knob, above the body. */}
             {baseUrl && selectedRegion ? <MapRegionGizmo region={selectedRegion} viewport={viewport} clipRect={clipRect} /> : null}
@@ -506,6 +510,9 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                onClose={() => setRegionMenu(null)}
             />
          ) : null}
+
+         {/* The Extract/Link dialogs, driven by the store's regionOpRequest signal (menu / window / palette). */}
+         <MapRegionOpFlow />
 
          {/* Place detail windows: draggable, non-modal, clamped to the surface rect. Several may be open at once,
              keyed by kind:id so a bring-to-front reorder never remounts (and drops an in-progress edit buffer);

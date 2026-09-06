@@ -3,7 +3,7 @@ import { memo, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Link2, Link2Off } from 'lucide-react';
 
 // -- Geometry Imports --
 import { regionWorldAABB } from '@/lib/maps/regionGeometry';
@@ -44,10 +44,12 @@ interface MapRegionChromeProps {
    filterMode: 'dim' | 'hide';
    /** On-screen size factor (1 = constant size); scales each pill about its corner anchor, position unchanged. */
    chromeScale: number;
+   /** Ids of link regions whose target no longer resolves; they get the dead treatment + broken glyph. */
+   brokenIds: ReadonlySet<string>;
    onEnter: (region: MapRegion) => void;
 }
 
-export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport, clipRect, interactive, selectedId, excludedPlaceIds, filterMode, chromeScale, onEnter }: MapRegionChromeProps) {
+export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport, clipRect, interactive, selectedId, excludedPlaceIds, filterMode, chromeScale, brokenIds, onEnter }: MapRegionChromeProps) {
    const { t } = useTranslation();
 
    // Keep a pill press from reaching the surface (a left press there deselects; a right/middle press pans).
@@ -68,6 +70,9 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
             const anchor = pillScreenAnchor(box, clipRect, CORNER_INSET);
             if (!anchor) return null; // region fully off-screen
             const label = region.label.trim() || t('MapView.region.untitled');
+            // State glyph: owned is unmarked; a live link wears Link2, a broken one Link2Off + the dead treatment.
+            const linked = region.target.kind === 'link';
+            const brokenLink = linked && brokenIds.has(region.id);
             return (
                <button
                   key={region.id}
@@ -75,7 +80,7 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
                   onPointerDown={interactive ? stop : undefined}
                   onClick={interactive ? () => onEnter(region) : undefined}
                   tabIndex={interactive ? 0 : -1}
-                  title={label}
+                  title={brokenLink ? t('MapView.subArea.brokenTitle') : label}
                   aria-label={t('MapView.region.enterNamed', { name: label })}
                   className={cn(
                      'absolute flex items-start gap-1.5 rounded-md px-2 py-1 text-xs text-foreground transition-colors',
@@ -85,6 +90,7 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
                         : 'pointer-events-none opacity-80',
                      // Dim mode: fade the pill but keep it clickable, so a filtered region stays enterable.
                      excluded && 'opacity-40',
+                     brokenLink && 'opacity-60',
                      selectedId === region.id && 'border-ring ring-2 ring-ring',
                   )}
                   // Scale about the corner anchor so the pill grows/shrinks without leaving its region.
@@ -92,6 +98,11 @@ export const MapRegionChrome = memo(function MapRegionChrome({ regions, viewport
                >
                   <ChevronRight className="mt-px h-3.5 w-3.5 shrink-0 text-primary" />
                   <span className="line-clamp-2 max-w-[13rem] font-medium">{t('MapView.region.enterLabel', { name: label })}</span>
+                  {brokenLink ? (
+                     <Link2Off className="mt-px h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden />
+                  ) : linked ? (
+                     <Link2 className="mt-px h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  ) : null}
                </button>
             );
          })}

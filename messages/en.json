@@ -37,6 +37,39 @@
             "rotate": "Rotate area"
          }
       },
+      "subArea": {
+         "label": "Sub-area",
+         "extract": "Extract to standalone map",
+         "link": "Link to existing map…",
+         "change": "Change linked map…",
+         "unlink": "Unlink",
+         "openInTab": "Open in its own tab",
+         "fixBroken": "Fix broken link…",
+         "convert": "Convert to owned area",
+         "brokenTitle": "Broken link",
+         "brokenBody": "The map this region opened was deleted.",
+         "linkedTo": "Linked to {{name}}",
+         "open": "Open"
+      },
+      "extract": {
+         "title": "Extract to a standalone map",
+         "body": "\"{{name}}\" and everything inside it becomes its own map in your Drawer. This region will then link to it.",
+         "nameLabel": "Map name",
+         "folderLabel": "Save in folder",
+         "confirm": "Extract"
+      },
+      "linkPicker": {
+         "placeholder": "Search maps…",
+         "empty": "No other maps yet. Extract an area to make one.",
+         "reasonSelf": "Can't link — this is the current map",
+         "reasonCycle": "Can't link — this would create a loop"
+      },
+      "replaceConfirm": {
+         "title": "Replace this area's contents?",
+         "body": "\"{{name}}\" has its own content ({{count}} places). Linking it to \"{{map}}\" will remove that content. To keep it, Extract it first.",
+         "bodyGeneric": "\"{{name}}\" has its own map content. Linking it to \"{{map}}\" will remove that content. To keep it, Extract it first.",
+         "confirm": "Replace"
+      },
       "place": {
          "nameLabel": "Name",
          "namePlaceholder": "Name this place",
@@ -941,7 +974,12 @@
          "duplicated": "Map saved as a copy.",
          "fileImported": "Map imported from file.",
          "fileExported": "Map exported to downloads.",
-         "updatedFromFile": "Map updated from file."
+         "updatedFromFile": "Map updated from file.",
+         "regionExtracted": "Extracted “{{name}}” to a standalone map.",
+         "regionLinked": "Linked to “{{name}}”.",
+         "regionLinkReplaced": "Replaced — the old content was removed.",
+         "linkConverted": "Converted to an owned area.",
+         "linkFailed": "Couldn't link that map."
       },
       "link": {
          "targetNotFound": "That link's target no longer exists.",
@@ -2019,6 +2057,8 @@
          "mapToggleViewLock": "Toggle map View/Edit lock",
          "mapGoUp": "Up one level",
          "mapClearFilter": "Clear map filter",
+         "mapExtractRegion": "Extract: Sub-area to a standalone map",
+         "mapLinkRegion": "Link: Sub-area to an existing map",
          "toggleNoteOutline": "Toggle: Note Outline",
          "jumpToSection": "Jump: Section...",
          "insertLink": "Insert: Link...",
