@@ -2045,6 +2045,8 @@
          "saveCharacterToDrawer": "Enregistrer : Personnage dans le Tiroir",
          "exportBoard": "Exporter : Tableau",
          "saveBoardToDrawer": "Enregistrer : Tableau dans le Tiroir",
+         "exportMap": "[TO COMPLETE]",
+         "saveMapToDrawer": "[TO COMPLETE]",
          "savePdfToDrawer": "[TO COMPLETE]",
          "saveItemToDrawer": "Enregistrer : Élément Sélectionné dans le Tiroir",
          "saveItemToDrawerAs": "Enregistrer : Élément Sélectionné dans le Tiroir sous...",

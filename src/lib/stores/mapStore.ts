@@ -140,6 +140,10 @@ export interface MapStoreState {
    armedLegendKey: string | null;
    /** Load state of {@link map}. */
    status: MapStatus;
+   /** Whether the current node's stack can undo (mirrors the active engine, false unless the node is ready). */
+   canUndo: boolean;
+   /** Whether the current node's stack can redo (mirrors the active engine, false unless the node is ready). */
+   canRedo: boolean;
    /** The active authoring tool. */
    tool: MapTool;
    /** The shape the region tool draws (rect | ellipse | regularPolygon | polygon | path). */
@@ -384,11 +388,32 @@ export interface MapStoreState {
  * Per-NODE undo stacks over the shared command engine, keyed by node id. The map store is a reused singleton,
  * so a stack is created lazily on first visit and `mapActiveEngine` points at the current node's stack,
  * swapped synchronously on every nav. The whole map is discarded when the tab's ROOT changes (or the tab
- * closes), so a reused singleton never carries one map's history into another. Module-level (not store state)
- * because undo has no reactive chrome this slice - Ctrl+Z and the palette read it on demand.
+ * closes), so a reused singleton never carries one map's history into another. Ctrl+Z and the palette read
+ * the engine on demand; the sidebar buttons read reactive `canUndo`/`canRedo`, mirrored from the active
+ * engine (and gated on `status === 'ready'`) through `setActiveEngine` + `syncUndoRedo`.
  */
 const mapStacksByNode = new Map<string, CommandEngine>();
 let mapActiveEngine: CommandEngine | null = null;
+let unsubscribeActiveEngine: (() => void) | null = null;
+
+/** Recomputes reactive `canUndo`/`canRedo` from the active engine, false unless a node is fully loaded. */
+function syncUndoRedo(): void {
+   const ready = useMapStore.getState().status === 'ready' && mapActiveEngine !== null;
+   const canUndo = ready && mapActiveEngine!.canUndo();
+   const canRedo = ready && mapActiveEngine!.canRedo();
+   const state = useMapStore.getState();
+   if (state.canUndo !== canUndo || state.canRedo !== canRedo) useMapStore.setState({ canUndo, canRedo });
+}
+
+/** Points the active engine at `engine`, re-pointing the reactive subscription and recomputing availability. */
+function setActiveEngine(engine: CommandEngine | null): void {
+   if (engine !== mapActiveEngine) {
+      unsubscribeActiveEngine?.();
+      unsubscribeActiveEngine = engine ? engine.subscribe(syncUndoRedo) : null;
+      mapActiveEngine = engine;
+   }
+   syncUndoRedo();
+}
 
 /** The stack for `nodeId`, created empty on first visit. */
 function engineForNode(nodeId: string): CommandEngine {
@@ -403,7 +428,7 @@ function engineForNode(nodeId: string): CommandEngine {
 /** Discards every node's stack (on root change / tab close), so the reused singleton starts clean. */
 function clearMapEngines(): void {
    mapStacksByNode.clear();
-   mapActiveEngine = null;
+   setActiveEngine(null);
 }
 
 /** Marks the map as the most recently modified store, so Ctrl/Cmd+Z routes here. */
@@ -731,6 +756,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       armedLegendKey: null,
       viewLocked: false,
       status: 'idle',
+      canUndo: false,
+      canRedo: false,
       tool: 'select',
       regionKind: 'rect',
       regularSides: DEFAULT_REGULAR_SIDES,
@@ -766,7 +793,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], hiddenTagIds: [], legendVisibilityMode: 'dim', armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
-            mapActiveEngine = engineForNode(id);
+            setActiveEngine(engineForNode(id));
             set({
                activeMapId: id,
                nav: { trail: [{ id, name: '' }], currentNodeId: id },
@@ -804,7 +831,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             viewportCache = {};
             clearMapEngines();
             const runId = ++navRunId;
-            mapActiveEngine = engineForNode(rootId);
+            setActiveEngine(engineForNode(rootId));
             set({
                nav: { trail: [{ id: rootId, name: '' }], currentNodeId: rootId },
                map: null,
@@ -837,7 +864,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!currentNodeId || currentNodeId !== region.parentMapId) return; // stale region
             flushPendingViewport(); // persist the outgoing node's camera before the marker moves
             // Point the active stack at the destination node synchronously, in the same tick as the nav.
-            mapActiveEngine = engineForNode(region.childMapId);
+            setActiveEngine(engineForNode(region.childMapId));
             const runId = ++navRunId;
             beginTransition('enter', fromRect ?? null);
             set((state) => ({
@@ -862,7 +889,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!target || target.id === nav.currentNodeId) return;
             flushPendingViewport();
             // Point the active stack at the destination trail node synchronously, in the same tick as the nav.
-            mapActiveEngine = engineForNode(target.id);
+            setActiveEngine(engineForNode(target.id));
             const runId = ++navRunId;
             beginTransition('back', null);
             set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select' }));
@@ -883,7 +910,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!alreadyThere) {
                flushPendingViewport();
                if (get().transition) set({ transition: null });
-               mapActiveEngine = engineForNode(targetId);
+               setActiveEngine(engineForNode(targetId));
                const runId = ++navRunId;
                set({ nav: { trail, currentNodeId: targetId }, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select', transition: null });
                await loadNode(targetId, runId);
@@ -1563,6 +1590,12 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          },
       },
    };
+});
+
+// A node's rows land after the nav swaps its engine, so recompute undo/redo availability whenever load
+// status changes (covers a swap onto a not-yet-ready node whose engine already holds history).
+useMapStore.subscribe((state, prev) => {
+   if (state.status !== prev.status) syncUndoRedo();
 });
 
 /** Selector for the map action bag (stable reference). */

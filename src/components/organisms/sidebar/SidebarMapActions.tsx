@@ -37,6 +37,20 @@ export function SidebarMapActions({ isCollapsed, saveMapToDrawer, saveMapAsToDra
    return (
       <>
          <motion.section layout transition={{ duration: 0.2 }} className={cn(
+            "flex flex-col items-center gap-2 py-2 bg-popover border-b border-border",
+            isCollapsed ? "px-0" : "px-2"
+         )}>
+            <SidebarButton
+               isCollapsed={isCollapsed}
+               onClick={toggleMapMode}
+               variant={viewLocked ? 'default' : 'secondary'}
+               Icon={viewLocked ? Eye : Pencil}
+            >
+               {viewLocked ? t('WorkspacePage.SidebarMenu.mapViewMode') : t('WorkspacePage.SidebarMenu.editMode')}
+            </SidebarButton>
+         </motion.section>
+
+         <motion.section layout transition={{ duration: 0.2 }} className={cn(
             "flex flex-col items-center gap-2 p-2 bg-popover border-b border-border"
          )}>
             <SidebarButton isCollapsed={isCollapsed} onClick={saveMapToDrawer} Icon={Save}>
@@ -53,20 +67,6 @@ export function SidebarMapActions({ isCollapsed, saveMapToDrawer, saveMapAsToDra
             </SidebarButton>
             <SidebarButton isCollapsed={isCollapsed} onClick={() => mapUpdateInputRef.current?.click()} Icon={RefreshCw}>
                {t('WorkspacePage.SidebarMenu.updateMap')}
-            </SidebarButton>
-         </motion.section>
-
-         <motion.section layout transition={{ duration: 0.2 }} className={cn(
-            "flex flex-col items-center gap-2 py-2 bg-popover border-b border-border",
-            isCollapsed ? "px-0" : "px-2"
-         )}>
-            <SidebarButton
-               isCollapsed={isCollapsed}
-               onClick={toggleMapMode}
-               variant={viewLocked ? 'default' : 'secondary'}
-               Icon={viewLocked ? Eye : Pencil}
-            >
-               {viewLocked ? t('WorkspacePage.SidebarMenu.mapViewMode') : t('WorkspacePage.SidebarMenu.editMode')}
             </SidebarButton>
          </motion.section>
       </>

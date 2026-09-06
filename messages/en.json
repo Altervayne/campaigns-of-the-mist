@@ -2045,6 +2045,8 @@
          "saveCharacterToDrawer": "Save: Character to Drawer",
          "exportBoard": "Export: Board",
          "saveBoardToDrawer": "Save: Board to Drawer",
+         "exportMap": "Export: Map",
+         "saveMapToDrawer": "Save: Map to Drawer",
          "savePdfToDrawer": "Save: PDF to Drawer",
          "saveItemToDrawer": "Save: Selected Item to Drawer",
          "saveItemToDrawerAs": "Save: Selected Item to Drawer As...",

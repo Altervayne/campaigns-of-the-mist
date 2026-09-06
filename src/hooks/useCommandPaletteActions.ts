@@ -19,6 +19,7 @@ import { exportCharacterSheet, exportDrawer, exportToFile, generateExportFilenam
 import { exportFullBackup } from '@/lib/backup/fullBackup';
 import { exportPdfMarkup } from '@/lib/pdf/pdfMarkupTransfer';
 import { hasAnnotations } from '@/lib/pdf/annotations';
+import { exportMapById } from '@/lib/maps/mapExport';
 
 // -- Store and Hook Imports --
 import { useCharacterStore, useCharacterActions } from '@/lib/stores/characterStore';
@@ -94,7 +95,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    // The jump-to-a-tutorial picker only earns a slot when there's something to start (empty until the real
    // tutorials are authored; the `dev.` scenarios surface it in dev). openTutorials -> hub@learn stays regardless.
    const hasTutorials = getTutorialsForPlatform(deviceType).length > 0;
-   const { saveCharacterToDrawer, saveBoardToDrawer, savePdfToDrawer } = useSaveToDrawer();
+   const { saveCharacterToDrawer, saveBoardToDrawer, savePdfToDrawer, saveMapToDrawer } = useSaveToDrawer();
    const { createBoardTab, createNoteTab, createMapTab, closeActiveTab, setActiveTab, setTabZoom } = useTabManagerActions();
    const activeNote = useActiveNoteInstance();
    const activePdf = useActivePdfInstance();
@@ -160,6 +161,19 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
          const fileName = generateExportFilename('NEUTRAL', 'FULL_BOARD', board.name);
          await exportToFile(board, 'FULL_BOARD', 'NEUTRAL', fileName, embedded);
          toast.success(tNotifications('Notifications.board.exported'));
+      } catch {
+         toast.error(tNotifications('Notifications.general.exportError'));
+      }
+   };
+
+   // Export the active map's tree as a self-contained file. A map persists optimistically, so this exports
+   // from the store's root id (no live/unsaved distinction like the board's).
+   const handleExportMap = async () => {
+      const rootMapId = useMapStore.getState().activeMapId;
+      if (!rootMapId) return;
+      try {
+         await exportMapById(rootMapId);
+         toast.success(tNotifications('Notifications.map.fileExported'));
       } catch {
          toast.error(tNotifications('Notifications.general.exportError'));
       }
@@ -256,6 +270,8 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       { id: 'saveCharacterToDrawer', scope: 'character', label: t('CommandPalette.commands.saveCharacterToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'character'], icon: Save, group: t('CommandPalette.groups.export'), action: saveCharacterToDrawer },
       { id: 'exportBoard', scope: 'board', label: t('CommandPalette.commands.exportBoard'), keywords: ['export', 'board', 'save', 'file', '.cotm'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportBoard },
       { id: 'saveBoardToDrawer', scope: 'board', label: t('CommandPalette.commands.saveBoardToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'board'], icon: Save, group: t('CommandPalette.groups.export'), action: saveBoardToDrawer },
+      { id: 'exportMap', scope: 'map', label: t('CommandPalette.commands.exportMap'), keywords: ['export', 'map', 'save', 'file', '.cotm'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportMap },
+      { id: 'saveMapToDrawer', scope: 'map', label: t('CommandPalette.commands.saveMapToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'map'], icon: Save, group: t('CommandPalette.groups.export'), action: saveMapToDrawer },
       // The selected board card/tracker copy saves to the drawer. The canvas owns the selection, so both
       // route through requestBoardAction (like createChallengeOnBoard); the board guards an unusable selection.
       { id: 'saveItemToDrawer', scope: 'board', label: t('CommandPalette.commands.saveItemToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'item', 'card', 'tracker'], icon: Save, group: t('CommandPalette.groups.export'), action: () => requestBoardAction('saveItemToDrawer') },

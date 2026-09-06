@@ -15,6 +15,7 @@ import { CharacterUndoRedoControls } from '../../molecules/CharacterUndoRedoCont
 import { BoardUndoRedoControls } from '../../molecules/BoardUndoRedoControls';
 import { NoteUndoRedoControls } from '../../molecules/NoteUndoRedoControls';
 import { PdfUndoRedoControls } from '../../molecules/PdfUndoRedoControls';
+import { MapUndoRedoControls } from '../../molecules/MapUndoRedoControls';
 
 // -- Type Imports --
 import type { ActiveWindow } from '@/lib/character/activeWindow';
@@ -65,6 +66,12 @@ export function SidebarHeader({ isCollapsed, activeWindow, onToggleCollapse }: S
          { activeWindow === 'PDF' &&
             <div className="py-2 border-b-2 border-border">
                <PdfUndoRedoControls isCollapsed={isCollapsed} />
+            </div>
+         }
+
+         { activeWindow === 'MAP' &&
+            <div className="py-2 border-b-2 border-border">
+               <MapUndoRedoControls isCollapsed={isCollapsed} />
             </div>
          }
       </motion.section>
