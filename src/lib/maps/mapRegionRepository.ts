@@ -6,7 +6,7 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { clampTextureScale } from '@/lib/maps/regionTexture';
 
 // -- Type Imports --
-import type { MapNode, MapRegion, RegionShape, RegionTransform } from '@/lib/types/map';
+import type { MapNode, MapRegion, RegionShape, RegionTarget, RegionTransform } from '@/lib/types/map';
 
 /** A stored region row, possibly still in the legacy pre-union shape (a bare `childMapId`, no `target`). */
 type StoredRegion = MapRegion & { childMapId?: string };
@@ -19,7 +19,7 @@ type StoredRegion = MapRegion & { childMapId?: string };
  */
 
 /** Default name for a freshly created child map, until a rename UI exists. */
-const DEFAULT_CHILD_NAME = 'New area';
+export const DEFAULT_CHILD_NAME = 'New area';
 
 /**
  * Creates a region on `parentMapId` AND its empty child map in ONE transaction, so a region never exists
@@ -110,6 +110,11 @@ export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'l
    // Clamp the texture scale to its valid range on the way in.
    const clamped = patch.textureScale === undefined ? patch : { ...patch, textureScale: clampTextureScale(patch.textureScale) };
    await db.mapRegions.update(id, { ...clamped, updatedAt: Date.now() });
+}
+
+/** Repoints a region at a new target (owned child or linked map), refreshing `updatedAt`. A no-op when absent. */
+export async function setRegionTarget(id: string, target: RegionTarget): Promise<void> {
+   await db.mapRegions.update(id, { target, updatedAt: Date.now() });
 }
 
 /** Puts a region row verbatim (no id minting), for a reversible create's redo. Idempotent. */

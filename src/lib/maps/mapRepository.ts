@@ -162,6 +162,15 @@ export async function setMapViewLocked(rootId: string, viewLocked: boolean): Pro
    await db.maps.update(rootId, { viewLocked });
 }
 
+/**
+ * Repoints a subtree ROOT to a new parent (or `null` to promote it to a top-level map), refreshing `updatedAt`.
+ * A move, not a copy: ids are kept and descendants keep their own `parentMapId`, so the whole subtree rides along.
+ * A no-op when the row is absent.
+ */
+export async function reparentRoot(rootId: string, parentMapId: string | null): Promise<void> {
+   await db.maps.update(rootId, { parentMapId, updatedAt: Date.now() });
+}
+
 /** Deletes a map. Idempotent: deleting an absent id is a no-op. */
 export async function deleteMap(id: string): Promise<void> {
    await db.maps.delete(id);
