@@ -773,7 +773,9 @@ describe('map tabs (transient until save)', () => {
       expect(useTabManagerStore.getState().openTabs.some((tab) => tab.id === 'some-submap-id')).toBe(false);
    });
 
-   it('renaming a descended submap leaves the tab title on the root name', async () => {
+   it('descending into a submap mirrors the CHILD name onto the tab denorm + session; ascending restores the root', async () => {
+      // The tab title tracks the DISPLAYED node, so an inactive tab shows where its descent last was. Both
+      // the live denorm and the workspace session (the boot source) must follow the descent and the return.
       const actions = useTabManagerStore.getState().actions;
       await actions.createMapTab();
       const mapId = useTabManagerStore.getState().activeTabId!;
@@ -781,15 +783,56 @@ describe('map tabs (transient until save)', () => {
       await useMapStore.getState().actions.rename('Root Atlas');
       await settleUntil(async () => tabTitle(mapId) === 'Root Atlas');
 
-      // Descend into an owned child, then rename it: that rename is a region label, not the tab root.
+      const { region } = await createRegionWithChild(mapId, { kind: 'rect' }, { x: 0, y: 0, scaleX: 100, scaleY: 100, rotation: 0 });
+      useMapStore.getState().actions.enterRegion(region);
+      await settleUntil(async () => tabTitle(mapId) === 'New area');
+
+      expect(tabTitle(mapId)).toBe('New area'); // the child's default name
+      expect(readWorkspace().openTabs.find((tab) => tab.id === mapId)?.title).toBe('New area');
+
+      // Ascend back to the root: the denorm returns to the root name.
+      useMapStore.getState().actions.goUp();
+      await settleUntil(async () => tabTitle(mapId) === 'Root Atlas');
+      expect(tabTitle(mapId)).toBe('Root Atlas');
+   });
+
+   it('renaming the current descended node updates the tab denorm to that name', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+      await settleUntil(async () => useMapStore.getState().map !== null);
+      await useMapStore.getState().actions.rename('Root Atlas');
+      await settleUntil(async () => tabTitle(mapId) === 'Root Atlas');
+
+      // Descend into an owned child, then rename the CURRENT (descended) node: the tab follows it.
       const { region } = await createRegionWithChild(mapId, { kind: 'rect' }, { x: 0, y: 0, scaleX: 100, scaleY: 100, rotation: 0 });
       useMapStore.getState().actions.enterRegion(region);
       await settleUntil(async () => useMapStore.getState().map?.parentMapId != null);
 
       await useMapStore.getState().actions.rename('Child Region');
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await settleUntil(async () => tabTitle(mapId) === 'Child Region');
 
-      expect(tabTitle(mapId)).toBe('Root Atlas');
+      expect(tabTitle(mapId)).toBe('Child Region');
+   });
+
+   it('a scale patch that keeps the map name does NOT rewrite the tab denorm (name/id guard holds)', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+      await settleUntil(async () => useMapStore.getState().activeMapId === mapId && useMapStore.getState().map !== null);
+      await useMapStore.getState().actions.rename('Stable Realm');
+      await settleUntil(async () => tabTitle(mapId) === 'Stable Realm');
+
+      // Corrupt the denorm so the name/id guard is the ONLY thing that can keep the subscription from rewriting.
+      useTabManagerStore.setState((state) => ({
+         openTabs: state.openTabs.map((tab) => (tab.id === mapId ? { ...tab, title: 'Untouched' } : tab)),
+      }));
+
+      // A scale patch swaps in a same-id, same-name node: the guard must skip it before the tab.title check.
+      await useMapStore.getState().actions.setScale(mapId, null);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+
+      expect(tabTitle(mapId)).toBe('Untouched');
    });
 
    it('a cold map tab keeps its last-known title when another map is renamed', async () => {

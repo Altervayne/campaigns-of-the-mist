@@ -1168,22 +1168,26 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
 /** Selector hook for the TabManager action bag (a stable reference). */
 export const useTabManagerActions = () => useTabManagerStore((state) => state.actions);
 
-// Keep an open map tab's denormalized title in sync with the live map name. Maps use a singleton store
-// (only the displayed map is resident) and desktop tab switching never refreshes the denorm, so a rename
-// mirrors onto the tab here instead. Only a ROOT node backs a tab; a submap rename is a region label and
-// never touches a tab title. Keyed on the displayed node id, so renaming a displayed LINKED map root updates
-// its own tab even when a different tab is active. Guarded on name/id change so unrelated map mutations skip.
+// Keep an open map tab's denormalized title in sync with the DISPLAYED map node. Maps use a singleton store
+// (only the displayed map is resident) and desktop tab switching never refreshes the denorm, so the displayed
+// node's name mirrors onto the tab here. The tab is keyed by its lineage ROOT (== activeMapId); a submap's own
+// id backs no tab, so descending writes the submap's name onto the root's tab and an inactive tab shows where
+// its descent last was. Guarded on name/id change so viewport/scale patches that swap in a same-name node skip.
 // Persists the change: the tab strip reads the live denorm, but the workspace session (the boot source) is
-// written only on switch, so without this a rename that is not followed by a switch reverts on reload.
+// written only on switch, so without this a descent or rename not followed by a switch reverts on reload.
+// On reload every map tab opens at ROOT (the nav trail is in-memory): the active tab self-heals to the root
+// name through boot's loadNode here, and a cold descended tab reconciles to its root name when next opened.
 useMapStore.subscribe((state, prev) => {
    const node = state.map;
-   if (!node || node.parentMapId != null) return;
-   if (node.id === prev.map?.id && node.name === prev.map?.name) return;
-   const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === node.id && openTab.type === 'map');
+   if (!node) return; // skip the map:null mid-transition frame
+   const rootId = state.activeMapId;
+   if (!rootId) return;
+   if (node.name === prev.map?.name && node.id === prev.map?.id) return;
+   const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === rootId && openTab.type === 'map');
    if (!tab || tab.title === node.name) return;
    useTabManagerStore.setState((current) => ({
       openTabs: current.openTabs.map((openTab) =>
-         openTab.id === node.id ? { ...openTab, title: node.name, game: undefined } : openTab,
+         openTab.id === rootId ? { ...openTab, title: node.name, game: undefined } : openTab,
       ),
    }));
    persistWorkspace();

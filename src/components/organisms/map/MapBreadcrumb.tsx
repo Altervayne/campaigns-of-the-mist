@@ -40,10 +40,11 @@ export function MapBreadcrumb() {
       const name = draft.trim();
       if (name && name !== current.name) {
          void rename(name);
-         // A root rename must reach its tab's denorm even while the tab is unfocused. Update the tab
-         // directly rather than relying on the store subscription. A node is its own root when its id
-         // equals its lineage root; a submap (id != lineageRootId) backs no tab and is skipped.
-         if (current.id === current.lineageRootId) renameMapTab(current.id, name);
+         // Mirror the rename onto the tab denorm immediately, at any depth. The tab is keyed by its lineage
+         // root (== activeMapId) and its title tracks the displayed node, so a descended rename shows the
+         // current node's name. The store subscription mirrors this too, but the direct call is race-free.
+         const rootId = useMapStore.getState().activeMapId;
+         if (rootId) renameMapTab(rootId, name);
       }
       setEditing(false);
    };
