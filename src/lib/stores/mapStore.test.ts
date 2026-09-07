@@ -1,9 +1,10 @@
 // -- Library Imports --
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { useMapStore } from './mapStore';
+import { rememberBaseBlob, rememberBaseBitmap, releaseBaseTextureCache } from '@/lib/maps/mapBaseTextureCache';
 import { useTagsStore } from './tagsStore';
 import { createMap, getMap } from '@/lib/maps/mapRepository';
 import { createQuickPin } from '@/lib/maps/mapPinRepository';
@@ -17,6 +18,7 @@ import { displayedRootId } from '@/lib/maps/mapNavigation';
 // -- Type Imports --
 import type { TagRecord } from '@/lib/tags/tagRecords';
 import type { MapRegion } from '@/lib/types/map';
+import type { Viewport } from '@/lib/types/board';
 
 /** A minimal live-tag stand-in for driving the store's tags-revision prune subscription. */
 const liveTag = (id: string): TagRecord => ({ id } as TagRecord);
@@ -599,5 +601,167 @@ describe('mapStore per-tab nav trail memory', () => {
       useMapStore.getState().actions.point(root);
       await settle();
       expect(useMapStore.getState().nav.currentNodeId).toBe(root);
+   });
+});
+
+/*
+ * The level cross-fade capture: a descent/ascent freezes the outgoing level (`previousLevel`) so the surface
+ * dissolves instead of blanking. Capture reads the decoded base blob on hand and mints a synchronous object-URL;
+ * it is skipped under reduced motion and on a jump/reveal. endTransition revokes the frozen url.
+ */
+describe('mapStore level cross-fade capture', () => {
+   const RECT = regionShapeFromBounds('rect', { x: 0, y: 0, width: 100, height: 100 }, DEFAULT_REGULAR_SIDES);
+   const HASH = 'texture-hash';
+   const OUT_VIEWPORT: Viewport = { x: 5, y: 6, zoom: 2 };
+   let created: string[] = [];
+   let revoked: string[] = [];
+
+   /** A fake decoded bitmap (jsdom has no createImageBitmap); `close` is countable. */
+   const fakeBitmap = (width = 200, height = 100): ImageBitmap => ({ width, height, close: vi.fn() } as unknown as ImageBitmap);
+
+   beforeEach(async () => {
+      await drawerDatabase.mapRegions.clear();
+      releaseBaseTextureCache(); // drop any bitmap a prior test left, so capture reads a known cache
+      // Node has no blob-URL methods; stub them so capture can mint/revoke countable ids.
+      created = [];
+      revoked = [];
+      let next = 0;
+      URL.createObjectURL = vi.fn(() => { const url = `blob:mock-${++next}`; created.push(url); return url; }) as unknown as typeof URL.createObjectURL;
+      URL.revokeObjectURL = vi.fn((url: string) => { revoked.push(url); }) as unknown as typeof URL.revokeObjectURL;
+   });
+
+   afterEach(() => {
+      delete (globalThis as unknown as { window?: unknown }).window; // drop any forced reduced-motion stub
+   });
+
+   /** Builds root + an owned region, descends nothing, and injects a decoded base texture onto the resident node. */
+   async function armedRoot(): Promise<{ root: string; region: MapRegion }> {
+      const root = await createMap();
+      const { region } = await createRegionWithChild(root.id, RECT.shape, RECT.transform, 'Area');
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      useMapStore.setState((state) => ({ map: { ...state.map!, imageAssetHash: HASH, dims: { width: 200, height: 100 }, viewport: OUT_VIEWPORT } }));
+      rememberBaseBlob(HASH, false, new Blob(['x']));
+      return { root: root.id, region };
+   }
+
+   it('captures the outgoing level on enterRegion under motion', async () => {
+      const { region } = await armedRoot();
+
+      useMapStore.getState().actions.enterRegion(region);
+
+      const state = useMapStore.getState();
+      expect(state.previousLevel).not.toBeNull();
+      expect(state.previousLevel!.kind).toBe('enter');
+      expect(state.previousLevel!.dims).toEqual({ width: 200, height: 100 });
+      expect(state.previousLevel!.viewport).toEqual(OUT_VIEWPORT);
+      expect(state.previousLevel!.url).toBe(created[0]);
+      expect(state.textureReady).toBe(false); // reset so the cover holds until the incoming decodes
+      expect(state.previousLevel!.bitmap).toBeNull(); // only the blob was cached; cover falls back to the <img>
+      await settle();
+   });
+
+   it('captures the decoded bitmap when it is on hand', async () => {
+      const { region } = await armedRoot();
+      const bitmap = fakeBitmap();
+      rememberBaseBitmap(HASH, false, bitmap); // decoded pixels now cached alongside the blob
+
+      useMapStore.getState().actions.enterRegion(region);
+
+      expect(useMapStore.getState().previousLevel!.bitmap).toBe(bitmap); // cover paints these in-frame
+      await settle();
+   });
+
+   it('freezes the outgoing regions + pins on enterRegion', async () => {
+      const root = await createMap();
+      const { region } = await createRegionWithChild(root.id, RECT.shape, RECT.transform, 'Area');
+      await createQuickPin({ mapId: root.id, legendKey: 'trap', x: 2, y: 3 });
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      useMapStore.setState((state) => ({ map: { ...state.map!, imageAssetHash: HASH, dims: { width: 200, height: 100 }, viewport: OUT_VIEWPORT } }));
+      rememberBaseBlob(HASH, false, new Blob(['x']));
+
+      useMapStore.getState().actions.enterRegion(region);
+
+      const prev = useMapStore.getState().previousLevel!;
+      expect(prev.regions).toHaveLength(1);
+      expect(prev.regions[0].id).toBe(region.id);
+      expect(prev.pins).toHaveLength(1);
+      expect(typeof prev.chromeScale).toBe('number');
+      await settle();
+   });
+
+   it('freezes the outgoing regions + pins on an ascend (goToTrailNode)', async () => {
+      const { region } = await armedRoot();
+      const childId = region.target.kind === 'owned' ? region.target.childMapId : '';
+      // Seed the child with its own markup, then descend into it so the store holds it.
+      await createRegionWithChild(childId, RECT.shape, RECT.transform, 'Sub');
+      await createQuickPin({ mapId: childId, legendKey: 'trap', x: 1, y: 1 });
+      useMapStore.getState().actions.enterRegion(region);
+      await settle();
+      expect(useMapStore.getState().nav.currentNodeId).toBe(childId);
+      // Arm the child (now outgoing) with a cached texture so the ascend can freeze it.
+      useMapStore.setState((state) => ({ map: { ...state.map!, imageAssetHash: HASH, dims: { width: 40, height: 40 }, viewport: OUT_VIEWPORT } }));
+      rememberBaseBlob(HASH, false, new Blob(['z']));
+
+      useMapStore.getState().actions.goToTrailNode(0);
+
+      const prev = useMapStore.getState().previousLevel!;
+      expect(prev.kind).toBe('back');
+      expect(prev.regions).toHaveLength(1);
+      expect(prev.pins).toHaveLength(1);
+      await settle();
+   });
+
+   it('captures nothing under reduced motion (instant swap)', async () => {
+      const { region } = await armedRoot();
+      (globalThis as unknown as { window: unknown }).window = { matchMedia: () => ({ matches: true }) };
+
+      useMapStore.getState().actions.enterRegion(region);
+
+      expect(useMapStore.getState().previousLevel).toBeNull();
+      expect(created).toHaveLength(0); // no object-URL minted
+      await settle();
+   });
+
+   it('captures nothing when no decoded blob is on hand (falls back to the plain swap)', async () => {
+      const root = await createMap();
+      const { region } = await createRegionWithChild(root.id, RECT.shape, RECT.transform, 'Area');
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      // An imaged node, but its texture is NOT cached (e.g. still decoding): capture must not re-fetch/blank.
+      useMapStore.setState((state) => ({ map: { ...state.map!, imageAssetHash: 'uncached', dims: { width: 10, height: 10 }, viewport: null } }));
+
+      useMapStore.getState().actions.enterRegion(region);
+
+      expect(useMapStore.getState().previousLevel).toBeNull();
+      await settle();
+   });
+
+   it('does not capture on a revealNode jump', async () => {
+      const { root, region } = await armedRoot();
+      useMapStore.getState().actions.enterRegion(region);
+      await settle();
+      const childId = region.target.kind === 'owned' ? region.target.childMapId : '';
+      expect(useMapStore.getState().nav.currentNodeId).toBe(childId);
+      // Arm the outgoing (child) node with a texture, then jump back to root: a reveal never cross-dissolves.
+      useMapStore.setState((state) => ({ map: { ...state.map!, imageAssetHash: HASH, dims: { width: 50, height: 50 }, viewport: OUT_VIEWPORT } }));
+      rememberBaseBlob(HASH, false, new Blob(['y']));
+
+      await useMapStore.getState().actions.revealNode([{ id: root, name: '', lineageRootId: root }]);
+      await settle();
+
+      expect(useMapStore.getState().nav.currentNodeId).toBe(root);
+      expect(useMapStore.getState().previousLevel).toBeNull();
+   });
+
+   it('endTransition clears and revokes the frozen cover', async () => {
+      useMapStore.setState({ previousLevel: { url: 'blob:frozen', bitmap: null, dims: { width: 1, height: 1 }, viewport: OUT_VIEWPORT, kind: 'enter', regions: [], pins: [], legend: [], brokenLinkRegionIds: [], chromeScale: 1 }, transition: { runId: 42, kind: 'enter', fromRect: null } });
+
+      useMapStore.getState().actions.endTransition(42);
+
+      expect(useMapStore.getState().previousLevel).toBeNull();
+      expect(useMapStore.getState().transition).toBeNull();
+      expect(revoked).toContain('blob:frozen');
    });
 });

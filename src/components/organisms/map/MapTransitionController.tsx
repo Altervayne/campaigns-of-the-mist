@@ -22,6 +22,8 @@ const TRANSITION_MS = 340;
 export function MapTransitionController({ children }: { children: ReactNode }) {
    const transition = useMapStore((state) => state.transition);
    const currentNodeId = useMapStore((state) => state.nav.currentNodeId);
+   // The fly-in waits for the incoming base texture so it plays WITH the cross-fade dissolve, not under the cover.
+   const textureReady = useMapStore((state) => state.textureReady);
    const { endTransition } = useMapActions();
    const reduce = useReducedMotion() ?? false;
 
@@ -41,9 +43,12 @@ export function MapTransitionController({ children }: { children: ReactNode }) {
    const origin = transition?.fromRect
       ? `${transition.fromRect.x + transition.fromRect.width / 2}px ${transition.fromRect.y + transition.fromRect.height / 2}px`
       : 'center';
-   // Entrance offset only while a transition runs; a plain open (or the resting frame after one) sits still.
-   const initialScale = transition ? (transition.kind === 'enter' ? 1.14 : 0.95) : 1;
+   // Entrance offset only while a transition runs; a plain open (or the resting frame after one) sits still. The
+   // descend punch-in stays subtle so the cross-fade dissolve reads as the primary motion.
+   const initialScale = transition ? (transition.kind === 'enter' ? 1.08 : 0.95) : 1;
    const initialOpacity = transition ? 0.25 : 1;
+   // Hold at the entrance until the incoming texture decodes, then settle to rest; a plain open sits at rest.
+   const animateTo = transition && !textureReady ? { scale: initialScale, opacity: initialOpacity } : { scale: 1, opacity: 1 };
 
    return (
       // Keyed by the displayed NODE, not the transition run id: the entrance replays on every descent/ascent
@@ -54,9 +59,9 @@ export function MapTransitionController({ children }: { children: ReactNode }) {
          className="absolute inset-0"
          style={{ transformOrigin: origin }}
          initial={{ scale: initialScale, opacity: initialOpacity }}
-         animate={{ scale: 1, opacity: 1 }}
+         animate={animateTo}
          transition={{ duration: TRANSITION_MS / 1000, ease: [0.22, 1, 0.36, 1] }}
-         onAnimationComplete={() => { if (transition) endTransition(transition.runId); }}
+         onAnimationComplete={() => { if (transition && textureReady) endTransition(transition.runId); }}
       >
          {children}
       </motion.div>

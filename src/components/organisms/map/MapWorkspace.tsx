@@ -17,6 +17,7 @@ import { MapToolbar } from './MapToolbar';
 import { MapScaleBar } from './MapScaleBar';
 import { MapLegendPanel } from './MapLegendPanel';
 import { MapTransitionController } from './MapTransitionController';
+import { MapLevelCrossfade } from './MapLevelCrossfade';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 import { MAP_FROST } from './mapChrome';
 
@@ -46,6 +47,10 @@ export function MapWorkspace() {
    const { t } = useTranslation();
    const map = useMapStore((state) => state.map);
    const status = useMapStore((state) => state.status);
+   // The level cross-fade owns the loading visual while it runs: a frozen cover (`previousLevel`) stands in for
+   // the full-surface spinner, and the image layer suppresses its own reveal fade so the dissolve is the one fade.
+   const transition = useMapStore((state) => state.transition);
+   const previousLevel = useMapStore((state) => state.previousLevel);
    const importing = useMapStore((state) => state.importing);
    const tool = useMapStore((state) => state.tool);
    const hasLegend = useMapStore((state) => state.legend.length > 0);
@@ -100,7 +105,7 @@ export function MapWorkspace() {
 
    return (
       <div className="absolute inset-0 bg-background">
-         {status === 'loading' && !map ? (
+         {status === 'loading' && !map && !previousLevel ? (
             <div className="flex h-full items-center justify-center text-muted-foreground">
                <MistSpinner variant="disc" size={32} label={t('MapView.loading')} />
             </div>
@@ -113,12 +118,15 @@ export function MapWorkspace() {
                   <MapAssembleLayer key={`assemble-${map.id}`} />
                ) : map.imageAssetHash ? (
                   // Key by id so descending/ascending remounts the layer (fresh camera seed + textures).
-                  <MapImageLayer key={map.id} map={map} />
+                  <MapImageLayer key={map.id} map={map} suppressReveal={!!transition} />
                ) : (
                   <MapEmptyState onImport={(file) => void handleImport(file)} onAssemble={() => void enterAssemble()} />
                )}
             </MapTransitionController>
          ) : null}
+
+         {/* Frozen outgoing level, dissolving as the incoming level decodes (level descent/ascent only). */}
+         <MapLevelCrossfade />
 
          {/* Chrome over the node content. */}
          <MapBreadcrumb />

@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+// -- Other Library Imports --
+import { useReducedMotion } from 'framer-motion';
+
 // -- Component Imports --
 import { MapTiles } from './MapTiles';
 import { MapRegionShapes } from './MapRegionShapes';
@@ -65,6 +68,9 @@ import type { MapNode, MapPoi, MapRegion } from '@/lib/types/map';
  */
 const MAP_WINDOW_Z_BASE = 40;
 
+/** Content reveal / spinner cross-fade once the base texture is decoded. Short enough to read as a settle, not an effect. */
+const REVEAL_MS = 260;
+
 /*
  * The map render surface: a CSS-transform world layer zoomed to the cursor by wheel. The base texture sits
  * at world (0,0) sized to the SOURCE dimensions - the whole source `<img>` for a common-case map, or the
@@ -76,12 +82,29 @@ const MAP_WINDOW_Z_BASE = 40;
  * clamped inside the zero-size transform container.
  */
 
-export function MapImageLayer({ map }: { map: MapNode }) {
+export function MapImageLayer({ map, suppressReveal = false }: { map: MapNode; suppressReveal?: boolean }) {
    const { t } = useTranslation();
    const surfaceRef = useRef<HTMLDivElement>(null);
    const dims = map.dims!; // rendered only when an image (and thus dims) is present
    const { viewport, beginPan, isPanning, onWheel } = useMapCamera(surfaceRef, map.id, dims, map.viewport);
-   const baseUrl = useMapBaseTexture(map);
+   // The base texture, plus a `ready` flag that flips only once it is DECODED: the spinner holds over the world
+   // layer until the image can actually paint, then the content cross-fades in as the spinner fades out.
+   const { url: baseUrl, ready: baseReady } = useMapBaseTexture(map);
+   const reduceMotion = useReducedMotion() ?? false;
+   // Lift the incoming decode state to the store so the level cross-fade cover knows when to dissolve.
+   const { setTextureReady } = useMapActions();
+   useEffect(() => { setTextureReady(baseReady); }, [baseReady, setTextureReady]);
+   // The spinner holds until decode, then fades out and unmounts on its own transition-end (unmounting stops its
+   // animation + status role). Under reduced motion it drops the instant the content is ready, with no fade.
+   const [spinnerFaded, setSpinnerFaded] = useState(false);
+   // During a level transition the cross-fade cover owns the single fade: hold no spinner and snap content to
+   // final on decode, so the reveal fade and the dissolve never stack into a flash.
+   const showSpinner = suppressReveal ? false : !baseReady || (!reduceMotion && !spinnerFaded);
+   // Content is hidden until decode; then it eases in (or snaps, under reduced motion / a transition). No layout
+   // shift: the world layer occupies the surface whether or not it is painted yet.
+   const revealStyle = suppressReveal || reduceMotion
+      ? { opacity: baseReady ? 1 : 0 }
+      : { opacity: baseReady ? 1 : 0, transition: `opacity ${REVEAL_MS}ms ease-out` };
    // Space and Alt each arm a pan while held (cleared on blur); the Space ref twin is read live by the capture handler.
    const { spaceHeld, spaceHeldRef, altHeld } = useBoardPanKeys();
 
@@ -397,7 +420,7 @@ export function MapImageLayer({ map }: { map: MapNode }) {
             {baseUrl ? (
                <div
                   className="absolute left-0 top-0 origin-top-left"
-                  style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`, willChange: 'transform' }}
+                  style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`, willChange: 'transform', ...revealStyle }}
                >
                   {/* Base texture: the whole source (single) or the overview stretched to source size (tiled). */}
                   <img
@@ -420,20 +443,28 @@ export function MapImageLayer({ map }: { map: MapNode }) {
                       a creation/calibrate tool is armed. */}
                   <MapRegionShapes regions={regions} dims={dims} zoom={viewport.zoom} interactive={interactive} editable={editable} selectedId={selectedRegionId} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} onSelect={handleSelectRegion} onOpenDetails={handleOpenRegion} onContextMenu={handleRegionContextMenu} onMove={moveRegion} />
                </div>
-            ) : (
-               <div className="flex h-full items-center justify-center text-muted-foreground">
+            ) : null}
+
+            {/* Spinner held over the surface until the base texture is decoded, then faded out as the content
+                reveals - no blank frame between spinner-gone and image-shown. */}
+            {showSpinner ? (
+               <div
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center text-muted-foreground"
+                  style={reduceMotion ? undefined : { opacity: baseReady ? 0 : 1, transition: `opacity ${REVEAL_MS}ms ease-out` }}
+                  onTransitionEnd={(event) => { if (baseReady && event.propertyName === 'opacity') setSpinnerFaded(true); }}
+               >
                   <MistSpinner variant="disc" size={28} label={t('MapView.loadingImage')} />
                </div>
-            )}
+            ) : null}
 
             {/* Region chrome (screen-space, upright): glyph + name; a click enters the child map. */}
-            {baseUrl ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} chromeScale={chromeScale} brokenIds={brokenIdSet} onEnter={handleEnter} /> : null}
+            {baseReady ? <MapRegionChrome regions={regions} viewport={viewport} clipRect={clipRect} interactive={interactive} selectedId={selectedRegionId} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} chromeScale={chromeScale} brokenIds={brokenIdSet} onEnter={handleEnter} /> : null}
 
             {/* Transform gizmo (screen-space) for the selected region: scale grips + rotate knob, above the body. */}
-            {baseUrl && selectedRegion ? <MapRegionGizmo region={selectedRegion} viewport={viewport} clipRect={clipRect} /> : null}
+            {baseReady && selectedRegion ? <MapRegionGizmo region={selectedRegion} viewport={viewport} clipRect={clipRect} /> : null}
 
             {/* Path region outline handles (above the gizmo): tangent arms under the vertex dots, so an anchor grab wins. */}
-            {baseUrl && selectedRegion && selectedRegion.shape.kind === 'path' ? (
+            {baseReady && selectedRegion && selectedRegion.shape.kind === 'path' ? (
                <>
                   <MapRegionPathTangentHandles region={selectedRegion} viewport={viewport} />
                   <MapRegionPathVertexHandles region={selectedRegion} viewport={viewport} suppressMenuRef={suppressMenuRef} />
@@ -442,17 +473,17 @@ export function MapImageLayer({ map }: { map: MapNode }) {
 
             {/* POI markers (screen-space): click selects, drag moves, double-click opens detail; inert while a
                 creation tool is armed. */}
-            {baseUrl ? <MapPinsLayer viewport={viewport} interactive={interactive} editable={editable} chromeScale={chromeScale} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} /> : null}
+            {baseReady ? <MapPinsLayer viewport={viewport} interactive={interactive} editable={editable} chromeScale={chromeScale} excludedPlaceIds={excludedPlaceIds} filterMode={tagFilterMode} /> : null}
 
             {/* Saved paths (world layer): casing + coloured core, click-select + vertex handles in the select tool. */}
-            {baseUrl ? <MapPathsLayer viewport={viewport} interactive={interactive} editable={editable} scale={map.scale} chromeScale={chromeScale} suppressMenuRef={suppressMenuRef} /> : null}
+            {baseReady ? <MapPathsLayer viewport={viewport} interactive={interactive} editable={editable} scale={map.scale} chromeScale={chromeScale} suppressMenuRef={suppressMenuRef} /> : null}
 
             {/* Saved measurements (world layer): rulers + compasses with derived reading chips; click-select + move
                 in the select tool, hidden as a group by the measurements toggle. */}
-            {baseUrl ? <MapMeasurementsLayer viewport={viewport} interactive={interactive} editable={editable} scale={map.scale} chromeScale={chromeScale} /> : null}
+            {baseReady ? <MapMeasurementsLayer viewport={viewport} interactive={interactive} editable={editable} scale={map.scale} chromeScale={chromeScale} /> : null}
 
             {/* Minimap locator (screen-space, top-right): thumbnail + camera-view rect; click/drag recenters. */}
-            {baseUrl ? <MapMinimap viewport={viewport} clip={clipRect} dims={dims} baseUrl={baseUrl} /> : null}
+            {baseReady && baseUrl ? <MapMinimap viewport={viewport} clip={clipRect} dims={dims} baseUrl={baseUrl} /> : null}
 
             {/* Live region box-draw preview (rect / ellipse / regular polygon), projected from the snapped corners. */}
             {regionBox ? (

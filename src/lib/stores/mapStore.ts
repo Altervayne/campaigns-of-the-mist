@@ -22,6 +22,8 @@ import { addOrFocus, moveToFront, remove as removeOpenPlace, type OpenPlace, typ
 import type { SnapTarget } from '@/lib/maps/mapSnap';
 import { decodeMapImage } from '@/lib/maps/importMapImage';
 import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
+import { getCachedBaseBlob, getCachedBaseBitmap } from '@/lib/maps/mapBaseTextureCache';
+import { chromeScaleFor } from '@/lib/maps/chromeScale';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
 import { EMPTY_NAV, ascendTo, descend, displayedRootId, parentIndex, renameTrailNode, type MapNavState, type TrailNode } from '@/lib/maps/mapNavigation';
 import { createNodeFieldCommand, createRegionRowCommand, createPinRowCommand, createAddPinCommand, createAddRegionCommand, createDeletePinCommand, createDeleteRegionCommand, createDeleteQuickPinTypeCommand, createPromotePinCommand, type RegionChildRename } from '@/lib/maps/mapCommands';
@@ -95,6 +97,37 @@ export interface MapTransition {
    fromRect: ScreenRect | null;
 }
 
+/*
+ * A frozen snapshot of the level being left, rendered as an opaque cover over the loading surface so a
+ * descent/ascent cross-dissolves instead of blanking. Holds the outgoing BASE image (already-decoded pixels
+ * when on hand, else an object-URL off the decoded blob) AND its markup (regions + pins) at the on-screen
+ * transform, so the whole outgoing level dissolves out with no markup pop. All static: the cover renders it
+ * inert, never re-reading the store.
+ * Present only while a motion transition runs; never captured under reduced motion, or on a jump/reveal.
+ */
+export interface PreviousLevel {
+   /** Object-URL of the outgoing base texture, revoked when the transition clears. The cover's fallback source. */
+   url: string;
+   /** Already-decoded pixels of the outgoing base, painted into the cover canvas in-frame, or `null` (use `url`). */
+   bitmap: ImageBitmap | null;
+   /** Source dimensions the frozen `<img>` is sized to (matches the live image layer). */
+   dims: { width: number; height: number };
+   /** The outgoing camera, so the frozen frame sits exactly where the level was on screen. */
+   viewport: Viewport;
+   /** `enter` descends, `back` ascends (mirrors the fly-in direction). */
+   kind: 'enter' | 'back';
+   /** The outgoing node's regions, frozen for a static (inert) redraw over the base. */
+   regions: MapRegion[];
+   /** The outgoing node's pins, frozen for a static (inert) redraw over the base. */
+   pins: MapPin[];
+   /** The outgoing lineage's quick-pin legend, so frozen stamps keep their type styling. */
+   legend: QuickPinType[];
+   /** Ids of the outgoing broken-link regions, so frozen pills keep the dead treatment. */
+   brokenLinkRegionIds: string[];
+   /** The outgoing on-screen chrome size factor (pills/pins), so frozen chrome matches the live layer. */
+   chromeScale: number;
+}
+
 /** Full-res tile generation progress for the sharpening chip (oversized maps only). */
 export interface TilingProgress {
    done: number;
@@ -166,6 +199,10 @@ export interface MapStoreState {
    snapIndicator: SnapTarget | null;
    /** A running node transition (fly-in / settle), or `null`. */
    transition: MapTransition | null;
+   /** The frozen outgoing level covering the surface during a motion transition, or `null`. */
+   previousLevel: PreviousLevel | null;
+   /** True once the INCOMING base texture has decoded; the cover reads it to start its dissolve. Reset on each node swap. */
+   textureReady: boolean;
    /** Live camera zoom of the resident surface, published for the chrome toolbar's readout (1 = 100%). */
    liveZoom: number;
    /** Bumped by the toolbar's Fit control; the surface watches it and re-frames (a one-way request signal). */
@@ -205,8 +242,10 @@ export interface MapStoreState {
        * root (the portal open focuses it first). A missing pin no-ops the reveal.
        */
       revealNode: (trail: TrailNode[], pin?: string) => Promise<void>;
-      /** Ends the transition with `runId` (called by the fly-in controller when its animation settles). */
+      /** Ends the transition with `runId` (clearing the frozen cover), called once its cross-dissolve settles. */
       endTransition: (runId: number) => void;
+      /** Lifts the incoming base texture's decode state into the store, gating the cover's dissolve. */
+      setTextureReady: (ready: boolean) => void;
       /** Sets the active authoring tool. */
       setTool: (tool: MapTool) => void;
       /** Sets the shape the region tool draws (rect | ellipse | regularPolygon | polygon | path). */
@@ -645,6 +684,56 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       return runId;
    };
 
+   /** Whether the OS asks for reduced motion; the cross-fade cover is skipped when it does. */
+   const prefersReducedMotion = (): boolean =>
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+         ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+         : false;
+
+   /** Revokes the frozen cover's object-URL and drops it (a no-op when none is held). */
+   const clearPreviousLevel = (): void => {
+      const prev = get().previousLevel;
+      if (!prev) return;
+      URL.revokeObjectURL(prev.url);
+      set({ previousLevel: null });
+   };
+
+   /*
+    * Freezes the level being left as a cover for the cross-dissolve: reads the outgoing node's base image +
+    * on-screen camera, taking the decoded bitmap on hand (for an in-frame canvas paint) and minting an
+    * object-URL off the blob (the cover's fallback source). Skipped under reduced motion, or when there is no
+    * image / no cached blob (fall back to the plain swap rather than re-fetch and blank). Call RIGHT BEFORE the
+    * node swap, after the outgoing camera is flushed.
+    */
+   const capturePreviousLevel = (kind: PreviousLevel['kind']): void => {
+      if (prefersReducedMotion()) return;
+      const outgoing = get().map;
+      if (!outgoing || !outgoing.imageAssetHash || !outgoing.dims) return;
+      const blob = getCachedBaseBlob(outgoing.imageAssetHash, !!outgoing.tileset);
+      if (!blob) return;
+      // The decoded bitmap, when on hand, lets the cover paint the frozen base in-frame; else it falls back to
+      // the object-URL <img>, which re-decodes (today's behavior) rather than blanking.
+      const bitmap = getCachedBaseBitmap(outgoing.imageAssetHash, !!outgoing.tileset);
+      const viewport = viewportCache[outgoing.id] ?? outgoing.viewport ?? { x: 0, y: 0, zoom: 1 };
+      // Snapshot the markup NOW, before the swap clears it: the store arrays are immutable (replaced, never
+      // mutated), so the captured refs stay the outgoing level's own regions/pins/legend.
+      const { regions, pins, legend, brokenLinkRegionIds } = get();
+      set({
+         previousLevel: {
+            url: URL.createObjectURL(blob),
+            bitmap,
+            dims: { width: outgoing.dims.width, height: outgoing.dims.height },
+            viewport,
+            kind,
+            regions,
+            pins,
+            legend,
+            brokenLinkRegionIds,
+            chromeScale: chromeScaleFor(outgoing.chromeScalesWithZoom, viewport.zoom),
+         },
+      });
+   };
+
    /**
     * Points node `id` at a freshly decoded image: stores the bytes, sets the node image (clearing its
     * viewport), and for an oversized source kicks tile generation and waits for the overview. Shared by a
@@ -866,6 +955,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       measurementsVisible: true,
       snapIndicator: null,
       transition: null,
+      previousLevel: null,
+      textureReady: false,
       liveZoom: 1,
       fitNonce: 0,
       resetZoomNonce: 0,
@@ -889,6 +980,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
 
             flushPendingViewport();
             if (get().transition) set({ transition: null });
+            clearPreviousLevel(); // a tab switch / reload abandons any in-flight cross-dissolve
             cancelActiveTiler();
             viewportCache = {};
             legendCache = {};
@@ -947,6 +1039,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             delete navTrailCache[rootId];
             flushPendingViewport();
             if (get().transition) set({ transition: null });
+            clearPreviousLevel(); // a tab switch / reload abandons any in-flight cross-dissolve
             cancelActiveTiler();
             viewportCache = {};
             legendCache = {};
@@ -999,6 +1092,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             // Point the active stack at the destination node synchronously, in the same tick as the nav.
             setActiveEngine(engineForNode(destId));
             const runId = ++navRunId;
+            capturePreviousLevel('enter'); // freeze the outgoing level for the cross-dissolve
             beginTransition('enter', fromRect ?? null);
             set((state) => ({
                nav: descend(state.nav, {
@@ -1018,6 +1112,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                openPlaces: [],
                status: 'loading',
                tool: 'select',
+               textureReady: false,
             }));
             void loadNode(destId, runId);
             // Crossing a link enters another lineage; reload its legend + view lock (owned descent keeps them).
@@ -1031,8 +1126,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             // Point the active stack at the destination trail node synchronously, in the same tick as the nav.
             setActiveEngine(engineForNode(target.id));
             const runId = ++navRunId;
+            capturePreviousLevel('back'); // freeze the outgoing level for the cross-dissolve
             beginTransition('back', null);
-            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select' }));
+            set((state) => ({ nav: ascendTo(state.nav, index), map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select', textureReady: false }));
             void loadNode(target.id, runId);
             // Restore the destination lineage's legend + view lock only when the move crosses into another lineage.
             if (target.lineageRootId !== loadedLineageRoot) void loadLineageSettings(target.lineageRootId, runId);
@@ -1052,9 +1148,10 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (!alreadyThere) {
                flushPendingViewport();
                if (get().transition) set({ transition: null });
+               clearPreviousLevel(); // a jump never cross-dissolves; drop any cover a fast nav left mid-flight
                setActiveEngine(engineForNode(targetId));
                const runId = ++navRunId;
-               set({ nav: { trail, currentNodeId: targetId }, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select', transition: null });
+               set({ nav: { trail, currentNodeId: targetId }, map: null, regions: [], pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], status: 'loading', tool: 'select', transition: null, textureReady: false });
                await loadNode(targetId, runId);
                if (runId !== navRunId || get().nav.currentNodeId !== targetId) return; // superseded mid-load
             }
@@ -1067,8 +1164,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             set((state) => ({ centerNonce: state.centerNonce + 1, centerTarget: { x: marker.x, y: marker.y } }));
          },
          endTransition: (runId) => {
-            if (get().transition?.runId === runId) set({ transition: null });
+            if (get().transition?.runId !== runId) return;
+            clearPreviousLevel(); // dissolve settled (or the safety timeout fired): drop the frozen cover
+            set({ transition: null });
          },
+         setTextureReady: (ready) => { if (get().textureReady !== ready) set({ textureReady: ready }); },
          setTool: (tool) => set({ tool, selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [], snapIndicator: null }),
          setRegionKind: (regionKind) => set({ regionKind }),
          setRegularSides: (sides) => set({ regularSides: clampRegularSides(sides) }),
