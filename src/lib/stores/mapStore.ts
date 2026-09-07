@@ -191,6 +191,8 @@ export interface MapStoreState {
        * Bypasses `point`'s same-id early-return. A no-op when no map is active.
        */
       reloadActiveMap: () => void;
+      /** Evicts a tab's captured descent memory (on tab close), so a reopened tab starts at the root, not a stale trail. */
+      forgetMapNav: (rootId: string) => void;
       /** Descends into `region`'s child node within the same tab, running the fly-in from `fromRect`. */
       enterRegion: (region: MapRegion, fromRect?: ScreenRect) => void;
       /** Ascends (or descends) to the trail entry at `index`, restoring that node's saved viewport. */
@@ -479,6 +481,11 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    // the viewport cache on a tab-root change.
    let legendCache: Record<string, { legend: QuickPinType[]; viewLocked: boolean }> = {};
    let loadedLineageRoot: string | null = null;
+   // Per-tab-root descent memory, keyed by tab-root id: the full cross-lineage nav trail of a tab captured on
+   // switch-away, so returning to that tab restores the deep node instead of re-initializing at the root. Unlike
+   // the caches above it must SURVIVE `point()`'s reset (that reset is scoped to the resident node), so it is
+   // never cleared there; entries are evicted by `forgetMapNav` on tab close and on a to-root reload.
+   const navTrailCache: Record<string, MapNavState> = {};
    // Pending viewport save, held so a park/unmount/descent can flush it before the marker moves.
    let pendingViewport: { mapId: string; viewport: Viewport } | null = null;
    let viewportTimer: ReturnType<typeof setTimeout> | null = null;
@@ -602,6 +609,33 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       legendCache[rootId] = { legend, viewLocked };
       loadedLineageRoot = rootId;
       set({ legend, viewLocked });
+   };
+
+   /**
+    * Restores a tab's captured descent on return: walks the cached trail, truncates it at the first hop whose
+    * node is gone (a middle hop can vanish if a linked map was deleted while away), then loads the deepest
+    * surviving node + its lineage settings. Never blank-surfaces a missing deep node - it settles on the nearest
+    * surviving ancestor (root if none survive). Guarded by `runId` so an A->B->A switch cannot render a stale node.
+    */
+   const restoreNavTrail = async (rootId: string, cached: MapNavState, runId: number): Promise<void> => {
+      let cut = cached.trail.length;
+      for (let i = 0; i < cached.trail.length; i += 1) {
+         const node = await getMap(cached.trail[i].id);
+         if (runId !== navRunId) return; // superseded mid-validation
+         if (!node) { cut = i; break; }
+      }
+      // Keep the root even when it too is missing: loadNode then degrades to the empty surface, as elsewhere.
+      const surviving = cut > 0 ? cached.trail.slice(0, cut) : cached.trail.slice(0, 1);
+      const nav: MapNavState = { trail: surviving, currentNodeId: surviving[surviving.length - 1].id };
+      // A truncation changes the displayed node: re-point the trail, engine, and cached memory before loading.
+      if (surviving.length !== cached.trail.length) {
+         setActiveEngine(engineForNode(nav.currentNodeId!));
+         set({ nav });
+         navTrailCache[rootId] = nav;
+      }
+      await loadNode(nav.currentNodeId!, runId);
+      const lineageRoot = displayedRootId(nav);
+      if (lineageRoot) await loadLineageSettings(lineageRoot, runId);
    };
 
    /** Begins a node transition, returning its run id (the fly-in controller ends it). */
@@ -847,6 +881,12 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             if (id !== null && id === activeMapId && nav.currentNodeId !== null) return;
             if (id === null && activeMapId === null) return;
 
+            // Preserve the outgoing tab's descent before the reset wipes it (fires on switch-away and map->map),
+            // so returning to it restores the deep node. Only when descended below root (root == activeMapId).
+            if (activeMapId !== null && nav.currentNodeId !== null && nav.currentNodeId !== activeMapId) {
+               navTrailCache[activeMapId] = nav;
+            }
+
             flushPendingViewport();
             if (get().transition) set({ transition: null });
             cancelActiveTiler();
@@ -862,10 +902,14 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], brokenLinkRegionIds: [], extractableRegionIds: [], regionOpRequest: null, pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], hiddenTagIds: [], legendVisibilityMode: 'dim', armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
                return;
             }
-            setActiveEngine(engineForNode(id));
+            // A returning tab with a captured descent restores its deep node (validated + truncated async);
+            // a fresh point initializes at the root.
+            const cachedNav = navTrailCache[id];
+            const restoring = !!cachedNav && cachedNav.currentNodeId !== null && cachedNav.currentNodeId !== id;
+            setActiveEngine(engineForNode(restoring ? cachedNav.currentNodeId! : id));
             set({
                activeMapId: id,
-               nav: { trail: [{ id, name: '', lineageRootId: id }], currentNodeId: id },
+               nav: restoring ? cachedNav : { trail: [{ id, name: '', lineageRootId: id }], currentNodeId: id },
                map: null,
                regions: [],
                pins: [],
@@ -888,12 +932,19 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                importing: false,
                tiling: null,
             });
-            void loadNode(id, runId);
-            void loadLineageSettings(id, runId);
+            if (restoring) {
+               void restoreNavTrail(id, cachedNav, runId);
+            } else {
+               void loadNode(id, runId);
+               void loadLineageSettings(id, runId);
+            }
          },
          reloadActiveMap: () => {
             const rootId = get().activeMapId;
             if (rootId === null) return;
+            // A reload intentionally resets to root; drop any captured descent so a later return can't resurrect
+            // it (a re-id'd descendant would no longer resolve).
+            delete navTrailCache[rootId];
             flushPendingViewport();
             if (get().transition) set({ transition: null });
             cancelActiveTiler();
@@ -930,6 +981,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             void loadNode(rootId, runId);
             void loadLineageSettings(rootId, runId);
          },
+         forgetMapNav: (rootId) => { delete navTrailCache[rootId]; },
          enterRegion: (region, fromRect) => {
             const curHop = get().nav.trail[get().nav.trail.length - 1];
             if (!curHop || curHop.id !== region.parentMapId) return; // stale region

@@ -488,3 +488,116 @@ describe('mapStore region extract/link', () => {
       expect((await getMap(childId))?.parentMapId).toBe(root.id); // a fresh child under the host
    });
 });
+
+/*
+ * Per-tab descent memory: a map tab's cross-lineage nav trail is captured on switch-away and restored on return,
+ * so a tab keeps its deep node instead of snapping back to the root. A hop whose node vanished while parked is
+ * dropped, truncating to the nearest surviving ancestor rather than blank-surfacing. Tab close evicts the memory.
+ */
+describe('mapStore per-tab nav trail memory', () => {
+   beforeEach(async () => {
+      await drawerDatabase.mapRegions.clear();
+   });
+
+   const RECT = regionShapeFromBounds('rect', { x: 0, y: 0, width: 100, height: 100 }, DEFAULT_REGULAR_SIDES);
+
+   function ownedChild(region: MapRegion): string {
+      if (region.target.kind !== 'owned') throw new Error('expected an owned region');
+      return region.target.childMapId;
+   }
+
+   /** Builds root -> A -> B (owned) and descends the resident tab two levels into B. */
+   async function descendTwoLevels(): Promise<{ root: string; childA: string; childB: string }> {
+      const root = await createMap();
+      const { region: regionA } = await createRegionWithChild(root.id, RECT.shape, RECT.transform, 'Area A');
+      const childA = ownedChild(regionA);
+      const { region: regionB } = await createRegionWithChild(childA, RECT.shape, RECT.transform, 'Area B');
+      const childB = ownedChild(regionB);
+      useMapStore.getState().actions.point(root.id);
+      await settle();
+      useMapStore.getState().actions.enterRegion(regionA);
+      await settle();
+      useMapStore.getState().actions.enterRegion(regionB);
+      await settle();
+      expect(useMapStore.getState().nav.currentNodeId).toBe(childB);
+      expect(useMapStore.getState().nav.trail).toHaveLength(3);
+      return { root: root.id, childA, childB };
+   }
+
+   it('restores the descended trail on switch-away and back', async () => {
+      const { root, childB } = await descendTwoLevels();
+
+      useMapStore.getState().actions.point(null); // switch to another tab
+      await settle();
+      expect(useMapStore.getState().activeMapId).toBeNull();
+
+      useMapStore.getState().actions.point(root); // switch back
+      await settle();
+
+      const state = useMapStore.getState();
+      expect(state.activeMapId).toBe(root);
+      expect(state.nav.currentNodeId).toBe(childB); // landed on the deep node, not the root
+      expect(state.nav.trail).toHaveLength(3);
+   });
+
+   it('truncates to the nearest surviving ancestor when the deep node was deleted while away', async () => {
+      const { root, childA, childB } = await descendTwoLevels();
+
+      useMapStore.getState().actions.point(null);
+      await settle();
+      await drawerDatabase.maps.delete(childB); // the deep node vanishes while parked
+
+      useMapStore.getState().actions.point(root);
+      await settle();
+
+      const state = useMapStore.getState();
+      expect(state.nav.currentNodeId).toBe(childA); // dropped from the missing hop to its surviving parent
+      expect(state.nav.trail).toHaveLength(2);
+   });
+
+   it('truncates a missing middle hop back to the root', async () => {
+      const { root, childA } = await descendTwoLevels();
+
+      useMapStore.getState().actions.point(null);
+      await settle();
+      await drawerDatabase.maps.delete(childA); // a middle hop vanishes, so its child is unreachable too
+
+      useMapStore.getState().actions.point(root);
+      await settle();
+
+      const state = useMapStore.getState();
+      expect(state.nav.currentNodeId).toBe(root);
+      expect(state.nav.trail).toHaveLength(1);
+   });
+
+   it('forgetMapNav evicts the captured trail so a reopened tab starts at the root', async () => {
+      const { root, childB } = await descendTwoLevels();
+      expect(childB).not.toBe(root); // sanity: the deep node really differs from the root
+
+      useMapStore.getState().actions.point(null);
+      await settle();
+      useMapStore.getState().actions.forgetMapNav(root); // the close path evicts
+
+      useMapStore.getState().actions.point(root);
+      await settle();
+
+      const state = useMapStore.getState();
+      expect(state.nav.currentNodeId).toBe(root); // no stale trail resurrected
+      expect(state.nav.trail).toHaveLength(1);
+   });
+
+   it('a to-root reload evicts the captured trail (a later return stays at root)', async () => {
+      const { root } = await descendTwoLevels();
+
+      useMapStore.getState().actions.reloadActiveMap();
+      await settle();
+      expect(useMapStore.getState().nav.currentNodeId).toBe(root);
+
+      // Switch away (now at root, so nothing new is captured) and back: nothing to restore.
+      useMapStore.getState().actions.point(null);
+      await settle();
+      useMapStore.getState().actions.point(root);
+      await settle();
+      expect(useMapStore.getState().nav.currentNodeId).toBe(root);
+   });
+});

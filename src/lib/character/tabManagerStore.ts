@@ -146,6 +146,12 @@ interface TabManagerState {
        * which reaps the map rows itself; a no-op when no tab is open for the root. Desktop-only.
        */
       dropMapTab: (rootId: string) => void;
+      /**
+       * Mirrors a ROOT map rename onto its open tab's denormalized title and persists it. The deterministic
+       * counterpart to the live subscription: the rename site calls this directly so the denorm updates even
+       * when the tab is not active. No-op when no map tab has this id (a submap backs none). Desktop-only.
+       */
+      renameMapTab: (rootId: string, name: string) => void;
       /** Closes tab `id` (dispose + delete its record) and activates a neighbour, or the menu when none remain. */
       closeTab: (id: string) => void;
       /** Convenience: closes the currently active tab. */
@@ -796,6 +802,8 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             // Clear the singleton if it holds this map, flushing its pending viewport; a background tab was
             // already flushed when parked on switch-away.
             if (useMapStore.getState().activeMapId === id) pointActiveMap(null);
+            // Drop any captured descent so reopening this tab starts at the root, not a stale trail.
+            useMapStore.getState().actions.forgetMapNav(id);
             // A SAVED map (a MAP item references its root) parks: reconcile the item name/date, subtree stays.
             // An UNSAVED map has no item and is discarded; the warn-gate in `MapTab` already took the user's
             // confirmation (or the subtree was empty and closed silently).
@@ -821,7 +829,19 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // Clear the singleton if it holds this map, so the surface stops reading rows the delete is about to
          // reap; the neighbour/menu activation in `dropTabAndReactivate` re-points cleanly for either case.
          if (useMapStore.getState().activeMapId === rootId) pointActiveMap(null);
+         // Drop any captured descent so reopening this tab starts at the root, not a stale trail.
+         useMapStore.getState().actions.forgetMapNav(rootId);
          dropTabAndReactivate(rootId);
+      },
+      renameMapTab: (rootId, name) => {
+         const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === rootId && openTab.type === 'map');
+         if (!tab || tab.title === name) return;
+         useTabManagerStore.setState((state) => ({
+            openTabs: state.openTabs.map((openTab) =>
+               openTab.id === rootId ? { ...openTab, title: name, game: undefined } : openTab,
+            ),
+         }));
+         persistWorkspace();
       },
       closeActiveTab: () => {
          const { activeTabId } = useTabManagerStore.getState();
@@ -1153,6 +1173,8 @@ export const useTabManagerActions = () => useTabManagerStore((state) => state.ac
 // mirrors onto the tab here instead. Only a ROOT node backs a tab; a submap rename is a region label and
 // never touches a tab title. Keyed on the displayed node id, so renaming a displayed LINKED map root updates
 // its own tab even when a different tab is active. Guarded on name/id change so unrelated map mutations skip.
+// Persists the change: the tab strip reads the live denorm, but the workspace session (the boot source) is
+// written only on switch, so without this a rename that is not followed by a switch reverts on reload.
 useMapStore.subscribe((state, prev) => {
    const node = state.map;
    if (!node || node.parentMapId != null) return;
@@ -1164,6 +1186,7 @@ useMapStore.subscribe((state, prev) => {
          openTab.id === node.id ? { ...openTab, title: node.name, game: undefined } : openTab,
       ),
    }));
+   persistWorkspace();
 });
 
 /** The active tab's sheet zoom factor (default 1). Reactive. */

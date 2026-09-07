@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { ChevronRight, ChevronsRight, Link2, Link2Off } from 'lucide-react';
+import { ChevronRight, ChevronsRight, Link2, Link2Off, Wrench } from 'lucide-react';
 
 // -- Component Imports --
 import { MapPlaceWindow } from './MapPlaceWindow';
@@ -38,7 +38,7 @@ interface MapRegionWindowProps {
 
 export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zIndex, onFocus }: MapRegionWindowProps) {
    const { t } = useTranslation();
-   const { closePlace, deleteRegion, updateRegionDetail, enterRegion } = useMapActions();
+   const { closePlace, deleteRegion, updateRegionDetail, enterRegion, requestRegionOp } = useMapActions();
    const editable = useMapEditable();
    const broken = useMapStore((state) => state.brokenLinkRegionIds).includes(region.id);
    // The header square carries the state: owned keeps the enter chevron; a link shows the link glyph, broken the dead one.
@@ -89,14 +89,28 @@ export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zInd
          extraSections={<MapRegionSubAreaEdit region={region} />}
          viewExtras={<MapRegionSubAreaView region={region} />}
          actionSlot={
-            <button
-               type="button"
-               onClick={enter}
-               className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
-            >
-               {t('MapView.region.enter')}
-               <ChevronRight className="h-4 w-4" />
-            </button>
+            broken && editable ? (
+               // A broken link can't be entered; route to the repair flow (same fix-broken path as the sub-area section).
+               <button
+                  type="button"
+                  onClick={() => requestRegionOp('link', region.id)}
+                  className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+               >
+                  <Wrench className="h-4 w-4" />
+                  {t('MapView.subArea.fixBroken')}
+               </button>
+            ) : (
+               // A broken link in read-only View has no repair affordance, so Enter is disabled rather than a no-op.
+               <button
+                  type="button"
+                  onClick={enter}
+                  disabled={broken}
+                  className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:opacity-50"
+               >
+                  {t('MapView.region.enter')}
+                  <ChevronRight className="h-4 w-4" />
+               </button>
+            )
          }
       />
    );

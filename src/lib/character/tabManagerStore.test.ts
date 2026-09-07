@@ -731,6 +731,48 @@ describe('map tabs (transient until save)', () => {
       expect(tabTitle(mapId)).toBe('Renamed Realm');
    });
 
+   it('a ROOT rename in place PERSISTS the denorm to the workspace session (no re-focus)', async () => {
+      // The live ordering: load sets the denorm baseline (A), then the SAME active root is renamed to B
+      // without any re-focus. The tab strip reads the live denorm, but boot reads the workspace session,
+      // which is written only on switch - so the rename must persist here or it reverts to A on reload.
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+      await settleUntil(async () => useMapStore.getState().activeMapId === mapId && useMapStore.getState().map !== null);
+      expect(readWorkspace().openTabs.find((tab) => tab.id === mapId)?.title).toBe('New map');
+
+      await useMapStore.getState().actions.rename('Persisted Realm');
+      await settleUntil(async () => tabTitle(mapId) === 'Persisted Realm');
+
+      expect(readWorkspace().openTabs.find((tab) => tab.id === mapId)?.title).toBe('Persisted Realm');
+   });
+
+   it('renameMapTab updates the open tab denorm AND persists it, with no re-focus or reload', async () => {
+      // The rename site's deterministic path: the breadcrumb calls this directly after a root rename so the
+      // denorm updates even when the tab is not active, independent of the live subscription. Both the live
+      // openTabs and the workspace session (the boot source) must carry the new name.
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+      expect(tabTitle(mapId)).toBe('New map');
+
+      actions.renameMapTab(mapId, 'Deterministic Realm');
+
+      expect(tabTitle(mapId)).toBe('Deterministic Realm');
+      expect(readWorkspace().openTabs.find((tab) => tab.id === mapId)?.title).toBe('Deterministic Realm');
+   });
+
+   it('renameMapTab is a no-op for an id that backs no open map tab (a submap)', async () => {
+      const actions = useTabManagerStore.getState().actions;
+      await actions.createMapTab();
+      const mapId = useTabManagerStore.getState().activeTabId!;
+
+      actions.renameMapTab('some-submap-id', 'Should Not Appear');
+
+      expect(tabTitle(mapId)).toBe('New map'); // the real tab is untouched
+      expect(useTabManagerStore.getState().openTabs.some((tab) => tab.id === 'some-submap-id')).toBe(false);
+   });
+
    it('renaming a descended submap leaves the tab title on the root name', async () => {
       const actions = useTabManagerStore.getState().actions;
       await actions.createMapTab();

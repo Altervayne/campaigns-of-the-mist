@@ -51,9 +51,14 @@ export function MapRegionOpFlow() {
             onClose={clearRegionOp}
             onExtract={(name, folderId) => {
                void (async () => {
-                  const result = await extractRegion(region.id, name, folderId);
-                  clearRegionOp();
-                  if (result) notifyRegionExtracted(name || region.label, () => void openMapTab(result.newRootId), () => void result.undo());
+                  try {
+                     const result = await extractRegion(region.id, name, folderId);
+                     clearRegionOp();
+                     if (result) notifyRegionExtracted(name || region.label, () => void openMapTab(result.newRootId), () => void result.undo());
+                  } catch {
+                     clearRegionOp();
+                     toast.error(t('Notifications.map.extractFailed'));
+                  }
                })();
             }}
          />

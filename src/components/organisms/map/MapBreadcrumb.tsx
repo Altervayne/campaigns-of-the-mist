@@ -11,6 +11,7 @@ import { MAP_FROST } from './mapChrome';
 
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
+import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
 /*
  * The depth-trail breadcrumb: a top-center bar showing Root -> ... -> Current, each ancestor crumb a
@@ -25,6 +26,7 @@ export function MapBreadcrumb() {
    const { t } = useTranslation();
    const trail = useMapStore((state) => state.nav.trail);
    const { goToTrailNode, goUp, rename } = useMapActions();
+   const { renameMapTab } = useTabManagerActions();
    const [editing, setEditing] = useState(false);
    const [draft, setDraft] = useState('');
 
@@ -36,7 +38,13 @@ export function MapBreadcrumb() {
    const startEdit = () => { setDraft(current.name); setEditing(true); };
    const commitEdit = () => {
       const name = draft.trim();
-      if (name && name !== current.name) void rename(name);
+      if (name && name !== current.name) {
+         void rename(name);
+         // A root rename must reach its tab's denorm even while the tab is unfocused. Update the tab
+         // directly rather than relying on the store subscription. A node is its own root when its id
+         // equals its lineage root; a submap (id != lineageRootId) backs no tab and is skipped.
+         if (current.id === current.lineageRootId) renameMapTab(current.id, name);
+      }
       setEditing(false);
    };
 

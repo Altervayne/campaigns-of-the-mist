@@ -979,7 +979,8 @@
          "regionLinked": "[TO COMPLETE]",
          "regionLinkReplaced": "[TO COMPLETE]",
          "linkConverted": "[TO COMPLETE]",
-         "linkFailed": "[TO COMPLETE]"
+         "linkFailed": "[TO COMPLETE]",
+         "extractFailed": "[TO COMPLETE]"
       },
       "link": {
          "targetNotFound": "La cible de ce lien n'existe plus.",

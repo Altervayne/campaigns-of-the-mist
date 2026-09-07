@@ -979,7 +979,8 @@
          "regionLinked": "Linked to “{{name}}”.",
          "regionLinkReplaced": "Replaced — the old content was removed.",
          "linkConverted": "Converted to an owned area.",
-         "linkFailed": "Couldn't link that map."
+         "linkFailed": "Couldn't link that map.",
+         "extractFailed": "Couldn't extract that area."
       },
       "link": {
          "targetNotFound": "That link's target no longer exists.",
