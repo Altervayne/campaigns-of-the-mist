@@ -16,12 +16,27 @@ import type { PinStyle } from '@/lib/types/board';
  * at box-bottom (12,24). The glyph fills its container; the caller sizes it.
  */
 
+/** Shared id for the gloss radial gradient; duplicated across pin SVGs, identical defs resolve to one. */
+const GLOSS_GRADIENT_ID = 'board-pin-gloss';
+
 /** SVG inner geometry per style in a 0..24 box, filled with `color` and edged with a darker shade of it. */
 function glyphGeometry(style: PinStyle, color: string): ReactNode {
    // A darker shade of the fill for the rim, matching the dome's dark lower edge; a light mix for inset facets.
    const edgeColor = `color-mix(in srgb, ${color} 62%, #000)`;
    const edge = { stroke: edgeColor, strokeWidth: 1, strokeLinejoin: 'round' as const, paintOrder: 'stroke' as const };
-   const gloss = <ellipse cx={9.2} cy={8.8} rx={3.1} ry={2} fill="#fff" opacity={0.34} />;
+   // Soft upper-left sheen matching the ball: white peaking toward the top-left and fading to transparent.
+   // The gradient is painted into a copy of the glyph's own shape (glossFill), so the sheen lives on the pin
+   // surface and dissolves to 0 before reaching the edges, with no oval of its own. objectBoundingBox units
+   // scale it to each shape; the def is identical and color-independent, so the shared id resolves cleanly.
+   const glossDefs = (
+      <defs>
+         <radialGradient id={GLOSS_GRADIENT_ID} cx="0.33" cy="0.29" r="0.5">
+            <stop offset="0%" stopColor="#fff" stopOpacity={0.6} />
+            <stop offset="100%" stopColor="#fff" stopOpacity={0} />
+         </radialGradient>
+      </defs>
+   );
+   const glossFill = `url(#${GLOSS_GRADIENT_ID})`;
 
    switch (style) {
       case 'ball': // handled by the CSS dome below; kept exhaustive for the type
@@ -32,21 +47,27 @@ function glyphGeometry(style: PinStyle, color: string): ReactNode {
             <circle cx={12} cy={12} r={5.4} fill={`color-mix(in srgb, ${color} 30%, #fff)`} />
             <circle cx={12} cy={12} r={2.2} fill={color} />
          </>;
-      case 'rounded':
+      case 'rounded': {
+         const box = { x: 3.5, y: 3.5, width: 17, height: 17, rx: 4.5 };
          return <>
-            <rect x={3.5} y={3.5} width={17} height={17} rx={4.5} fill={color} {...edge} />
-            {gloss}
+            {glossDefs}
+            <rect {...box} fill={color} {...edge} />
+            <rect {...box} fill={glossFill} />
          </>;
+      }
       case 'diamond':
          return <>
             <path d="M12 2.6 L21.4 12 L12 21.4 L2.6 12 Z" fill={color} {...edge} />
             <path d="M12 2.6 L21.4 12 L12 12 Z" fill="#fff" opacity={0.22} />
          </>;
-      case 'hexagon':
+      case 'hexagon': {
+         const d = 'M12 2.5 L20.2 7.25 L20.2 16.75 L12 21.5 L3.8 16.75 L3.8 7.25 Z';
          return <>
-            <path d="M12 2.5 L20.2 7.25 L20.2 16.75 L12 21.5 L3.8 16.75 L3.8 7.25 Z" fill={color} {...edge} />
-            {gloss}
+            {glossDefs}
+            <path d={d} fill={color} {...edge} />
+            <path d={d} fill={glossFill} />
          </>;
+      }
       case 'gem':
          return <>
             <path d="M6 4 H18 L21.5 9 L12 21.5 L2.5 9 Z" fill={color} {...edge} />
@@ -57,11 +78,14 @@ function glyphGeometry(style: PinStyle, color: string): ReactNode {
          return <path d="M12 2.3 L14.85 8.9 L21.9 9.6 L16.6 14.35 L18.1 21.3 L12 17.6 L5.9 21.3 L7.4 14.35 L2.1 9.6 L9.15 8.9 Z" fill={color} {...edge} />;
       case 'sparkle':
          return <path d="M12 1.8 C13 8 16 11 22.2 12 C16 13 13 16 12 22.2 C11 16 8 13 1.8 12 C8 11 11 8 12 1.8 Z" fill={color} {...edge} />;
-      case 'heart':
+      case 'heart': {
+         const d = 'M12 20.5 C12 20.5 3 14.6 3 8.9 C3 5.9 5.3 3.9 7.9 3.9 C9.7 3.9 11.2 4.9 12 6.4 C12.8 4.9 14.3 3.9 16.1 3.9 C18.7 3.9 21 5.9 21 8.9 C21 14.6 12 20.5 12 20.5 Z';
          return <>
-            <path d="M12 20.5 C12 20.5 3 14.6 3 8.9 C3 5.9 5.3 3.9 7.9 3.9 C9.7 3.9 11.2 4.9 12 6.4 C12.8 4.9 14.3 3.9 16.1 3.9 C18.7 3.9 21 5.9 21 8.9 C21 14.6 12 20.5 12 20.5 Z" fill={color} {...edge} />
-            {gloss}
+            {glossDefs}
+            <path d={d} fill={color} {...edge} />
+            <path d={d} fill={glossFill} />
          </>;
+      }
       case 'rosette':
          return <>
             <g fill={color} {...edge}>
