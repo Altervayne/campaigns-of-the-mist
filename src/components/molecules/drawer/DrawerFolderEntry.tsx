@@ -11,6 +11,8 @@ import { Sortable, DragStaticWrapper } from '@/components/dnd';
 // -- Component Imports --
 import { SpringDwellAffordance } from '@/components/molecules/drawer/SpringDwellAffordance';
 import { FolderCountLabel } from '@/components/molecules/drawer/FolderCountLabel';
+import { CrossfadeReveal } from '@/components/molecules/CrossfadeReveal';
+import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Basic UI Imports --
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -99,15 +101,20 @@ export function DrawerFolderEntry({ folder, parentFolderId, isOver, isSpringTarg
                         </span>
                         {/* Name over its child count (subfolders + items, non-recursive): stacking keeps the
                             name at full column width in the narrow Library side-nav, where an inline count
-                            starved it. The count line reserves its height even before the async counts settle,
-                            so they never grow the row and shift the list on navigation. */}
+                            starved it. A thin mist bar holds the reserved count line while the async counts
+                            settle, then crossfades to them - so the counts never pop and the line never shifts
+                            the list on navigation. */}
                         <div className="flex min-w-0 flex-1 flex-col leading-tight">
                            <span title={folder.name} className="min-w-0 line-clamp-2 font-medium text-sm">{folder.name}</span>
-                           <div className="min-h-4">
+                           <CrossfadeReveal
+                              className="min-h-4"
+                              ready={childCounts !== undefined}
+                              placeholder={<MistSpinner variant="bar" barHeight={14} fluid className="text-muted-foreground/40" />}
+                           >
                               {childCounts !== undefined && (
                                  <FolderCountLabel folders={childCounts.folderCount} items={childCounts.itemCount} />
                               )}
-                           </div>
+                           </CrossfadeReveal>
                         </div>
                      </div>
 

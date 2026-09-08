@@ -1,6 +1,9 @@
 // -- React Imports --
 import type { ReactNode, Ref } from 'react';
 
+// -- Other Library Imports --
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
@@ -29,6 +32,8 @@ export function DrawerCardFrame({
    headerActionLeft = false,
    footer,
    rootRef,
+   loading = false,
+   placeholder,
    children,
 }: {
    stageClassName?: string;
@@ -46,16 +51,42 @@ export function DrawerCardFrame({
    footer?: ReactNode;
    // Attaches to the card root, so a lazy caller can observe the frame's own node without an extra wrapper.
    rootRef?: Ref<HTMLDivElement>;
+   // While loading, the content is faded to 0 and the `placeholder` overlays the stage; clearing it crossfades
+   // the content in as the placeholder fades out. The content still occupies the stage (and loads its images)
+   // under the fade. Omit both for the immediate, placeholder-less shell (search cards, drag overlay).
+   loading?: boolean;
+   placeholder?: ReactNode;
    children: ReactNode;
 }) {
+   const reduceMotion = useReducedMotion() ?? false;
+   const duration = reduceMotion ? 0 : 0.25;
+
    return (
       <div ref={rootRef} className={cn('flex flex-col gap-2 rounded-lg border border-border bg-card p-2 shadow-sm transition-[transform,box-shadow] hover:shadow-md motion-safe:hover:-translate-y-px', accentBar && 'relative overflow-hidden')}>
          {/* A thin identity spine over the left padding, behind the content, full height. */}
          {accentBar && <span aria-hidden className={cn('absolute inset-y-0 left-0 w-[3px]', accentBar)} />}
          <div className={cn('relative aspect-[4/3] w-full overflow-hidden rounded-md', stageClassName)}>
-            <FitToBox fit={fit} allowUpscale={allowUpscale} className="pointer-events-none h-full w-full">
-               {children}
-            </FitToBox>
+            <motion.div className="h-full w-full" initial={false} animate={{ opacity: loading ? 0 : 1 }} transition={{ duration, ease: 'easeOut' }}>
+               <FitToBox fit={fit} allowUpscale={allowUpscale} className="pointer-events-none h-full w-full">
+                  {children}
+               </FitToBox>
+            </motion.div>
+            {/* Placeholder overlay on the stage (never through FitToBox, so it is not scaled), centered and
+                faded out once loading clears. */}
+            <AnimatePresence>
+               {loading && placeholder && (
+                  <motion.div
+                     key="placeholder"
+                     className="absolute inset-0 flex items-center justify-center"
+                     initial={{ opacity: 1 }}
+                     animate={{ opacity: 1 }}
+                     exit={{ opacity: 0 }}
+                     transition={{ duration, ease: 'easeOut' }}
+                  >
+                     {placeholder}
+                  </motion.div>
+               )}
+            </AnimatePresence>
             {stageOverlay}
          </div>
 

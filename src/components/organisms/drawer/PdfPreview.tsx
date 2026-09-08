@@ -1,4 +1,5 @@
 // -- React Imports --
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
@@ -43,10 +44,10 @@ function AnnotatedBadge() {
  * The metadata chips ride the card stage at native size (see {@link PdfPreviewBadges}), never this scaled
  * image.
  */
-function PdfCover({ coverUrl }: { coverUrl: string }) {
+function PdfCover({ coverUrl, onReady }: { coverUrl: string; onReady?: () => void }) {
    return (
       <div className={cn('relative aspect-[4/3] overflow-hidden bg-paper-background text-paper-foreground', PREVIEW_PAGE_WIDTH)}>
-         <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+         <img src={coverUrl} alt="" onLoad={onReady} onError={onReady} className="absolute inset-0 h-full w-full object-cover object-top" />
       </div>
    );
 }
@@ -107,9 +108,20 @@ export function PdfPreviewBadges({ pdf }: { pdf: PdfDocument }) {
  * stage overlay ({@link PdfPreviewBadges}), so they never scale with the card. Guarded so an odd record
  * renders a fallback rather than throwing.
  */
-export function PdfPreview({ pdf, drawerItemId }: { pdf: PdfDocument; drawerItemId?: string }) {
+export function PdfPreview({ pdf, drawerItemId, onReady }: { pdf: PdfDocument; drawerItemId?: string; onReady?: () => void }) {
    const coverHash = usePdfCoverBackfill(pdf, drawerItemId ?? null);
-   const { url: coverUrl } = useAssetObjectUrl(coverHash);
-   if (coverHash && coverUrl) return <PdfCover coverUrl={coverUrl} />;
+   const { url: coverUrl, isLoading: coverLoading } = useAssetObjectUrl(coverHash);
+   // A cover is still coming when a pdf with bytes has no cover hash yet (deriving), or its hash is set but the
+   // blob is still reading. A byteless placeholder never gets one, so its glyph is the final face.
+   const coverReady = !!coverHash && !!coverUrl;
+   const coverPending = (!coverHash && !!pdf.assetHash) || (!!coverHash && coverLoading);
+
+   // With no cover ever coming, the glyph is final: signal readiness once. A ready cover signals on its img
+   // load instead; a pending cover holds the spinner and signals nothing.
+   useEffect(() => {
+      if (!coverPending && !coverReady) onReady?.();
+   }, [coverPending, coverReady, onReady]);
+
+   if (coverReady) return <PdfCover coverUrl={coverUrl} onReady={onReady} />;
    return <PdfGlyphFace pdf={pdf} />;
 }

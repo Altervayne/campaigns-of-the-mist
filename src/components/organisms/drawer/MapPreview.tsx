@@ -22,9 +22,12 @@ import { cn } from '@/lib/utils';
  * chrome. Guarded so an odd/absent record renders the fallback rather than throwing.
  */
 
+/** Tri-state: `loading` while the record/blob resolve, `empty` for a blank map, or the resolved image URL. */
+type MapPreviewState = 'loading' | 'empty' | { url: string };
+
 /** Resolves the root map node's base image (overview for a tiled map) to an object URL, revoked on change. */
-function useMapPreviewImage(rootMapId: string): string | null {
-   const [url, setUrl] = useState<string | null>(null);
+function useMapPreviewImage(rootMapId: string): MapPreviewState {
+   const [state, setState] = useState<MapPreviewState>('loading');
 
    useEffect(() => {
       let objectUrl: string | null = null;
@@ -32,32 +35,41 @@ function useMapPreviewImage(rootMapId: string): string | null {
 
       void (async () => {
          const node = await getMap(rootMapId);
-         if (cancelled || !node?.imageAssetHash) return;
+         if (cancelled) return;
+         if (!node?.imageAssetHash) return void setState('empty');
          const blob = node.tileset
             ? await getMapTileBlob(overviewKey(node.imageAssetHash))
             : await getMapBlob(node.imageAssetHash);
-         if (cancelled || !blob) return;
+         if (cancelled) return;
+         if (!blob) return void setState('empty');
          objectUrl = URL.createObjectURL(blob);
-         setUrl(objectUrl);
+         setState({ url: objectUrl });
       })();
 
       return () => {
          cancelled = true;
          if (objectUrl) URL.revokeObjectURL(objectUrl);
-         setUrl(null);
+         setState('loading');
       };
    }, [rootMapId]);
 
-   return url;
+   return state;
 }
 
-export function MapPreview({ rootMapId }: { rootMapId: string }) {
-   const imageUrl = useMapPreviewImage(rootMapId);
+export function MapPreview({ rootMapId, onReady }: { rootMapId: string; onReady?: () => void }) {
+   const state = useMapPreviewImage(rootMapId);
+   const isEmpty = state === 'empty';
+
+   // A resolved blank map is final art: signal readiness once. A resolved image signals on its own load
+   // instead; `loading` holds the spinner and signals nothing.
+   useEffect(() => {
+      if (isEmpty) onReady?.();
+   }, [isEmpty, onReady]);
 
    return (
       <div className={cn('relative aspect-[4/3] overflow-hidden bg-paper-background text-paper-foreground', PREVIEW_PAGE_WIDTH)}>
-         {imageUrl ? (
-            <img src={imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+         {typeof state === 'object' ? (
+            <img src={state.url} alt="" onLoad={onReady} onError={onReady} className="absolute inset-0 h-full w-full object-cover object-center" />
          ) : (
             <MapVignette />
          )}

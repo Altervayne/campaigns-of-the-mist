@@ -1,5 +1,5 @@
 // -- React Imports --
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
@@ -54,9 +54,16 @@ interface LiveSize {
    height: number;
 }
 
+// The shared card props plus a drawer-preview-only readiness signal, kept off the shared `CardComponentProps`
+// so no other card carries it. Fired once the portrait paints (or a confirmed empty card).
+type ImageCardProps = CardComponentProps & {
+   /** Drawer preview only: fired when the portrait's img loads/errors, or immediately for an empty card. */
+   onReady?: () => void;
+};
+
 const ImageCardContent = React.memo(
-   React.forwardRef<HTMLDivElement, CardComponentProps>(
-      ({ card, isEditing = false, isSnapshot, isDrawerPreview, isBoardEmbed = false, isMobile = false, dragAttributes, dragListeners, onExport }, ref) => {
+   React.forwardRef<HTMLDivElement, ImageCardProps>(
+      ({ card, isEditing = false, isSnapshot, isDrawerPreview, isBoardEmbed = false, isMobile = false, dragAttributes, dragListeners, onExport, onReady }, ref) => {
          const { t } = useTranslation();
          const actions = useCharacterActions();
          const details = card.details as ImageCardDetails;
@@ -75,6 +82,12 @@ const ImageCardContent = React.memo(
          const showSpinner = isProcessing || (details.assetId !== null && isLoading);
          // Resizing is a desktop-sheet affordance; mobile keeps its carousel sizing.
          const canResize = interactive && !isMobile;
+
+         // Drawer-preview readiness: an empty card (no image) is final now; a card with an image signals on its
+         // own img load/error instead. A no-op wherever `onReady` is not passed (sheet / board).
+         useEffect(() => {
+            if (details.assetId === null) onReady?.();
+         }, [details.assetId, onReady]);
 
          // The committed size (with a legacy fallback for any card that slipped through
          // harmonization). During a corner drag, `liveSize` holds the in-progress size
@@ -182,6 +195,8 @@ const ImageCardContent = React.memo(
                      alt={altText}
                      title={altText}
                      draggable={false}
+                     onLoad={onReady}
+                     onError={onReady}
                      className={cn('h-full w-full', details.fit === 'contain' ? 'object-contain' : 'object-cover')}
                   />
                ) : interactive ? (
@@ -344,8 +359,8 @@ ImageCardContent.displayName = 'ImageCardContent';
 
 
 
-export const ImageCard: React.NamedExoticComponent<CardComponentProps & React.RefAttributes<HTMLDivElement>> = React.memo(
-   React.forwardRef<HTMLDivElement, CardComponentProps>((props, ref) => {
+export const ImageCard: React.NamedExoticComponent<ImageCardProps & React.RefAttributes<HTMLDivElement>> = React.memo(
+   React.forwardRef<HTMLDivElement, ImageCardProps>((props, ref) => {
       if ((props.card as CardData).cardType !== 'IMAGE_CARD') return null;
       return <ImageCardContent {...props} ref={ref} />;
    }),

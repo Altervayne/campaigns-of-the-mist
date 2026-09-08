@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useId } from 'react';
+import { useCallback, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,6 +16,8 @@ import { readableTextColor } from '@/lib/color';
 
 // -- Component Imports --
 import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
+import { ImageCard } from '@/components/organisms/cards/ImageCard';
+import { MistSpinner } from '@/components/molecules/MistSpinner';
 import { StatusTrackerCard } from '@/components/organisms/trackers/StatusTracker';
 import { StoryTagTrackerCard } from '@/components/organisms/trackers/StoryTagTracker';
 import { CharacterSheetPreview } from '@/components/molecules/CharacterSheetPreview';
@@ -361,6 +363,25 @@ export function DrawerItemPreview({
    const drawerReady = useDrawerReady();
    const deferred = lazy && (!hasBeenVisible || !drawerReady);
 
+   // PDF covers, map images, and portrait cards decode after mount, so the snapshot must stay under the
+   // spinner until it has actually painted - not just mounted. Synchronous types are ready as soon as they
+   // mount. `painted` flips on the async preview's own load signal and resets when a recycled card shows a
+   // new item.
+   const isAsyncPreview =
+      item.type === 'PDF' ||
+      item.type === 'MAP' ||
+      ('cardType' in item.content && item.content.cardType === 'IMAGE_CARD');
+   const [painted, setPainted] = useState(false);
+   // Reset readiness during render when a recycled card shows a new item, so a stale `painted` never
+   // flashes the old snapshot in before the new one has decoded.
+   const [paintedItemId, setPaintedItemId] = useState(item.id);
+   if (paintedItemId !== item.id) {
+      setPaintedItemId(item.id);
+      setPainted(false);
+   }
+   const markPainted = useCallback(() => setPainted(true), []);
+   const ready = !deferred && (!isAsyncPreview || painted);
+
    const renderSnapshot = () => {
       const { content, type, game } = item;
 
@@ -373,6 +394,12 @@ export function DrawerItemPreview({
          // rich read view rather than the sparse flip front the generic snapshot would render.
          if ('cardType' in content && content.cardType === 'CHALLENGE_CARD') {
             return <ChallengeCardPreview card={content} />;
+         }
+
+         // Rendered directly (not via resolveCardComponent) so its readiness signal stays off the shared card
+         // interface: the portrait decodes after mount, and only its load holds/releases the spinner.
+         if ('cardType' in content && content.cardType === 'IMAGE_CARD') {
+            return <ImageCard card={content} isSnapshot onReady={markPainted} />;
          }
 
          if ('cardType' in content) {
@@ -422,11 +449,11 @@ export function DrawerItemPreview({
          }
 
          if (type === 'PDF') {
-            return <PdfPreview pdf={content as PdfDocument} drawerItemId={item.id} />;
+            return <PdfPreview pdf={content as PdfDocument} drawerItemId={item.id} onReady={markPainted} />;
          }
 
          if (type === 'MAP') {
-            return <MapPreview rootMapId={(content as MapReferenceContent).rootMapId} />;
+            return <MapPreview rootMapId={(content as MapReferenceContent).rootMapId} onReady={markPainted} />;
          }
       }
 
@@ -479,14 +506,20 @@ export function DrawerItemPreview({
       ? <DrawerCardTagRow entityType="drawerItem" entityId={item.id} editable={tags === 'apply'} />
       : undefined;
 
-   // Deferred: the stage shows a shimmer placeholder (mirroring the search skeleton) at the same
-   // footprint, so nothing reflows when the real content swaps in on scroll.
+   // A calm spinner holds over the type's own stage surface until the content has painted (including the
+   // async previews' images), then crossfades to it - nothing hard-pops. The stage keeps its real surface
+   // and fit throughout, so the footprint never shifts. The heavy content stays unmounted while deferred.
+   // The animated spinner is skipped for a lazy card that has never scrolled into view (its faded stage is
+   // the reserved placeholder), so a large folder never drives a spinner per off-screen row.
+   const showSpinner = !lazy || hasBeenVisible;
    return (
       <DrawerCardFrame
          rootRef={lazy ? ref : undefined}
-         stageClassName={deferred ? 'animate-pulse bg-muted/40' : stageClassName}
-         fit={deferred ? 'contain' : fit}
-         allowUpscale={deferred ? undefined : allowUpscale}
+         stageClassName={stageClassName}
+         fit={fit}
+         allowUpscale={allowUpscale}
+         loading={!ready}
+         placeholder={showSpinner ? <MistSpinner variant="disc" size={32} className="text-muted-foreground" /> : undefined}
          name={item.name}
          meta={meta}
          accentBar={accent.bar}

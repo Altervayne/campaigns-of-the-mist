@@ -72,6 +72,10 @@ interface MistSpinnerProps {
    size?: number;
    /** `disc` only: a comet sweeping the rim, for a clearer "actively working" read. */
    comet?: boolean;
+   /** `bar` only: overrides the fixed strip height, for a thin inline placeholder. */
+   barHeight?: number;
+   /** `bar` only: fills its slot (`w-full`) instead of the default min-width strip. */
+   fluid?: boolean;
    /** Optional caption - below the disc / logo, beside the bar. */
    tip?: string;
    /** Accessible label announced to screen readers. */
@@ -79,7 +83,7 @@ interface MistSpinnerProps {
    className?: string;
 }
 
-export function MistSpinner({ variant = 'disc', size = 24, comet = false, tip, label = 'Loading', className }: MistSpinnerProps) {
+export function MistSpinner({ variant = 'disc', size = 24, comet = false, barHeight, fluid = false, tip, label = 'Loading', className }: MistSpinnerProps) {
    const isSmall = size <= 32;
    const blur = variant === 'logo' ? Math.min(1.4, size * 0.011) : isSmall ? 0.15 : Math.min(1.1, size * 0.012);
    const opacity: Opacities =
@@ -87,8 +91,11 @@ export function MistSpinner({ variant = 'disc', size = 24, comet = false, tip, l
 
    if (variant === 'bar') {
       return (
-         <div role="status" aria-label={label} className={cn('inline-flex items-center gap-3', className)}>
-            <div className="relative h-9 min-w-[220px] flex-1 overflow-hidden rounded-full">
+         <div role="status" aria-label={label} className={cn(fluid ? 'flex w-full items-center gap-3' : 'inline-flex items-center gap-3', className)}>
+            <div
+               className={cn('relative overflow-hidden rounded-full', fluid ? 'w-full min-w-0' : 'min-w-[220px] flex-1', barHeight === undefined && 'h-9')}
+               style={barHeight === undefined ? undefined : { height: barHeight }}
+            >
                <span className="absolute inset-0" style={{ background: 'currentColor', opacity: 0.05 }} />
                <MistStack waves={BAR_WAVES} opacity={{ b: 0.15, m: 0.25, f: 0.37 }} blur={0.8} />
                <span className="absolute inset-0 rounded-full" style={{ boxShadow: 'inset 0 0 0 1.5px currentColor', opacity: 0.15 }} />
