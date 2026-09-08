@@ -2,7 +2,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 
 // -- Utils Imports --
-import { MORPH_DESCRIPTORS, SPRING_BACK_KEY, deriveDragContext, drawerDropTargetKey, isOverTabLaneFor, resolveDrawerDropTarget, resolveSortableOverId, resolveSpringTarget, resolveTabSpringTarget, shouldForceMorph, springDirection } from '@/lib/utils/dragFeedback';
+import { MORPH_DESCRIPTORS, SPRING_BACK_KEY, deriveDragContext, drawerDropTargetKey, isOverTabLaneFor, resolveDrawerDropTarget, resolveSortableOverId, resolveSortableOverId2D, resolveSpringTarget, resolveTabSpringTarget, shouldForceMorph, springDirection } from '@/lib/utils/dragFeedback';
 
 // -- Local Imports --
 import { NAV_GRACE_PX } from '@/hooks/character-sheet/dnd/dragClassification';
@@ -20,7 +20,7 @@ import type { WorkspaceDwellTarget } from '@/hooks/character-sheet/dnd/dragClass
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
 import type { DrawerState } from '@/lib/stores/drawerStore';
-import type { DragContext, DragKind, DragOverZone, DrawerDropTarget, SortableInsertionBoundary, SortableRowRect, SpringHitArea, SpringTarget } from '@/lib/utils/dragFeedback';
+import type { DragContext, DragKind, DragOverZone, DrawerDropTarget, SortableCellRect, SortableInsertionBoundary, SortableRowRect, SpringHitArea, SpringTarget } from '@/lib/utils/dragFeedback';
 
 interface UseDragFeedbackLayerArgs {
    setDrawerCurrentFolderId: DrawerState['actions']['setDrawerCurrentFolderId'];
@@ -296,8 +296,8 @@ export function useDragFeedbackLayer({
       }
 
       // Item reorder insertion boundary: only for a same-folder item drag whose cursor is over the items
-      // body. Read the rows' live rects (a static list, so they read at their own slots) and resolve the
-      // boundary the line + gap render at. The ref is the drop truth; the state mirror commits only when the
+      // body. Read the items' live rects (a static list, so they read at their own slots) and resolve the
+      // boundary the indicator renders at. The ref is the drop truth; the state mirror commits only when the
       // boundary slot's key changes. Any other drag (folder, move-into, cross-folder, chrome) clears it.
       const reorderKind = dragKindRef.current;
       const isItemReorder =
@@ -309,15 +309,27 @@ export function useDragFeedbackLayer({
          // Only a reorder when the held item lives in the viewed folder; a spring-navigated item over the
          // body is a move-in (append), which has no ordered slot, so no line is shown.
          if ((view?.items ?? []).some((item) => item.id === activeItemId)) {
-            const rows: SortableRowRect[] = Array.from(
-               document.querySelectorAll<HTMLElement>('[data-drawer-item-id]'),
-            ).flatMap((el) => {
-               const id = el.dataset.drawerItemId;
-               if (!id) return [];
-               const r = el.getBoundingClientRect();
-               return [{ id, top: r.top, bottom: r.bottom }];
-            });
-            nextBoundary = resolveSortableOverId(rows, event.clientY);
+            const itemEls = Array.from(document.querySelectorAll<HTMLElement>('[data-drawer-item-id]'));
+            if (document.querySelector('[data-drawer-grid]')) {
+               // The Expanded Library browse grid: resolve the boundary in 2D (cell + before/after by the
+               // cursor's x against the cell center), so the vertical gutter bar lands at the right slot.
+               const cells: SortableCellRect[] = itemEls.flatMap((el) => {
+                  const id = el.dataset.drawerItemId;
+                  if (!id) return [];
+                  const r = el.getBoundingClientRect();
+                  return [{ id, left: r.left, top: r.top, right: r.right, bottom: r.bottom }];
+               });
+               nextBoundary = resolveSortableOverId2D(cells, event.clientX, event.clientY);
+            } else {
+               // The single-column surfaces (side panel, compact list): a 1D boundary by cursor y.
+               const rows: SortableRowRect[] = itemEls.flatMap((el) => {
+                  const id = el.dataset.drawerItemId;
+                  if (!id) return [];
+                  const r = el.getBoundingClientRect();
+                  return [{ id, top: r.top, bottom: r.bottom }];
+               });
+               nextBoundary = resolveSortableOverId(rows, event.clientY);
+            }
          }
       }
       insertionBoundaryRef.current = nextBoundary;

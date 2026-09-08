@@ -64,6 +64,7 @@ export function WorkspaceDrawerRegion({ isDrawerOpen, isDrawerExpanded, isOverDr
                   overDragId={overDragId}
                   drawerDropTarget={drawerDropTarget}
                   springTargetId={springTarget}
+                  insertionBoundary={insertionBoundary}
                />
             }
          </AnimatePresence>

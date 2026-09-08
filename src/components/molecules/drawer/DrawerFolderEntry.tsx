@@ -99,12 +99,15 @@ export function DrawerFolderEntry({ folder, parentFolderId, isOver, isSpringTarg
                         </span>
                         {/* Name over its child count (subfolders + items, non-recursive): stacking keeps the
                             name at full column width in the narrow Library side-nav, where an inline count
-                            starved it. The count is absent when the caller passes none (e.g. the drag overlay). */}
+                            starved it. The count line reserves its height even before the async counts settle,
+                            so they never grow the row and shift the list on navigation. */}
                         <div className="flex min-w-0 flex-1 flex-col leading-tight">
                            <span title={folder.name} className="min-w-0 line-clamp-2 font-medium text-sm">{folder.name}</span>
-                           {childCounts !== undefined && (
-                              <FolderCountLabel folders={childCounts.folderCount} items={childCounts.itemCount} />
-                           )}
+                           <div className="min-h-4">
+                              {childCounts !== undefined && (
+                                 <FolderCountLabel folders={childCounts.folderCount} items={childCounts.itemCount} />
+                              )}
+                           </div>
                         </div>
                      </div>
 

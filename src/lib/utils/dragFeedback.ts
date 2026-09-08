@@ -473,16 +473,23 @@ export interface SortableCellRect {
  * The 2D analogue of {@link resolveSortableOverId} for a grid (the Expanded Library): the cell the cursor
  * is within, else the nearest by cell center. Reads LIVE rects so the desync of dnd-kit's measured rects
  * (in the scrollable/animated Library) doesn't pick the wrong cell - or the workspace behind the overlay.
+ * The side comes from the cursor's x against the cell's horizontal center; in a wrapping grid a flat-order
+ * before/after maps to the right insertion index (after the rightmost cell of a row is the same slot as
+ * before the leftmost of the next), so the vertical gutter bar and the drop index stay in agreement.
  *
  * @param cells - The grid cells' ids + live rects.
  * @param x - Cursor clientX.
  * @param y - Cursor clientY.
- * @returns The over cell's id, or null when there are no cells.
+ * @returns The over cell + side, or null when there are no cells.
  */
-export function resolveSortableOverId2D(cells: SortableCellRect[], x: number, y: number): string | null {
+export function resolveSortableOverId2D(cells: SortableCellRect[], x: number, y: number): SortableInsertionBoundary | null {
    if (cells.length === 0) return null;
+   const sideOf = (cell: SortableCellRect): 'before' | 'after' =>
+      x < (cell.left + cell.right) / 2 ? 'before' : 'after';
    for (const cell of cells) {
-      if (x >= cell.left && x <= cell.right && y >= cell.top && y <= cell.bottom) return cell.id;
+      if (x >= cell.left && x <= cell.right && y >= cell.top && y <= cell.bottom) {
+         return { overId: cell.id, side: sideOf(cell) };
+      }
    }
    let best = cells[0];
    let bestDistance = Infinity;
@@ -493,7 +500,7 @@ export function resolveSortableOverId2D(cells: SortableCellRect[], x: number, y:
          best = cell;
       }
    }
-   return best.id;
+   return { overId: best.id, side: sideOf(best) };
 }
 
 /**

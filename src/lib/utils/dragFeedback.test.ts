@@ -349,8 +349,8 @@ describe('drop lands where the insertion line showed (resolver -> reorder)', () 
    });
 });
 
-describe('resolveSortableOverId2D (grid over by live geometry)', () => {
-   // A 2x2 grid: two columns (x 0-100, 110-210), two rows (y 0-100, 110-210).
+describe('resolveSortableOverId2D (grid over by live geometry -> insertion boundary)', () => {
+   // A 2x2 grid: two columns (x 0-100, 110-210), two rows (y 0-100, 110-210). Column centers are x=50, x=160.
    const cells = [
       { id: 'tl', left: 0, top: 0, right: 100, bottom: 100 },
       { id: 'tr', left: 110, top: 0, right: 210, bottom: 100 },
@@ -358,19 +358,30 @@ describe('resolveSortableOverId2D (grid over by live geometry)', () => {
       { id: 'br', left: 110, top: 110, right: 210, bottom: 210 },
    ];
 
-   it('cursor within a cell -> that cell', () => {
-      expect(resolveSortableOverId2D(cells, 50, 50)).toBe('tl');
-      expect(resolveSortableOverId2D(cells, 160, 160)).toBe('br');
-      expect(resolveSortableOverId2D(cells, 160, 50)).toBe('tr');
+   it('cursor in a cell left half -> before that cell', () => {
+      expect(resolveSortableOverId2D(cells, 30, 50)).toEqual({ overId: 'tl', side: 'before' });
+      expect(resolveSortableOverId2D(cells, 130, 160)).toEqual({ overId: 'br', side: 'before' });
    });
 
-   it('cursor in a gap -> the nearest cell by center', () => {
-      expect(resolveSortableOverId2D(cells, 105, 50)).toBe('tl'); // gap between columns, top row, slightly left
-      expect(resolveSortableOverId2D(cells, 300, 300)).toBe('br'); // far past the grid -> nearest is br
+   it('cursor in a cell right half -> after that cell', () => {
+      expect(resolveSortableOverId2D(cells, 80, 50)).toEqual({ overId: 'tl', side: 'after' });
+      expect(resolveSortableOverId2D(cells, 190, 160)).toEqual({ overId: 'br', side: 'after' });
+   });
+
+   it('cursor in a gap -> the nearest cell by center, side by its x-center', () => {
+      // Gap between columns (x 100-110), top row: 104 is nearest tl (center 50) and past it -> after.
+      expect(resolveSortableOverId2D(cells, 104, 50)).toEqual({ overId: 'tl', side: 'after' });
+      // Far past the grid -> nearest is br, and to its right -> after.
+      expect(resolveSortableOverId2D(cells, 300, 300)).toEqual({ overId: 'br', side: 'after' });
+   });
+
+   it('nearest-when-outside still resolves a side', () => {
+      // Far left of the grid: nearest tl, and before its center -> before.
+      expect(resolveSortableOverId2D(cells, -50, 50)).toEqual({ overId: 'tl', side: 'before' });
    });
 
    it('single cell / empty', () => {
-      expect(resolveSortableOverId2D([{ id: 'only', left: 0, top: 0, right: 10, bottom: 10 }], 999, 999)).toBe('only');
+      expect(resolveSortableOverId2D([{ id: 'only', left: 0, top: 0, right: 10, bottom: 10 }], 999, 999)).toEqual({ overId: 'only', side: 'after' });
       expect(resolveSortableOverId2D([], 5, 5)).toBeNull();
    });
 });

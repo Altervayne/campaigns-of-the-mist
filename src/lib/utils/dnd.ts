@@ -120,21 +120,18 @@ function resolveExpandedLibraryItemOver(args: Parameters<CollisionDetection>[0])
       pointer.x >= gridRect.left && pointer.x <= gridRect.right &&
       pointer.y >= gridRect.top && pointer.y <= gridRect.bottom;
    if (pointer && overGrid) {
+      // The grid is a static list (staticListSortingStrategy), so cells read at their own slots - no
+      // shuffle transform to subtract. The drop lands at the insertion boundary the bar showed; this
+      // `over` just keeps the drag in the drawer-item reorder branch (never the workspace behind).
       const cells = args.droppableContainers.flatMap((container) => {
          if (container.data.current?.type !== 'drawer-item') return [];
          const node = container.node?.current;
          if (!node) return [];
          const rect = node.getBoundingClientRect();
-         // Subtract the live shuffle transform so cells read at their STATIC slots (the grid uses
-         // rectSortingStrategy; reading shuffled rects would feed back, as in the side panel).
-         const transform = getComputedStyle(node).transform;
-         const matrix = transform && transform !== 'none' ? new DOMMatrixReadOnly(transform) : null;
-         const tx = matrix?.m41 ?? 0;
-         const ty = matrix?.m42 ?? 0;
-         return [{ id: String(container.id), left: rect.left - tx, top: rect.top - ty, right: rect.right - tx, bottom: rect.bottom - ty }];
+         return [{ id: String(container.id), left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }];
       });
-      const overId = resolveSortableOverId2D(cells, pointer.x, pointer.y);
-      if (overId) return [{ id: overId }];
+      const boundary = resolveSortableOverId2D(cells, pointer.x, pointer.y);
+      if (boundary) return [{ id: boundary.overId }];
    }
    // Over the Library but not a cell (folder nav / header / empty): no collision, so the workspace
    // behind never wins. A move INTO a folder / the current folder is the live-geometry resolver's job.

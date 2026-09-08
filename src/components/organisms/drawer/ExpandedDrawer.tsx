@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
 import { AnimatePresence, motion } from 'framer-motion';
-import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext } from '@dnd-kit/sortable';
 import cuid from 'cuid';
 
 // -- Basic UI Imports --
@@ -24,6 +24,8 @@ import { DrawerSearchResultCard } from '@/components/molecules/drawer/DrawerSear
 import { DrawerSortControl } from '@/components/molecules/drawer/DrawerSortControl';
 import { DrawerHeader } from '@/components/molecules/drawer/DrawerHeader';
 import { DrawerGridSkeleton } from '@/components/molecules/drawer/DrawerContentSkeleton';
+import { DrawerInsertionMarker } from '@/components/molecules/drawer/DrawerInsertionMarker';
+import { DrawerGridInsertionBar } from '@/components/molecules/drawer/DrawerGridInsertionBar';
 import { DrawerModificationWindow } from '@/components/organisms/drawer/DrawerModificationWindow';
 import { Breadcrumb } from '@/components/molecules/Breadcrumbs';
 
@@ -44,9 +46,10 @@ import { SpringDwellAffordance } from '@/components/molecules/drawer/SpringDwell
 import { cn } from '@/lib/utils';
 import { staticListSortingStrategy } from '@/lib/utils/dnd';
 import { SPRING_HOLD_MS, SPRING_BACK_KEY } from '@/lib/utils/dragFeedback';
+import { resolveInsertionSlot } from '@/lib/drawer/insertionSlot';
 
 // -- Type Imports --
-import type { DrawerDropTarget } from '@/lib/utils/dragFeedback';
+import type { DrawerDropTarget, SortableInsertionBoundary } from '@/lib/utils/dragFeedback';
 
 /*
  * The Expanded drawer: a roomy library that takes over the workspace area (the TabStrip + sheet/board
@@ -75,9 +78,11 @@ interface ExpandedDrawerProps {
    drawerDropTarget?: DrawerDropTarget | null;
    /** The active spring-dwell target key, for the folder + Back dwell affordance cues. */
    springTargetId?: string | null;
+   /** Same-folder item reorder: the boundary the insertion indicator renders at. */
+   insertionBoundary?: SortableInsertionBoundary | null;
 }
 
-export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspaceDwellKey, activeDragId, overDragId, drawerDropTarget = null, springTargetId = null }: ExpandedDrawerProps) {
+export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspaceDwellKey, activeDragId, overDragId, drawerDropTarget = null, springTargetId = null, insertionBoundary = null }: ExpandedDrawerProps) {
    const { t } = useTranslation();
    // Receded = slid aside to reveal the workspace (set by the DnD layer's dwell); only true mid-drag.
    const isReceded = useAppGeneralStateStore((state) => state.isDrawerReceded);
@@ -107,6 +112,14 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
    const activeFolderIndex = useMemo(
       () => (activeDragId ? currentFolders.findIndex((f) => f.id === activeDragId) : -1),
       [activeDragId, currentFolders],
+   );
+
+   // The reorder insertion indicator's slot: `markerBeforeId` sits it ahead of that item, `markerAtEnd`
+   // after the last. Rendered as a horizontal line in the compact list and a vertical gutter bar in the grid.
+   const { beforeId: markerBeforeId, atEnd: markerAtEnd } = resolveInsertionSlot(
+      currentItems.map((item) => item.id),
+      insertionBoundary,
+      activeDragId,
    );
 
    const {
@@ -329,11 +342,16 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                   <DrawerGridSkeleton compact={isCompactDrawer} />
                ) : currentItems.length > 0 ? (
                   // Rich -> a grid of uniform cards; List -> a single column of rows (same toggle as the side panel).
-                  // Items reorder via the grid live-shuffle (rectSortingStrategy); the `over` is resolved from
-                  // live geometry in customCollisionDetection so the workspace behind never intercepts.
-                  <SortableContext items={currentItems.map((item) => item.id)} strategy={rectSortingStrategy}>
-                     <div className={isCompactDrawer ? 'flex flex-col gap-1' : 'grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3'}>
-                        {currentItems.map((item) => {
+                  // Static list (staticListSortingStrategy, no per-sibling shuffle); the reorder destination is a
+                  // single indicator at the resolved boundary - a gutter bar in the grid, a line in the compact
+                  // list - and the drop lands at that same slot. The `over` is resolved from live geometry in
+                  // customCollisionDetection so the workspace behind never intercepts.
+                  <SortableContext items={currentItems.map((item) => item.id)} strategy={staticListSortingStrategy}>
+                     <div
+                        data-drawer-grid={isCompactDrawer ? undefined : true}
+                        className={isCompactDrawer ? 'flex flex-col gap-1' : 'grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3'}
+                     >
+                        {currentItems.map((item, index) => {
                            const commonProps = {
                               item,
                               parentFolderId: currentFolderId,
@@ -341,9 +359,25 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                               onDelete: () => setActiveAction({ id: cuid(), type: 'delete-item', target: item }),
                               onMove: () => setActiveAction({ id: cuid(), type: 'move-item', target: item }),
                            };
-                           return isCompactDrawer
-                              ? <DrawerCompactItemEntry key={item.id} {...commonProps} />
-                              : <DrawerItemEntry key={item.id} {...commonProps} />;
+                           const isLast = index === currentItems.length - 1;
+                           if (isCompactDrawer) {
+                              // Compact list: the horizontal line, gap-cancelled for the tighter gap-1.
+                              return (
+                                 <React.Fragment key={item.id}>
+                                    {markerBeforeId === item.id && <DrawerInsertionMarker className="-my-0.5" />}
+                                    <DrawerCompactItemEntry {...commonProps} />
+                                    {markerAtEnd && isLast && <DrawerInsertionMarker className="-my-0.5" />}
+                                 </React.Fragment>
+                              );
+                           }
+                           // Grid: the vertical bar in the gutter, overlaid on the target cell.
+                           return (
+                              <div key={item.id} className="relative">
+                                 {markerBeforeId === item.id && <DrawerGridInsertionBar side="left" />}
+                                 {markerAtEnd && isLast && <DrawerGridInsertionBar side="right" />}
+                                 <DrawerItemEntry {...commonProps} />
+                              </div>
+                           );
                         })}
                      </div>
                   </SortableContext>

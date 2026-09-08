@@ -18,6 +18,7 @@ import { Plus, ArrowLeft, Inbox, ArrowUpToLine, Download, Upload, Maximize2 } fr
 import { cn } from '@/lib/utils';
 import { staticListSortingStrategy } from '@/lib/utils/dnd';
 import { SPRING_BACK_KEY } from '@/lib/utils/dragFeedback';
+import { resolveInsertionSlot } from '@/lib/drawer/insertionSlot';
 import type { DrawerDropTarget, SortableInsertionBoundary } from '@/lib/utils/dragFeedback';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { ACCEPT_DRAWER_IMPORT } from '@/lib/utils/fileAccept';
@@ -157,22 +158,12 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
    const [ready, setReady] = useState(false);
 
    // The reorder insertion line at the resolved boundary. `markerBeforeId` renders it above that row,
-   // `markerAtEnd` below the last. The slot flush against the dragged row is suppressed (dropping there
-   // is a no-op), so the line never hugs the faded source.
-   let markerBeforeId: string | null = null;
-   let markerAtEnd = false;
-   if (insertionBoundary) {
-      const baseIndex = currentItems.findIndex((item) => item.id === insertionBoundary.overId);
-      if (baseIndex !== -1) {
-         const slot = insertionBoundary.side === 'before' ? baseIndex : baseIndex + 1;
-         const activeIndex = currentItems.findIndex((item) => item.id === activeDragId);
-         const isNoOp = activeIndex !== -1 && (slot === activeIndex || slot === activeIndex + 1);
-         if (!isNoOp) {
-            if (slot >= currentItems.length) markerAtEnd = true;
-            else markerBeforeId = currentItems[slot].id;
-         }
-      }
-   }
+   // `markerAtEnd` below the last.
+   const { beforeId: markerBeforeId, atEnd: markerAtEnd } = resolveInsertionSlot(
+      currentItems.map((item) => item.id),
+      insertionBoundary,
+      activeDragId,
+   );
 
    return (
       <motion.aside
