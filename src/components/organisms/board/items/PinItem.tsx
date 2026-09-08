@@ -5,18 +5,23 @@ import { useTranslation } from 'react-i18next';
 
 // -- Utils Imports --
 import { pushRecentColor, readRecentColors } from '@/lib/recentColors';
+import { resolvePinStyle } from '@/lib/board/pinStyles';
 
 // -- Component Imports --
 import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopover';
+import { BoardPinGlyph } from './BoardPinGlyph';
+import { PinStylePicker } from './PinStylePicker';
 
 // -- Type Imports --
-import type { BoardItemContent, PinBoardContent } from '@/lib/types/board';
+import type { BoardItemContent, PinBoardContent, PinStyle } from '@/lib/types/board';
 
 /*
  * A corkboard pin: a small freestanding dot whose main job is to anchor connections (pin a
- * point in empty space, then fan lines to it). It has no body content - just a domed dot -
- * and a color control in the selection toolbar. The round/borderless chrome and the absent
- * resize grip are handled by the box, which special-cases the pin kind.
+ * point in empty space, then fan lines to it). Its glyph is one of a selectable style set (the
+ * classic glossy ball by default); style + color are picked from the selection toolbar. The
+ * round/borderless chrome is handled by the box, which special-cases the pin kind. Connections
+ * clip to the glyph's true outline, so a line meets the visible edge of any shape (see
+ * BoardConnectionsLayer).
  */
 
 /** Vivid corkboard colors; a pick from here is curated, so it never joins recents. */
@@ -25,7 +30,7 @@ const PIN_PALETTE = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f9
 interface PinItemProps {
    content: PinBoardContent;
    isSelected: boolean;
-   /** The selection toolbar's action slot; the color control portals here. */
+   /** The selection toolbar's action slot; the style + color controls portal here. */
    toolbarSlot: HTMLElement | null;
    onContentChange: (content: BoardItemContent) => void;
 }
@@ -35,6 +40,7 @@ export function PinItem({ content, isSelected, toolbarSlot, onContentChange }: P
    // single undoable commit on close.
    const [pending, setPending] = useState<string | null>(null);
    const color = pending ?? content.color;
+   const style = resolvePinStyle(content.style);
 
    // The commit reads from refs, so it is correct from any close path (swatch / outside /
    // Escape) and from the deselect effect, unaffected by stale closures.
@@ -46,12 +52,18 @@ export function PinItem({ content, isSelected, toolbarSlot, onContentChange }: P
       const next = pendingRef.current;
       if (next === null) return;
       if (next !== contentRef.current.color) {
-         onContentChange({ kind: 'pin', color: next });
+         onContentChange({ kind: 'pin', color: next, style: contentRef.current.style });
          // Only colors from the full picker (not a curated vivid) join the shared recents.
          if (!(PIN_PALETTE as readonly string[]).includes(next)) pushRecentColor(next);
       }
       pendingRef.current = null;
       setPending(null);
+   }, [onContentChange]);
+
+   // A style pick is a single discrete choice: commit it at once (with the committed color) as one
+   // undoable command. No pending/preview machinery, unlike color (whose picker drag emits a stream).
+   const commitStyle = useCallback((next: PinStyle) => {
+      onContentChange({ kind: 'pin', color: contentRef.current.color, style: next });
    }, [onContentChange]);
 
    // Commit a pending color if the pin is deselected (its control unmounts) before the
@@ -63,21 +75,18 @@ export function PinItem({ content, isSelected, toolbarSlot, onContentChange }: P
 
    return (
       <div className="h-full w-full">
-         {/* The dot: a domed top-view pin - a highlight offset to the upper-left over the body color. */}
-         <div
-            className="h-full w-full rounded-full"
-            style={{
-               background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 45%), ${color}`,
-               boxShadow: '0 1px 2px rgba(0,0,0,0.4), inset 0 -1px 2px rgba(0,0,0,0.25)',
-            }}
-         />
+         <BoardPinGlyph style={style} color={color} />
 
          {isSelected && toolbarSlot && createPortal(
-            <PinColorControl
-               activeColor={content.color}
-               onPreview={(picked) => { pendingRef.current = picked ?? PIN_PALETTE[0]; setPending(pendingRef.current); }}
-               onCommit={commitPendingColor}
-            />,
+            <>
+               {/* Style left of color: pick the shape first, then its color. */}
+               <PinStylePicker value={style} color={content.color} onPick={commitStyle} />
+               <PinColorControl
+                  activeColor={content.color}
+                  onPreview={(picked) => { pendingRef.current = picked ?? PIN_PALETTE[0]; setPending(pendingRef.current); }}
+                  onCommit={commitPendingColor}
+               />
+            </>,
             toolbarSlot,
          )}
       </div>
@@ -108,7 +117,7 @@ function PinColorControl({ activeColor, onPreview, onCommit }: { activeColor: st
                title={t('BoardView.pinColor')}
                aria-label={t('BoardView.pinColor')}
                onPointerDown={(event) => event.stopPropagation()}
-               className="h-6 w-6 cursor-pointer rounded-full border border-border"
+               className="h-6 w-6 cursor-pointer rounded-md border border-border"
                style={{ backgroundColor: activeColor }}
             />
          }

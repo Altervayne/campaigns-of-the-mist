@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { screenDeltaToWorld } from '@/lib/board/boardCoordinates';
-import { MIN_ITEM_SIZE, computeResize, effectiveHeight, fitContentHeight, fitContentWidth, shouldSyncMeasuredHeight, shouldSyncMeasuredSize } from '@/lib/board/boardResize';
+import { MIN_ITEM_SIZE, computeResize, effectiveHeight, fitContentHeight, fitContentWidth, pinResize, shouldSyncMeasuredHeight, shouldSyncMeasuredSize } from '@/lib/board/boardResize';
 import { computeResizeSnap } from '@/lib/board/boardSnapping';
 import { SNAP_PX } from './boardCanvasConstants';
 import { isRotatableKind, rotatedResize, rotatedTopExtra } from '@/lib/board/boardRotation';
@@ -46,6 +46,14 @@ const HANDLE_SCREEN_SIZE = 14;
 
 /** Selection-outline thickness in screen px (counter-scaled by zoom, like the grip, so it never thins out at low zoom). */
 const RING_SCREEN_PX = 2;
+
+/**
+ * Pin resize bounds (world px); the box scales a pin aspect-locked (square) between them. PIN_MIN sits
+ * below the global MIN_ITEM_SIZE deliberately: a pin's default footprint is smaller, so its floor must be
+ * under it.
+ */
+const PIN_MIN = 16;
+const PIN_MAX = 96;
 
 /**
  * Kinds whose content height is the MINIMUM height (no internal scroll): the box measures its
@@ -211,6 +219,8 @@ export const BoardItemBox = memo(function BoardItemBox({
    // Rotation gesture (free-form kinds only): the live angle drives the box transform; the stored angle
    // otherwise. The resize-while-rotated math reads the stored angle, which never changes mid-resize.
    const isRotatable = isRotatableKind(item.kind);
+   // A pin is a round dot: borderless container, circular ring, aspect-locked (square) resize.
+   const isPin = item.kind === 'pin';
    const rotate = useBoardItemRotate({ item, onRotate });
    const rotation = rotate.liveRotation ?? item.rotation ?? 0;
 
@@ -338,15 +348,20 @@ export const BoardItemBox = memo(function BoardItemBox({
       };
       // A rotated box grows along its LOCAL axes and repositions so the opposite corner stays pinned; an
       // unrotated box keeps the exact grow-from-top-left path (x/y fixed). Only post-its/images are both
-      // rotatable and grip-resizable, so the aspect-locked poster path never coincides with rotation.
+      // rotatable and grip-resizable, so the aspect-locked poster path never coincides with rotation. A pin
+      // scales aspect-locked (square) between PIN_MIN and PIN_MAX; it is never rotatable, so it never meets
+      // the rotated path.
       const next = item.rotation
          ? rotatedResize(start.orig, delta, item.rotation, min)
-         : computeResize(start.orig, delta, min, posterAspect);
+         : isPin
+            ? pinResize(start.orig, delta, PIN_MIN, PIN_MAX)
+            : computeResize(start.orig, delta, min, posterAspect);
       // Shift snaps the moving right/bottom edges to the other items' anchors (read live, so a press/release
       // toggles it mid-resize). Guides render in the shared move-snap overlay. A rotated box grows along its
-      // local axes (a different assumption) and an aspect-locked poster must keep its ratio, so both skip snap.
+      // local axes (a different assumption), an aspect-locked poster must keep its ratio, and a pin's 1:1 lock
+      // fights an edge snap, so all three skip snap.
       let sized = next;
-      if (event.shiftKey && !item.rotation && posterAspect === undefined) {
+      if (event.shiftKey && !item.rotation && !isPin && posterAspect === undefined) {
          const snap = computeResizeSnap(next, resizeSnapTargets.current, SNAP_PX / zoom, min.width, min.height);
          sized = { ...next, width: snap.width, height: snap.height };
          onResizeSnapGuides?.(snap.guides, snap.badges);
@@ -382,8 +397,6 @@ export const BoardItemBox = memo(function BoardItemBox({
    // The selection outline lives inside the scaled world layer, so a fixed world width would thin to
    // nothing at low zoom; counter-scale it to a constant on-screen weight, same as the grip.
    const outlineWidth = RING_SCREEN_PX / zoom;
-   // A pin is a round, fixed-size dot: borderless container, circular ring, no resize grip.
-   const isPin = item.kind === 'pin';
    // A card/tracker embed, a character reference, a note tile, and a portal ARE their own panels: each
    // carries its own border, background, and shape, so the box adds no chrome (no second border/shadow) -
    // just a selection ring, and it never clips (the panel owns its own rounding + overflow). A portal owns
@@ -516,7 +529,9 @@ export const BoardItemBox = memo(function BoardItemBox({
                // double-round and crop the flip's back face) nor draws chrome. A tape-framed image opts
                // out too, so its strips overhang onto the board; a masked image opts out so its
                // shape-following drop-shadow (on the `<img>`) can spill past the box edge.
-               !isZone && !isEmbed && !isTapeFramed && !isMaskedImage && 'overflow-hidden',
+               // A pin opts out so a non-circular glyph (and its drop shadow / a pointy tip) isn't cropped
+               // to the round box; the ball is a self-clipping round div, so it looks the same either way.
+               !isZone && !isEmbed && !isTapeFramed && !isMaskedImage && !isPin && 'overflow-hidden',
                // A collapsed zone IS a solid, clickable bar (the frame is hidden). An expanded zone's
                // body is click-through - the tinted rect + header carry the visuals - with only the
                // selection ring outlining the rectangle. A pin is a round borderless dot; a card/tracker
@@ -619,9 +634,9 @@ export const BoardItemBox = memo(function BoardItemBox({
 
                {/* Single bottom-right resize grip, counter-scaled to a constant on-screen size. It stays on
                    the box (not the overlay); a zone's box is click-through, so re-arm pointer events here.
-                   A pin is a fixed-size dot, a collapsed zone is bar-sized (expand to resize), and a fixed
-                   card/tracker/character embed has no grip; a windowed note tile keeps it. */}
-               {!isPin && !isCollapsedZone && (!isEmbed || isResizableEmbed) && (
+                   A collapsed zone is bar-sized (expand to resize) and a fixed card/tracker/character embed
+                   has no grip; a pin (aspect-locked) and a windowed note tile keep it. */}
+               {!isCollapsedZone && (!isEmbed || isResizableEmbed) && (
                   <div className={cn(isZone && 'pointer-events-auto')}>
                      <div
                         onPointerDown={handleResizePointerDown}

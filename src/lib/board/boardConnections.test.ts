@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { DEFAULT_MARKER_DIRECTION, connectionArrowGeometry, connectionEndpoints, connectionsReferencing, normalizeConnectionStyle, setConnectionMarker } from './boardConnections';
+import { DEFAULT_MARKER_DIRECTION, connectionArrowGeometry, connectionEndpoints, connectionsReferencing, normalizeConnectionStyle, pinOutlineEdge, setConnectionMarker } from './boardConnections';
+import { pinOutline } from './pinStyles';
 import { createBoard } from './boardRepository';
 import { createBoardStore } from '@/lib/stores/boardStore';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
@@ -84,13 +85,70 @@ describe('connectionEndpoints', () => {
       expect(from.y).toBeCloseTo(0);
    });
 
-   it('anchors a circular kind (pin) to its circle, not its box corner', () => {
-      const pin = { x: 0, y: 0, width: 28, height: 28, circle: true }; // centre (14,14), r=14
-      // Diagonal approach: the box corner (28,28) would overhang; the circle point sits on the dot.
-      const { from } = connectionEndpoints(pin, { x: 114, y: 114, width: 0, height: 0 });
-      expect(Math.hypot(from.x - 14, from.y - 14)).toBeCloseTo(14); // exactly on the circle
-      expect(from.x).toBeCloseTo(14 + 14 / Math.SQRT2);
-      expect(from.y).toBeCloseTo(14 + 14 / Math.SQRT2);
+   it('clips a ball pin to its box/2 circle, byte-identical to the pre-outline geometry', () => {
+      const pin = { x: 0, y: 0, width: 28, height: 28, outline: pinOutline('ball') }; // centre (14,14), r=14
+      // A horizontal approach meets the right of the circle at (28,14): the old circle result, unchanged.
+      expect(connectionEndpoints(pin, { x: 200, y: 14, width: 0, height: 0 }).from).toEqual({ x: 28, y: 14 });
+      // A diagonal approach sits exactly on the r=14 circle.
+      const diag = connectionEndpoints(pin, { x: 114, y: 114, width: 0, height: 0 }).from;
+      expect(Math.hypot(diag.x - 14, diag.y - 14)).toBeCloseTo(14);
+   });
+
+   it('clips a bullseye pin to its true inset circle (~0.396 box), not box/2', () => {
+      const pin = { x: 0, y: 0, width: 28, height: 28, outline: pinOutline('bullseye') };
+      const { from } = connectionEndpoints(pin, { x: 200, y: 14, width: 0, height: 0 });
+      // Sits on the bullseye's own circle, inside the box/2 = 14 edge.
+      expect(from.x).toBeCloseTo(14 + (9.5 / 24) * 28);
+      expect(from.x).toBeLessThan(28);
+      expect(from.y).toBeCloseTo(14);
+   });
+
+   it('clips a diamond pin to its real edge along the approach, not the box/2 circle', () => {
+      const pin = { x: 0, y: 0, width: 28, height: 28, outline: pinOutline('diamond') };
+      // A horizontal approach meets the diamond's right vertex (21.4,12 viewBox), inset from the box edge.
+      const { from } = connectionEndpoints(pin, { x: 200, y: 14, width: 0, height: 0 });
+      expect(from.x).toBeCloseTo(14 + (21.4 / 24 - 0.5) * 28);
+      expect(from.x).toBeLessThan(28); // not the box/2 = 28 edge
+   });
+
+   it('clips a hexagon pin to its edge along a non-axis approach', () => {
+      const pin = { x: 0, y: 0, width: 28, height: 28, outline: pinOutline('hexagon') };
+      const { from } = connectionEndpoints(pin, { x: 200, y: 214, width: 0, height: 0 }); // diagonal down-right
+      // The hit is inside the box corner (28,28); a real hexagon edge point, not box/2.
+      expect(Math.hypot(from.x - 14, from.y - 14)).toBeLessThan(14 * Math.SQRT2);
+      expect(from.x).toBeGreaterThan(14);
+      expect(from.y).toBeGreaterThan(14);
+   });
+
+   it('clips a star pin to its outer tip on a ray straight up (the outermost silhouette)', () => {
+      const pin = { x: 0, y: 0, width: 28, height: 28, outline: pinOutline('star') };
+      // Straight up hits the top point (12,2.3 viewBox), not an inner notch vertex.
+      const { from } = connectionEndpoints(pin, { x: 14, y: -200, width: 0, height: 0 });
+      expect(from.x).toBeCloseTo(14);
+      expect(from.y).toBeCloseTo(14 + (2.3 / 24 - 0.5) * 28);
+   });
+
+   it('takes the OUTERMOST crossing on a concave outline (a near notch wall never wins)', () => {
+      // A left block + a thin right block joined by a top bridge, with a gap at y=0: a +x ray from the
+      // centre crosses walls at x=0.2, 0.4, 0.5. The clip must return the farthest (0.5).
+      const outline = {
+         kind: 'polygon' as const,
+         points: [
+            { x: -0.5, y: -0.5 }, { x: 0.2, y: -0.5 }, { x: 0.2, y: 0.3 }, { x: 0.4, y: 0.3 },
+            { x: 0.4, y: -0.5 }, { x: 0.5, y: -0.5 }, { x: 0.5, y: 0.5 }, { x: -0.5, y: 0.5 },
+         ],
+      };
+      const off = pinOutlineEdge(outline, 100, 100, 1, 0);
+      expect(off.x).toBeCloseTo(50); // 0.5 * 100, not 20 or 40
+      expect(off.y).toBeCloseTo(0);
+   });
+
+   it('meets a marker pin at its tip vertex on a ray from directly below', () => {
+      const pin = { x: 0, y: 0, width: 28, height: 28, outline: pinOutline('marker') };
+      // The teardrop tip is box-bottom (12,24 viewBox); a ray from below exits there.
+      const { from } = connectionEndpoints(pin, { x: 14, y: 200, width: 0, height: 0 });
+      expect(from.x).toBeCloseTo(14);
+      expect(from.y).toBeCloseTo(28); // box bottom = centre 14 + 14
    });
 });
 

@@ -254,6 +254,27 @@ describe('importBoard / loadBoard round-trip', () => {
       expect(reloaded!.background).toBeUndefined();
    });
 
+   it('backfills a legacy pin with no style to ball on read, and keeps an explicit style', async () => {
+      await repository.importBoard({
+         id: 'board-pins',
+         name: 'Pins',
+         viewport: { x: 0, y: 0, zoom: 1 },
+         drawerItemId: null,
+         nextLayerSeq: 1,
+         items: [
+            // Pre-styles pin: no style stored.
+            { id: 'legacy', kind: 'pin', x: 0, y: 0, width: 28, height: 28, z: 0, content: { kind: 'pin', color: '#ef4444' } },
+            { id: 'styled', kind: 'pin', x: 40, y: 0, width: 28, height: 28, z: 1, content: { kind: 'pin', color: '#3b82f6', style: 'marker' } },
+         ],
+      });
+
+      const reloaded = await repository.loadBoard('board-pins');
+      const legacy = reloaded!.items.find((i) => i.id === 'legacy')!;
+      const styled = reloaded!.items.find((i) => i.id === 'styled')!;
+      expect(legacy.content).toMatchObject({ kind: 'pin', style: 'ball' });
+      expect(styled.content).toMatchObject({ kind: 'pin', style: 'marker' });
+   });
+
    it('replaces any existing rows for the same board id on import', async () => {
       await repository.importBoard({ id: 'b1', name: 'v1', viewport: { x: 0, y: 0, zoom: 1 }, drawerItemId: null, nextLayerSeq: 1, items: [makeBoardItem('old')] });
       await repository.importBoard({ id: 'b1', name: 'v2', viewport: { x: 0, y: 0, zoom: 1 }, drawerItemId: null, nextLayerSeq: 1, items: [makeBoardItem('new')] });

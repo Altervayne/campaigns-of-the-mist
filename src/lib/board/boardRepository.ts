@@ -6,6 +6,7 @@ import cuid from 'cuid';
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { BOARD_SCHEMA_VERSION, DEFAULT_BOARD_GRID } from './boardRecords';
 import { normalizeConnectionStyle } from './boardConnections';
+import { DEFAULT_PIN_STYLE } from './pinStyles';
 import { BoardNotFoundError, BoardTransactionError } from './boardErrors';
 import * as demoBoardBackend from '@/lib/tutorial/demo/demoBoardBackend';
 
@@ -100,6 +101,8 @@ function toBoardItem(record: BoardItemRecord): BoardItem {
  */
 function normalizeContentOnRead(content: BoardItem['content']): BoardItem['content'] {
    if (content.kind === 'connection') return { ...content, style: normalizeConnectionStyle(content.style) };
+   // A pin saved before styles existed reads as the classic ball; persists on the next content write.
+   if (content.kind === 'pin' && !content.style) return { ...content, style: DEFAULT_PIN_STYLE };
    return content;
 }
 

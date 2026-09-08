@@ -6,6 +6,7 @@ import { Dices, Frame, Image as ImageIcon, ListOrdered, MapPin, NotebookText, Sq
 
 // -- Utils Imports --
 import { defaultTextStyle } from '@/lib/board/textStyle';
+import { DEFAULT_PIN_STYLE } from '@/lib/board/pinStyles';
 
 // -- Type Imports --
 import type { LucideIcon } from 'lucide-react';
@@ -27,6 +28,9 @@ export type CreatableKind = 'post-it' | 'text' | 'journal' | 'image' | 'pin' | '
 
 /** A fresh pin's color (classic corkboard red). */
 const DEFAULT_PIN_COLOR = '#ef4444';
+
+/** A fresh pin's footprint in world units (square; the box resizes it aspect-locked). */
+export const DEFAULT_PIN_SIZE = 28;
 
 /**
  * One creatable element's descriptor: its icon + label (for menu consistency across surfaces), its
@@ -88,8 +92,8 @@ export const CREATABLE_REGISTRY: CreatableEntry[] = [
       kind: 'pin',
       icon: MapPin,
       labelKey: 'addPin',
-      defaultSize: { width: 28, height: 28 },
-      makeContent: () => ({ kind: 'pin', color: DEFAULT_PIN_COLOR }),
+      defaultSize: { width: DEFAULT_PIN_SIZE, height: DEFAULT_PIN_SIZE },
+      makeContent: () => ({ kind: 'pin', color: DEFAULT_PIN_COLOR, style: DEFAULT_PIN_STYLE }),
    },
    {
       kind: 'dice-tray',

@@ -50,6 +50,16 @@ export function computeResize(orig: SizeRect, delta: { x: number; y: number }, m
 }
 
 /**
+ * A pin's aspect-locked (square) resize: {@link computeResize} with a 1:1 lock and an equal `min` floor
+ * on both axes, then clamped to `max` so it can't exceed the pin's ceiling. computeResize has no max of
+ * its own (no other kind wants one), so the ceiling is applied here. x/y stay pinned.
+ */
+export function pinResize(orig: SizeRect, delta: { x: number; y: number }, min: number, max: number): SizeRect {
+   const sized = computeResize(orig, delta, { width: min, height: min }, 1);
+   return sized.width > max ? { x: sized.x, y: sized.y, width: max, height: max } : sized;
+}
+
+/**
  * The box size for an aspect-ratio preset: keep the current width and set height = width / ratio, each
  * floored at MIN_ITEM_SIZE. The presets are landscape-or-square (ratio >= 1), so only the height can reach
  * the floor - it clamps there at a tiny width, dropping the exact ratio in that edge case.

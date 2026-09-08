@@ -258,11 +258,21 @@ export interface CharacterBoardContent {
    lastKnown?: unknown;
 }
 
+/**
+ * A board pin's visual style. `ball` is the classic glossy dome (default). A connection clips to each
+ * style's true silhouette (see `pinOutline`), so its line meets the glyph's real edge.
+ */
+export type PinStyle =
+   | 'ball' | 'bullseye' | 'rounded' | 'diamond' | 'hexagon' | 'gem' | 'star'
+   | 'sparkle' | 'heart' | 'rosette' | 'shield' | 'crosshair' | 'marker';
+
 /** A small corkboard pin: a freestanding dot, mainly an anchor to connect lines to/from. */
 export interface PinBoardContent {
    kind: 'pin';
    /** Dot color (hex). */
    color: string;
+   /** Visual style; absent reads as `ball` (backfilled on load). */
+   style?: PinStyle;
 }
 
 // The dice-tray data shapes now live in the board-agnostic dice home (a second consumer is coming);

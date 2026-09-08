@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { MIN_ITEM_SIZE, aspectResize, computeResize, effectiveHeight, fitContentHeight, fitContentWidth, shouldSyncMeasuredHeight, shouldSyncMeasuredSize } from './boardResize';
+import { MIN_ITEM_SIZE, aspectResize, computeResize, effectiveHeight, fitContentHeight, fitContentWidth, pinResize, shouldSyncMeasuredHeight, shouldSyncMeasuredSize } from './boardResize';
 
 /*
  * Resize math: the bottom-right grip grows width/height with x/y pinned, and a min-height item
@@ -65,6 +65,39 @@ describe('computeResize', () => {
       expect(result.width).toBe(56);
       expect(result.height).toBe(112);
       expect(result.width / result.height).toBeCloseTo(0.5);
+   });
+
+   it('with lockAspect 1 and equal floors, scales uniformly as a square', () => {
+      const square = { x: 0, y: 0, width: 28, height: 28 };
+      const result = computeResize(square, { x: 50, y: 10 }, { width: 16, height: 16 }, 1);
+      expect(result.width).toBe(result.height); // square held
+      expect(result.width).toBe(78);            // 28 + 50, width drives; height follows
+   });
+});
+
+describe('pinResize (aspect-locked square, clamped both ends)', () => {
+   const pin = { x: 5, y: 5, width: 28, height: 28 };
+
+   it('scales the pin as a square (w === h) following the larger axis', () => {
+      const grown = pinResize(pin, { x: 40, y: 10 }, 16, 96);
+      expect(grown.width).toBe(grown.height);
+      expect(grown.width).toBe(68); // 28 + 40, width drives
+   });
+
+   it('cannot shrink below the min, staying square', () => {
+      const shrunk = pinResize(pin, { x: -1000, y: -1000 }, 16, 96);
+      expect(shrunk).toMatchObject({ width: 16, height: 16 });
+   });
+
+   it('cannot grow beyond the max, staying square', () => {
+      const huge = pinResize(pin, { x: 1000, y: 1000 }, 16, 96);
+      expect(huge).toMatchObject({ width: 96, height: 96 });
+   });
+
+   it('keeps x/y pinned (an aspect-locked pin grows from its top-left)', () => {
+      const grown = pinResize(pin, { x: 40, y: 40 }, 16, 96);
+      expect(grown.x).toBe(5);
+      expect(grown.y).toBe(5);
    });
 });
 

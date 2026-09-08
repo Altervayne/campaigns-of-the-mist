@@ -258,9 +258,9 @@ export function BoardItemsLayer({
          {nonZoneItems.map(renderBox)}
          {zoneItems.map(renderBox)}
 
-         {/* Connections (+ the connect-drag preview) sit at the connection band (z N+1): above every
-             unselected item, below every selected one - so a string to a selected item runs behind
-             its face. Highlighted only when it is the sole selection (groups are about spatial items). */}
+         {/* Connections: the lines, labels, and selected-line toolbar all sit in the connections band
+             (z N+1), above unselected items and below a selected one; each endpoint is pre-clipped to its
+             item's outline. Highlighted only when it is the sole selection (groups are about spatial items). */}
          <BoardConnectionsLayer
             items={items}
             connections={connectionItems}

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { CONNECTION_CORNER_RADIUS, CONNECTION_LABEL_SIZE_PX, DEFAULT_LABEL_SIZE, connectionArrowGeometryAt, connectionEndpoints, dashArrayFor } from '@/lib/board/boardConnections';
 import { connectionMidpoint, connectionPath, connectionPointAt } from '@/lib/board/connectionPath';
 import { collapsedBarRect, isConnectionCollapsedAway, resolveEndpointAnchor } from '@/lib/board/zoneCollapse';
+import { pinOutline, resolvePinStyle, roundedPinRect } from '@/lib/board/pinStyles';
 
 // -- Hook Imports --
 import { useConnectionControlDrag } from '@/hooks/board/useConnectionControlDrag';
@@ -15,17 +16,20 @@ import { ConnectionControlHandles } from './ConnectionControlHandles';
 import { ConnectionToolbar } from './ConnectionToolbar';
 
 // -- Type Imports --
-import type { BoardItem, ConnectionBoardContent, ConnectionControls, ConnectionLabelSize, ConnectionMarker, ConnectionMarkerPosition, ConnectionPathType, ConnectionStyle } from '@/lib/types/board';
+import type { BoardItem, ConnectionBoardContent, ConnectionControls, ConnectionLabelSize, ConnectionMarker, ConnectionMarkerPosition, ConnectionPathType, ConnectionStyle, PinBoardContent } from '@/lib/types/board';
 import type { Point, RectLike } from '@/lib/board/boardConnections';
 
 /*
  * The connection overlay: one SVG inside the world layer (so it shares the pan/zoom
- * transform and lines align to items at any zoom), drawn ABOVE the item boxes. The SVG
- * is `pointer-events: none` so it never blocks an item; only the lines are hittable (a
- * wide transparent stroke makes a thin line easy to click). Lines are read live from the
- * endpoint items each render, so they follow movement/resize; a connection whose
- * endpoint is missing draws nothing (no orphan line). The selected line's style is edited
- * from the midpoint toolbar - each change is one undoable command.
+ * transform and lines align to items at any zoom), drawn ON TOP of the item boxes (the labels
+ * and the selected-line toolbar are separate HTML siblings at the same band). Each endpoint is
+ * clipped analytically to its item's real outline (a pin to its glyph silhouette, every other
+ * kind to its rounded box edge), so a line meets the shape without overshoot. The SVG is
+ * `pointer-events: none` so it never blocks an item; only the lines are hittable (a wide
+ * transparent stroke makes a thin line easy to click). Lines are read live from the endpoint
+ * items each render, so they follow movement/resize; a connection whose endpoint is missing
+ * draws nothing (no orphan line). The selected line's style is edited from the midpoint toolbar -
+ * each change is one undoable command.
  */
 
 /** The marker positions to iterate when rendering, in draw order. */
@@ -42,7 +46,7 @@ interface BoardConnectionsLayerProps {
    collapsedZoneIds: ReadonlySet<string>;
    /** The in-progress connect drag (source item id + cursor in world coords), or null. */
    connectPreview: { fromId: string; cursor: Point } | null;
-   /** The connection band's z-index: above every unselected item, below every selected one. */
+   /** The connections' z-index (lines + labels + selected-line toolbar): above unselected items, below a selected one. */
    zIndex: number;
    onSelect: (id: string) => void;
    onUpdateStyle: (id: string, style: ConnectionStyle) => void;
@@ -64,10 +68,16 @@ export function BoardConnectionsLayer({ items, connections, selectedId, zoom, mo
    const endpointRect = (item: BoardItem): RectLike => {
       const { anchor, isBar } = resolveEndpointAnchor(item, items, collapsedZoneIds);
       const moved = live(anchor);
-      // Carry the shape so the anchor lands on the visible outline: a pin meets its circle, every
-      // other (rounded) kind - including the collapsed-zone bar - clamps to its corner radius.
+      // Carry the shape so the anchor lands on the visible outline: a pin clips to its glyph silhouette,
+      // every other (rounded) kind - including the collapsed-zone bar - clamps to its corner radius.
       const base = isBar ? collapsedBarRect(moved) : { x: moved.x, y: moved.y, width: moved.width, height: moved.height };
-      if (!isBar && moved.kind === 'pin') return { ...base, circle: true };
+      if (!isBar && moved.kind === 'pin') {
+         // A pin's endpoint clips to its glyph's true outline from the centre. `rounded` has no outline;
+         // it reuses the rect+radius clip on its inset visible square.
+         const style = resolvePinStyle((moved.content as PinBoardContent).style);
+         const outline = pinOutline(style);
+         return outline ? { ...base, outline } : roundedPinRect(base.x, base.y, base.width, base.height);
+      }
       // A rotated endpoint (post-it / image / text / drawing) tilts the outline so the anchor meets its
       // real edge; a collapsed-zone bar is never rotated, so it stays axis-aligned.
       return { ...base, radius: CONNECTION_CORNER_RADIUS, rotation: isBar ? undefined : moved.rotation };
@@ -121,9 +131,9 @@ export function BoardConnectionsLayer({ items, connections, selectedId, zoom, mo
 
    return (
       <>
-         {/* The SVG itself is inert; only the lines below opt back into pointer events. The band sits
-             above every unselected item and below every selected one (so a string runs behind a
-             selected face). */}
+         {/* The SVG itself is inert; only the lines opt back into pointer events. Lines sit ON TOP of the
+             items (their endpoints are pre-clipped to each item's outline), so they read over what lies
+             between the two ends; the wide hit-path stays clickable along the whole line. */}
          <svg className="absolute left-0 top-0" style={{ width: 1, height: 1, overflow: 'visible', pointerEvents: 'none', zIndex }}>
             {connections.map((connection) => {
                const content = connection.content as ConnectionBoardContent;

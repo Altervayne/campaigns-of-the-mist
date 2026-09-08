@@ -17,11 +17,21 @@ import type { Point } from '@/lib/geometry/point';
 export type { Point };
 
 /**
+ * A pin glyph's silhouette for the connection clip, in normalized centre-origin units
+ * (`n = viewBox/24 - 0.5 ∈ [-0.5, 0.5]`) so it is dimension-agnostic and scales with the live box.
+ * A `circle` carries a normalized radius (`viewBox/24`); a `polygon` carries its ordered silhouette
+ * vertices (closed implicitly). Kept here so the geometry stays pin-agnostic (no `pinStyles` import).
+ */
+export type PinOutline =
+   | { kind: 'circle'; r: number }
+   | { kind: 'polygon'; points: Point[] };
+
+/**
  * The minimal placement a connection endpoint reads from an item. `radius` is the corner radius
  * (world units) so the anchor lands on the straight part of a rounded outline, not in the corner
- * gap; `circle` marks a circular kind (the pin) so the anchor meets the dot exactly; `rotation`
- * (degrees, center-origin) tilts the outline so the anchor meets a rotated item's real edge. All
- * optional: absent radius is a sharp box (back-compat); the free end (cursor) passes a zero-size rect.
+ * gap; `outline` clips the endpoint to a pin glyph's true silhouette (overrides the rect edge);
+ * `rotation` (degrees, center-origin) tilts the outline so the anchor meets a rotated item's real
+ * edge. All optional: absent radius is a sharp box; the free end (cursor) passes a zero-size rect.
  */
 export interface RectLike {
    x: number;
@@ -29,8 +39,8 @@ export interface RectLike {
    width: number;
    height: number;
    radius?: number;
-   circle?: boolean;
    rotation?: number;
+   outline?: PinOutline;
 }
 
 /** The default corner radius (world units) for the connection anchor clamp on rounded kinds. */
@@ -106,18 +116,44 @@ export function setConnectionMarker(
 }
 
 /**
- * The point on an item's visible outline (centre `cx,cy`, half-extents `hw,hh`) along the ray
- * `(dx,dy)` from its centre. A circular kind meets its circle; a rounded rect clamps the exit's
- * off-axis coordinate onto the straight part of the edge by the corner radius `r`, so a near-corner
- * ray never lands in the rounded-off gap (which left the old box edge overhanging into space).
+ * The offset from centre (in world units) where a ray `(dx,dy)` exits a pin glyph's outline through a
+ * box `(w,h)`. Works in normalized box space so a non-square box is free: fold the ray by the box
+ * dims, intersect the normalized outline, scale the hit back. The centre is inside every outline, so a
+ * ray always has a forward crossing; polygons take the OUTERMOST (max-t) crossing, so a concave shape's
+ * near wall never wins over its true silhouette.
  */
-function edgePoint(cx: number, cy: number, hw: number, hh: number, dx: number, dy: number, r: number, circle: boolean): Point {
-   if (dx === 0 && dy === 0) return { x: cx, y: cy };
-   if (circle) {
-      const radius = Math.min(hw, hh);
-      const len = Math.hypot(dx, dy);
-      return { x: cx + (dx / len) * radius, y: cy + (dy / len) * radius };
+export function pinOutlineEdge(outline: PinOutline, w: number, h: number, dx: number, dy: number): Point {
+   const ndx = dx / w;
+   const ndy = dy / h;
+   if (ndx === 0 && ndy === 0) return { x: 0, y: 0 };
+   if (outline.kind === 'circle') {
+      const t = outline.r / Math.hypot(ndx, ndy);
+      return { x: ndx * t * w, y: ndy * t * h };
    }
+   let best = 0;
+   const p = outline.points;
+   for (let i = 0; i < p.length; i++) {
+      const a = p[i];
+      const b = p[(i + 1) % p.length];
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const den = ndx * ey - ndy * ex;
+      if (den === 0) continue; // parallel
+      const t = (a.x * ey - a.y * ex) / den; // distance along the ray (origin = centre = inside)
+      const u = (a.x * ndy - a.y * ndx) / den; // position along the segment
+      if (t > best && u >= 0 && u <= 1) best = t;
+   }
+   return { x: ndx * best * w, y: ndy * best * h };
+}
+
+/**
+ * The point on an item's visible outline (centre `cx,cy`, half-extents `hw,hh`) along the ray
+ * `(dx,dy)` from its centre. A rounded rect clamps the exit's off-axis coordinate onto the straight
+ * part of the edge by the corner radius `r`, so a near-corner ray never lands in the rounded-off gap
+ * (which left the old box edge overhanging into space).
+ */
+function edgePoint(cx: number, cy: number, hw: number, hh: number, dx: number, dy: number, r: number): Point {
+   if (dx === 0 && dy === 0) return { x: cx, y: cy };
    const clamp = Math.max(0, Math.min(r, hw, hh)); // corner radius, never beyond the half-extents
    // Scale the ray so it just reaches the nearer of the vertical / horizontal edges.
    const tx = dx !== 0 ? hw / Math.abs(dx) : Infinity;
@@ -144,14 +180,18 @@ function edgePoint(cx: number, cy: number, hw: number, hh: number, dx: number, d
  * (rotate +deg). At 0 deg this is exactly the axis-aligned `edgePoint`. A circle is rotation-invariant.
  */
 function edgeOf(item: RectLike, cx: number, cy: number, worldDx: number, worldDy: number): Point {
+   // A pin glyph clips to its true silhouette from the centre. Pins are never rotated, so no fold.
+   if (item.outline) {
+      const off = pinOutlineEdge(item.outline, item.width, item.height, worldDx, worldDy);
+      return { x: cx + off.x, y: cy + off.y };
+   }
    const hw = item.width / 2;
    const hh = item.height / 2;
    const r = item.radius ?? 0;
-   const circle = item.circle ?? false;
    const deg = item.rotation ?? 0;
-   if (!deg) return edgePoint(cx, cy, hw, hh, worldDx, worldDy, r, circle);
+   if (!deg) return edgePoint(cx, cy, hw, hh, worldDx, worldDy, r);
    const localRay = rotateVec({ x: worldDx, y: worldDy }, -deg);
-   const localEdge = edgePoint(0, 0, hw, hh, localRay.x, localRay.y, r, circle); // offset from the center
+   const localEdge = edgePoint(0, 0, hw, hh, localRay.x, localRay.y, r); // offset from the center
    const worldOffset = rotateVec(localEdge, deg);
    return { x: cx + worldOffset.x, y: cy + worldOffset.y };
 }

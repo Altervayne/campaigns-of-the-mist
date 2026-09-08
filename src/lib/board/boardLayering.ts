@@ -6,7 +6,7 @@
  *
  * For N non-connection items, ranked 0..N-1 by the scope-relative tree flatten (see `boardTree`):
  *   1 .. N        unselected item boxes (1 + rank)
- *   N + 1         the connection layer (lines + selected-line toolbar)
+ *   N + 1         the connections: lines + labels + selected-line toolbar (above unselected items)
  *   N+2 .. 2N+1   selected item boxes (N + 2 + rank)
  *   2N + 2        the group toolbar                          - above everything
  *
@@ -29,7 +29,7 @@ export function itemZIndex(rank: number, selected: boolean, n: number, isZone = 
    return selected && !isZone ? n + 2 + rank : 1 + rank;
 }
 
-/** The connection layer's z-index: strictly above every unselected item, below every selected one. */
+/** The connections' z-index (lines + labels + selected-line toolbar): above every unselected item, below every selected one. */
 export function connectionsZIndex(n: number): number {
    return n + 1;
 }
