@@ -6,7 +6,7 @@ import { Drawer } from '@/components/organisms/drawer/Drawer';
 import { ExpandedDrawer } from '@/components/organisms/drawer/ExpandedDrawer';
 
 // -- Type Imports --
-import type { DrawerDropTarget } from '@/lib/utils/dragFeedback';
+import type { DrawerDropTarget, SortableInsertionBoundary } from '@/lib/utils/dragFeedback';
 
 
 interface WorkspaceDrawerRegionProps {
@@ -22,13 +22,15 @@ interface WorkspaceDrawerRegionProps {
    drawerDropTarget: DrawerDropTarget | null;
    springTarget: string | null;
    workspaceDwellKey: string | null;
+   /** Same-folder item reorder: the boundary the insertion line renders at. */
+   insertionBoundary: SortableInsertionBoundary | null;
 }
 
 /**
  * The drawer region: the Open side panel and the Expanded takeover, each on its own presence
  * boundary. They are two layouts over one drawer store, and only one is ever mounted.
  */
-export function WorkspaceDrawerRegion({ isDrawerOpen, isDrawerExpanded, isOverDrawer, activeDragId, overDragId, isFolderDragActive, isDrawerItemDragActive, drawerDropTarget, springTarget, workspaceDwellKey }: WorkspaceDrawerRegionProps) {
+export function WorkspaceDrawerRegion({ isDrawerOpen, isDrawerExpanded, isOverDrawer, activeDragId, overDragId, isFolderDragActive, isDrawerItemDragActive, drawerDropTarget, springTarget, workspaceDwellKey, insertionBoundary }: WorkspaceDrawerRegionProps) {
    return (
       <>
          {/* Drawer (Open side panel). Hidden while Expanded - the takeover renders over the whole row. */}
@@ -41,6 +43,7 @@ export function WorkspaceDrawerRegion({ isDrawerOpen, isDrawerExpanded, isOverDr
                   drawerDropTarget={drawerDropTarget}
                   overDragId={overDragId}
                   springTargetId={springTarget}
+                  insertionBoundary={insertionBoundary}
                />
             }
          </AnimatePresence>

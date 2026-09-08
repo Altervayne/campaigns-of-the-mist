@@ -134,6 +134,7 @@ function DesktopWorkspacePage() {
       isDrawerItemDragActive,
       isFolderDragActive,
       workspaceDwellKey,
+      insertionBoundary,
       renderClone,
       renderCluster,
    } = useCharacterSheetDnD();
@@ -344,6 +345,7 @@ function DesktopWorkspacePage() {
                drawerDropTarget={drawerDropTarget}
                springTarget={springTarget}
                workspaceDwellKey={workspaceDwellKey}
+               insertionBoundary={insertionBoundary}
             />
             </div>
          </div>

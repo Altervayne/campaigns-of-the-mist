@@ -2,7 +2,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 
 // -- Utils Imports --
-import { MORPH_DESCRIPTORS, SPRING_BACK_KEY, deriveDragContext, drawerDropTargetKey, isOverTabLaneFor, resolveDrawerDropTarget, resolveSpringTarget, resolveTabSpringTarget, shouldForceMorph, springDirection } from '@/lib/utils/dragFeedback';
+import { MORPH_DESCRIPTORS, SPRING_BACK_KEY, deriveDragContext, drawerDropTargetKey, isOverTabLaneFor, resolveDrawerDropTarget, resolveSortableOverId, resolveSpringTarget, resolveTabSpringTarget, shouldForceMorph, springDirection } from '@/lib/utils/dragFeedback';
 
 // -- Local Imports --
 import { NAV_GRACE_PX } from '@/hooks/character-sheet/dnd/dragClassification';
@@ -11,6 +11,7 @@ import { useSpringNavigation } from '@/hooks/character-sheet/dnd/useSpringNaviga
 // -- Store Imports --
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
+import { useDrawerStore } from '@/lib/stores/drawerStore';
 
 // -- Type Imports --
 import type { useDragMorph } from '@/components/molecules/drag-morph/useDragMorph';
@@ -19,7 +20,7 @@ import type { WorkspaceDwellTarget } from '@/hooks/character-sheet/dnd/dragClass
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
 import type { DrawerState } from '@/lib/stores/drawerStore';
-import type { DragContext, DragKind, DragOverZone, DrawerDropTarget, SpringHitArea, SpringTarget } from '@/lib/utils/dragFeedback';
+import type { DragContext, DragKind, DragOverZone, DrawerDropTarget, SortableInsertionBoundary, SortableRowRect, SpringHitArea, SpringTarget } from '@/lib/utils/dragFeedback';
 
 interface UseDragFeedbackLayerArgs {
    setDrawerCurrentFolderId: DrawerState['actions']['setDrawerCurrentFolderId'];
@@ -105,6 +106,13 @@ export function useDragFeedbackLayer({
    // `over` indicator path so a center-only save never shows a full-row highlight.
    const [drawerDropTarget, setDrawerDropTarget] = useState<DrawerDropTarget | null>(null);
    const drawerDropTargetKeyRef = useRef<string | null>(null);
+   // Same-folder item reorder: the insertion boundary the line renders at. The ref is the drop truth
+   // written every move; the state mirror (for the line) commits only when the boundary slot changes, so
+   // a 120 Hz pointer stream never re-renders the item list. `draggedItemIdRef` scopes it to the held item.
+   const draggedItemIdRef = useRef<string | null>(null);
+   const insertionBoundaryRef = useRef<SortableInsertionBoundary | null>(null);
+   const insertionBoundaryKeyRef = useRef<string | null>(null);
+   const [insertionBoundary, setInsertionBoundary] = useState<SortableInsertionBoundary | null>(null);
    // The live cursor each move, so a spring nav can anchor the post-nav grace below.
    const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
    // After a spring nav the view reflows under the STATIONARY cursor (e.g. at root the
@@ -273,15 +281,50 @@ export function useDragFeedbackLayer({
 
       springControllerRef.current?.setTarget(drawerTarget ?? tabTarget);
 
-      // Force-morph (the "full card only in the drawer items area" rule): decide by
-      // real cursor geometry against the items-area rect, NOT dnd-kit's `over`.
+      // Whether the cursor is geometrically inside the items area (real hit-test, NOT dnd-kit's
+      // `over`, whose closestCenter fallback snaps to the nearest row even in neutral space). Gates
+      // the reorder insertion boundary below.
       const overItemsArea = !!itemsAreaRect &&
          event.clientX >= itemsAreaRect.left && event.clientX <= itemsAreaRect.right &&
          event.clientY >= itemsAreaRect.top && event.clientY <= itemsAreaRect.bottom;
-      const nextForce = shouldForceMorph(dragKindRef.current, overItemsArea);
+      // Drawer items always morph to the cursor cluster, so the dragged preview never covers the
+      // items list (the reorder line + gap is the destination signal).
+      const nextForce = shouldForceMorph(dragKindRef.current);
       if (nextForce !== forceMorphRef.current) {
          forceMorphRef.current = nextForce;
          setForceMorph(nextForce);
+      }
+
+      // Item reorder insertion boundary: only for a same-folder item drag whose cursor is over the items
+      // body. Read the rows' live rects (a static list, so they read at their own slots) and resolve the
+      // boundary the line + gap render at. The ref is the drop truth; the state mirror commits only when the
+      // boundary slot's key changes. Any other drag (folder, move-into, cross-folder, chrome) clears it.
+      const reorderKind = dragKindRef.current;
+      const isItemReorder =
+         reorderKind === 'drawer-character' || reorderKind === 'drawer-openable' || reorderKind === 'drawer-component';
+      let nextBoundary: SortableInsertionBoundary | null = null;
+      const activeItemId = draggedItemIdRef.current;
+      if (isItemReorder && activeItemId && overItemsArea) {
+         const view = useDrawerStore.getState().currentFolderView;
+         // Only a reorder when the held item lives in the viewed folder; a spring-navigated item over the
+         // body is a move-in (append), which has no ordered slot, so no line is shown.
+         if ((view?.items ?? []).some((item) => item.id === activeItemId)) {
+            const rows: SortableRowRect[] = Array.from(
+               document.querySelectorAll<HTMLElement>('[data-drawer-item-id]'),
+            ).flatMap((el) => {
+               const id = el.dataset.drawerItemId;
+               if (!id) return [];
+               const r = el.getBoundingClientRect();
+               return [{ id, top: r.top, bottom: r.bottom }];
+            });
+            nextBoundary = resolveSortableOverId(rows, event.clientY);
+         }
+      }
+      insertionBoundaryRef.current = nextBoundary;
+      const nextBoundaryKey = nextBoundary ? `${nextBoundary.overId}:${nextBoundary.side}` : null;
+      if (nextBoundaryKey !== insertionBoundaryKeyRef.current) {
+         insertionBoundaryKeyRef.current = nextBoundaryKey;
+         setInsertionBoundary(nextBoundary);
       }
 
       // See-Workspace recede dwell: only while Expanded and dragging a drawer ITEM. Hit-test the strip
@@ -317,6 +360,8 @@ export function useDragFeedbackLayer({
       wasOverTabLane: isOverTabLaneRef.current,
       dragKind: dragKindRef.current,
       manualDrawerTarget: hoveredDrawerTargetRef.current,
+      // The insertion boundary the line showed, so the reorder drop lands at the exact slot.
+      insertionBoundary: insertionBoundaryRef.current,
       // The last cursor position, for a board drop's world placement (cleared by cleanup).
       dropPointer: lastPointerRef.current,
       // Snapshotted here (not read live in the route) because the teardown nulls the ref before the
@@ -353,6 +398,12 @@ export function useDragFeedbackLayer({
          drawerDropTargetKeyRef.current = null;
          setDrawerDropTarget(null);
       }
+      draggedItemIdRef.current = null;
+      insertionBoundaryRef.current = null;
+      if (insertionBoundaryKeyRef.current !== null) {
+         insertionBoundaryKeyRef.current = null;
+         setInsertionBoundary(null);
+      }
       navGraceAnchorRef.current = null;
       lastPointerRef.current = null;
       if (forceMorphRef.current) {
@@ -385,8 +436,11 @@ export function useDragFeedbackLayer({
       isFolderDragActive,
       springTarget,
       workspaceDwellKey,
+      // Item-reorder line: the boundary it renders at.
+      insertionBoundary,
       // The refs and flags `handleDragStart` arms and `handleDragOver` refreshes.
       dragKindRef,
+      draggedItemIdRef,
       tabStripElRef,
       isOverTabLaneRef,
       overZoneRef,

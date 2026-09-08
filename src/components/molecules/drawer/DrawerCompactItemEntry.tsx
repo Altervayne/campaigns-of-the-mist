@@ -86,7 +86,7 @@ export function DrawerCompactItemEntry({ item, parentFolderId, onRename, onDelet
                >
                   {/* The whole row is the drag handle; the menu overlays it on hover (a sibling, so a menu
                       click never starts a drag). */}
-                  <div {...dragAttributes} {...dragListeners} className="cursor-grab">
+                  <div {...dragAttributes} {...dragListeners} data-drawer-item-id={item.id} className="cursor-grab">
                      <DrawerListRow
                         type={item.type}
                         name={item.name}

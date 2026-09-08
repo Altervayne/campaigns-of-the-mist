@@ -9,7 +9,7 @@ import type { CharacterState } from '@/lib/stores/characterStore';
 import type { DrawerState } from '@/lib/stores/drawerStore';
 import type { Character } from '@/lib/types/character';
 import type { ActiveDragItem } from '@/lib/utils/dnd';
-import type { DragKind, DrawerDropTarget } from '@/lib/utils/dragFeedback';
+import type { DragKind, DrawerDropTarget, SortableInsertionBoundary } from '@/lib/utils/dragFeedback';
 
 /*
  * The contract between `useDragEndRouter` and its route modules.
@@ -24,6 +24,8 @@ export interface DragEndSnapshot {
    wasOverTabLane: boolean;
    dragKind: DragKind;
    manualDrawerTarget: DrawerDropTarget | null;
+   /** The insertion boundary the line showed for a same-folder item reorder (null otherwise). */
+   insertionBoundary: SortableInsertionBoundary | null;
    dropPointer: { x: number; y: number } | null;
    /** The character a dragged sheet item came from, for the cross-character import (null otherwise). */
    dragSourceCharacterId: string | null;

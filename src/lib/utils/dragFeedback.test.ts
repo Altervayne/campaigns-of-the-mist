@@ -10,6 +10,7 @@ import {
    createSpringController,
    deriveDragContext,
    drawerDropTargetKey,
+   insertionIndexForBoundary,
    isOverTabLaneFor,
    isWithinTabLane,
    resolveDrawerDropTarget,
@@ -163,23 +164,17 @@ describe('deriveDragContext (kind + over-zone -> action)', () => {
    });
 });
 
-describe('shouldForceMorph (drawer items morph except in the items area)', () => {
-   it('forces morph for a drawer item when NOT geometrically over the items area', () => {
-      expect(shouldForceMorph('drawer-component', false)).toBe(true);
-      expect(shouldForceMorph('drawer-character', false)).toBe(true);
-      expect(shouldForceMorph('drawer-openable', false)).toBe(true);
-   });
-
-   it('does NOT force morph while over the items area (full overlay for reordering)', () => {
-      expect(shouldForceMorph('drawer-component', true)).toBe(false);
-      expect(shouldForceMorph('drawer-character', true)).toBe(false);
-      expect(shouldForceMorph('drawer-openable', true)).toBe(false);
+describe('shouldForceMorph (drawer items always morph to the cursor cluster)', () => {
+   it('forces morph for every drawer item kind, so the preview never covers the list', () => {
+      expect(shouldForceMorph('drawer-component')).toBe(true);
+      expect(shouldForceMorph('drawer-character')).toBe(true);
+      expect(shouldForceMorph('drawer-openable')).toBe(true);
    });
 
    it('never forces morph for folders, sheet items, or tabs', () => {
-      expect(shouldForceMorph('drawer-folder', false)).toBe(false);
-      expect(shouldForceMorph('sheet-item', false)).toBe(false);
-      expect(shouldForceMorph('tab', false)).toBe(false);
+      expect(shouldForceMorph('drawer-folder')).toBe(false);
+      expect(shouldForceMorph('sheet-item')).toBe(false);
+      expect(shouldForceMorph('tab')).toBe(false);
    });
 });
 
@@ -246,7 +241,7 @@ describe('resolveDrawerDropTarget (manual in-drawer drop hit-test)', () => {
    });
 });
 
-describe('resolveSortableOverId (live-geometry over, clamped at edges)', () => {
+describe('resolveSortableOverId (live-geometry boundary, clamped at edges)', () => {
    // Three 20px rows stacked from y=100, intentionally out of order to prove the sort.
    const rows = [
       { id: 'b', top: 120, bottom: 140 },
@@ -254,36 +249,103 @@ describe('resolveSortableOverId (live-geometry over, clamped at edges)', () => {
       { id: 'c', top: 140, bottom: 160 },
    ];
 
-   it('cursor above the first row -> the first row', () => {
-      expect(resolveSortableOverId(rows, 50)).toBe('a');
-      expect(resolveSortableOverId(rows, 100)).toBe('a');
+   it('cursor above the first row -> before the first row', () => {
+      expect(resolveSortableOverId(rows, 50)).toEqual({ overId: 'a', side: 'before' });
+      expect(resolveSortableOverId(rows, 100)).toEqual({ overId: 'a', side: 'before' });
    });
 
-   it('cursor below the last row -> the last row', () => {
-      expect(resolveSortableOverId(rows, 160)).toBe('c');
-      expect(resolveSortableOverId(rows, 9999)).toBe('c');
+   it('cursor below the last row -> after the last row', () => {
+      expect(resolveSortableOverId(rows, 160)).toEqual({ overId: 'c', side: 'after' });
+      expect(resolveSortableOverId(rows, 9999)).toEqual({ overId: 'c', side: 'after' });
    });
 
-   it('cursor within a row -> that row', () => {
-      expect(resolveSortableOverId(rows, 110)).toBe('a');
-      expect(resolveSortableOverId(rows, 150)).toBe('c');
+   it('cursor in a row takes the side from its midpoint', () => {
+      // Row a is 100..120 (mid 110): 105 -> before, 115 -> after. Row c is 140..160 (mid 150).
+      expect(resolveSortableOverId(rows, 105)).toEqual({ overId: 'a', side: 'before' });
+      expect(resolveSortableOverId(rows, 115)).toEqual({ overId: 'a', side: 'after' });
+      expect(resolveSortableOverId(rows, 145)).toEqual({ overId: 'c', side: 'before' });
+      expect(resolveSortableOverId(rows, 155)).toEqual({ overId: 'c', side: 'after' });
    });
 
-   it('single item: any cursor -> that item', () => {
+   it('single item: any cursor -> that item, side by midpoint', () => {
       const one = [{ id: 'only', top: 0, bottom: 40 }];
-      expect(resolveSortableOverId(one, -10)).toBe('only');
-      expect(resolveSortableOverId(one, 999)).toBe('only');
+      expect(resolveSortableOverId(one, -10)).toEqual({ overId: 'only', side: 'before' });
+      expect(resolveSortableOverId(one, 999)).toEqual({ overId: 'only', side: 'after' });
    });
 
    it('a gap between rows resolves to the nearest by midpoint', () => {
-      // Two rows with a gap 120..200; 130 is nearest the first (mid 110), 190 the second (mid 210).
+      // Two rows with a gap 120..200; 130 is nearest the first (mid 110), 195 the second (mid 210).
       const gapped = [{ id: 'top', top: 100, bottom: 120 }, { id: 'bot', top: 200, bottom: 220 }];
-      expect(resolveSortableOverId(gapped, 130)).toBe('top');
-      expect(resolveSortableOverId(gapped, 195)).toBe('bot');
+      expect(resolveSortableOverId(gapped, 130)).toEqual({ overId: 'top', side: 'after' });
+      expect(resolveSortableOverId(gapped, 195)).toEqual({ overId: 'bot', side: 'before' });
    });
 
    it('empty -> null', () => {
       expect(resolveSortableOverId([], 50)).toBeNull();
+   });
+});
+
+describe('insertionIndexForBoundary (boundary -> array-move target)', () => {
+   const ids = ['a', 'b', 'c', 'd'];
+
+   it('dragging down lands the item at the resolved boundary', () => {
+      // a before c -> between b and c; after a removed that is index 1.
+      expect(insertionIndexForBoundary(ids, 'a', { overId: 'c', side: 'before' })).toBe(1);
+      // a after c -> between c and d; after a removed that is index 2.
+      expect(insertionIndexForBoundary(ids, 'a', { overId: 'c', side: 'after' })).toBe(2);
+   });
+
+   it('dragging up lands the item at the resolved boundary', () => {
+      expect(insertionIndexForBoundary(ids, 'd', { overId: 'b', side: 'before' })).toBe(1);
+      expect(insertionIndexForBoundary(ids, 'd', { overId: 'a', side: 'after' })).toBe(1);
+   });
+
+   it('a boundary flanking the item\'s own slot is a no-op', () => {
+      expect(insertionIndexForBoundary(ids, 'b', { overId: 'b', side: 'before' })).toBeNull();
+      expect(insertionIndexForBoundary(ids, 'b', { overId: 'b', side: 'after' })).toBeNull();
+      // Dropping just before the next neighbour is the same slot -> no-op.
+      expect(insertionIndexForBoundary(ids, 'b', { overId: 'c', side: 'before' })).toBeNull();
+      // Dropping just after the previous neighbour is the same slot -> no-op.
+      expect(insertionIndexForBoundary(ids, 'b', { overId: 'a', side: 'after' })).toBeNull();
+   });
+
+   it('a missing id -> null', () => {
+      expect(insertionIndexForBoundary(ids, 'x', { overId: 'c', side: 'before' })).toBeNull();
+      expect(insertionIndexForBoundary(ids, 'a', { overId: 'x', side: 'before' })).toBeNull();
+   });
+});
+
+describe('drop lands where the insertion line showed (resolver -> reorder)', () => {
+   // Applies the boundary through reorderList (the store\'s array-move) and checks the item lands at the
+   // slot the line drew - the regression guard for the "one row off" failure.
+   const reorder = <T,>(list: T[], from: number, to: number): T[] => {
+      const result = Array.from(list);
+      const [removed] = result.splice(from, 1);
+      result.splice(to, 0, removed);
+      return result;
+   };
+   const ids = ['a', 'b', 'c', 'd'];
+   const rowRects = [
+      { id: 'a', top: 0, bottom: 20 },
+      { id: 'b', top: 20, bottom: 40 },
+      { id: 'c', top: 40, bottom: 60 },
+      { id: 'd', top: 60, bottom: 80 },
+   ];
+
+   it('cursor in c\'s lower half drops the dragged a after c', () => {
+      const boundary = resolveSortableOverId(rowRects, 55); // c mid 50 -> after
+      expect(boundary).toEqual({ overId: 'c', side: 'after' });
+      const target = insertionIndexForBoundary(ids, 'a', boundary!);
+      expect(target).toBe(2);
+      expect(reorder(ids, ids.indexOf('a'), target!)).toEqual(['b', 'c', 'a', 'd']);
+   });
+
+   it('cursor above the first row drops the dragged d before a', () => {
+      const boundary = resolveSortableOverId(rowRects, -5);
+      expect(boundary).toEqual({ overId: 'a', side: 'before' });
+      const target = insertionIndexForBoundary(ids, 'd', boundary!);
+      expect(target).toBe(0);
+      expect(reorder(ids, ids.indexOf('d'), target!)).toEqual(['d', 'a', 'b', 'c']);
    });
 });
 

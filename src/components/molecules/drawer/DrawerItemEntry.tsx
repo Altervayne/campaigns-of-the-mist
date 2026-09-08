@@ -60,6 +60,7 @@ export function DrawerItemEntry({ item, parentFolderId, onRename, onDelete, onMo
             <DragStaticWrapper isBeingDragged={isBeingDragged}>
                <div
                   ref={revealRef}
+                  data-drawer-item-id={item.id}
                   className={cn('relative group/item rounded-lg data-[state=open]:bg-muted', isRevealed && 'motion-safe:animate-drawer-reveal')}
                   onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
                >

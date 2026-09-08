@@ -143,10 +143,10 @@ function resolveExpandedLibraryItemOver(args: Parameters<CollisionDetection>[0])
 
 /**
  * The side-panel's same-folder REORDER over for a drawer-item drag: the over sibling resolved from the
- * item rows' LIVE rects (the shuffle transform subtracted so they read at their static slots, clamped at
- * the edges) - the keep-shuffle fix. Shared by the regular `drawer-item` branch AND the character/board
- * (`FULL_*`) reorder fallback so all drawer items reorder identically. Returns null when there's no
- * pointer or the cursor isn't over the items body, so the caller keeps its center-based fallback.
+ * item rows' LIVE rects (a static list, so the rects read at their own slots), clamped at the edges.
+ * Shared by the regular `drawer-item` branch AND the character/board (`FULL_*`) reorder fallback so all
+ * drawer items reorder identically. Returns null when there's no pointer or the cursor isn't over the
+ * items body, so the caller keeps its center-based fallback.
  */
 function resolveSidePanelItemReorderOver(args: Parameters<CollisionDetection>[0]): Collision[] | null {
    const pointer = args.pointerCoordinates;
@@ -163,14 +163,12 @@ function resolveSidePanelItemReorderOver(args: Parameters<CollisionDetection>[0]
       const node = container.node?.current;
       if (!node) return [];
       const rect = node.getBoundingClientRect();
-      // Static slot (subtract the live sort transform), so the held row anchors at its own place and a
-      // drop in place is a true no-op - reading the shuffled rect would feed back into the shuffle.
-      const transform = getComputedStyle(node).transform;
-      const translateY = transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).m42 : 0;
-      return [{ id: String(container.id), top: rect.top - translateY, bottom: rect.bottom - translateY }];
+      // The list is static (staticListSortingStrategy), so rows read at their own slots - no shuffle
+      // transform to subtract, and a drop in place stays a true no-op.
+      return [{ id: String(container.id), top: rect.top, bottom: rect.bottom }];
    });
-   const overId = resolveSortableOverId(itemRows, pointer.y);
-   return overId ? [{ id: overId }] : null;
+   const boundary = resolveSortableOverId(itemRows, pointer.y);
+   return boundary ? [{ id: boundary.overId }] : null;
 }
 
 export const customCollisionDetection: CollisionDetection = (args) => {
@@ -253,9 +251,9 @@ export const customCollisionDetection: CollisionDetection = (args) => {
          return primaryCollisions;
       }
 
-      // Same-folder REORDER: the live-geometry over (the keep-shuffle fix), so a character/board reorders
-      // exactly like a regular item - NOT dnd-kit's center-only measured-rect collision, which desyncs in
-      // the scrollable/animated drawer (the jank). The drag-out zones above keep priority.
+      // Same-folder REORDER: the live-geometry over, so a character/board reorders exactly like a regular
+      // item - NOT dnd-kit's center-only measured-rect collision, which desyncs in the scrollable/animated
+      // drawer (the jank). The drag-out zones above keep priority.
       const reorderOver = resolveSidePanelItemReorderOver(args);
       if (reorderOver) return reorderOver;
 
@@ -308,8 +306,8 @@ export const customCollisionDetection: CollisionDetection = (args) => {
          return surfaceZoneCollisions;
       }
 
-      // Same-folder REORDER by live geometry (the keep-shuffle fix), shared with the character/board
-      // branch. Falls through to the center-based path below when the cursor isn't over the items body.
+      // Same-folder REORDER by live geometry, shared with the character/board branch. Falls through to the
+      // center-based path below when the cursor isn't over the items body.
       const reorderOver = resolveSidePanelItemReorderOver(args);
       if (reorderOver) return reorderOver;
 

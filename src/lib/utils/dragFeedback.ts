@@ -179,22 +179,16 @@ export function deriveDragContext(
 /**
  * Whether a dragged DRAWER ITEM (a component, character, or openable item) should be
  * forced into morph mode regardless of whether it has an action descriptor. Drawer items
- * keep their full card overlay ONLY while the cursor is genuinely inside the drawer
- * items area (for precise reordering); everywhere else they morph to the cursor
- * cluster, showing just the dot + identity when there is no action glyph. Folders
- * and sheet items are not force-morphed (they keep the descriptor-driven default).
- *
- * `overItemsArea` MUST come from a real geometry hit-test, not dnd-kit's `over`:
- * the collision detection's closestCenter fallback snaps `over` to the nearest item
- * even in neutral space, which would falsely read as the items area.
+ * always morph to the cursor cluster (dot + identity), so the preview never covers the
+ * surface beneath: over the items area the reorder destination is read from the insertion
+ * line + gap, which a full-size card overlay would bury. Folders and sheet items are not
+ * force-morphed (they keep the descriptor-driven default).
  *
  * @param kind - The classified drag kind.
- * @param overItemsArea - Whether the cursor is geometrically inside the items area.
  * @returns Whether to funnel the clone even with no descriptor.
  */
-export function shouldForceMorph(kind: DragKind, overItemsArea: boolean): boolean {
-   if (kind !== 'drawer-component' && kind !== 'drawer-character' && kind !== 'drawer-openable') return false;
-   return !overItemsArea;
+export function shouldForceMorph(kind: DragKind): boolean {
+   return kind === 'drawer-component' || kind === 'drawer-character' || kind === 'drawer-openable';
 }
 
 /**
@@ -399,24 +393,36 @@ export interface SortableRowRect {
 }
 
 /**
- * Resolves which sortable item row the cursor is "over" from the rows' LIVE rects, replacing dnd-kit's
+ * An insertion boundary: the over row plus which of its edges the cursor favours. `before` marks the top
+ * edge of `overId`, `after` its bottom edge, so a single line + gap can render at the exact slot and the
+ * drop can convert it to an index.
+ */
+export interface SortableInsertionBoundary {
+   overId: string;
+   side: 'before' | 'after';
+}
+
+/**
+ * Resolves the insertion boundary the cursor points at from the rows' LIVE rects, replacing dnd-kit's
  * measured-rect collision (those desync in the drawer's scrollable / layout-animated context, the same
  * reason folders use a geometry resolver). Clamped at the edges so the hard cases land: cursor above the
- * first row -> the first row, below the last -> the last row, within a row -> that row, in a gap between
- * rows -> the nearest by midpoint. The live-shuffle then opens the gap at the right place.
+ * first row -> before the first row, below the last -> after the last, within/near a row -> that row with
+ * the side taken from the row midpoint. The insertion line + gap then open at that boundary.
  *
  * @param rows - The sortable rows' ids + live rects (any order).
  * @param cursorY - Cursor clientY.
- * @returns The over row's id, or null when there are no rows.
+ * @returns The over row + side, or null when there are no rows.
  */
-export function resolveSortableOverId(rows: SortableRowRect[], cursorY: number): string | null {
+export function resolveSortableOverId(rows: SortableRowRect[], cursorY: number): SortableInsertionBoundary | null {
    if (rows.length === 0) return null;
    const sorted = [...rows].sort((a, b) => a.top - b.top);
-   if (cursorY <= sorted[0].top) return sorted[0].id;
+   if (cursorY <= sorted[0].top) return { overId: sorted[0].id, side: 'before' };
    const last = sorted[sorted.length - 1];
-   if (cursorY >= last.bottom) return last.id;
+   if (cursorY >= last.bottom) return { overId: last.id, side: 'after' };
+   const sideOf = (row: SortableRowRect): 'before' | 'after' =>
+      cursorY < (row.top + row.bottom) / 2 ? 'before' : 'after';
    for (const row of sorted) {
-      if (cursorY >= row.top && cursorY <= row.bottom) return row.id;
+      if (cursorY >= row.top && cursorY <= row.bottom) return { overId: row.id, side: sideOf(row) };
    }
    // In a gap between rows: the nearest row by midpoint.
    let best = sorted[0];
@@ -428,7 +434,30 @@ export function resolveSortableOverId(rows: SortableRowRect[], cursorY: number):
          best = row;
       }
    }
-   return best.id;
+   return { overId: best.id, side: sideOf(best) };
+}
+
+/**
+ * Converts an insertion boundary to the array-move target index for `reorderItems` (the position the
+ * dragged item lands at AFTER it is spliced out). Returns null when the move is a no-op (the boundary
+ * flanks the item's own slot) or when either id is missing, so the caller skips the reorder.
+ *
+ * @param orderedIds - The current sibling ids in order.
+ * @param activeId - The dragged item's id.
+ * @param boundary - The resolved insertion boundary.
+ * @returns The reorder target index, or null for a no-op.
+ */
+export function insertionIndexForBoundary(
+   orderedIds: string[],
+   activeId: string,
+   boundary: SortableInsertionBoundary,
+): number | null {
+   const oldIndex = orderedIds.indexOf(activeId);
+   const baseIndex = orderedIds.indexOf(boundary.overId);
+   if (oldIndex === -1 || baseIndex === -1) return null;
+   const insertionIndex = boundary.side === 'before' ? baseIndex : baseIndex + 1;
+   const newIndex = insertionIndex > oldIndex ? insertionIndex - 1 : insertionIndex;
+   return newIndex === oldIndex ? null : newIndex;
 }
 
 /** A sortable grid cell's id + rect, for resolving the `over` cell from live geometry in a 2D grid. */

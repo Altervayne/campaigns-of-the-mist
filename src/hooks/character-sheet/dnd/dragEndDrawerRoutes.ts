@@ -1,6 +1,9 @@
 // -- Other Library Imports --
 import toast from 'react-hot-toast';
 
+// -- Utils Imports --
+import { insertionIndexForBoundary } from '@/lib/utils/dragFeedback';
+
 // -- Store Imports --
 import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { getChildFolders, whenFolderTreeSettled } from '@/lib/drawer/drawerFolderTree';
@@ -125,7 +128,7 @@ export function routeManualDrawerDrop(
 // ##############################################
 export function routeDrawerDrag(
    event: DragEndEvent,
-   { over, activeType, overType, overIdStr, dropPointer }: DragEndTarget,
+   { over, activeType, overType, overIdStr, dropPointer, insertionBoundary }: DragEndTarget,
    {
       character, currentFolderView, tNotifications, contractIfExpanded,
       reorderItems, openCharacterTab, openBoardTab, openNoteTab, openPdfTab, openMapTab, setActiveTab, setContextualGame,
@@ -260,12 +263,21 @@ export function routeDrawerDrag(
       // NOTE: moves INTO a folder / Back / the items body of a different folder, and
       // ALL folder slot placements (reorder + cross-folder insert), are handled by the
       // manual geometry resolver above; this block now only handles same-folder
-      // item REORDER. The `over` is resolved from live row geometry (customCollisionDetection),
-      // so the live-shuffle lands on the right sibling - reliable at the edges and in place.
+      // item REORDER. The pointer drag lands at the insertion boundary the line showed
+      // (resolved from live row geometry); a keyboard drag has no boundary, so it falls
+      // back to landing at the over row's slot.
       if (overType === 'drawer-item' && activeIsItem && parentFolderId === (over.data.current?.parentFolderId ?? null)) {
-         const oldIndex = itemsInScope.findIndex(item => item.id === active.id);
-         const overIndex = itemsInScope.findIndex(item => item.id === over.id);
-         if (oldIndex !== -1 && overIndex !== -1) void reorderItems(parentFolderId, oldIndex, overIndex);
+         const orderedIds = itemsInScope.map((item) => item.id);
+         const activeId = active.id.toString();
+         const oldIndex = orderedIds.indexOf(activeId);
+         let newIndex: number | null = null;
+         if (insertionBoundary) {
+            newIndex = insertionIndexForBoundary(orderedIds, activeId, insertionBoundary);
+         } else {
+            const overIndex = orderedIds.indexOf(over.id.toString());
+            newIndex = overIndex !== -1 && overIndex !== oldIndex ? overIndex : null;
+         }
+         if (oldIndex !== -1 && newIndex !== null) void reorderItems(parentFolderId, oldIndex, newIndex);
          return true;
       }
    }

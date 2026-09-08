@@ -108,7 +108,9 @@ export function useCharacterSheetDnD() {
       isFolderDragActive,
       springTarget,
       workspaceDwellKey,
+      insertionBoundary,
       dragKindRef,
+      draggedItemIdRef,
       tabStripElRef,
       isOverTabLaneRef,
       overZoneRef,
@@ -181,6 +183,11 @@ export function useCharacterSheetDnD() {
          const drawerItem = active.data.current.item as DrawerItem | FolderType;
          setActiveDragItem(drawerItem);
          setIdentity(buildDragIdentity({ kind: dragKindRef.current, active, untitledLabel }));
+         // Arm the item-reorder line: the held item's id (for the same-folder gate). Folders reorder
+         // via their own slot idiom, not this.
+         if (dragKindRef.current !== 'drawer-folder') {
+            draggedItemIdRef.current = String(active.id);
+         }
          // A component dragged while a character of a DIFFERENT game is loaded can't be
          // dropped on the sheet, flag it to show the "can't drop here" overlay. NEUTRAL
          // items are game-agnostic, so they are never incompatible.
@@ -204,7 +211,7 @@ export function useCharacterSheetDnD() {
          dragSourceCharacterIdRef.current = character?.id ?? null;
       }
    }, [character, setDrawerOpen, handlePointerMove, captureGrab, setIdentity, tNotifications, draggedFolderIdRef,
-      dragKindRef, dragSourceCharacterIdRef, isOverTabLaneRef, overZoneRef, tabStripElRef,
+      dragKindRef, draggedItemIdRef, dragSourceCharacterIdRef, isOverTabLaneRef, overZoneRef, tabStripElRef,
       setIsDrawerItemDragActive, setIsFolderDragActive, setIsIncompatibleComponentDrag]);
 
    const handleDragOver = useCallback((event: DragOverEvent) => {
@@ -390,6 +397,8 @@ export function useCharacterSheetDnD() {
       workspaceDwellKey,
       // True while a folder is dragged, so the drawer surfaces show the reorder slots in any view.
       isFolderDragActive,
+      // Same-folder item reorder: the boundary the insertion line renders at.
+      insertionBoundary,
       // Content-aware sheet highlight: which section to light up.
       sheetHighlight,
       // True while a game-incompatible component is dragged with a character loaded,

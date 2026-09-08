@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 // -- Other Library Imports --
 import { AnimatePresence, motion } from 'framer-motion';
 import { useDroppable } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext } from '@dnd-kit/sortable';
 import cuid from 'cuid';
 
 // -- Basic UI Imports --
@@ -18,7 +18,7 @@ import { Plus, ArrowLeft, Inbox, ArrowUpToLine, Download, Upload, Maximize2 } fr
 import { cn } from '@/lib/utils';
 import { staticListSortingStrategy } from '@/lib/utils/dnd';
 import { SPRING_BACK_KEY } from '@/lib/utils/dragFeedback';
-import type { DrawerDropTarget } from '@/lib/utils/dragFeedback';
+import type { DrawerDropTarget, SortableInsertionBoundary } from '@/lib/utils/dragFeedback';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { ACCEPT_DRAWER_IMPORT } from '@/lib/utils/fileAccept';
 
@@ -33,6 +33,7 @@ import { DrawerSearchResultCard } from '@/components/molecules/drawer/DrawerSear
 import { DrawerSortControl } from '@/components/molecules/drawer/DrawerSortControl';
 import { Breadcrumb } from '@/components/molecules/Breadcrumbs';
 import FolderDropZone from '@/components/molecules/drawer/FolderDropZone';
+import { DrawerInsertionMarker } from '@/components/molecules/drawer/DrawerInsertionMarker';
 import { DrawerHeader } from '@/components/molecules/drawer/DrawerHeader';
 import { DrawerItemsSkeleton } from '@/components/molecules/drawer/DrawerContentSkeleton';
 import { DrawerReadyContext } from '@/components/organisms/drawer/DrawerReadyContext';
@@ -73,7 +74,7 @@ const contentVariants: Variants = {
 };
 
 
-export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = false, drawerDropTarget = null, overDragId, springTargetId = null }: { isDragHovering : boolean, activeDragId: string | null, isFolderDragActive?: boolean, drawerDropTarget?: DrawerDropTarget | null, overDragId: string | null; springTargetId?: string | null; }) {
+export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = false, drawerDropTarget = null, overDragId, springTargetId = null, insertionBoundary = null }: { isDragHovering : boolean, activeDragId: string | null, isFolderDragActive?: boolean, drawerDropTarget?: DrawerDropTarget | null, overDragId: string | null; springTargetId?: string | null; insertionBoundary?: SortableInsertionBoundary | null; }) {
    const { t: t } = useTranslation();
    const { t: tActions } = useTranslation()
 
@@ -154,6 +155,24 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
    // Rich previews stay deferred (cheap shells) until the open animation settles, so a populated drawer
    // slides in smoothly and fills content after.
    const [ready, setReady] = useState(false);
+
+   // The reorder insertion line at the resolved boundary. `markerBeforeId` renders it above that row,
+   // `markerAtEnd` below the last. The slot flush against the dragged row is suppressed (dropping there
+   // is a no-op), so the line never hugs the faded source.
+   let markerBeforeId: string | null = null;
+   let markerAtEnd = false;
+   if (insertionBoundary) {
+      const baseIndex = currentItems.findIndex((item) => item.id === insertionBoundary.overId);
+      if (baseIndex !== -1) {
+         const slot = insertionBoundary.side === 'before' ? baseIndex : baseIndex + 1;
+         const activeIndex = currentItems.findIndex((item) => item.id === activeDragId);
+         const isNoOp = activeIndex !== -1 && (slot === activeIndex || slot === activeIndex + 1);
+         if (!isNoOp) {
+            if (slot >= currentItems.length) markerAtEnd = true;
+            else markerBeforeId = currentItems[slot].id;
+         }
+      }
+   }
 
    return (
       <motion.aside
@@ -242,15 +261,11 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                         <>
                         {/* Folders render from the in-memory cache, so they are present instantly on
                             navigation - no skeleton here. Only the items area (below) shows a skeleton
-                            while its query runs. */}
-                        {/* Reflow containers animate POSITION not size: a full `layout` scales the box to
-                            its new size, which stretches the non-`layout` children (folder rows, cards)
-                            mid-animation. `layout="position"` slides them into place without that distortion. */}
-                        <motion.div data-tutorial="drawer-folders" layout="position" transition={{ duration: 0.1 }} className="flex flex-col w-full p-2 pt-0 border-b-2 border-border overflow-hidden shrink-0">
+                            while its query runs. The body cross-fade owns the navigation appearance, so
+                            these regions carry no per-row layout projection. */}
+                        <div data-tutorial="drawer-folders" className="flex flex-col w-full p-2 pt-0 border-b-2 border-border overflow-hidden shrink-0">
                            {currentFolderId && (
-                              <motion.div
-                                 layout="position"
-                                 transition={{ duration: 0.1 }}
+                              <div
                                  ref={backButtonRef}
                                  data-drawer-back
                                  onClick={() => navigateToFolder(parentFolderId)}
@@ -263,7 +278,7 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                                  <ArrowLeft className="h-5 w-5" />
                                  <span className="font-medium text-sm">{tActions('Drawer.Actions.moveUp')}</span>
                                  <SpringDwellAffordance active={springTargetId === SPRING_BACK_KEY} />
-                              </motion.div>
+                              </div>
                            )}
                            {currentFolders.length > 0 && (
                               <SortableContext items={folderIds} strategy={staticListSortingStrategy}>
@@ -310,15 +325,15 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                                  />
                               </SortableContext>
                            )}
-                           <motion.div layout="position" transition={{ duration: 0.1 }} className="bg-card mt-1 border-2 border-dashed border-border rounded">
+                           <div className="bg-card mt-1 border-2 border-dashed border-border rounded">
                               <Button variant="ghost" className="w-full justify-start cursor-pointer" onClick={handleAddFolder}>
                                  <Plus className="mr-2 h-4 w-4" />
                                  {t('Drawer.addFolder')}
                               </Button>
-                           </motion.div>
-                        </motion.div>
+                           </div>
+                        </div>
 
-                        <motion.div data-tutorial="drawer-items" layout="position" transition={{ duration: 0.1 }} className="flex-1 p-1 flex flex-col">
+                        <div data-tutorial="drawer-items" className="flex-1 p-1 flex flex-col">
                            <div
                               ref={setNodeRef}
                               data-drawer-items-area
@@ -338,10 +353,10 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                                  <DrawerItemsSkeleton compact={isCompactDrawer} />
                               ) : currentItems.length > 0 ? (
                                  <div className="flex flex-col gap-2">
-                                    {/* Live shuffle: siblings animate aside to open a real gap where the
-                                        dragged item will land. The `over` is resolved by live geometry in
-                                        customCollisionDetection, so the shuffle lands correctly. */}
-                                    <SortableContext items={currentItems.map(item => item.id)} strategy={verticalListSortingStrategy}>
+                                    {/* Static list: rows hold their slots (staticListSortingStrategy, no
+                                        per-sibling shuffle). A single gap + insertion line opens at the
+                                        resolved boundary; the drop lands at that same slot. */}
+                                    <SortableContext items={currentItems.map(item => item.id)} strategy={staticListSortingStrategy}>
                                        {currentItems.map((item) => {
                                           const commonProps = {
                                              item,
@@ -351,20 +366,26 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                                              onMove: () => setActiveAction({ id: cuid(), type: 'move-item', target: item }),
                                           };
 
-                                          return isCompactDrawer
-                                             ? <DrawerCompactItemEntry key={item.id} {...commonProps} />
-                                             : <DrawerItemEntry key={item.id} {...commonProps} />;
+                                          return (
+                                             <React.Fragment key={item.id}>
+                                                {markerBeforeId === item.id && <DrawerInsertionMarker />}
+                                                {isCompactDrawer
+                                                   ? <DrawerCompactItemEntry {...commonProps} />
+                                                   : <DrawerItemEntry {...commonProps} />}
+                                             </React.Fragment>
+                                          );
                                        })}
+                                       {markerAtEnd && <DrawerInsertionMarker />}
                                     </SortableContext>
                                  </div>
                               ) : (
-                                 <motion.div layout="position" transition={{ duration: 0.1 }} className="text-center py-8 h-full flex flex-col justify-center items-center">
+                                 <div className="text-center py-8 h-full flex flex-col justify-center items-center">
                                     <Inbox className="mx-auto h-16 w-16 text-muted-foreground" />
                                     <p className="text-lg text-muted-foreground mt-2">{t('Drawer.emptyFolder')}</p>
-                                 </motion.div>
+                                 </div>
                               )}
                            </div>
-                        </motion.div>
+                        </div>
                         </>
                         )}
                      </motion.div>
