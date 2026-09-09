@@ -35,6 +35,7 @@ import { DrawerSortControl } from '@/components/molecules/drawer/DrawerSortContr
 import { Breadcrumb } from '@/components/molecules/Breadcrumbs';
 import FolderDropZone from '@/components/molecules/drawer/FolderDropZone';
 import { DrawerInsertionMarker } from '@/components/molecules/drawer/DrawerInsertionMarker';
+import { AnimatedDrawerItem } from '@/components/molecules/drawer/AnimatedDrawerItem';
 import { DrawerHeader } from '@/components/molecules/drawer/DrawerHeader';
 import { DrawerItemsSkeleton } from '@/components/molecules/drawer/DrawerContentSkeleton';
 import { DrawerReadyContext } from '@/components/organisms/drawer/DrawerReadyContext';
@@ -343,30 +344,38 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                                  // instant load never flashes it); the folder list above stays put.
                                  <DrawerItemsSkeleton compact={isCompactDrawer} />
                               ) : currentItems.length > 0 ? (
-                                 <div className="flex flex-col gap-2">
+                                 // Folder key: a navigation remounts the whole list, so the AnimatePresence
+                                 // inside starts fresh (initial={false}) and no row runs an enter/exit on
+                                 // nav - the body cross-fade owns that appearance. Add/delete of items
+                                 // within a folder keeps the container mounted, so those alone animate.
+                                 <div className="flex flex-col gap-2" key={currentFolderId ?? 'root'}>
                                     {/* Static list: rows hold their slots (staticListSortingStrategy, no
-                                        per-sibling shuffle). A single gap + insertion line opens at the
-                                        resolved boundary; the drop lands at that same slot. */}
+                                        per-sibling shuffle). A single insertion line marks the resolved
+                                        boundary; the drop lands at that same slot. */}
                                     <SortableContext items={currentItems.map(item => item.id)} strategy={staticListSortingStrategy}>
-                                       {currentItems.map((item) => {
-                                          const commonProps = {
-                                             item,
-                                             parentFolderId: currentFolderId,
-                                             onRename: () => setActiveAction({ id: cuid(), type: 'rename-item', target: item }),
-                                             onDelete: () => setActiveAction({ id: cuid(), type: 'delete-item', target: item }),
-                                             onMove: () => setActiveAction({ id: cuid(), type: 'move-item', target: item }),
-                                          };
+                                       {/* initial={false}: items present on mount do not animate in; only
+                                           a later add/delete does. Reorder keeps stable keys, so nothing fires. */}
+                                       <AnimatePresence initial={false}>
+                                          {currentItems.flatMap((item) => {
+                                             const commonProps = {
+                                                item,
+                                                parentFolderId: currentFolderId,
+                                                onRename: () => setActiveAction({ id: cuid(), type: 'rename-item', target: item }),
+                                                onDelete: () => setActiveAction({ id: cuid(), type: 'delete-item', target: item }),
+                                                onMove: () => setActiveAction({ id: cuid(), type: 'move-item', target: item }),
+                                             };
 
-                                          return (
-                                             <React.Fragment key={item.id}>
-                                                {markerBeforeId === item.id && <DrawerInsertionMarker />}
-                                                {isCompactDrawer
-                                                   ? <DrawerCompactItemEntry {...commonProps} />
-                                                   : <DrawerItemEntry {...commonProps} />}
-                                             </React.Fragment>
-                                          );
-                                       })}
-                                       {markerAtEnd && <DrawerInsertionMarker />}
+                                             return [
+                                                markerBeforeId === item.id && <DrawerInsertionMarker key={`marker-${item.id}`} />,
+                                                <AnimatedDrawerItem key={item.id} mode="collapse">
+                                                   {isCompactDrawer
+                                                      ? <DrawerCompactItemEntry {...commonProps} />
+                                                      : <DrawerItemEntry {...commonProps} />}
+                                                </AnimatedDrawerItem>,
+                                             ];
+                                          })}
+                                          {markerAtEnd && <DrawerInsertionMarker key="marker-end" />}
+                                       </AnimatePresence>
                                     </SortableContext>
                                  </div>
                               ) : (

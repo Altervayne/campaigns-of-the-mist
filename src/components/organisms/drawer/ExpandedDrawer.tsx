@@ -25,6 +25,7 @@ import { DrawerSortControl } from '@/components/molecules/drawer/DrawerSortContr
 import { DrawerHeader } from '@/components/molecules/drawer/DrawerHeader';
 import { DrawerGridSkeleton } from '@/components/molecules/drawer/DrawerContentSkeleton';
 import { DrawerInsertionMarker } from '@/components/molecules/drawer/DrawerInsertionMarker';
+import { AnimatedDrawerItem } from '@/components/molecules/drawer/AnimatedDrawerItem';
 import { DrawerGridInsertionBar } from '@/components/molecules/drawer/DrawerGridInsertionBar';
 import { DrawerModificationWindow } from '@/components/organisms/drawer/DrawerModificationWindow';
 import { Breadcrumb } from '@/components/molecules/Breadcrumbs';
@@ -347,38 +348,58 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                   // list - and the drop lands at that same slot. The `over` is resolved from live geometry in
                   // customCollisionDetection so the workspace behind never intercepts.
                   <SortableContext items={currentItems.map((item) => item.id)} strategy={staticListSortingStrategy}>
+                     {/* Folder key: a navigation remounts this list, so the AnimatePresence inside starts
+                         fresh (initial={false}) and no item runs an enter/exit on nav - the body cross-fade
+                         owns that appearance. Only a within-folder add/delete animates. */}
                      <div
+                        key={currentFolderId ?? 'root'}
                         data-drawer-grid={isCompactDrawer ? undefined : true}
                         className={isCompactDrawer ? 'flex flex-col gap-1' : 'grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3'}
                      >
-                        {currentItems.map((item, index) => {
-                           const commonProps = {
-                              item,
-                              parentFolderId: currentFolderId,
-                              onRename: () => setActiveAction({ id: cuid(), type: 'rename-item', target: item }),
-                              onDelete: () => setActiveAction({ id: cuid(), type: 'delete-item', target: item }),
-                              onMove: () => setActiveAction({ id: cuid(), type: 'move-item', target: item }),
-                           };
-                           const isLast = index === currentItems.length - 1;
-                           if (isCompactDrawer) {
-                              // Compact list: the horizontal line, gap-cancelled for the tighter gap-1.
-                              return (
-                                 <React.Fragment key={item.id}>
-                                    {markerBeforeId === item.id && <DrawerInsertionMarker className="-my-0.5" />}
-                                    <DrawerCompactItemEntry {...commonProps} />
-                                    {markerAtEnd && isLast && <DrawerInsertionMarker className="-my-0.5" />}
-                                 </React.Fragment>
-                              );
-                           }
-                           // Grid: the vertical bar in the gutter, overlaid on the target cell.
-                           return (
-                              <div key={item.id} className="relative">
-                                 {markerBeforeId === item.id && <DrawerGridInsertionBar side="left" />}
-                                 {markerAtEnd && isLast && <DrawerGridInsertionBar side="right" />}
-                                 <DrawerItemEntry {...commonProps} />
-                              </div>
-                           );
-                        })}
+                        {/* initial={false}: items present on mount do not animate in; reorder keeps stable
+                            keys, so only a later add/delete fires. */}
+                        <AnimatePresence initial={false}>
+                           {isCompactDrawer
+                              // Compact list: a row collapses/grows on delete/add; the horizontal line is
+                              // gap-cancelled for the tighter gap-1.
+                              ? [
+                                 ...currentItems.flatMap((item) => {
+                                    const commonProps = {
+                                       item,
+                                       parentFolderId: currentFolderId,
+                                       onRename: () => setActiveAction({ id: cuid(), type: 'rename-item', target: item }),
+                                       onDelete: () => setActiveAction({ id: cuid(), type: 'delete-item', target: item }),
+                                       onMove: () => setActiveAction({ id: cuid(), type: 'move-item', target: item }),
+                                    };
+                                    return [
+                                       markerBeforeId === item.id && <DrawerInsertionMarker key={`marker-${item.id}`} className="-my-0.5" />,
+                                       <AnimatedDrawerItem key={item.id} mode="collapse">
+                                          <DrawerCompactItemEntry {...commonProps} />
+                                       </AnimatedDrawerItem>,
+                                    ];
+                                 }),
+                                 markerAtEnd && <DrawerInsertionMarker key="marker-end" className="-my-0.5" />,
+                              ]
+                              // Grid: a cell fades + scales on delete/add (a track can't collapse); the
+                              // vertical bar sits in the gutter, overlaid on the target cell.
+                              : currentItems.map((item, index) => {
+                                 const commonProps = {
+                                    item,
+                                    parentFolderId: currentFolderId,
+                                    onRename: () => setActiveAction({ id: cuid(), type: 'rename-item', target: item }),
+                                    onDelete: () => setActiveAction({ id: cuid(), type: 'delete-item', target: item }),
+                                    onMove: () => setActiveAction({ id: cuid(), type: 'move-item', target: item }),
+                                 };
+                                 const isLast = index === currentItems.length - 1;
+                                 return (
+                                    <AnimatedDrawerItem key={item.id} mode="fade" className="relative">
+                                       {markerBeforeId === item.id && <DrawerGridInsertionBar side="left" />}
+                                       {markerAtEnd && isLast && <DrawerGridInsertionBar side="right" />}
+                                       <DrawerItemEntry {...commonProps} />
+                                    </AnimatedDrawerItem>
+                                 );
+                              })}
+                        </AnimatePresence>
                      </div>
                   </SortableContext>
                ) : (
