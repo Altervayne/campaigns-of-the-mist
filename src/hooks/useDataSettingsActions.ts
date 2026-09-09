@@ -120,7 +120,9 @@ export function useDataSettingsActions() {
          if (deleted > 0) {
             toast.success(t('SettingsDialog.storage.reclaimed', { count: deleted, mb: formatMegabytes(reclaimedBytes) }));
          } else {
-            toast(t('SettingsDialog.storage.nothing'));
+            // A clear, consistent toast (not a bare one): the sweep completing with nothing to free is still
+            // feedback the action ran, so it must read as unmistakably as the reclaimed case.
+            toast.success(t('SettingsDialog.storage.nothing'));
          }
       } catch {
          toast.error(t('SettingsDialog.storage.failed'));

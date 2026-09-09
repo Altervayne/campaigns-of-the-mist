@@ -1,31 +1,74 @@
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { APP_VERSION } from '@/lib/config';
-import { blobToBase64, downloadTextFile, rehydrateEmbeddedAssets, type EmbeddedAsset } from '@/lib/utils/export-import';
+import { blobToBase64, downloadTextFile, rehydrateEmbeddedAssets, rehydrateEmbeddedMapAssets, type EmbeddedAsset } from '@/lib/utils/export-import';
 import { WORKSPACE_KEY } from '@/lib/character/workspaceSession';
 import { APP_SETTINGS_STORAGE_KEY } from '@/lib/stores/appSettingsStore';
 import { RECENT_COLORS_KEY } from '@/lib/recentColors';
 
 // -- Type Imports --
 import type { AssetRecord } from '@/lib/assets/assetRecords';
+import type { MapAssetRecord } from '@/lib/maps/mapAssetRecords';
+import type { MapNode } from '@/lib/types/map';
+import type { PdfRecord } from '@/lib/pdf/pdfRecords';
 
 /*
  * Full app backup: one self-contained file capturing the ENTIRE app state, and the restore that
  * replaces everything with it. Distinct from the per-entity `.cotm` export/import (which re-IDs and
  * merges) - a backup carries verbatim ids so every cross-table reference survives a restore-to-fresh-device.
  *
- * Completeness rule: every Dexie store is captured by iterating the live table set, so a future store
- * is backed up automatically without touching this file. `meta` is the one exclusion - it holds
- * migration bookkeeping that is origin-specific and wrong on a restored device. localStorage is a fixed
- * closed set of durable keys (app settings incl. custom themes, the open-tabs workspace, recent colors,
- * and the chosen language); everything else there is legacy or derived.
+ * Blob-store handling is explicit, NOT inferred from iterating the table set: a native `Blob` serializes to
+ * `{}` under `JSON.stringify`, so any blob store captured as plain JSON silently corrupts the backup. Every
+ * blob-bearing store must be listed below as base64'd or deliberately excluded; `assertBlobTablesHandled`
+ * fails loudly if a future one is neither.
+ *   - base64'd (round-trip the bytes): `assets` (shared images) and `mapAssets` (map source images).
+ *   - excluded: `mapTiles` (derived from the map source, regenerated on open) and `pdfAssets` (large; PDF
+ *     bytes are not archived - a restored PDF degrades to its "needs file" placeholder).
+ * Every other store is captured as plain JSON. `meta` is also excluded - it holds migration bookkeeping that
+ * is origin-specific and wrong on a restored device. localStorage is a fixed closed set of durable keys (app
+ * settings incl. custom themes, the open-tabs workspace, recent colors, and the chosen language); everything
+ * else there is legacy or derived.
  */
 
 /** Migration bookkeeping store - origin-specific, never backed up or cleared by a restore. */
 const META_TABLE = 'meta';
 
-/** The store whose rows hold native `Blob`s; base64'd on the way out, rehydrated (and re-hashed) on the way in. */
+/** The shared-image store whose rows hold native `Blob`s; base64'd on the way out, rehydrated (and re-hashed) on the way in. */
 const ASSETS_TABLE = 'assets';
+
+/** The map-source-image store; blob rows base64'd on the way out, rehydrated through `storeMapAsset` on the way in. */
+const MAP_ASSETS_TABLE = 'mapAssets';
+
+/** The map-node store; restored with every oversized node's tileset reset to `pending` so tiles regenerate from the restored source. */
+const MAPS_TABLE = 'maps';
+
+/** The working-PDF store; restored as byteless placeholders (`assetHash: null`) since `pdfAssets` bytes are never archived. */
+const PDF_DOCS_TABLE = 'pdfDocs';
+
+/** Blob stores base64'd into the file and rehydrated through their re-store path (never raw `bulkAdd`, which loses the re-hash). */
+export const BASE64_BLOB_TABLES: readonly string[] = [ASSETS_TABLE, MAP_ASSETS_TABLE];
+
+/** Blob stores deliberately left out of the file: tiles regenerate from the source, PDF bytes are not archived. */
+export const EXCLUDED_BLOB_TABLES: readonly string[] = ['mapTiles', 'pdfAssets'];
+
+/**
+ * Every store whose rows hold a native `Blob`, enumerated independently of the handling decisions above - a new
+ * blob store MUST be registered here. `assertBlobTablesHandled` then forces a base64/excluded decision for it,
+ * so it can never reach `JSON.stringify` as a raw row (where its blob would silently become `{}`).
+ */
+export const BLOB_BEARING_TABLES: readonly string[] = [ASSETS_TABLE, MAP_ASSETS_TABLE, 'mapTiles', 'pdfAssets'];
+
+/**
+ * Fails loudly if any blob-bearing store is neither base64'd nor explicitly excluded - the guard against a
+ * future blob store being captured as plain JSON and silently serializing its blobs to `{}`. A known blob
+ * table added to the schema without a decision here throws at export time rather than corrupting a backup.
+ */
+export function assertBlobTablesHandled(): void {
+   for (const name of BLOB_BEARING_TABLES) {
+      const handled = BASE64_BLOB_TABLES.includes(name) || EXCLUDED_BLOB_TABLES.includes(name);
+      if (!handled) throw new Error(`Blob store "${name}" is neither base64'd nor excluded; backup would corrupt it.`);
+   }
+}
 
 /** The i18next language-detector localStorage key (its default cache key). */
 const I18N_LANGUAGE_KEY = 'i18nextLng';
@@ -88,28 +131,46 @@ async function assetRowToEmbedded(record: AssetRecord): Promise<EmbeddedBackupAs
    return { hash, mimeType, width, height, byteSize, createdAt, base64: await blobToBase64(blob) };
 }
 
-/** Rebuilds the `Record<hash, EmbeddedAsset>` shape the rehydrate path expects from the backup's asset rows. */
+/** Serializes a map-asset row for the file (its `mime` maps onto the shared `mimeType` shape), blob base64'd. */
+async function mapAssetRowToEmbedded(record: MapAssetRecord): Promise<EmbeddedBackupAsset> {
+   const { blob, hash, mime, width, height, byteSize, createdAt } = record;
+   return { hash, mimeType: mime, width, height, byteSize, createdAt, base64: await blobToBase64(blob) };
+}
+
+/**
+ * Rebuilds the `Record<hash, EmbeddedAsset>` shape the rehydrate path expects from the backup's asset rows.
+ * Rows without a usable base64 payload are dropped, so an old backup's corrupt empty-blob rows restore as
+ * "no asset" rather than an empty-blob row (the rehydrate path re-hashes and re-stores the rest).
+ */
 function toEmbeddedAssetMap(rows: EmbeddedBackupAsset[]): Record<string, EmbeddedAsset> {
    const map: Record<string, EmbeddedAsset> = {};
    for (const row of rows) {
+      if (typeof row.base64 !== 'string' || row.base64.length === 0) continue;
       map[row.hash] = { mimeType: row.mimeType, width: row.width, height: row.height, base64: row.base64 };
    }
    return map;
 }
 
 /**
- * Reads the entire app state into a backup envelope: every non-`meta` Dexie store (assets base64'd) plus the
- * durable localStorage keys, stamped with the app version and a timestamp. Read-only - it never mutates.
+ * Reads the entire app state into a backup envelope: every captured Dexie store (the base64 blob stores
+ * encoded, the excluded blob stores and `meta` skipped) plus the durable localStorage keys, stamped with the
+ * app version and a timestamp. Read-only - it never mutates.
  */
 export async function buildFullBackup(): Promise<FullBackupFile> {
+   assertBlobTablesHandled();
    const indexeddb: Record<string, unknown[]> = {};
 
    for (const table of drawerDatabase.tables) {
-      if (table.name === META_TABLE) continue;
+      // `meta` is origin-specific; the excluded blob stores regenerate or are not archived (never serialized raw).
+      if (table.name === META_TABLE || EXCLUDED_BLOB_TABLES.includes(table.name)) continue;
       const rows = await table.toArray();
-      indexeddb[table.name] = table.name === ASSETS_TABLE
-         ? await Promise.all((rows as AssetRecord[]).map(assetRowToEmbedded))
-         : rows;
+      if (table.name === ASSETS_TABLE) {
+         indexeddb[table.name] = await Promise.all((rows as AssetRecord[]).map(assetRowToEmbedded));
+      } else if (table.name === MAP_ASSETS_TABLE) {
+         indexeddb[table.name] = await Promise.all((rows as MapAssetRecord[]).map(mapAssetRowToEmbedded));
+      } else {
+         indexeddb[table.name] = rows;
+      }
    }
 
    const localStorageSnapshot: Record<string, string> = {};
@@ -145,29 +206,51 @@ export function parseFullBackup(text: string): FullBackupFile {
    return parsed as FullBackupFile;
 }
 
+/** Resets an oversized node's tileset to `pending` so tiles regenerate from the restored source on first open (tiles never travel). */
+function resetMapTilesetStatus(node: MapNode): MapNode {
+   return node.tileset ? { ...node, tileset: { ...node.tileset, status: 'pending' } } : node;
+}
+
+/** Points a restored PDF at no bytes (`assetHash: null`) so it reads as a "needs file" placeholder; its cover rides the `assets` store. */
+function toPdfPlaceholderRow(row: PdfRecord): PdfRecord {
+   return { ...row, assetHash: null };
+}
+
 /**
  * REPLACES all app data with the backup: clears every non-`meta` store and restores each verbatim (ids
- * preserved, so every cross-table reference holds), assets last through the re-hash rehydrate path, then
- * rewrites the durable localStorage keys - Dexie first, so boot reads a workspace whose rows already exist.
- * The caller reloads afterwards; live zustand stores are not hot-swapped. Operates on the open singleton
- * connection (clear + bulkAdd), never a delete-and-reopen.
+ * preserved, so every cross-table reference holds), base64 blob stores last through their re-hash rehydrate
+ * path, then rewrites the durable localStorage keys - Dexie first, so boot reads a workspace whose rows
+ * already exist. The caller reloads afterwards; live zustand stores are not hot-swapped. Operates on the open
+ * singleton connection (clear + bulkAdd), never a delete-and-reopen.
+ *
+ * Two stores are transformed on the way in: map nodes get their tileset reset to `pending` (tiles are derived
+ * and regenerate from the restored source), and PDFs restore as byteless placeholders (`pdfAssets` are not
+ * archived). The base64 stores and the excluded blob stores are skipped by `bulkAdd` - the former restore
+ * through their rehydrate path, the latter are cleared and left empty, dropping any old backup's corrupt rows.
  */
 export async function applyFullBackup(backup: FullBackupFile): Promise<void> {
    const targetTables = nonMetaTables();
-   const nonAssetTables = targetTables.filter((table) => table.name !== ASSETS_TABLE);
+   const skipBulkAdd = new Set<string>([...BASE64_BLOB_TABLES, ...EXCLUDED_BLOB_TABLES]);
 
-   // Clear everything and restore the non-asset stores in one transaction; assets restore after (their
-   // rehydrate path opens its own write transactions).
+   // Clear everything and restore the plain-JSON stores in one transaction; the base64 blob stores restore
+   // after (their rehydrate path opens its own write transactions).
    await drawerDatabase.transaction('rw', targetTables, async () => {
       for (const table of targetTables) await table.clear();
-      for (const table of nonAssetTables) {
+      for (const table of targetTables) {
+         if (skipBulkAdd.has(table.name)) continue;
          const rows = backup.indexeddb[table.name];
-         if (rows && rows.length > 0) await table.bulkAdd(rows);
+         if (!rows || rows.length === 0) continue;
+         if (table.name === MAPS_TABLE) await table.bulkAdd((rows as MapNode[]).map(resetMapTilesetStatus));
+         else if (table.name === PDF_DOCS_TABLE) await table.bulkAdd((rows as PdfRecord[]).map(toPdfPlaceholderRow));
+         else await table.bulkAdd(rows);
       }
    });
 
    const assetRows = (backup.indexeddb[ASSETS_TABLE] ?? []) as EmbeddedBackupAsset[];
    if (assetRows.length > 0) await rehydrateEmbeddedAssets(toEmbeddedAssetMap(assetRows));
+
+   const mapAssetRows = (backup.indexeddb[MAP_ASSETS_TABLE] ?? []) as EmbeddedBackupAsset[];
+   if (mapAssetRows.length > 0) await rehydrateEmbeddedMapAssets(toEmbeddedAssetMap(mapAssetRows));
 
    for (const key of BACKUP_LOCAL_STORAGE_KEYS) localStorage.removeItem(key);
    for (const [key, value] of Object.entries(backup.localStorage)) localStorage.setItem(key, value);
