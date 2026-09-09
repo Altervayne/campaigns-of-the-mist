@@ -500,11 +500,20 @@ export function DrawerItemPreview({
             ? <BoardPreviewBadge count={(item.content as Board).items.filter((boardItem) => boardItem.kind !== 'connection').length} />
             : undefined;
 
-   // Tag chip row rides the meta footer, loaded once the card is on-screen (with the stage) so a big
-   // folder fires no off-screen assignment reads. Browse applies (chips + "+"), search shows read-only.
-   const tagRow = tags && !deferred
-      ? <DrawerCardTagRow entityType="drawerItem" entityId={item.id} editable={tags === 'apply'} />
-      : undefined;
+   // Tag chip row rides the meta footer. Browse ('apply') always shows the row (chips + "+"), so its slot
+   // reserves one line's height even while deferred - the row appearing on load then fills that slot instead
+   // of growing the card (the post-load height jump). The reactive read still mounts only once loaded, so an
+   // off-screen card fires no assignment reads. Search ('show') has no reserved row (it renders only when it
+   // has tags), and never runs on the deferred path.
+   const tagRow = tags === 'apply'
+      ? (
+         <div className="min-h-6">
+            {!deferred && <DrawerCardTagRow entityType="drawerItem" entityId={item.id} editable />}
+         </div>
+      )
+      : tags === 'show' && !deferred
+         ? <DrawerCardTagRow entityType="drawerItem" entityId={item.id} editable={false} />
+         : undefined;
 
    // A calm spinner holds over the type's own stage surface until the content has painted (including the
    // async previews' images), then crossfades to it - nothing hard-pops. The stage keeps its real surface
