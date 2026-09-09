@@ -66,7 +66,7 @@ export function PdfNavPanel({ proxy, pageCount, currentPage, defaultAspect, tab,
             </TabButton>
          </div>
 
-         <div className="min-h-0 flex-1 overflow-hidden bg-background">
+         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
             {tab === 'outline' ? (
                loading ? (
                   <div className="flex h-full items-center justify-center text-muted-foreground">

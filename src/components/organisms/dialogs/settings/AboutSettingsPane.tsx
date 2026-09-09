@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // -- Component Imports --
 import MarkdownContent from '@/components/molecules/MarkdownContent';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Localization Imports --
 import { buildLocalizationCreditsMarkdown } from '@/i18n/locales';
@@ -30,7 +31,7 @@ export function AboutSettingsPane() {
                <TabsTrigger className="cursor-pointer" value="credits">{t('InfoDialog.tabs.credits')}</TabsTrigger>
             </TabsList>
 
-            <div className="mt-4 min-h-0 flex-1 overflow-y-auto p-1 pr-4">
+            <Scroller className="mt-4 min-h-0 flex-1" viewportClassName="p-1 pr-4">
                <TabsContent value="about">
                   <MarkdownContent content={t('InfoDialog.content.about')} />
                </TabsContent>
@@ -54,7 +55,7 @@ export function AboutSettingsPane() {
                   <MarkdownContent content={t('InfoDialog.content.localization')} />
                   <MarkdownContent content={buildLocalizationCreditsMarkdown()} />
                </TabsContent>
-            </div>
+            </Scroller>
          </Tabs>
       </div>
    );

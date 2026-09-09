@@ -12,6 +12,9 @@ import { ArrowLeft, ChevronRight, FileType, LayoutGrid, Map as MapIcon, Notebook
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
+// -- Basic UI Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Portals Imports --
 import { openEntityTab } from '@/lib/portals/openEntityTab';
 
@@ -126,7 +129,8 @@ export function PortalTrailBar() {
          </button>
 
          {/* The full trail: crumbs never collapse away - the row scrolls horizontally if the dive runs long. */}
-         <ol className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+         <Scroller orientation="horizontal" className="min-w-0 flex-1">
+         <ol className="flex w-max items-center gap-0.5">
             {entries.map((entry, index) => {
                const Icon = KIND_ICON[entry.tabKind];
                const label = entry.name.trim().length > 0 ? entry.name : t(KIND_UNTITLED[entry.tabKind]);
@@ -153,6 +157,7 @@ export function PortalTrailBar() {
                );
             })}
          </ol>
+         </Scroller>
 
          {/* Dismiss: the trail is only worth its row while you're in the dive - this clears it and reclaims the space. */}
          <button

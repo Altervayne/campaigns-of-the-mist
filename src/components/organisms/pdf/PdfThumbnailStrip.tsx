@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 // -- Component Imports --
 import { PdfThumbnail } from './PdfThumbnail';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -39,18 +40,20 @@ export function PdfThumbnailStrip({ proxy, pageCount, currentPage, defaultAspect
    const pages = useMemo(() => Array.from({ length: pageCount }, (_, index) => index + 1), [pageCount]);
 
    return (
-      <div ref={containerRef} className="flex h-full flex-col items-center gap-3 overflow-y-auto bg-background px-3 py-3">
-         {pages.map((pageNumber) => (
-            <PdfThumbnail
-               key={pageNumber}
-               proxy={proxy}
-               pageNumber={pageNumber}
-               width={THUMB_WIDTH}
-               defaultAspect={defaultAspect}
-               isCurrent={pageNumber === currentPage}
-               onJump={onJump}
-            />
-         ))}
-      </div>
+      <Scroller ref={containerRef} className="min-h-0 flex-1 bg-background" viewportClassName="px-3 py-3">
+         <div className="flex flex-col items-center gap-3">
+            {pages.map((pageNumber) => (
+               <PdfThumbnail
+                  key={pageNumber}
+                  proxy={proxy}
+                  pageNumber={pageNumber}
+                  width={THUMB_WIDTH}
+                  defaultAspect={defaultAspect}
+                  isCurrent={pageNumber === currentPage}
+                  onJump={onJump}
+               />
+            ))}
+         </div>
+      </Scroller>
    );
 }
