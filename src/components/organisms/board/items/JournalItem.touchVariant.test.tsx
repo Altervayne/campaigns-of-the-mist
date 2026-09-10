@@ -120,10 +120,10 @@ describe('JournalItem touch gating', () => {
    it('clips the resting page by default and scrolls it under touch (the prop is load-bearing)', () => {
       const compact = mountResting(false);
       expect(compact.container.querySelector('.overflow-hidden')).toBeTruthy();
-      expect(compact.container.querySelector('.overflow-y-auto')).toBeNull();
+      expect(compact.container.querySelector('[data-scroller-viewport]')).toBeNull();
       cleanup();
 
       const touch = mountResting(true);
-      expect(touch.container.querySelector('.overflow-y-auto')).toBeTruthy();
+      expect(touch.container.querySelector('[data-scroller-viewport]')).toBeTruthy();
    });
 });

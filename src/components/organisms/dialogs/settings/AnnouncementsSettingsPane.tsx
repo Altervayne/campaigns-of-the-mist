@@ -7,6 +7,7 @@ import { RotateCcw } from 'lucide-react';
 
 // -- Component Imports --
 import { Button } from '@/components/ui/button';
+import { Scroller } from '@/components/ui/Scroller';
 import MarkdownContent from '@/components/molecules/MarkdownContent';
 
 // -- Store and Utils Imports --
@@ -31,7 +32,7 @@ export function AnnouncementsSettingsPane() {
       <div className="flex h-full flex-col gap-4">
          <p className="shrink-0 text-sm text-muted-foreground">{t('AnnouncementsSettings.description')}</p>
 
-         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+         <Scroller className="min-h-0 flex-1" viewportClassName="pr-1">
             {announcements.length === 0 ? (
                <p className="text-sm text-muted-foreground">{t('AnnouncementsSettings.empty')}</p>
             ) : (
@@ -51,7 +52,7 @@ export function AnnouncementsSettingsPane() {
                   ))}
                </ul>
             )}
-         </div>
+         </Scroller>
       </div>
    );
 }

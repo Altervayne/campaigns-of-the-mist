@@ -23,6 +23,7 @@ import { useNoteLinkActivation } from '@/hooks/useNoteLinkActivation';
 
 // -- Component Imports --
 import { NoteDocument } from '@/components/molecules/NoteDocument';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { BoardItem, BoardItemContent, NoteBoardContent, Note } from '@/lib/types/board';
@@ -236,9 +237,9 @@ function NoteTile({ note, onOpen, onConvertToCopy, isSelected, toolbarSlot, onLi
          onDoubleClick={onOpen}
          className="relative h-full w-full overflow-hidden rounded-lg border border-paper-border bg-paper-background text-paper-foreground shadow-sm"
       >
-         <div data-board-wheel-scroll className="h-full w-full overflow-y-auto overflow-x-hidden px-4 py-3">
+         <Scroller data-board-wheel-scroll className="h-full w-full" viewportClassName="px-4 py-3">
             <NoteDocument compact title={note.title} body={note.body} cover={note.cover} onLinkActivate={onLinkActivate} />
-         </div>
+         </Scroller>
          {/* Linked badge (app-theme chrome): marks a live reference so it reads distinct from a frozen copy. */}
          {isReference && (
             <span
@@ -294,9 +295,9 @@ function DanglingNoteTile({ note, onConvertToCopy, onDelete, onLinkActivate }: {
    const { t } = useTranslation();
    return (
       <div className="relative h-full w-full overflow-hidden rounded-lg border border-paper-border bg-paper-background text-paper-foreground shadow-sm">
-         <div data-board-wheel-scroll className="h-full w-full overflow-y-auto overflow-x-hidden px-4 pb-3 pt-9 opacity-50">
+         <Scroller data-board-wheel-scroll className="h-full w-full" viewportClassName="px-4 pb-3 pt-9 opacity-50">
             <NoteDocument compact title={note.title} body={note.body} cover={note.cover} onLinkActivate={onLinkActivate} />
-         </div>
+         </Scroller>
          <div className="absolute inset-x-0 top-0 flex items-center gap-1.5 bg-destructive/90 px-2 py-1 text-destructive-foreground shadow-sm">
             <span className="min-w-0 flex-1 truncate text-xs font-medium">{t('BoardView.referenceSourceRemoved')}</span>
             <button

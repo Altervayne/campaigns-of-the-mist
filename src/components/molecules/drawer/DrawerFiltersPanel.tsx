@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -139,8 +140,8 @@ export function DrawerFiltersPanel({ wide = false, isMobile = false }: { wide?: 
    const gameListClass = wide ? 'grid grid-cols-2 gap-x-3 gap-y-0.5' : 'flex flex-col gap-1';
    const datesClass = wide ? 'grid grid-cols-2 gap-3' : 'flex flex-col gap-3';
 
-   return (
-      <div className={cn('mt-2 flex flex-col gap-3 rounded-md border border-border bg-card p-3', !wide && 'max-h-72 overflow-y-auto')}>
+   const body = (
+      <>
          <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">{t('Drawer.filters.title')}</h3>
             <Button variant="ghost" size="sm" className="h-7 cursor-pointer px-2 text-xs touch-target" onClick={clearSearch}>{t('Drawer.filters.clearAll')}</Button>
@@ -186,6 +187,16 @@ export function DrawerFiltersPanel({ wide = false, isMobile = false }: { wide?: 
             wide={wide}
             touch={touch}
          />
-      </div>
+      </>
+   );
+
+   // Wide fits without scroll; narrow gets the bounded scroll the cramped side panel needs.
+   if (wide) {
+      return <div className="mt-2 flex flex-col gap-3 rounded-md border border-border bg-card p-3">{body}</div>;
+   }
+   return (
+      <Scroller className="mt-2 max-h-72 rounded-md border border-border bg-card" viewportClassName="p-3">
+         <div className="flex flex-col gap-3">{body}</div>
+      </Scroller>
    );
 }

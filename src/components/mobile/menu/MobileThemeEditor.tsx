@@ -18,6 +18,7 @@ import { PaperPreview } from '@/components/organisms/theme/PaperPreview';
 import { TokenSwatch } from '@/components/molecules/theme/TokenSwatch';
 import { HexInput } from '@/components/molecules/theme/HexInput';
 import { InfoTip } from '@/components/molecules/theme/InfoTip';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { ChevronLeft, ChevronDown, ChevronRight, Sun, Moon, Save, SlidersHorizontal } from 'lucide-react';
@@ -149,7 +150,8 @@ export default function MobileThemeEditor({ onBack }: MobileThemeEditorProps) {
             </div>
          </div>
 
-         <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+         <Scroller className="flex-1 min-h-0" viewportClassName="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="space-y-4">
             {/* Live preview of the mode being edited (its own inline vars; the whole app also previews). */}
             <ThemePreview
                tokenSet={editorMode === 'dark' ? draft.dark : draft.light}
@@ -243,7 +245,8 @@ export default function MobileThemeEditor({ onBack }: MobileThemeEditorProps) {
                   </div>
                )}
             </div>
-         </div>
+            </div>
+         </Scroller>
 
          {/* Dirty-guard on leave: discard the draft and go, or stay. A clean draft leaves directly. */}
          <MobileBottomSheet isOpen={confirmLeave} onClose={() => setConfirmLeave(false)}>

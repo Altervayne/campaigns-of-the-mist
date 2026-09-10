@@ -12,6 +12,7 @@ import { TokenSwatch } from '@/components/molecules/theme/TokenSwatch';
 import { HexInput } from '@/components/molecules/theme/HexInput';
 import { InfoTip } from '@/components/molecules/theme/InfoTip';
 import { CardPalettePreviews } from '@/components/organisms/dialogs/settings/CardPalettePreviews';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { ChevronLeft, Save } from 'lucide-react';
@@ -102,7 +103,8 @@ export default function MobileCardPaletteEditor({ onBack }: MobileCardPaletteEdi
 				</div>
 			</div>
 
-			<div className="flex-1 overflow-y-auto p-4 space-y-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+			<Scroller className="flex-1 min-h-0" viewportClassName="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+				<div className="space-y-4">
 				{/* Card-type selector: a wrapping chip row, one card type editable at a time. */}
 				<div className="flex flex-col gap-1.5">
 					<span className="text-[0.6rem] font-semibold uppercase tracking-wide text-muted-foreground">{t('SettingsDialog.cardPalettes.cardTypeLabel')}</span>
@@ -159,6 +161,7 @@ export default function MobileCardPaletteEditor({ onBack }: MobileCardPaletteEdi
 					<p className="px-1 py-2 text-sm text-muted-foreground">{t('SettingsDialog.cardPalettes.cardTypeMissing')}</p>
 				)}
 			</div>
+			</Scroller>
 
 			{/* Dirty-guard on leave: discard the draft and go, or stay. A clean draft leaves directly. */}
 			<MobileBottomSheet isOpen={confirmLeave} onClose={() => setConfirmLeave(false)}>

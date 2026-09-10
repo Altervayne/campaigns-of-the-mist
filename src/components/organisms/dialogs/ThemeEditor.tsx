@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Component Imports --
 import { ThemePreview } from '@/components/organisms/dialogs/ThemePreview';
@@ -108,7 +109,8 @@ export function ThemeEditor({ theme, headerLeft, headerRight }: { theme: CustomT
             </div>
          </div>
 
-         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+         <Scroller className="min-h-0 flex-1" viewportClassName="p-4">
+         <div className="flex flex-col gap-4">
          {/* Live previews: real chrome under the draft's inline vars; the dark pane also carries `.dark`. */}
          <div className="flex gap-2">
             <ThemePreview tokenSet={draft.light} radius={draft.radius} dark={false} label={t('SettingsDialog.themes.previewLight')} warning={summary(lightWarnings.length)} />
@@ -200,6 +202,7 @@ export function ThemeEditor({ theme, headerLeft, headerRight }: { theme: CustomT
             </div>
          </div>
          </div>
+         </Scroller>
       </div>
    );
 }

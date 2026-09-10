@@ -3,6 +3,7 @@ import type { ErrorInfo, ReactNode } from 'react';
 import { useRouteError, isRouteErrorResponse } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Scroller } from '@/components/ui/Scroller';
 import { AlertTriangle, Copy, RefreshCw } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -136,10 +137,10 @@ function ErrorFallback({ error, resetError }: { error: Error; resetError?: () =>
                </div>
 
                {errorDetails && (
-                  <div className="rounded-lg bg-muted p-4 max-h-64 overflow-auto">
+                  <Scroller className="rounded-lg bg-muted max-h-64" viewportClassName="p-4">
                      <p className="font-semibold text-sm mb-2">Technical Details</p>
                      <pre className="text-xs font-mono whitespace-pre-wrap wrap-break-word">{errorDetails}</pre>
-                  </div>
+                  </Scroller>
                )}
 
                {Object.keys(appSettings).length > 0 && (

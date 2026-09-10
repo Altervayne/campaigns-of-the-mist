@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 // -- Component Imports --
 import { Button } from '@/components/ui/button';
 import { MobileBottomSheet } from '@/components/mobile/shared/MobileBottomSheet';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { X } from 'lucide-react';
@@ -127,10 +128,12 @@ export default function ToolbeltBottomSheet({
 			</div>
 
 			{/* Action tiles, one labelled section per populated group */}
-			<div
+			<Scroller
 				data-tutorial="toolbelt"
-				className="max-h-[55vh] overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] space-y-4"
+				className="max-h-[55vh]"
+				viewportClassName="p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
 			>
+				<div className="space-y-4">
 				{sections.map((section) => (
 					<div key={section.label}>
 						<h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1 pb-2">
@@ -142,6 +145,7 @@ export default function ToolbeltBottomSheet({
 					</div>
 				))}
 			</div>
+			</Scroller>
 		</MobileBottomSheet>
 	);
 }

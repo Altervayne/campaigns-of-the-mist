@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 // -- Component Imports --
 import { ToolbarHandle } from '@/components/molecules/ToolbarHandle';
 import { TagItem } from '@/components/molecules/TagItem';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
 import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
@@ -137,13 +138,12 @@ export function StoryThemeTrackerCard({ tracker, isEditing = false, isDrawerPrev
                   )}
                </div>
 
-               {/* Sub-tags */}
-               <div
+               {/* Sub-tags. A drawer snapshot hard-clips (no bar); a live card scrolls its own overflow. */}
+               <Scroller
                   ref={scrollRef}
-                  className={cn(
-                     "grow",
-                     isDrawerPreview ? "overflow-y-hidden" : "overflow-y-scroll overscroll-contain"
-                  )}
+                  className="grow"
+                  viewportClassName="overscroll-contain"
+                  hideBar={isDrawerPreview}
                >
                   {/* Power Tags */}
                   {tracker.powerTags.map((tag, index) => <TagItem key={tag.id} trackerId={tracker.id} tag={tag} tagType="power" isEditing={isEffectivelyEditing} index={index} isTrackerTag />)}
@@ -152,7 +152,7 @@ export function StoryThemeTrackerCard({ tracker, isEditing = false, isDrawerPrev
                   {/* Weakness Tags */}
                   {tracker.weaknessTags.map((tag, index) => <TagItem key={tag.id} trackerId={tracker.id} tag={tag} tagType="weakness" isEditing={isEffectivelyEditing} index={index} isTrackerTag />)}
                   {isEffectivelyEditing && <div className="p-2"><Button variant="ghost" size="sm" className="w-full border border-dashed" onClick={() => actions.addTagToStoryTheme(tracker.id, 'weaknessTags')}><PlusCircle className="h-4 w-4 mr-2"/>{tThemeCard('ThemeCard.addWeaknessTag')}</Button></div>}
-               </div>
+               </Scroller>
             </div>
          </div>
       </motion.div>

@@ -23,6 +23,7 @@ import { CHALLENGE_ART_ASPECT } from '@/lib/cards/challengeArt';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 import { MentionMarkdown } from '@/components/molecules/MentionMarkdown';
 import { ChallengeTypeSelector } from '@/components/molecules/ChallengeTypeSelector';
+import { Scroller } from '@/components/ui/Scroller';
 import { AbilityEditRow, AddRowButton, ConsequenceBullet, DifficultyMarks, LimitPill, MightyTagEditRow, MightyTagPill, SpecialEditRow, StatusEditRow, StatusPill, TagEditRow, TagPill, ThreatPill } from '@/components/organisms/cards/challengeCardEditRows';
 import type { RowListOps } from '@/components/organisms/cards/challengeCardEditRows';
 
@@ -278,19 +279,23 @@ export const ExpandedChallengeSheet = forwardRef<HTMLDivElement, ExpandedChallen
                    inset panel (both modes) reads it as a deliberate flavor block, not a lone floating field -
                    read mode matches the edit textarea's look. */}
                {isEditing ? (
-                  <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain">
-                     <Textarea
-                        value={localFlavor}
-                        onChange={(event) => setLocalFlavor(event.target.value)}
-                        placeholder={t('Common.whatThePlayersSee')}
-                        className="min-h-16 resize-none border-0 bg-card-popover-bg/40 text-sm text-card-paper-fg placeholder:text-card-paper-fg/50 shadow-none focus-visible:ring-card-accent/50"
-                     />
-                     {localFlavor.includes('{') && (
-                        <MentionMarkdown text={localFlavor} className="rounded bg-card-popover-bg/40 px-2 py-1 text-xs leading-relaxed" />
-                     )}
-                  </div>
+                  <Scroller className="min-h-0 flex-1" viewportClassName="overscroll-contain">
+                     <div className="flex flex-col gap-1">
+                        <Textarea
+                           value={localFlavor}
+                           onChange={(event) => setLocalFlavor(event.target.value)}
+                           placeholder={t('Common.whatThePlayersSee')}
+                           className="min-h-16 resize-none border-0 bg-card-popover-bg/40 text-sm text-card-paper-fg placeholder:text-card-paper-fg/50 shadow-none focus-visible:ring-card-accent/50"
+                        />
+                        {localFlavor.includes('{') && (
+                           <MentionMarkdown text={localFlavor} className="rounded bg-card-popover-bg/40 px-2 py-1 text-xs leading-relaxed" />
+                        )}
+                     </div>
+                  </Scroller>
                ) : (
-                  <MentionMarkdown text={details.flavor} onMentionClick={mentionClick} className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-md bg-card-popover-bg/40 px-2 py-1.5 text-sm" />
+                  <Scroller className="min-h-0 flex-1" viewportClassName="overscroll-contain rounded-md bg-card-popover-bg/40 px-2 py-1.5 text-sm">
+                     <MentionMarkdown text={details.flavor} onMentionClick={mentionClick} />
+                  </Scroller>
                )}
             </div>
          </div>
@@ -300,7 +305,7 @@ export const ExpandedChallengeSheet = forwardRef<HTMLDivElement, ExpandedChallen
          <div className="border-t border-card-accent/30" />
          <div className="grid min-h-0 flex-1 grid-cols-[1fr_auto_2fr]">
             {/* LEFT third: Limits + Tags & Statuses, its own scroll well. */}
-            <div className="min-h-0 overflow-y-auto overscroll-contain p-4">
+            <Scroller className="min-h-0" viewportClassName="p-4 overscroll-contain">
                <section>
                   <SheetSectionHeader title={t('Common.limits')} icon={Skull} />
                   {isEditing ? (
@@ -387,7 +392,7 @@ export const ExpandedChallengeSheet = forwardRef<HTMLDivElement, ExpandedChallen
                      </div>
                   )}
                </section>
-            </div>
+            </Scroller>
 
             {/* The divider column: a real grid cell, not a border. */}
             <div className="w-px bg-card-accent/30" />
@@ -395,7 +400,7 @@ export const ExpandedChallengeSheet = forwardRef<HTMLDivElement, ExpandedChallen
             {/* RIGHT two-thirds: Specials (when any / editing) then the full Threats & Consequences, one
                 scroll well. Edit mode accordions to the focused ability (see ThreatsEditor); read mode is
                 flat + scannable. */}
-            <div className="min-h-0 overflow-y-auto overscroll-contain p-4">
+            <Scroller className="min-h-0" viewportClassName="p-4 overscroll-contain">
                {/* Specials: bold centered name over rich body. Optional - hidden entirely (header too) in
                    read mode with none, shown while editing so the first can be added. */}
                {(details.specials.length > 0 || isEditing) && (
@@ -457,7 +462,7 @@ export const ExpandedChallengeSheet = forwardRef<HTMLDivElement, ExpandedChallen
                ) : (
                   <EmptyState label={t('Cards.challenge.noThreats')} />
                )}
-            </div>
+            </Scroller>
          </div>
       </div>
    );

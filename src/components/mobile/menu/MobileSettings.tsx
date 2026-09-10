@@ -18,6 +18,7 @@ import type { LucideIcon } from 'lucide-react';
 
 // -- Basic UI Imports --
 import { IconButton } from '@/components/ui/icon-button';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
 import { useHasUnreadPatchNotes } from '@/hooks/useHasUnreadPatchNotes';
@@ -77,7 +78,7 @@ export default function MobileSettings({ onOpenGeneral, onOpenAppearance, onOpen
 	];
 
 	return (
-		<div className="h-full overflow-y-auto pt-safe">
+		<Scroller className="h-full" viewportClassName="pt-safe">
 			<div className="p-6">
 				<div className="flex items-center gap-3 mb-4">
 					{onBack && (
@@ -129,6 +130,6 @@ export default function MobileSettings({ onOpenGeneral, onOpenAppearance, onOpen
 					<p>Version {APP_VERSION || '1.0.0'}</p>
 				</div>
 			</div>
-		</div>
+		</Scroller>
 	);
 }

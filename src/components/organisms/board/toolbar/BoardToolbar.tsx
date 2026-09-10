@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight, Crosshair, Layers, Maximize, MousePointer2, 
 
 // -- Basic UI Imports --
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -169,8 +170,8 @@ export function BoardToolbar({
          </AnimatePresence>
 
          {/* The only scrollable element: capped to the card width (min-w-0) and scrolls; the wheel
-             handler maps a vertical wheel to horizontal scroll, so the hidden scrollbar shows nothing. */}
-         <div ref={barScrollRef} className="min-w-0 overflow-x-auto overscroll-x-contain scrollbar-hide">
+             handler maps a vertical wheel to horizontal scroll, and the bar itself is hidden. */}
+         <Scroller ref={barScrollRef} orientation="horizontal" hideBar className="min-w-0" viewportClassName="overscroll-x-contain">
             <div ref={barContentRef} className="flex w-max items-center gap-1.5 p-1.5">
                {/* Sticky mode segment (Elements / Drawing): labeled toggles with a stable icon per mode, so
                    the modes read as distinct from the icon-only clusters below. The Drawing glyph never
@@ -244,7 +245,7 @@ export function BoardToolbar({
                   <BoardCoordinateField prefix="y:" label={t('BoardView.coordinateY')} value={Math.round(viewCenter.y)} onCommit={(y) => jumpToViewCenter({ x: Math.round(viewCenter.x), y })} />
                </div>
             </div>
-         </div>
+         </Scroller>
 
          <AnimatePresence>
             {barCanScrollRight && (

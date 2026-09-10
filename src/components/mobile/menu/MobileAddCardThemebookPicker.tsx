@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 // -- Component Imports --
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Check } from 'lucide-react';
@@ -61,7 +62,7 @@ export function MobileAddCardThemebookPicker({ filteredThemebooks, themeType, th
 
 			{/* Themebook List */}
 			{themeType && (
-				<div className="max-h-64 overflow-y-auto border border-border rounded-md">
+				<Scroller className="max-h-64 border border-border rounded-md">
 					{filteredThemebooks.length > 0 ? (
 						filteredThemebooks.map((book) => (
 							<button
@@ -88,7 +89,7 @@ export function MobileAddCardThemebookPicker({ filteredThemebooks, themeType, th
 							{t('CreateCardDialog.noThemebookFound')}
 						</div>
 					)}
-				</div>
+				</Scroller>
 			)}
 		</div>
 	);

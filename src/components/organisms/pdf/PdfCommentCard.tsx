@@ -10,6 +10,7 @@ import { Check, Pencil, Trash2 } from 'lucide-react';
 
 // -- Component Imports --
 import { NoteDocument } from '@/components/molecules/NoteDocument';
+import { Scroller } from '@/components/ui/Scroller';
 import { Textarea } from '@/components/ui/textarea';
 
 // -- Utils Imports --
@@ -130,16 +131,17 @@ export function PdfCommentCard({ comment, isFocused, isEditing, onJump, onStartE
                   className="mt-2 min-h-20 resize-none"
                />
             ) : (
-               <div
+               <Scroller
                   onClick={(event) => {
                      // Links, chips, and mentions own their clicks; a click on the body itself jumps to the region.
                      if ((event.target as HTMLElement).closest('a, button')) return;
                      onJump();
                   }}
-                  className="mt-1.5 max-h-64 cursor-pointer overflow-y-auto text-sm"
+                  className="mt-1.5 max-h-64"
+                  viewportClassName="cursor-pointer text-sm"
                >
                   <NoteDocument body={comment.body} compact onLinkActivate={onLinkActivate} />
-               </div>
+               </Scroller>
             )}
          </div>
       </motion.div>

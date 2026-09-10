@@ -9,6 +9,7 @@ import { MobileAddCardStartingTags } from '@/components/mobile/menu/MobileAddCar
 import { MobileAddCardTypeSelector } from '@/components/mobile/menu/MobileAddCardTypeSelector';
 import { MobileAddCardThemeTypeSelector } from '@/components/mobile/menu/MobileAddCardThemeTypeSelector';
 import { MobileAddCardThemebookPicker } from '@/components/mobile/menu/MobileAddCardThemebookPicker';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { ChevronLeft } from 'lucide-react';
@@ -174,7 +175,7 @@ export default function MobileAddCard({ onBack, onConfirm, mode, cardData, game,
 			</header>
 
 			{/* Content */}
-			<div className="flex-1 overflow-y-auto p-6 pb-32">
+			<Scroller className="flex-1 min-h-0" viewportClassName="p-6 pb-32">
 				<div className="max-w-2xl mx-auto space-y-6">
 					{/* Card Type Selection */}
 					<MobileAddCardTypeSelector
@@ -220,7 +221,7 @@ export default function MobileAddCard({ onBack, onConfirm, mode, cardData, game,
 						/>
 					)}
 				</div>
-			</div>
+			</Scroller>
 
 			{/* Footer with Confirm Button */}
 			<div className="shrink-0 p-4 bg-card border-t border-border">

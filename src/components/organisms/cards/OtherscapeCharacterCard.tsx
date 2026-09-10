@@ -19,6 +19,7 @@ import { CardSectionHeader } from '@/components/molecules/cards/CardSectionHeade
 import { TagItem } from '@/components/molecules/TagItem';
 import { FellowshipRelationshipItem } from '@/components/molecules/FellowshipRelationshipItem';
 import { CardFlipWrapper } from '@/components/molecules/cards/CardFlipWrapper';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
 import { useCharacterActions } from '@/lib/stores/characterStore';
@@ -370,25 +371,27 @@ const OtherscapeCharacterCardContent = React.memo(
                {/* Crew Relationships Section */}
                <div className="flex flex-col grow overflow-hidden min-h-0">
                   <CardSectionHeader title={t('OtherscapeCharacterCard.relationships')} />
-                  <div className="flex flex-col grow overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={relationshipsScrollRef}>
-                     {details.crewRelationships.map((relationship, index) => (
-                        <FellowshipRelationshipItem
-                           key={relationship.id}
-                           cardId={card.id}
-                           relationship={relationship}
-                           isEditing={isEditing}
-                           index={index}
-                           translationNamespace="OtherscapeCharacterCard"
-                        />
-                     ))}
-                     {isEditing && (
-                        <div className="p-2">
-                           <Button variant="ghost" size="sm" className="w-full border border-dashed cursor-pointer" onClick={handleAddRelationship}>
-                              <PlusCircle className="h-4 w-4 mr-2" /> {t('Common.addCrewMember')}
-                           </Button>
-                        </div>
-                     )}
-                  </div>
+                  <Scroller className="grow min-w-0" viewportClassName="overscroll-contain" ref={relationshipsScrollRef}>
+                     <div className="flex flex-col">
+                        {details.crewRelationships.map((relationship, index) => (
+                           <FellowshipRelationshipItem
+                              key={relationship.id}
+                              cardId={card.id}
+                              relationship={relationship}
+                              isEditing={isEditing}
+                              index={index}
+                              translationNamespace="OtherscapeCharacterCard"
+                           />
+                        ))}
+                        {isEditing && (
+                           <div className="p-2">
+                              <Button variant="ghost" size="sm" className="w-full border border-dashed cursor-pointer" onClick={handleAddRelationship}>
+                                 <PlusCircle className="h-4 w-4 mr-2" /> {t('Common.addCrewMember')}
+                              </Button>
+                           </div>
+                        )}
+                     </div>
+                  </Scroller>
                </div>
             </CardContent>
          </Card>
@@ -406,28 +409,30 @@ const OtherscapeCharacterCardContent = React.memo(
             <CardHeaderMolecule title={t('Common.mercCard')} />
             <CardSectionHeader title={`${tSpecials('Common.specials')}`}></CardSectionHeader>
             <CardContent className="grow flex flex-col p-0 overflow-hidden min-h-0">
-               <div className="grow space-y-0 overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={specialsScrollRef}>
-                  {details.specials.map((tag, index) => (
-                     <TagItem
-                        key={tag.id}
-                        cardId={card.id}
-                        tag={tag}
-                        tagType="power"
-                        listName="specials"
-                        placeholderKey="specials.placeholder"
-                        noNameKey="specials.noName"
-                        isEditing={isEditing}
-                        index={index}
-                     />
-                  ))}
-                  {isEditing && (
-                     <div className="p-2 w-full">
-                        <Button variant="ghost" size="sm" className="w-full border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'specials')}>
-                           <PlusCircle className="h-4 w-4 mr-2" /> {tSpecials('Common.addSpecial')}
-                        </Button>
-                     </div>
-                  )}
-               </div>
+               <Scroller className="grow min-w-0" viewportClassName="overscroll-contain" ref={specialsScrollRef}>
+                  <div className="space-y-0">
+                     {details.specials.map((tag, index) => (
+                        <TagItem
+                           key={tag.id}
+                           cardId={card.id}
+                           tag={tag}
+                           tagType="power"
+                           listName="specials"
+                           placeholderKey="specials.placeholder"
+                           noNameKey="specials.noName"
+                           isEditing={isEditing}
+                           index={index}
+                        />
+                     ))}
+                     {isEditing && (
+                        <div className="p-2 w-full">
+                           <Button variant="ghost" size="sm" className="w-full border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'specials')}>
+                              <PlusCircle className="h-4 w-4 mr-2" /> {tSpecials('Common.addSpecial')}
+                           </Button>
+                        </div>
+                     )}
+                  </div>
+               </Scroller>
             </CardContent>
          </Card>
       );

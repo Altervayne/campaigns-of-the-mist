@@ -14,6 +14,7 @@ import { QuickPinPicker } from './QuickPinPicker';
 
 // -- Basic UI Imports --
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -80,7 +81,7 @@ export function MapToolbar() {
              cluster. Stops the pointer so scrolling or using the bar never pans the map. The inner region is
              the only scrollable element, capped to the surface (min-w-0) with a hidden scrollbar. */}
          <div onPointerDown={(event) => event.stopPropagation()} className={cn('flex w-fit max-w-full items-center overflow-x-clip rounded-xl', MAP_FROST)}>
-            <div ref={scrollRef} className="min-w-0 overflow-x-auto overscroll-x-contain scrollbar-hide">
+            <Scroller ref={scrollRef} orientation="horizontal" hideBar className="min-w-0" viewportClassName="overscroll-x-contain">
                <div className="flex w-max items-center gap-0.5 p-1.5">
                   <MapToolButton active={tool === 'select'} title={t('MapView.tool.select')} label={t('MapView.tool.select')} shortcut="V" onClick={() => setTool('select')}>
                      <MousePointer2 className="h-4 w-4" />
@@ -149,7 +150,7 @@ export function MapToolbar() {
                      </MapToolButton>
                   ) : null}
                </div>
-            </div>
+            </Scroller>
          </div>
       </div>
    );

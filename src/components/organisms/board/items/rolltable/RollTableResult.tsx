@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 
 // -- Component Imports --
 import { NoteMarkdown } from '@/components/molecules/NoteMarkdown';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { MentionSegment } from '@/lib/challenge/parseMentions';
@@ -48,9 +49,9 @@ export function RollTableResult({ lastRoll, history, liveText, resultLabel, empt
                   <span className="text-sm">{liveText}</span>
                </div>
             ) : lastRoll ? (
-               <div data-board-wheel-scroll className="max-h-24 overflow-y-auto">
+               <Scroller data-board-wheel-scroll className="max-h-24">
                   <NoteMarkdown content={lastRoll.text} onMentionClick={onMentionClick} />
-               </div>
+               </Scroller>
             ) : (
                <span className="text-sm text-muted-foreground/60">{emptyLabel}</span>
             )}
@@ -68,7 +69,7 @@ export function RollTableResult({ lastRoll, history, liveText, resultLabel, empt
                   <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
                </button>
                {open && (
-                  <div data-board-wheel-scroll className="max-h-32 overflow-y-auto px-2 pb-2">
+                  <Scroller data-board-wheel-scroll className="max-h-32" viewportClassName="px-2 pb-2">
                      <ul className="flex flex-col gap-1">
                         {past.map((entry) => (
                            <li key={entry.id} className="border-l-2 border-border pl-2 text-muted-foreground">
@@ -76,7 +77,7 @@ export function RollTableResult({ lastRoll, history, liveText, resultLabel, empt
                            </li>
                         ))}
                      </ul>
-                  </div>
+                  </Scroller>
                )}
             </div>
          )}

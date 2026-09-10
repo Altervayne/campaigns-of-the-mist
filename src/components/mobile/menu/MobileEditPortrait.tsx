@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { MobileBottomSheet } from '@/components/mobile/shared/MobileBottomSheet';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
 import { useCharacterStore, useCharacterActions } from '@/lib/stores/characterStore';
@@ -101,7 +102,8 @@ export default function MobileEditPortrait({ onBack }: MobileEditPortraitProps) 
             </div>
          </div>
 
-         <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+         <Scroller className="flex-1 min-h-0" viewportClassName="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="space-y-6">
             {/* The portrait at its current frame, so aspect changes read immediately. */}
             <div className="flex justify-center">
                <div
@@ -158,7 +160,8 @@ export default function MobileEditPortrait({ onBack }: MobileEditPortraitProps) 
                   {t('MobileEditPortrait.delete')}
                </Button>
             </div>
-         </div>
+            </div>
+         </Scroller>
 
          {/* Replace picker + crop stage. */}
          <input

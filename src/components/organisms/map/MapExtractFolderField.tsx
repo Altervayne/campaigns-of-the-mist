@@ -7,6 +7,7 @@ import { ChevronRight, Folder, FolderInput, Home } from 'lucide-react';
 
 // -- Component Imports --
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Drawer Data Imports --
 import { getBreadcrumb, getChildFolders, getDrawerFolderTreeVersion, subscribeDrawerFolderTree } from '@/lib/drawer/drawerFolderTree';
@@ -58,20 +59,22 @@ export function MapExtractFolderField({ value, onChange }: MapExtractFolderField
          </PopoverTrigger>
          <PopoverContent align="start" className="w-72 p-0" onPointerDown={(event) => event.stopPropagation()}>
             {/* Breadcrumb into the browsed folder. */}
-            <div className="flex items-center gap-1 overflow-x-auto border-b border-border px-2 py-1.5">
-               <button type="button" onClick={() => setBrowseId(null)} className={crumbClass} aria-label={t('Drawer.root')}>
-                  <Home className="h-3.5 w-3.5" />
-               </button>
-               {browseCrumbs.map((folder) => (
-                  <span key={folder.id} className="flex shrink-0 items-center gap-1">
-                     <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
-                     <button type="button" onClick={() => setBrowseId(folder.id)} className={crumbClass}>{folder.name}</button>
-                  </span>
-               ))}
-            </div>
+            <Scroller orientation="horizontal" className="border-b border-border" viewportClassName="px-2 py-1.5">
+               <div className="flex w-max items-center gap-1">
+                  <button type="button" onClick={() => setBrowseId(null)} className={crumbClass} aria-label={t('Drawer.root')}>
+                     <Home className="h-3.5 w-3.5" />
+                  </button>
+                  {browseCrumbs.map((folder) => (
+                     <span key={folder.id} className="flex shrink-0 items-center gap-1">
+                        <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+                        <button type="button" onClick={() => setBrowseId(folder.id)} className={crumbClass}>{folder.name}</button>
+                     </span>
+                  ))}
+               </div>
+            </Scroller>
 
             {/* Child folders of the browsed level; a folder drills in. */}
-            <div className="max-h-56 overflow-y-auto p-1">
+            <Scroller className="max-h-56" viewportClassName="p-1">
                {browseChildren.length === 0 ? (
                   <div className="px-2 py-4 text-center text-xs text-muted-foreground">{t('Drawer.noSubfolders')}</div>
                ) : (
@@ -88,7 +91,7 @@ export function MapExtractFolderField({ value, onChange }: MapExtractFolderField
                      </button>
                   ))
                )}
-            </div>
+            </Scroller>
 
             {/* Commit the browsed level as the destination. */}
             <div className="border-t border-border p-2">

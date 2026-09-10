@@ -9,6 +9,9 @@ import { X } from 'lucide-react';
 import { PopAWindow } from 'react-pop-a-window';
 import 'react-pop-a-window/styles.css';
 
+// -- Basic UI Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Store Imports --
 import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
 
@@ -142,8 +145,8 @@ export function BoardFloatingWindow({
             minSize={{ width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT }}
             maxSize={{ width: WINDOW_MAX_WIDTH, height: WINDOW_MAX_HEIGHT }}
             margin={BOARD_WINDOW_MARGIN}
-            // Fill the frame below the title bar and scroll a tall body inside it.
-            bodyClassName="flex-1 min-h-0 overflow-y-auto"
+            // Fill the frame below the title bar; the Scroller inside scrolls a tall body.
+            bodyClassName="flex min-h-0 flex-1 flex-col"
             className="cotm-board-window backdrop-blur-sm"
             style={windowStyle}
             focusOnOpen={false}
@@ -155,7 +158,7 @@ export function BoardFloatingWindow({
             closeLabel={t('Common.close')}
             onClose={onClose}
          >
-            {children}
+            <Scroller className="min-h-0 flex-1">{children}</Scroller>
          </PopAWindow>
       </div>
    );

@@ -25,7 +25,7 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
 
 /**
  * Presentational preview of a tab, rendered inside a dnd-kit `<DragOverlay>` so the
- * dragged tab floats free of the strip's `overflow-x-auto` clipping and follows the
+ * dragged tab floats free of the strip's horizontal-scroll clipping and follows the
  * cursor. It mirrors a real {@link import('./Tab').Tab} - the icon block and the
  * live-bound label - but has no activate/close handlers (it is purely visual). Like the
  * real tab, it is kind-aware: a board crest + board name for board tabs, a game crest +

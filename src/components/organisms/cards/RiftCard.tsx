@@ -19,6 +19,7 @@ import { CardSectionHeader } from '@/components/molecules/cards/CardSectionHeade
 import { PipTracker } from '@/components/molecules/PipTracker';
 import { TagItem } from '@/components/molecules/TagItem';
 import { CardFlipWrapper } from '@/components/molecules/cards/CardFlipWrapper';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
 import { useCharacterActions } from '@/lib/stores/characterStore';
@@ -180,7 +181,8 @@ const RiftCardContent = React.memo(
                      <p className="col-span-2 text-sm text-center py-1">{t('RiftCard.Crew.hurt')}</p>
                      {isEditing && <p className="col-span-2 text-sm text-center py-1"></p>}
                   </div>
-                  <div className="flex flex-col grow overflow-y-auto overflow-x-hidden overscroll-contain min-w-0 p-2" ref={crewScrollRef}>
+                  <Scroller className="grow min-w-0" viewportClassName="p-2 overscroll-contain" ref={crewScrollRef}>
+                     <div className="flex flex-col">
                      {details.crewMembers.map((member) => (
                         <div key={member.id} className={cn("mb-2 grid gap-1 items-center", isEditing ? "grid-cols-12" : "grid-cols-10")}>
                            <div className="col-span-6">
@@ -238,7 +240,8 @@ const RiftCardContent = React.memo(
                            <PlusCircle className="h-4 w-4 mr-2" /> {t('Common.addCrewMember')}
                         </Button>
                      )}
-                  </div>
+                     </div>
+                  </Scroller>
                </div>
 
                {/* Build-up Tracker */}
@@ -266,28 +269,30 @@ const RiftCardContent = React.memo(
             <CardHeaderMolecule title={t('RiftCard.title')} />
             <CardSectionHeader title={`${tNemesis('RiftCard.Nemesis.title')}`}></CardSectionHeader>
             <CardContent className="grow flex flex-col p-0 overflow-hidden min-h-0">
-               <div className="grow space-y-0 overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={nemesesScrollRef}>
-                  {details.nemeses.map((tag, index) => (
-                     <TagItem
-                        key={tag.id}
-                        cardId={card.id}
-                        tag={tag}
-                        tagType="power"
-                        listName="nemeses"
-                        placeholderKey="nemeses.placeholder"
-                        noNameKey="nemeses.noName"
-                        isEditing={isEditing}
-                        index={index}
-                     />
-                  ))}
-                  {isEditing && (
-                     <div className="p-2 w-full">
-                        <Button variant="ghost" size="sm" className="w-full border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'nemeses')}>
-                           <PlusCircle className="h-4 w-4 mr-2" /> {tNemesis('RiftCard.Nemesis.addNemesis')}
-                        </Button>
-                     </div>
-                  )}
-               </div>
+               <Scroller className="grow min-w-0" viewportClassName="overscroll-contain" ref={nemesesScrollRef}>
+                  <div className="space-y-0">
+                     {details.nemeses.map((tag, index) => (
+                        <TagItem
+                           key={tag.id}
+                           cardId={card.id}
+                           tag={tag}
+                           tagType="power"
+                           listName="nemeses"
+                           placeholderKey="nemeses.placeholder"
+                           noNameKey="nemeses.noName"
+                           isEditing={isEditing}
+                           index={index}
+                        />
+                     ))}
+                     {isEditing && (
+                        <div className="p-2 w-full">
+                           <Button variant="ghost" size="sm" className="w-full border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'nemeses')}>
+                              <PlusCircle className="h-4 w-4 mr-2" /> {tNemesis('RiftCard.Nemesis.addNemesis')}
+                           </Button>
+                        </div>
+                     )}
+                  </div>
+               </Scroller>
             </CardContent>
          </Card>
       );

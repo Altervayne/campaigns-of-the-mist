@@ -10,6 +10,9 @@ import toast from 'react-hot-toast';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Store and Hook Imports --
 import { useAppGeneralStateStore, useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
 import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
@@ -224,7 +227,8 @@ export function CommandPalette({ commands }: CommandPaletteProps) {
                         "disabled:cursor-not-allowed disabled:opacity-50"
                      )}
                   />
-                  <Command.List data-tutorial="command-palette-list" className="max-h-75 overflow-y-auto overflow-x-hidden p-2 bg-card rounded-b-lg">
+                  <Scroller className="max-h-75 rounded-b-lg" viewportClassName="bg-card">
+                  <Command.List data-tutorial="command-palette-list" className="p-2">
                      <Command.Empty className="py-6 text-center text-sm">{t('CommandPalette.empty')}</Command.Empty>
                      {activePage === 'root' && (<RootPage commandGroups={commandGroups} onSelectCommand={onSelectCommand} />)}
                      {activePage === 'renameCharacter' && (<RenameCharacterPage inputValue={inputValue} />)}
@@ -358,6 +362,7 @@ export function CommandPalette({ commands }: CommandPaletteProps) {
 
 
                   </Command.List>
+                  </Scroller>
                </Command>
             </motion.div>
          )}

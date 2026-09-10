@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { resolvePortalIcon, PORTAL_ICON_NAMES } from '@/lib/board/portalIcons';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 /**
  * A searchable `grid-cols-8` grid over the curated ~300-name icon catalog (statically imported, so the search
  * is instant and the bundle never balloons). Stores the icon NAME string; the selected name rings.
@@ -30,7 +33,8 @@ export function IconPicker({ value, onPick }: { value: string; onPick: (name: st
          {filtered.length === 0 ? (
             <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('BoardView.portalNoIcons')}</div>
          ) : (
-            <div className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border p-1">
+            <Scroller className="max-h-44 rounded-md border border-border" viewportClassName="p-1">
+               <div className="grid grid-cols-8 gap-1">
                {filtered.map((name) => {
                   const Icon = resolvePortalIcon(name);
                   const selected = name === value;
@@ -50,7 +54,8 @@ export function IconPicker({ value, onPick }: { value: string; onPick: (name: st
                      </button>
                   );
                })}
-            </div>
+               </div>
+            </Scroller>
          )}
       </div>
    );

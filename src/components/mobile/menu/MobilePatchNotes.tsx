@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 // -- Component Imports --
 import { IconButton } from '@/components/ui/icon-button';
+import { Scroller } from '@/components/ui/Scroller';
 import MarkdownContent from '@/components/molecules/MarkdownContent';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -49,7 +50,7 @@ export default function MobilePatchNotes({ onBack }: MobilePatchNotesProps) {
 	};
 
 	return (
-		<div className="h-full flex flex-col overflow-y-auto pt-safe">
+		<div className="h-full flex flex-col pt-safe">
 			<div className="p-6">
 				<div className="flex items-center gap-3 mb-4">
 					{onBack && (
@@ -86,11 +87,11 @@ export default function MobilePatchNotes({ onBack }: MobilePatchNotesProps) {
 			</div>
 
 			{/* Content */}
-			<div className="flex-1 px-6 overflow-y-auto">
+			<Scroller className="flex-1 min-h-0" viewportClassName="px-6">
 				<div className="prose prose-sm max-w-none dark:prose-invert">
 					{selectedNote?.content && <MarkdownContent content={selectedNote.content} />}
 				</div>
-			</div>
+			</Scroller>
 
 			{/* Navigation Footer */}
 			<div className="p-6 border-t border-border bg-background">

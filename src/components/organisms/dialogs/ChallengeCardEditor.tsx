@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Basic UI Imports --
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Component Imports --
 import { ChallengeEditorForm } from './challenge-editor/ChallengeEditorForm';
@@ -34,14 +35,18 @@ export function ChallengeCardEditor({ isOpen, onOpenChange, card, modal = true }
          {/* The dialog is portaled, but React still bubbles its synthetic pointer events through the tree - on
              the board that reaches the host item's move/select handlers and deselects it, unmounting the
              toolbar this editor lives in (it closes on any click). Stop the pointer at the content root. */}
-         <DialogContent onPointerDown={(event) => event.stopPropagation()} className="max-w-2xl max-h-[85vh] overflow-y-auto">
-            <DialogHeader>
-               <DialogTitle>{t('ChallengeCard.editor.title')}</DialogTitle>
-               <DialogDescription>{t('ChallengeCard.editor.description')}</DialogDescription>
-            </DialogHeader>
-            {card && (card.details.game === 'CITY_OF_MIST'
-               ? <CityChallengeEditorForm card={card} onDone={() => onOpenChange(false)} />
-               : <ChallengeEditorForm card={card} onDone={() => onOpenChange(false)} />)}
+         <DialogContent onPointerDown={(event) => event.stopPropagation()} className="flex max-h-[85vh] max-w-2xl flex-col overflow-hidden p-0">
+            <Scroller className="min-h-0 flex-1" viewportClassName="p-6">
+               <div className="flex flex-col gap-4">
+                  <DialogHeader>
+                     <DialogTitle>{t('ChallengeCard.editor.title')}</DialogTitle>
+                     <DialogDescription>{t('ChallengeCard.editor.description')}</DialogDescription>
+                  </DialogHeader>
+                  {card && (card.details.game === 'CITY_OF_MIST'
+                     ? <CityChallengeEditorForm card={card} onDone={() => onOpenChange(false)} />
+                     : <ChallengeEditorForm card={card} onDone={() => onOpenChange(false)} />)}
+               </div>
+            </Scroller>
          </DialogContent>
       </Dialog>
    );

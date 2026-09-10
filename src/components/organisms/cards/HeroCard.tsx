@@ -23,6 +23,7 @@ import { FellowshipRelationshipItem } from '@/components/molecules/FellowshipRel
 import { BlandTagItem } from '@/components/molecules/BlandTagItem';
 import { TagItem } from '@/components/molecules/TagItem';
 import { CardFlipWrapper } from '@/components/molecules/cards/CardFlipWrapper';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
 import { useCharacterActions } from '@/lib/stores/characterStore';
@@ -126,20 +127,22 @@ const HeroCardContent = React.memo(
 
                <div className="flex flex-col h-[45%]">
                   <CardSectionHeader title={t('HeroCard.relationships')} icon={Users} />
-                  <div className="flex flex-col grow align-middle overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={relationshipsScrollRef}>
-                     <div className="flex bg-card-accent/15">
-                        <p className="grow text-sm text-center py-1 border-b">{t('Common.companion')}</p>
-                        <p className="grow text-sm text-center py-1 border-b">{t('Common.relation')}</p>
+                  <Scroller className="grow min-w-0" viewportClassName="overscroll-contain" ref={relationshipsScrollRef}>
+                     <div className="flex flex-col align-middle">
+                        <div className="flex bg-card-accent/15">
+                           <p className="grow text-sm text-center py-1 border-b">{t('Common.companion')}</p>
+                           <p className="grow text-sm text-center py-1 border-b">{t('Common.relation')}</p>
+                        </div>
+                        {details.fellowshipRelationships.map((relation, index) => (
+                           <FellowshipRelationshipItem key={relation.id} cardId={card.id} relationship={relation} isEditing={isEditing} index={index} />
+                        ))}
+                        {isEditing && (
+                           <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addRelationship(card.id)}>
+                              <PlusCircle className="h-4 w-4 mr-2" /> {t('HeroCard.addRelationship')}
+                           </Button>
+                        )}
                      </div>
-                     {details.fellowshipRelationships.map((relation, index) => (
-                        <FellowshipRelationshipItem key={relation.id} cardId={card.id} relationship={relation} isEditing={isEditing} index={index} />
-                     ))}
-                     {isEditing && (
-                        <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addRelationship(card.id)}>
-                           <PlusCircle className="h-4 w-4 mr-2" /> {t('HeroCard.addRelationship')}
-                        </Button>
-                     )}
-                  </div>
+                  </Scroller>
                </div>
 
                <div className="flex justify-around items-center py-2 px-2 shrink-0 w-full border-t border-card-accent/30">
@@ -153,23 +156,25 @@ const HeroCardContent = React.memo(
 
                <div className="flex flex-col grow overflow-hidden">
                   <CardSectionHeader title={t('HeroCard.quintessences')} icon={Sparkles} />
-                  <div className="flex flex-col grow align-middle overflow-y-scroll overscroll-contain" ref={quintessencesScrollRef}>
-                     {details.quintessences.map((quint, index) => (
-                        <BlandTagItem 
-                           key={quint.id} 
-                           cardId={card.id} 
-                           tag={quint} 
-                           listName="quintessences" 
-                           isEditing={isEditing} 
-                           index={index} 
-                        />
-                     ))}
-                     {isEditing && (
-                        <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addBlandTag(card.id, 'quintessences')}>
-                           <PlusCircle className="h-4 w-4 mr-2" /> {t('HeroCard.addQuintessence')}
-                        </Button>
-                     )}
-                  </div>
+                  <Scroller className="grow" viewportClassName="overscroll-contain" ref={quintessencesScrollRef}>
+                     <div className="flex flex-col align-middle">
+                        {details.quintessences.map((quint, index) => (
+                           <BlandTagItem
+                              key={quint.id}
+                              cardId={card.id}
+                              tag={quint}
+                              listName="quintessences"
+                              isEditing={isEditing}
+                              index={index}
+                           />
+                        ))}
+                        {isEditing && (
+                           <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addBlandTag(card.id, 'quintessences')}>
+                              <PlusCircle className="h-4 w-4 mr-2" /> {t('HeroCard.addQuintessence')}
+                           </Button>
+                        )}
+                     </div>
+                  </Scroller>
                </div>
             </CardContent>
          </Card>
@@ -187,28 +192,30 @@ const HeroCardContent = React.memo(
             <CardHeaderMolecule title={t('Common.heroCard')} />
             <CardSectionHeader title={`${tBackpack('backpack.title')}`}></CardSectionHeader>
             <CardContent className="grow flex flex-col p-0 overflow-hidden min-h-0">
-               <div className="grow space-y-0 overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={backpackScrollRef}>
-                  {details.backpack.map((tag, index) => (
-                     <TagItem
-                        key={tag.id}
-                        cardId={card.id}
-                        tag={tag}
-                        tagType="power"
-                        listName="backpack"
-                        placeholderKey="backpack.placeholder"
-                        noNameKey="backpack.noName"
-                        isEditing={isEditing}
-                        index={index}
-                     />
-                  ))}
-                  {isEditing && (
-                     <div className="p-2 w-full">
-                        <Button variant="ghost" size="sm" className="w-full border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'backpack')}>
-                           <PlusCircle className="h-4 w-4 mr-2" /> {tBackpack('backpack.addItem')}
-                        </Button>
-                     </div>
-                  )}
-               </div>
+               <Scroller className="grow min-w-0" viewportClassName="overscroll-contain" ref={backpackScrollRef}>
+                  <div className="space-y-0">
+                     {details.backpack.map((tag, index) => (
+                        <TagItem
+                           key={tag.id}
+                           cardId={card.id}
+                           tag={tag}
+                           tagType="power"
+                           listName="backpack"
+                           placeholderKey="backpack.placeholder"
+                           noNameKey="backpack.noName"
+                           isEditing={isEditing}
+                           index={index}
+                        />
+                     ))}
+                     {isEditing && (
+                        <div className="p-2 w-full">
+                           <Button variant="ghost" size="sm" className="w-full border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'backpack')}>
+                              <PlusCircle className="h-4 w-4 mr-2" /> {tBackpack('backpack.addItem')}
+                           </Button>
+                        </div>
+                     )}
+                  </div>
+               </Scroller>
             </CardContent>
          </Card>
       );

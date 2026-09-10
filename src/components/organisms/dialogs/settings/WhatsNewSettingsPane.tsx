@@ -13,6 +13,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { patchNotes, latestPatchNotesVersion } from '@/lib/patch-notes';
 
 // -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
 import MarkdownContent from '@/components/molecules/MarkdownContent';
 
 // -- Store and Hook Imports --
@@ -93,9 +94,9 @@ export function WhatsNewSettingsPane() {
             </Select>
          </div>
 
-         <div className="min-h-0 flex-1 overflow-y-auto p-1 pr-4">
+         <Scroller className="min-h-0 flex-1" viewportClassName="p-1 pr-4">
             {selectedNote?.content && <MarkdownContent content={selectedNote.content} />}
-         </div>
+         </Scroller>
 
          {/* In-pane footer: prev / counter / next, replacing the dialog's floating chevrons. */}
          <div className="flex shrink-0 items-center justify-between gap-4 border-t border-border pt-3">

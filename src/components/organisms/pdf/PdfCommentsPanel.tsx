@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 
 // -- Component Imports --
 import { PdfCommentCard } from './PdfCommentCard';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { PdfComment } from '@/lib/types/pdfAnnotation';
@@ -56,7 +57,8 @@ export function PdfCommentsPanel({ comments, focusedCommentId, editingCommentId,
          ) : (
             // A recessed tray so the raised cards read figure-ground; the extra left padding gives a focused
             // card room to lean out toward the page-facing edge.
-            <ul className="flex-1 space-y-2 overflow-y-auto bg-muted/30 p-2 pl-3">
+            <Scroller className="min-h-0 flex-1 bg-muted/30" viewportClassName="p-2 pl-3">
+               <ul className="space-y-2">
                {comments.map((comment) => (
                   <li key={comment.id}>
                      <PdfCommentCard
@@ -72,7 +74,8 @@ export function PdfCommentsPanel({ comments, focusedCommentId, editingCommentId,
                      />
                   </li>
                ))}
-            </ul>
+               </ul>
+            </Scroller>
          )}
       </aside>
    );

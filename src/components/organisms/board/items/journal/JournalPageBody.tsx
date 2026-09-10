@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
 import { NoteMarkdown } from '@/components/molecules/NoteMarkdown';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -44,25 +45,39 @@ export function JournalPageBody({
 }) {
    const { t } = useTranslation();
    const style = paddingBottom ? { paddingBottom } : undefined;
+   const body = text.trim() ? <NoteMarkdown content={text} onMentionClick={onMentionClick} /> : null;
 
-   return isEditing ? (
-      <textarea
-         ref={pageAreaRef}
-         value={text}
-         onChange={(event) => onTextChange(event.target.value)}
-         onFocus={onRequestSelect}
-         onBlur={onCommit}
-         onPointerDown={(event) => event.stopPropagation()}
-         placeholder={t('BoardView.journalPlaceholder')}
-         style={style}
-         // Editing -> the board's wheel listener skips this so the wheel scrolls the page, not zoom.
-         data-board-wheel-scroll
-         className={cn('min-h-0 flex-1 resize-none border-0 bg-transparent p-2 leading-snug outline-none placeholder:text-muted-foreground/50 cursor-text', touch ? 'text-base' : 'text-sm')}
-      />
-   ) : (
-      // Clip at rest on the fixed board box; the mobile reader scrolls the page instead (the textarea scrolls while editing).
-      <div style={style} className={cn('min-h-0 flex-1 p-2', touch ? 'overflow-y-auto' : 'overflow-hidden')}>
-         {text.trim() ? <NoteMarkdown content={text} onMentionClick={onMentionClick} /> : null}
+   if (isEditing) {
+      return (
+         <textarea
+            ref={pageAreaRef}
+            value={text}
+            onChange={(event) => onTextChange(event.target.value)}
+            onFocus={onRequestSelect}
+            onBlur={onCommit}
+            onPointerDown={(event) => event.stopPropagation()}
+            placeholder={t('BoardView.journalPlaceholder')}
+            style={style}
+            // Editing -> the board's wheel listener skips this so the wheel scrolls the page, not zoom.
+            data-board-wheel-scroll
+            className={cn('min-h-0 flex-1 resize-none border-0 bg-transparent p-2 leading-snug outline-none placeholder:text-muted-foreground/50 cursor-text', touch ? 'text-base' : 'text-sm')}
+         />
+      );
+   }
+
+   // The mobile reader scrolls the resting page; the textarea scrolls while editing.
+   if (touch) {
+      return (
+         <Scroller className="min-h-0 flex-1" viewportClassName="p-2" style={style}>
+            {body}
+         </Scroller>
+      );
+   }
+
+   // Clip at rest on the fixed board box.
+   return (
+      <div style={style} className="min-h-0 flex-1 overflow-hidden p-2">
+         {body}
       </div>
    );
 }

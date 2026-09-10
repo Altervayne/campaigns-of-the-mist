@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Folder, ArrowLeft, ArrowUpToLine } from 'lucide-react';
@@ -72,7 +73,7 @@ export function DrawerMoveItemNavigator({ action, onConfirm, onClose }: { action
             </div>
          </header>
 
-         <div className="grow overflow-y-auto p-2">
+         <Scroller className="grow min-h-0" viewportClassName="p-2">
 
             {currentNavFolderId && (
                <div onClick={() => setCurrentNavFolderId(parentOfCurrentNavId)} className="flex items-center gap-2 p-2 rounded hover:bg-muted cursor-pointer">
@@ -95,7 +96,7 @@ export function DrawerMoveItemNavigator({ action, onConfirm, onClose }: { action
                   </div>
                );
             })}
-         </div>
+         </Scroller>
 
          <footer className="p-4 border-t flex gap-2 justify-end">
             <Button variant="ghost" onClick={onClose} className="cursor-pointer">{t('Common.cancel')}</Button>

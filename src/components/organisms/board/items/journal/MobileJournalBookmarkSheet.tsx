@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
 import { MobileBottomSheet } from '@/components/mobile/shared/MobileBottomSheet';
+import { Scroller } from '@/components/ui/Scroller';
 import { BookmarkListRow } from './BookmarkListRow';
 
 // -- Type Imports --
@@ -46,7 +47,7 @@ export function MobileJournalBookmarkSheet({
             <h2 className="text-lg font-semibold">{t('BoardView.journalBookmarks')}</h2>
          </div>
 
-         <div className="max-h-[60dvh] overflow-y-auto p-2 pb-safe">
+         <Scroller className="max-h-[60dvh]" viewportClassName="p-2 pb-safe">
             {tabs.length === 0 ? (
                <div className="rounded-md border-2 border-dashed border-border bg-muted/50 px-3 py-6 text-center text-sm text-muted-foreground">
                   {t('BoardView.journalNoBookmarks')}
@@ -70,7 +71,7 @@ export function MobileJournalBookmarkSheet({
                   ))}
                </div>
             )}
-         </div>
+         </Scroller>
       </MobileBottomSheet>
    );
 }

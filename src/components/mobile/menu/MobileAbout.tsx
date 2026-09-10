@@ -7,6 +7,7 @@ import { ChevronLeft } from 'lucide-react';
 
 // -- Component Imports --
 import { IconButton } from '@/components/ui/icon-button';
+import { Scroller } from '@/components/ui/Scroller';
 import MarkdownContent from '@/components/molecules/MarkdownContent';
 
 // -- Localization Imports --
@@ -29,7 +30,7 @@ export default function MobileAbout({ onBack }: MobileAboutProps) {
 	];
 
 	return (
-		<div className="h-full flex flex-col overflow-y-auto pt-safe">
+		<div className="h-full flex flex-col pt-safe">
 			<div className="p-6">
 				<div className="flex items-center gap-3 mb-4">
 					{onBack && (
@@ -74,7 +75,7 @@ export default function MobileAbout({ onBack }: MobileAboutProps) {
 			</div>
 
 			{/* Tab Content */}
-			<div className="flex-1 px-6 pb-6 overflow-y-auto">
+			<Scroller className="flex-1 min-h-0" viewportClassName="px-6 pb-6">
 				{activeTab === 'about' && (
 					<div className="prose prose-sm max-w-none dark:prose-invert">
 						<MarkdownContent content={t('InfoDialog.content.about')} />
@@ -104,7 +105,7 @@ export default function MobileAbout({ onBack }: MobileAboutProps) {
 						<MarkdownContent content={buildLocalizationCreditsMarkdown()} />
 					</div>
 				)}
-			</div>
+			</Scroller>
 		</div>
 	);
 }

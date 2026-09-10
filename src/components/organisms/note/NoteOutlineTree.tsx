@@ -8,6 +8,9 @@ import { ChevronRight } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Outline Primitive --
 import { extractHeadings } from '@/lib/notes/noteOutline';
 
@@ -66,11 +69,13 @@ export function NoteOutlineTree({ body, onJump }: { body: string; onJump: (headi
    }
 
    return (
-      <ul className="min-h-0 flex-1 overflow-y-auto p-1.5">
+      <Scroller className="min-h-0 flex-1" viewportClassName="p-1.5">
+         <ul>
          {tree.map((node) => (
             <OutlineRows key={node.slug} node={node} depth={0} collapsed={collapsed} onToggle={toggle} onJump={onJump} />
          ))}
-      </ul>
+         </ul>
+      </Scroller>
    );
 }
 

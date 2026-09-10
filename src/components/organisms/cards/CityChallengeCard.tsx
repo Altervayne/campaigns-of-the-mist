@@ -21,6 +21,7 @@ import { MentionMarkdown } from '@/components/molecules/MentionMarkdown';
 import { AddRowButton, CustomMoveEditRow, DifficultyMarks, LimitPill, MoveEditRow, MoveList, PrimaryTypePicker, StatusEditRow, ThreatPill } from '@/components/organisms/cards/challengeCardEditRows';
 import type { RowListOps } from '@/components/organisms/cards/challengeCardEditRows';
 import { ExpandedCityChallengeSheet } from '@/components/organisms/cards/ExpandedCityChallengeSheet';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
 import { useCharacterActions } from '@/lib/stores/characterStore';
@@ -188,7 +189,7 @@ export const CityChallengeCard = React.memo(
                </div>
 
                {!isDrawerPreview && (
-                  <div className="min-w-0 grow overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller className="min-w-0 grow" viewportClassName="overscroll-contain">
                      {isEditing ? (
                         <div className="flex flex-col gap-2 p-2">
                            <PrimaryTypePicker primaryType={details.primaryType} onPick={commitPrimaryType} />
@@ -222,7 +223,7 @@ export const CityChallengeCard = React.memo(
                      ) : (
                         <MentionMarkdown text={details.flavor} onMentionClick={mentionClick} className="p-2 text-sm" />
                      )}
-                  </div>
+                  </Scroller>
                )}
             </Card>
          );
@@ -234,7 +235,7 @@ export const CityChallengeCard = React.memo(
                <CardContent className="flex min-h-0 grow flex-col overflow-hidden p-0">
                   {/* Spectrums: the challenge's tiered fronts, name-tier pills. */}
                   <CardSectionHeader title={t('Common.spectrums')} icon={Gauge} />
-                  <div ref={spectrumsScrollRef} className="max-h-24 min-w-0 shrink-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller ref={spectrumsScrollRef} className="max-h-24 min-w-0 shrink-0" viewportClassName="overscroll-contain">
                      {isEditing ? (
                         <div className="flex flex-col gap-1 p-2">
                            {details.spectrums.map((spectrum) => (
@@ -257,11 +258,11 @@ export const CityChallengeCard = React.memo(
                               : <p className="text-sm italic text-card-paper-fg/70">{`[${t('Cards.challenge.noSpectrums')}]`}</p>}
                         </div>
                      )}
-                  </div>
+                  </Scroller>
 
                   {/* Custom Moves: a name pill over rich body text (a Threat minus consequences). */}
                   <CardSectionHeader title={t('Common.customMoves')} />
-                  <div ref={customMovesScrollRef} className="max-h-28 min-w-0 shrink-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller ref={customMovesScrollRef} className="max-h-28 min-w-0 shrink-0" viewportClassName="overscroll-contain">
                      {isEditing ? (
                         <div className="flex flex-col gap-2 p-2">
                            {details.customMoves.map((move) => (
@@ -288,11 +289,11 @@ export const CityChallengeCard = React.memo(
                            ))}
                         </div>
                      )}
-                  </div>
+                  </Scroller>
 
                   {/* Hard Moves: double-chevron bullets. */}
                   <CardSectionHeader title={t('Common.hardMoves')} />
-                  <div ref={hardMovesScrollRef} className="max-h-24 min-w-0 shrink-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller ref={hardMovesScrollRef} className="max-h-24 min-w-0 shrink-0" viewportClassName="overscroll-contain">
                      {isEditing ? (
                         <div className="flex flex-col gap-2 p-2">
                            {details.hardMoves.map((move) => (
@@ -310,11 +311,11 @@ export const CityChallengeCard = React.memo(
                      ) : (
                         <MoveList moves={details.hardMoves} kind="hard" mentionClick={mentionClick} emptyLabel={t('Cards.challenge.noHardMoves')} textClassName="p-2 text-xs" />
                      )}
-                  </div>
+                  </Scroller>
 
                   {/* Soft Moves: single-chevron bullets. The meatiest tail - grows to fill the rest. */}
                   <CardSectionHeader title={t('Common.softMoves')} />
-                  <div ref={softMovesScrollRef} className="min-h-16 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller ref={softMovesScrollRef} className="min-h-16 min-w-0 flex-1" viewportClassName="overscroll-contain">
                      {isEditing ? (
                         <div className="flex flex-col gap-2 p-2">
                            {details.softMoves.map((move) => (
@@ -332,7 +333,7 @@ export const CityChallengeCard = React.memo(
                      ) : (
                         <MoveList moves={details.softMoves} kind="soft" mentionClick={mentionClick} emptyLabel={t('Cards.challenge.noSoftMoves')} textClassName="p-2 text-xs" />
                      )}
-                  </div>
+                  </Scroller>
                </CardContent>
             </Card>
          );

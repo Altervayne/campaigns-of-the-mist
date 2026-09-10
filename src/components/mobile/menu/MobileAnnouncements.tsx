@@ -8,6 +8,7 @@ import { ChevronLeft, RotateCcw } from 'lucide-react';
 // -- Component Imports --
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { Scroller } from '@/components/ui/Scroller';
 import MarkdownContent from '@/components/molecules/MarkdownContent';
 
 // -- Store and Utils Imports --
@@ -32,7 +33,7 @@ export default function MobileAnnouncements({ onBack }: MobileAnnouncementsProps
 	};
 
 	return (
-		<div className="h-full flex flex-col overflow-y-auto pt-safe">
+		<div className="h-full flex flex-col pt-safe">
 			<div className="p-6">
 				<div className="flex items-center gap-3 mb-4">
 					{onBack && (
@@ -54,7 +55,7 @@ export default function MobileAnnouncements({ onBack }: MobileAnnouncementsProps
 				</p>
 			</div>
 
-			<div className="flex-1 px-6 pb-[calc(2rem_+_env(safe-area-inset-bottom))] overflow-y-auto">
+			<Scroller className="flex-1 min-h-0" viewportClassName="px-6 pb-[calc(2rem_+_env(safe-area-inset-bottom))]">
 				{announcements.length === 0 ? (
 					<p className="text-sm text-muted-foreground">{t('AnnouncementsSettings.empty')}</p>
 				) : (
@@ -74,7 +75,7 @@ export default function MobileAnnouncements({ onBack }: MobileAnnouncementsProps
 						))}
 					</ul>
 				)}
-			</div>
+			</Scroller>
 		</div>
 	);
 }

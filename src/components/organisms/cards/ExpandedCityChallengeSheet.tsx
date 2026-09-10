@@ -17,6 +17,7 @@ import { MentionMarkdown } from '@/components/molecules/MentionMarkdown';
 import { AddRowButton, CustomMoveEditRow, DifficultyMarks, LimitPill, MoveEditRow, MoveList, PrimaryTypePicker, StatusEditRow, ThreatPill } from '@/components/organisms/cards/challengeCardEditRows';
 import type { RowListOps } from '@/components/organisms/cards/challengeCardEditRows';
 import { EmptyState, SheetImageBand, SheetSectionHeader, StarRating } from '@/components/organisms/cards/ExpandedChallengeSheet';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Shared Factories --
 import { cityChallengePaletteClass, primaryTypeColor } from '@/lib/cards/challengeCardFactories';
@@ -146,19 +147,23 @@ export const ExpandedCityChallengeSheet = forwardRef<HTMLDivElement, ExpandedCit
 
                {/* Flavor: the block's own scroll well (matches the LitM sheet). */}
                {isEditing ? (
-                  <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain">
-                     <Textarea
-                        value={localFlavor}
-                        onChange={(event) => setLocalFlavor(event.target.value)}
-                        placeholder={t('Common.whatThePlayersSee')}
-                        className="min-h-16 resize-none border-0 bg-card-popover-bg/40 text-sm text-card-paper-fg placeholder:text-card-paper-fg/50 shadow-none focus-visible:ring-card-accent/50"
-                     />
-                     {localFlavor.includes('{') && (
-                        <MentionMarkdown text={localFlavor} className="rounded bg-card-popover-bg/40 px-2 py-1 text-xs leading-relaxed" />
-                     )}
-                  </div>
+                  <Scroller className="min-h-0 flex-1" viewportClassName="overscroll-contain">
+                     <div className="flex flex-col gap-1">
+                        <Textarea
+                           value={localFlavor}
+                           onChange={(event) => setLocalFlavor(event.target.value)}
+                           placeholder={t('Common.whatThePlayersSee')}
+                           className="min-h-16 resize-none border-0 bg-card-popover-bg/40 text-sm text-card-paper-fg placeholder:text-card-paper-fg/50 shadow-none focus-visible:ring-card-accent/50"
+                        />
+                        {localFlavor.includes('{') && (
+                           <MentionMarkdown text={localFlavor} className="rounded bg-card-popover-bg/40 px-2 py-1 text-xs leading-relaxed" />
+                        )}
+                     </div>
+                  </Scroller>
                ) : (
-                  <MentionMarkdown text={details.flavor} onMentionClick={mentionClick} className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-md bg-card-popover-bg/40 px-2 py-1.5 text-sm" />
+                  <Scroller className="min-h-0 flex-1" viewportClassName="overscroll-contain rounded-md bg-card-popover-bg/40 px-2 py-1.5 text-sm">
+                     <MentionMarkdown text={details.flavor} onMentionClick={mentionClick} />
+                  </Scroller>
                )}
             </div>
          </div>
@@ -167,7 +172,7 @@ export const ExpandedCityChallengeSheet = forwardRef<HTMLDivElement, ExpandedCit
          <div className="border-t border-card-accent/30" />
          <div className="grid min-h-0 flex-1 grid-cols-[1fr_auto_2fr]">
             {/* LEFT third: Spectrums, its own scroll well. */}
-            <div className="min-h-0 overflow-y-auto overscroll-contain p-4">
+            <Scroller className="min-h-0" viewportClassName="p-4 overscroll-contain">
                <section>
                   <SheetSectionHeader title={t('Common.spectrums')} icon={Gauge} />
                   {isEditing ? (
@@ -193,13 +198,14 @@ export const ExpandedCityChallengeSheet = forwardRef<HTMLDivElement, ExpandedCit
                      </div>
                   )}
                </section>
-            </div>
+            </Scroller>
 
             {/* The divider column: a real grid cell, not a border. */}
             <div className="w-px bg-card-accent/30" />
 
             {/* RIGHT two-thirds: Custom Moves, then Hard Moves, then Soft Moves, one scroll well. */}
-            <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
+            <Scroller className="min-h-0" viewportClassName="p-4 overscroll-contain">
+               <div className="space-y-4">
                <section>
                   <SheetSectionHeader title={t('Common.customMoves')} />
                   {isEditing ? (
@@ -273,7 +279,8 @@ export const ExpandedCityChallengeSheet = forwardRef<HTMLDivElement, ExpandedCit
                      <MoveList moves={details.softMoves} kind="soft" mentionClick={mentionClick} emptyLabel={t('Cards.challenge.noSoftMoves')} textClassName="text-sm" />
                   )}
                </section>
-            </div>
+               </div>
+            </Scroller>
          </div>
       </div>
    );

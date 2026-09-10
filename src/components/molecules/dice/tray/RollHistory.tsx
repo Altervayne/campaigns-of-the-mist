@@ -9,6 +9,9 @@ import { cn } from '@/lib/utils';
 import { summarizeRoll } from '@/lib/dice/diceFormat';
 import { formatRelativeItemDate } from '@/lib/drawer/itemDateDisplay';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Type Imports --
 import type { RollEntry } from '@/lib/dice/diceTrayTypes';
 
@@ -45,7 +48,7 @@ export function RollHistory({ entries, editable, label, emptyLabel, restoreLabel
             <ChevronDown className={cn('transition-transform', isMobile ? 'h-4 w-4' : 'h-3.5 w-3.5', open && 'rotate-180')} />
          </button>
          {open && (
-            <div className="max-h-40 overflow-y-auto px-2 pb-2">
+            <Scroller className="max-h-40" viewportClassName="px-2 pb-2">
                {entries.length === 0 ? (
                   <p className={cn('px-0.5 py-1 text-xs text-muted-foreground', isMobile && 'py-2 text-sm')}>{emptyLabel}</p>
                ) : (
@@ -83,7 +86,7 @@ export function RollHistory({ entries, editable, label, emptyLabel, restoreLabel
                      <Trash2 className={isMobile ? 'h-4 w-4' : 'h-3 w-3'} />{clearLabel}
                   </button>
                )}
-            </div>
+            </Scroller>
          )}
       </div>
    );

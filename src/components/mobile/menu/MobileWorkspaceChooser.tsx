@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 // -- Component Imports --
 import { Button } from '@/components/ui/button';
 import { MobileMainMenuGameCard } from '@/components/mobile/menu/MobileMainMenuGameCard';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Plus, Import } from 'lucide-react';
@@ -124,7 +125,7 @@ export function MobileWorkspaceChooser({ onCreated, header, footerStyle }: Mobil
 		<div className="flex flex-1 min-h-0 flex-col">
 			{/* Scroll region: the header (when present) scrolls together with the game list so
 			    short viewports get more room. `min-h-0` lets this flex child shrink and scroll. */}
-			<div className="flex-1 min-h-0 overflow-y-auto">
+			<Scroller className="flex-1 min-h-0">
 				{header}
 				{/* Game Selection - `pt-2` gives the selected card's ring (`ring-4`) room so its halo is not clipped.
 				    Headed by its type category; the game-agnostic workspace category follows below. */}
@@ -165,7 +166,7 @@ export function MobileWorkspaceChooser({ onCreated, header, footerStyle }: Mobil
 						/>
 					</motion.div>
 				</div>
-			</div>
+			</Scroller>
 
 			{/* Action Buttons - pinned below the scroll region so they stay reachable regardless of list length. */}
 			<motion.div

@@ -13,6 +13,7 @@ import { FolderSearch } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
 import { SidebarButton } from '../molecules/SidebarButton';
 import { SidebarHeader } from './sidebar/SidebarHeader';
 import { SidebarSubmenuToggles } from './sidebar/SidebarSubmenuToggles';
@@ -155,7 +156,8 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
             <SidebarHeader isCollapsed={isCollapsed} activeWindow={activeWindow} onToggleCollapse={onToggleCollapse} />
 
             {/* Context-specific scrollable buttons */}
-            <div className="flex flex-col grow w-full min-h-0 overflow-y-auto overscroll-contain">
+            <Scroller className="grow w-full min-h-0" viewportClassName="overscroll-contain">
+             <div className="flex flex-col w-full">
                <SidebarSubmenuToggles isCollapsed={isCollapsed} isDrawerOpen={isDrawerOpen} onToggleDrawer={onToggleDrawer} />
 
                {/* Standardized across every workspace (always this slot, by the Drawer toggle): jump to the
@@ -234,7 +236,8 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
                { activeWindow === 'MAIN_MENU' &&
                   <SidebarMainMenuActions isCollapsed={isCollapsed} workspaceImportInputRef={workspaceImportInputRef} />
                }
-            </div>
+             </div>
+            </Scroller>
 
             <SidebarBottomActions
                isCollapsed={isCollapsed}

@@ -7,6 +7,7 @@ import { Map as MapIcon } from 'lucide-react';
 
 // -- Component Imports --
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Map Data Imports --
 import { evaluateLinkCandidates, type LinkCandidate } from '@/lib/maps/mapCycle';
@@ -68,7 +69,7 @@ export function MapLinkPicker({ hostRootId, title, onPick, onClose }: MapLinkPic
                placeholder={t('MapView.linkPicker.placeholder')}
                className="h-10 w-full shrink-0 border-b border-border bg-transparent px-3 text-sm text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
             />
-            <div className="max-h-72 overflow-y-auto p-1">
+            <Scroller className="max-h-72" viewportClassName="p-1">
                {candidates && filtered.length === 0 ? (
                   <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('MapView.linkPicker.empty')}</div>
                ) : null}
@@ -93,7 +94,7 @@ export function MapLinkPicker({ hostRootId, title, onPick, onClose }: MapLinkPic
                      </button>
                   );
                })}
-            </div>
+            </Scroller>
          </DialogContent>
       </Dialog>
    );

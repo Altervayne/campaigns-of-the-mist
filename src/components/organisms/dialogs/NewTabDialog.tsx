@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Basic UI Imports --
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Component Imports --
 import { TabTypeChooser } from '@/components/molecules/TabTypeChooser';
@@ -37,9 +38,9 @@ export function NewTabDialog({ isOpen, onOpenChange }: NewTabDialogProps) {
             </DialogHeader>
 
             {/* Two workspace rows can outgrow a short viewport, so the body scrolls rather than overflowing. */}
-            <div className="max-h-[70vh] overflow-y-auto py-2">
+            <Scroller className="max-h-[70vh]" viewportClassName="py-2">
                <TabTypeChooser onChoose={() => onOpenChange(false)} />
-            </div>
+            </Scroller>
          </DialogContent>
       </Dialog>
    );

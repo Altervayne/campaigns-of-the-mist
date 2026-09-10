@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 // -- Basic UI Imports --
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Component Imports --
 import { TagPreviewHeader } from './TagPreviewHeader';
@@ -64,7 +65,8 @@ export function TagEditor({ tag, headerLeft, onChange }: TagEditorProps) {
             {headerLeft}
          </div>
 
-         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+         <Scroller className="min-h-0 flex-1" viewportClassName="p-4">
+            <div className="flex flex-col gap-4">
             <TagPreviewHeader tag={previewTag} />
 
             {/* Identity: the tag's name and its when-to-use guidance. */}
@@ -109,7 +111,8 @@ export function TagEditor({ tag, headerLeft, onChange }: TagEditorProps) {
             <TagEditorSection>
                <TagMembersSection tagId={tag.id} />
             </TagEditorSection>
-         </div>
+            </div>
+         </Scroller>
       </div>
    );
 }

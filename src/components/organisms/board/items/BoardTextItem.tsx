@@ -14,6 +14,7 @@ import { MAX_TEXT_SIZE, MIN_TEXT_SIZE, TEXT_FONT_FAMILIES, TEXT_FONT_LABELS, TEX
 // -- Component Imports --
 import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopover';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Hook Imports --
 import { useCommitOnUnmount } from '@/hooks/useCommitOnUnmount';
@@ -308,7 +309,7 @@ function TextSizeControl({ size, onApplyStyle }: { size: number; onApplyStyle: (
                   onPointerDown={(event) => event.stopPropagation()}
                   className="w-16 rounded-md border border-border bg-popover p-1 shadow-md"
                >
-                  <div className="max-h-56 overflow-y-auto">
+                  <Scroller className="max-h-56">
                      {TEXT_SIZE_PRESETS.map((preset) => (
                         <button
                            key={preset}
@@ -322,7 +323,7 @@ function TextSizeControl({ size, onApplyStyle }: { size: number; onApplyStyle: (
                            {preset}
                         </button>
                      ))}
-                  </div>
+                  </Scroller>
                </PopoverContent>
             </Popover>
          </div>

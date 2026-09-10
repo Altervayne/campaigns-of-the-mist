@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 
 // -- Component Imports --
 import { TagGlyph } from './TagGlyph';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Hook Imports --
 import { useActiveTags } from '@/hooks/tags/useActiveTags';
@@ -85,7 +86,8 @@ export function TagPicker({
             placeholder={t('SettingsDialog.tags.picker.placeholder')}
             className="h-10 w-full shrink-0 border-b border-border bg-transparent px-3 text-sm text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
          />
-         <Command.List className={cn('overflow-y-auto overflow-x-hidden p-1', fill ? 'min-h-0 flex-1' : 'max-h-72')}>
+         <Scroller className={cn(fill ? 'min-h-0 flex-1' : 'max-h-72')} viewportClassName="p-1">
+         <Command.List>
             {showEmpty && <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('SettingsDialog.tags.picker.empty')}</div>}
 
             {filtered.map((tag) => {
@@ -109,6 +111,7 @@ export function TagPicker({
                </Command.Item>
             )}
          </Command.List>
+         </Scroller>
       </Command>
    );
 }

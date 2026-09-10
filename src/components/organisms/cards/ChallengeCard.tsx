@@ -20,6 +20,7 @@ import { MentionMarkdown } from '@/components/molecules/MentionMarkdown';
 import { AddRowButton, ConsequenceBullet, DifficultyMarks, LimitPill, MightyTagEditRow, MightyTagPill, SpecialEditRow, StatusEditRow, StatusPill, TagEditRow, TagPill, ThreatPill } from '@/components/organisms/cards/challengeCardEditRows';
 import type { RowListOps } from '@/components/organisms/cards/challengeCardEditRows';
 import { ExpandedChallengeSheet } from '@/components/organisms/cards/ExpandedChallengeSheet';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
 import { useCharacterActions } from '@/lib/stores/characterStore';
@@ -233,7 +234,7 @@ export const ChallengeCard = React.memo(
                </div>
 
                {!isDrawerPreview && (
-                  <div className="min-w-0 grow overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller className="min-w-0 grow" viewportClassName="overscroll-contain">
                      {isEditing ? (
                         <div className="flex flex-col gap-1 p-2">
                            <Textarea
@@ -254,7 +255,7 @@ export const ChallengeCard = React.memo(
                      ) : (
                         <MentionMarkdown text={details.flavor} onMentionClick={mentionClick} className="p-2 text-sm" />
                      )}
-                  </div>
+                  </Scroller>
                )}
             </Card>
          );
@@ -271,7 +272,7 @@ export const ChallengeCard = React.memo(
                <CardContent className="flex min-h-0 grow flex-col overflow-hidden p-0">
                   {/* Limits: the statuses required to defeat it. */}
                   <CardSectionHeader title={t('Common.limits')} icon={Skull} />
-                  <div ref={limitsScrollRef} className="max-h-24 min-w-0 shrink-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller ref={limitsScrollRef} className="max-h-24 min-w-0 shrink-0" viewportClassName="overscroll-contain">
                      {isEditing ? (
                         <div className="flex flex-col gap-1 p-2">
                            {details.limits.map((limit) => (
@@ -294,11 +295,11 @@ export const ChallengeCard = React.memo(
                               : <p className="text-sm italic text-card-paper-fg/70">{`[${t('Cards.challenge.noLimits')}]`}</p>}
                         </div>
                      )}
-                  </div>
+                  </Scroller>
 
                   {/* The challenge's own statuses + tags. */}
                   <CardSectionHeader title={t('Cards.challenge.tagsAndStatuses')} icon={Tags} />
-                  <div ref={tagsScrollRef} className="max-h-24 min-w-0 shrink-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller ref={tagsScrollRef} className="max-h-24 min-w-0 shrink-0" viewportClassName="overscroll-contain">
                      {isEditing ? (
                         <div className="flex flex-col gap-2 p-2">
                            <div className="flex flex-col gap-1">
@@ -356,14 +357,14 @@ export const ChallengeCard = React.memo(
                            {details.game === 'LEGENDS' && details.mightyTags.map((mightyTag) => <MightyTagPill key={mightyTag.id} mightyTag={mightyTag} />)}
                         </div>
                      )}
-                  </div>
+                  </Scroller>
 
                   {/* Specials: each a bold centered name over rich body text. Optional - the whole well
                       (header included) is absent in read mode with none, and only appears to edit. */}
                   {(details.specials.length > 0 || isEditing) && (
                      <>
                         <CardSectionHeader title={t('Common.specials')} icon={Sparkles} />
-                        <div ref={specialsScrollRef} className="max-h-24 min-w-0 shrink-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+                        <Scroller ref={specialsScrollRef} className="max-h-24 min-w-0 shrink-0" viewportClassName="overscroll-contain">
                            {isEditing ? (
                               <div className="flex flex-col gap-2 p-2">
                                  {details.specials.map((special) => (
@@ -390,14 +391,14 @@ export const ChallengeCard = React.memo(
                                  ))}
                               </div>
                            )}
-                        </div>
+                        </Scroller>
                      </>
                   )}
 
                   {/* Threats & Consequences: a threat-name pill with its flavor inline, over a skull-bulleted
                       list. The meatiest section - grows to fill the height the other two don't claim. */}
                   <CardSectionHeader title={t('Common.threatsConsequences')} icon={Swords} />
-                  <div ref={threatsScrollRef} className="min-h-16 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Scroller ref={threatsScrollRef} className="min-h-16 min-w-0 flex-1" viewportClassName="overscroll-contain">
                      <div className="flex flex-col gap-2 p-2">
                         {details.abilities.map((ability) => (
                            <div key={ability.id} className="space-y-1">
@@ -419,7 +420,7 @@ export const ChallengeCard = React.memo(
                            </div>
                         ))}
                      </div>
-                  </div>
+                  </Scroller>
                </CardContent>
             </Card>
          );

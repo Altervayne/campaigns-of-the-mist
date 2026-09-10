@@ -7,6 +7,7 @@ import { X } from 'lucide-react';
 // -- Component Imports --
 import { MobileBottomSheet } from '@/components/mobile/shared/MobileBottomSheet';
 import { DiceTray } from '@/components/molecules/dice/DiceTray';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store Imports --
 import { useAppSettingsStore, useAppSettingsActions } from '@/lib/stores/appSettingsStore';
@@ -41,9 +42,9 @@ export function MobileDiceTraySheet() {
              (no undo); unnamed (showTitle off) and content-sized (growToFill off). A max height keeps a
              tall tray (long history) scrollable instead of running off the top, and pb-safe clears the
              home indicator. */}
-         <div className="max-h-[70dvh] overflow-y-auto pb-safe">
+         <Scroller className="max-h-[70dvh]" viewportClassName="pb-safe">
             <DiceTray content={content} editable growToFill={false} showTitle={false} isMobile onChange={setDiceTrayContent} onCacheRoll={setDiceTrayContent} />
-         </div>
+         </Scroller>
       </MobileBottomSheet>
    );
 }

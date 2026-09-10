@@ -9,6 +9,9 @@ import { Check } from 'lucide-react';
 // -- Utils Imports --
 import { getItemTypeIcon } from '@/lib/utils/drawer-icons';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Store Imports --
 import { useTagActions } from '@/lib/stores/tagsStore';
 
@@ -58,7 +61,8 @@ export function TagMemberPicker({ tagId, memberIds }: { tagId: string; memberIds
             placeholder={t('SettingsDialog.tags.memberPicker.placeholder')}
             className="h-10 w-full shrink-0 border-b border-border bg-transparent px-3 text-sm text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
          />
-         <Command.List className="max-h-72 overflow-y-auto overflow-x-hidden p-1">
+         <Scroller className="max-h-72" viewportClassName="p-1">
+         <Command.List>
             {filtered.length === 0 && (
                <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('SettingsDialog.tags.memberPicker.empty')}</div>
             )}
@@ -79,6 +83,7 @@ export function TagMemberPicker({ tagId, memberIds }: { tagId: string; memberIds
                );
             })}
          </Command.List>
+         </Scroller>
       </Command>
    );
 }

@@ -11,6 +11,7 @@ import { useFileDrop } from '@/hooks/useFileDrop';
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { HardDriveUpload, File, X, Heart } from 'lucide-react';
@@ -181,7 +182,8 @@ export const MigrationDialog: React.FC<MigrationDialogProps> = ({ isOpen, onOpen
                </div>
 
                {files.length > 0 && (
-                  <div className="max-h-48 overflow-y-auto space-y-2 pr-2">
+                  <Scroller className="max-h-48" viewportClassName="pr-2">
+                     <div className="space-y-2">
                      {files.map((file, index) => (
                         <div key={`${file.name}-${index}`} className="flex items-center justify-between p-2 rounded-md border">
                            <div className="flex items-center gap-2 overflow-hidden">
@@ -193,7 +195,8 @@ export const MigrationDialog: React.FC<MigrationDialogProps> = ({ isOpen, onOpen
                            </Button>
                         </div>
                      ))}
-                  </div>
+                     </div>
+                  </Scroller>
                )}
             </div>
 

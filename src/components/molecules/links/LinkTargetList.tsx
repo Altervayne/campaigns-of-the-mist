@@ -10,6 +10,9 @@ import { Hash, Globe, ChevronLeft, ChevronRight, FileType, Map as MapIcon, MapPi
 import { cn } from '@/lib/utils';
 import { getItemTypeIconComponent } from '@/lib/utils/drawer-icons';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Data Imports --
 import { queryItems, getItem } from '@/lib/drawer/drawerRepository';
 import { folderPathNames, getDrawerFolderTreeVersion, subscribeDrawerFolderTree } from '@/lib/drawer/drawerFolderTree';
@@ -230,7 +233,8 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
             placeholder={t('NoteView.linkPicker.placeholder')}
             className="h-10 w-full shrink-0 border-b border-border bg-transparent px-3 text-sm text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
          />
-         <Command.List className={cn('overflow-y-auto overflow-x-hidden p-1', fill ? 'min-h-0 flex-1' : 'max-h-72')}>
+         <Scroller className={cn(fill ? 'min-h-0 flex-1' : 'max-h-72')} viewportClassName="p-1">
+         <Command.List>
             {showEmpty && <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('NoteView.linkPicker.empty')}</div>}
 
             {externalUrl && (
@@ -282,6 +286,7 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
                </Command.Group>
             )}
          </Command.List>
+         </Scroller>
       </Command>
    );
 }
@@ -451,7 +456,8 @@ function MapNodeStep({
             <ChevronLeft className="h-4 w-4 shrink-0" />
             <span className="truncate font-medium">{node.name}</span>
          </button>
-         <div className={cn('flex flex-col gap-1 overflow-y-auto p-1', fill ? 'min-h-0 flex-1' : 'max-h-72')}>
+         <Scroller className={cn(fill ? 'min-h-0 flex-1' : 'max-h-72')} viewportClassName="p-1">
+            <div className="flex flex-col gap-1">
             <button type="button" onClick={onPickNode} className={STEP_ITEM_CLASS}>
                <MapIcon className="h-4 w-4 shrink-0" />
                <span className="truncate">{linkHere}</span>
@@ -490,7 +496,8 @@ function MapNodeStep({
                   {isEmpty ? <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('NoteView.linkPicker.mapStep.empty')}</div> : null}
                </>
             )}
-         </div>
+            </div>
+         </Scroller>
       </div>
    );
 }

@@ -7,6 +7,7 @@ import { X } from 'lucide-react';
 
 // -- Component Imports --
 import { MistSpinner } from '@/components/molecules/MistSpinner';
+import { Scroller } from '@/components/ui/Scroller';
 import { PdfOutlineTree } from './PdfOutlineTree';
 import { PdfThumbnailStrip } from './PdfThumbnailStrip';
 
@@ -77,9 +78,9 @@ export function PdfNavPanel({ proxy, pageCount, currentPage, defaultAspect, tab,
                      {t('PdfView.nav.outlineEmpty')}
                   </div>
                ) : (
-                  <div className="h-full overflow-y-auto bg-background">
+                  <Scroller className="min-h-0 flex-1" viewportClassName="bg-background">
                      <PdfOutlineTree outline={outline} onJump={onJump} />
-                  </div>
+                  </Scroller>
                )
             ) : (
                <PdfThumbnailStrip proxy={proxy} pageCount={pageCount} currentPage={currentPage} defaultAspect={defaultAspect} onJump={onJump} />

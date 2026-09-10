@@ -7,6 +7,7 @@ import * as TabsPrimitive from '@radix-ui/react-tabs';
 
 // -- Basic UI Imports --
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Database, GraduationCap, Info, Megaphone, Palette, Shapes, SlidersHorizontal, Sparkles, SwatchBook, Tag } from 'lucide-react';
@@ -186,13 +187,14 @@ export function SettingsShell({ isOpen, onOpenChange }: SettingsShellProps) {
             >
                {/* Nav rail: the middle `bg-popover` shade, grouped tabs; owns its own scroll. Hidden while a
                    pane takes the hub over (the theme editor), which gives the takeover the full width. */}
-               <TabsPrimitive.List
-                  aria-label={t('SettingsShell.title')}
+               <Scroller
                   className={cn(
-                     'w-56 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-popover p-2',
-                     editorOpen ? 'hidden' : 'flex',
+                     'w-56 shrink-0 min-h-0 border-r border-border bg-popover',
+                     editorOpen ? 'hidden' : 'block',
                   )}
+                  viewportClassName="p-2"
                >
+               <TabsPrimitive.List aria-label={t('SettingsShell.title')} className="flex flex-col gap-3">
                   {GROUP_ORDER.map((group) => (
                      <div key={group}>
                         <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -228,6 +230,7 @@ export function SettingsShell({ isOpen, onOpenChange }: SettingsShellProps) {
                      </div>
                   ))}
                </TabsPrimitive.List>
+               </Scroller>
 
                {/* Section pane: the receding `bg-background` shade; each active pane owns its scroll. */}
                <div className="flex min-w-0 flex-1 flex-col bg-background">
@@ -238,13 +241,16 @@ export function SettingsShell({ isOpen, onOpenChange }: SettingsShellProps) {
                            key={section.id}
                            value={section.id}
                            // A pane takeover (the theme editor) owns its own scroll + layout, so the pane box
-                           // sheds its padding and scroll then; otherwise it scrolls the section normally.
-                           className={cn(
-                              'min-h-0 flex-1 outline-none',
-                              editorOpen ? 'overflow-hidden' : 'overflow-y-auto px-5 py-4',
-                           )}
+                           // sheds its padding and scroll then; otherwise the Scroller handles the section.
+                           className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
                         >
-                           <Pane />
+                           {editorOpen ? (
+                              <Pane />
+                           ) : (
+                              <Scroller className="min-h-0 flex-1" viewportClassName="px-5 py-4">
+                                 <Pane />
+                              </Scroller>
+                           )}
                         </TabsPrimitive.Content>
                      );
                   })}

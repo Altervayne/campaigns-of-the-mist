@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { MobileBottomSheet } from '@/components/mobile/shared/MobileBottomSheet';
 import { FolderCountLabel } from '@/components/molecules/drawer/FolderCountLabel';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Folder, Home, ChevronRight } from 'lucide-react';
@@ -95,32 +96,35 @@ export default function MobileFolderPicker({
                   </div>
 
                   {/* Folder list */}
-                  <div className="flex-1 overflow-y-auto p-4 space-y-2">
-                     {availableFolders.length === 0 && (
-                        <div className="text-center text-muted-foreground py-8">
-                           {t('Drawer.noSubfolders')}
-                        </div>
-                     )}
-
-                     {availableFolders.map((folder) => (
-                        <button
-                           key={folder.id}
-                           onClick={() => handleNavigate(folder.id)}
-                           className="w-full flex items-center gap-3 p-3 rounded-lg border border-border bg-card hover:bg-muted transition-colors cursor-pointer"
-                        >
-                           <Folder className="w-5 h-5 text-primary shrink-0" />
-                           <div className="flex-1 min-w-0 text-left">
-                              <p className="font-medium text-foreground truncate">
-                                 {folder.name}
-                              </p>
-                              <FolderCountLabel folders={childCounts.get(folder.id)?.folderCount ?? 0} items={childCounts.get(folder.id)?.itemCount ?? 0} />
+                  <Scroller className="flex-1 min-h-0" viewportClassName="p-4">
+                     <div className="space-y-2">
+                        {availableFolders.length === 0 && (
+                           <div className="text-center text-muted-foreground py-8">
+                              {t('Drawer.noSubfolders')}
                            </div>
-                        </button>
-                     ))}
-                  </div>
+                        )}
+
+                        {availableFolders.map((folder) => (
+                           <button
+                              key={folder.id}
+                              onClick={() => handleNavigate(folder.id)}
+                              className="w-full flex items-center gap-3 p-3 rounded-lg border border-border bg-card hover:bg-muted transition-colors cursor-pointer"
+                           >
+                              <Folder className="w-5 h-5 text-primary shrink-0" />
+                              <div className="flex-1 min-w-0 text-left">
+                                 <p className="font-medium text-foreground truncate">
+                                    {folder.name}
+                                 </p>
+                                 <FolderCountLabel folders={childCounts.get(folder.id)?.folderCount ?? 0} items={childCounts.get(folder.id)?.itemCount ?? 0} />
+                              </div>
+                           </button>
+                        ))}
+                     </div>
+                  </Scroller>
 
                   {/* Breadcrumbs */}
-                  <div className="flex items-center gap-1 overflow-x-auto py-2 px-4 border-t border-border scrollbar-hide shrink-0">
+                  <Scroller orientation="horizontal" hideBar className="shrink-0 border-t border-border" viewportClassName="py-2 px-4">
+                     <div className="flex w-max items-center gap-1">
                      <button
                         onClick={() => handleNavigate(null)}
                         className={cn(
@@ -154,7 +158,8 @@ export default function MobileFolderPicker({
                            </div>
                         );
                      })}
-                  </div>
+                     </div>
+                  </Scroller>
 
                   {/* Action buttons */}
                   <div className="p-4 border-t border-border flex gap-2 shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom))]">

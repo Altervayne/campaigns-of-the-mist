@@ -13,6 +13,7 @@ import { RefreshCw, Waypoints, X } from 'lucide-react';
 import { NavigatorRow } from './NavigatorRow';
 import { NavigatorFilterStrip } from './NavigatorFilterStrip';
 import { NavigatorRePointDialog } from './NavigatorRePointDialog';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -250,7 +251,8 @@ export function NavigatorPanel() {
              inset keeps the rows' rounded hover off the panel edges; each row carries its own left padding so
              the chevron sits inset within the row, not flush against it. */}
          {!showEmpty ? (
-            <div role="tree" className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-popover px-1.5 py-1.5">
+            <Scroller className="min-h-0 flex-1 bg-popover" viewportClassName="overscroll-contain px-1.5 py-1.5">
+               <div role="tree" className="flex flex-col">
                {rows.map((row) => (
                   <NavigatorRow
                      key={row.node.instanceId}
@@ -268,7 +270,8 @@ export function NavigatorPanel() {
                      onRePoint={handleRePoint}
                   />
                ))}
-            </div>
+               </div>
+            </Scroller>
          ) : (
             <NavigatorEmptyState
                loading={appWideLoading}

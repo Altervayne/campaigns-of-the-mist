@@ -7,6 +7,7 @@ import { Bold, Heading, ImagePlus, Italic, Link, List, ListOrdered, Minus, Panel
 
 // -- Component Imports --
 import { MistSpinner } from '@/components/molecules/MistSpinner';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Hook Imports --
 import { useNoteFormatActions } from '@/hooks/useNoteFormatActions';
@@ -90,7 +91,8 @@ export function MobileNoteEditingBar({
       >
          <div className={cn('flex items-stretch', isLeftHanded && 'flex-row-reverse')}>
             {/* Format/insert group: scrolls horizontally so it never crowds the pinned undo/redo. */}
-            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 py-1">
+            <Scroller orientation="horizontal" className="min-w-0 flex-1" viewportClassName="px-1 py-1">
+               <div className="flex w-max items-center gap-0.5">
                <EditingBarButton label={t('NoteView.format.bold')} onClick={() => toggleFormat('bold')}>
                   <Bold className="h-5 w-5" />
                </EditingBarButton>
@@ -138,7 +140,8 @@ export function MobileNoteEditingBar({
                >
                   <Table className="h-5 w-5" />
                </EditingBarButton>
-            </div>
+               </div>
+            </Scroller>
 
             {/* Pinned Undo/Redo: never scrolls off, thumb-side, with a divider from the scrolling group. */}
             <div className={cn('flex shrink-0 items-center gap-0.5 px-1 py-1', isLeftHanded ? 'border-r border-border' : 'border-l border-border')}>

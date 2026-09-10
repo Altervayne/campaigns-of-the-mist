@@ -10,6 +10,7 @@ import { MobileSideSheet } from '@/components/mobile/shared/MobileSideSheet';
 import { MobileBottomSheet } from '@/components/mobile/shared/MobileBottomSheet';
 import { MobileWorkspaceRow } from '@/components/mobile/character-sheet/MobileWorkspaceRow';
 import { MobileWorkspaceChooser } from '@/components/mobile/menu/MobileWorkspaceChooser';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Plus, X } from 'lucide-react';
@@ -142,19 +143,21 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 					</div>
 
 					{/* Open workspaces */}
-					<div className="flex-1 space-y-1 overflow-y-auto p-2">
-						{openTabs.map((tab) => (
-							<MobileWorkspaceRow
-								key={tab.id}
-								tab={tab}
-								isActive={tab.id === activeTabId}
-								title={rowTitle(tab, tab.id === activeTabId, activeCharacterName, tab.type === 'note' ? t('Common.untitledNote') : t('Tabs.untitled'))}
-								isDirty={isTabDirty(tab)}
-								onSelect={() => handleSelect(tab.id)}
-								onRequestClose={tab.type === 'character' || tab.type === 'note' ? () => setPendingClose(tab) : undefined}
-							/>
-						))}
-					</div>
+					<Scroller className="flex-1 min-h-0" viewportClassName="p-2">
+						<div className="space-y-1">
+							{openTabs.map((tab) => (
+								<MobileWorkspaceRow
+									key={tab.id}
+									tab={tab}
+									isActive={tab.id === activeTabId}
+									title={rowTitle(tab, tab.id === activeTabId, activeCharacterName, tab.type === 'note' ? t('Common.untitledNote') : t('Tabs.untitled'))}
+									isDirty={isTabDirty(tab)}
+									onSelect={() => handleSelect(tab.id)}
+									onRequestClose={tab.type === 'character' || tab.type === 'note' ? () => setPendingClose(tab) : undefined}
+								/>
+							))}
+						</div>
+					</Scroller>
 
 					{/* New workspace: opens the shared chooser in a bottom sheet. */}
 					<div className="border-t border-border p-2">

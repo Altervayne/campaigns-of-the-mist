@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Component Imports --
 import { TokenSwatch } from '@/components/molecules/theme/TokenSwatch';
@@ -78,7 +79,8 @@ export function CardPaletteEditor({ palette, headerLeft, headerRight }: { palett
             </div>
          </div>
 
-         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+         <Scroller className="min-h-0 flex-1" viewportClassName="p-4">
+            <div className="flex flex-col gap-4">
             {/* Card-type selector: a wrapping chip row, one card type editable at a time. */}
             <div className="flex flex-col gap-1.5">
                <span className="text-[0.6rem] font-semibold uppercase tracking-wide text-muted-foreground">{t('SettingsDialog.cardPalettes.cardTypeLabel')}</span>
@@ -136,7 +138,8 @@ export function CardPaletteEditor({ palette, headerLeft, headerRight }: { palett
             ) : (
                <p className="px-1 py-2 text-xs text-muted-foreground">{t('SettingsDialog.cardPalettes.cardTypeMissing')}</p>
             )}
-         </div>
+            </div>
+         </Scroller>
       </div>
    );
 }

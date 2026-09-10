@@ -6,6 +6,7 @@ import { ChevronLeft } from 'lucide-react';
 
 // -- Basic UI Imports --
 import { IconButton } from '@/components/ui/icon-button';
+import { Scroller } from '@/components/ui/Scroller';
 
 interface MobileSettingsSubScreenProps {
 	/** The screen's heading, shown beside the back button. */
@@ -25,7 +26,7 @@ interface MobileSettingsSubScreenProps {
  */
 export function MobileSettingsSubScreen({ title, description, onBack, children }: MobileSettingsSubScreenProps) {
 	return (
-		<div className="h-full overflow-y-auto pt-safe">
+		<Scroller className="h-full" viewportClassName="pt-safe">
 			<div className="p-6">
 				<div className="flex items-center gap-3 mb-4">
 					{onBack && (
@@ -50,6 +51,6 @@ export function MobileSettingsSubScreen({ title, description, onBack, children }
 			<div className="px-6 pb-[calc(2rem_+_env(safe-area-inset-bottom))] space-y-6">
 				{children}
 			</div>
-		</div>
+		</Scroller>
 	);
 }

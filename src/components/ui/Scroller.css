@@ -1,0 +1,35 @@
+/*
+ * Themed overlay bar for <Scroller>'s overlayscrollbars engine, driven by app tokens so it stays
+ * palette-adaptive across game themes and light/dark. Applied via the `os-theme-cotm` scrollbars theme.
+ *
+ * Look: a pill thumb on `--color-border` at rest that strengthens to `--color-muted-foreground` at ~40%
+ * on hover, transparent track, overlaid (zero layout width), subtle grow on hover. Vertical ~8px / horizontal
+ * ~6px at rest via the track thickness minus its perpendicular padding; hover fills the track.
+ */
+
+.os-theme-cotm {
+   --os-size: 12px;
+   --os-padding-perpendicular: 1px;
+   --os-padding-axis: 2px;
+   --os-track-bg: transparent;
+   --os-handle-border-radius: 9999px;
+   --os-handle-bg: var(--color-border);
+   --os-handle-bg-hover: color-mix(in oklab, var(--color-muted-foreground) 40%, transparent);
+   --os-handle-bg-active: color-mix(in oklab, var(--color-muted-foreground) 40%, transparent);
+   /* Rest fills 80% of the track's inner thickness; hover/active fill it for a subtle grow. */
+   --os-handle-perpendicular-size: 80%;
+   --os-handle-perpendicular-size-hover: 100%;
+   --os-handle-perpendicular-size-active: 100%;
+}
+
+/* Horizontal reads a touch thinner than vertical. */
+.os-theme-cotm.os-scrollbar-horizontal {
+   --os-size: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+   .os-theme-cotm.os-scrollbar,
+   .os-theme-cotm .os-scrollbar-handle {
+      transition: none;
+   }
+}

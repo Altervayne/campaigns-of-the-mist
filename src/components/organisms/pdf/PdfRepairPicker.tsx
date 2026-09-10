@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // -- Basic UI Imports --
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Data Imports --
 import { listSavedPdfs } from '@/lib/drawer/drawerRepository';
@@ -60,7 +61,8 @@ export function PdfRepairPicker({
             {sources.length === 0 ? (
                <p className="py-4 text-center text-sm text-muted-foreground">{t('PdfView.repair.pickerEmpty')}</p>
             ) : (
-               <ul className="-mx-1 max-h-72 space-y-1 overflow-y-auto">
+               <Scroller className="-mx-1 max-h-72">
+                  <ul className="space-y-1">
                   {sources.map((pdf) => (
                      <li key={pdf.id}>
                         <button
@@ -76,7 +78,8 @@ export function PdfRepairPicker({
                         </button>
                      </li>
                   ))}
-               </ul>
+                  </ul>
+               </Scroller>
             )}
          </DialogContent>
       </Dialog>

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 // -- Component Imports --
 import { DrawerListRow } from '@/components/molecules/drawer/DrawerListRow';
 import { SummaryTagChips } from '@/components/molecules/tags/SummaryTagChips';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { DrawerItemSummary } from '@/lib/drawer/drawerRepository';
@@ -27,7 +28,7 @@ export default function MobileDrawerSearchResults({ isSearching, results, onOpen
    const { t } = useTranslation();
 
    return (
-      <div className="flex-1 overflow-y-auto overflow-x-hidden p-3">
+      <Scroller className="flex-1 min-h-0" viewportClassName="p-3">
          {isSearching ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t('Drawer.search.searching')}</p>
          ) : results && results.length > 0 ? (
@@ -46,6 +47,6 @@ export default function MobileDrawerSearchResults({ isSearching, results, onOpen
          ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">{t('Drawer.search.noMatches')}</p>
          )}
-      </div>
+      </Scroller>
    );
 }
