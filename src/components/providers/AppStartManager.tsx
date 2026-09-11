@@ -37,8 +37,12 @@ import { runSweep } from '@/lib/assets/assetGarbageCollector';
 import { runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
 import { runMapSweep } from '@/lib/maps/mapGarbageCollector';
 import { runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
+import { runMapTileEviction } from '@/lib/maps/mapTileEviction';
 import { useAssetGarbageCollection } from '@/hooks/useAssetGarbageCollection';
 import { runWhenIdle } from '@/lib/utils/idle';
+
+// -- Persistent storage --
+import { ensurePersistentStorage } from '@/lib/storage/persistentStorage';
 
 
 
@@ -128,7 +132,12 @@ export const AppStartManagerProvider = ({ children }: { children: React.ReactNod
             void runSweep('startup').catch(() => {});
             void runPdfSweep('startup').catch(() => {});
             void runMapSweep('startup').catch(() => {});
-            void runMapTileSweep('startup').catch(() => {});
+            // Orphan tiles go first, then the working set is trimmed under pressure (no map open yet at boot).
+            void runMapTileSweep('startup')
+               .then(() => runMapTileEviction('startup'))
+               .catch(() => {});
+            // Request persistence so stored data is not silently evictable; best-effort, failure ignored.
+            void ensurePersistentStorage().catch(() => {});
          });
 
          // One-time transparency notice: shown only when data was actually moved

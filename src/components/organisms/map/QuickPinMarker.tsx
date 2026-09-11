@@ -73,7 +73,8 @@ export function QuickPinMarker({ pin, type, viewport, interactive, selected, dim
 
    return (
       <div
-         className={cn('group absolute', live ? 'cursor-pointer' : 'pointer-events-none', dimmed && 'opacity-30')}
+         // z-[25] rides above the z-20 path/measurement layers (a point marker sits over the routes) but below the screen chrome (z-30) and windows.
+         className={cn('group absolute z-[25]', live ? 'cursor-pointer' : 'pointer-events-none', dimmed && 'opacity-30')}
          // Scale about the center so the stamp grows/shrinks while its world anchor stays put.
          style={{ left: screenX, top: screenY, transform: `translate(-50%, -50%) scale(${chromeScale})` }}
          onPointerDown={handlePointerDown}

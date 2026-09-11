@@ -25,6 +25,7 @@ import { buildTileset, isOversized } from '@/lib/maps/mapTiling';
 import { getCachedBaseBlob, getCachedBaseBitmap } from '@/lib/maps/mapBaseTextureCache';
 import { chromeScaleFor } from '@/lib/maps/chromeScale';
 import { startTileGeneration, type TileGenerationHandle } from '@/lib/maps/mapTileGeneration';
+import { touchMapTileAccess } from '@/lib/maps/mapTileRepository';
 import { EMPTY_NAV, ascendTo, descend, displayedRootId, parentIndex, renameTrailNode, type MapNavState, type TrailNode } from '@/lib/maps/mapNavigation';
 import { createNodeFieldCommand, createRegionRowCommand, createPinRowCommand, createAddPinCommand, createAddRegionCommand, createDeletePinCommand, createDeleteRegionCommand, createDeleteQuickPinTypeCommand, createPromotePinCommand, type RegionChildRename } from '@/lib/maps/mapCommands';
 import { createCommandEngine, type Command, type CommandEngine } from '@/lib/history/commandEngine';
@@ -595,9 +596,15 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       return handle;
    };
 
-   /** Resumes an interrupted generation on load (a `pending` tileset with tiles never finished). Best-effort. */
+   /**
+    * Regenerates a node's full-res tiles on load when they are missing: a `pending` tileset whose generation
+    * was interrupted, or an `evicted` one whose tiles were dropped under storage pressure. Same relaunch path
+    * either way - `storeMapTile` dedups the surviving overview and re-stores only the missing tiles, and
+    * `launchTiling` flips the status back to `ready` on completion. Best-effort.
+    */
    const resumeTilingIfNeeded = async (node: MapNode): Promise<void> => {
-      if (!node.imageAssetHash || !node.dims || node.tileset?.status !== 'pending') return;
+      if (!node.imageAssetHash || !node.dims) return;
+      if (node.tileset?.status !== 'pending' && node.tileset?.status !== 'evicted') return;
       if (activeTiler?.mapId === node.id) return; // already running for this node
       const blob = await getMapBlob(node.imageAssetHash);
       if (!blob || get().nav.currentNodeId !== node.id) return;
@@ -629,6 +636,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       }));
       void refreshRegionLinkStates(nodeId);
       void resumeTilingIfNeeded(node);
+      // Record LRU recency so the eviction cache evicts the least-recently-viewed tiled maps first.
+      if (node.tileset && node.imageAssetHash) void touchMapTileAccess(node.imageAssetHash);
    };
 
    /**

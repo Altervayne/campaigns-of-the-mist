@@ -6,6 +6,8 @@ import { isPeriodicSweepWarranted, runSweep, PERIODIC_INTERVAL_MS } from '@/lib/
 import { isPeriodicPdfSweepWarranted, runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
 import { isPeriodicMapSweepWarranted, runMapSweep } from '@/lib/maps/mapGarbageCollector';
 import { isPeriodicMapTileSweepWarranted, runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
+import { isMapTileEvictionWarranted, runMapTileEviction } from '@/lib/maps/mapTileEviction';
+import { useMapStore } from '@/lib/stores/mapStore';
 import { runWhenIdle } from '@/lib/utils/idle';
 
 /*
@@ -28,6 +30,10 @@ export function useAssetGarbageCollection(): void {
                   if (await isPeriodicPdfSweepWarranted()) await runPdfSweep('periodic');
                   if (await isPeriodicMapSweepWarranted()) await runMapSweep('periodic');
                   if (await isPeriodicMapTileSweepWarranted()) await runMapTileSweep('periodic');
+                  // Orphans reclaimed first; then, under pressure, trim the working set, sparing the open map.
+                  if (await isMapTileEvictionWarranted()) {
+                     await runMapTileEviction('periodic', useMapStore.getState().map?.imageAssetHash ?? null);
+                  }
                } catch {
                   // Swallowed: GC must never surface into the session; the next tick retries.
                }

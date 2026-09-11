@@ -30,8 +30,12 @@ export interface MapTileset {
    rows: number;
    /** The downscaled overview's dimensions (the always-resident base texture). */
    overview: MapDims;
-   /** Generation state: `pending` while the worker runs, `ready` once every tile is stored, `error` on failure. */
-   status: 'pending' | 'ready' | 'error';
+   /**
+    * Generation state: `pending` while the worker runs, `ready` once every tile is stored, `error` on failure,
+    * `evicted` once the full-res tiles were dropped under storage pressure (overview kept; regenerates from the
+    * retained source on next open).
+    */
+   status: 'pending' | 'ready' | 'error' | 'evicted';
 }
 
 /** An axis-aligned rectangle in the parent node's source (level-0) pixel space (a bbox / AABB). */

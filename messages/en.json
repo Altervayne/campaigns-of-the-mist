@@ -1830,7 +1830,11 @@
          "reclaimButton": "Reclaim space",
          "reclaimed": "Reclaimed {{count}} items, {{mb}} MB.",
          "nothing": "Nothing to reclaim.",
-         "failed": "Could not reclaim space. Please try again."
+         "failed": "Could not reclaim space. Please try again.",
+         "persistent": "Persistent",
+         "bestEffort": "Best-effort",
+         "persistentHint": "Your data is stored persistently and won't be evicted automatically.",
+         "bestEffortHint": "Your data may be evicted by the browser under storage pressure."
       },
       "backup": {
          "label": "Backup",

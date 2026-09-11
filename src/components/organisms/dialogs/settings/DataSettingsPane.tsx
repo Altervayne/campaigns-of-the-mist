@@ -13,6 +13,7 @@ import { AlertTriangle, Trash2, OctagonMinus, DatabaseBackup, HardDrive, Downloa
 
 // -- Component Imports --
 import { MigrationDialog } from '@/components/organisms/dialogs/MigrationDialog';
+import { StoragePersistenceIndicator } from '@/components/molecules/StoragePersistenceIndicator';
 import { LegacyDrawerBackupDialog } from '@/components/organisms/dialogs/LegacyDrawerBackupDialog';
 import { LegacyCharacterBackupDialog } from '@/components/organisms/dialogs/LegacyCharacterBackupDialog';
 
@@ -107,7 +108,7 @@ export function DataSettingsPane() {
       isLegacyCharacterBackupDialogOpen, setIsLegacyCharacterBackupDialogOpen,
       legacyBlobRemovable, refreshLegacyBlobRemovable,
       legacyCharacterRemovable, refreshLegacyCharacterRemovable,
-      storageUsageBytes, isReclaiming, formatMegabytes, handleReclaimImageSpace,
+      storageUsageBytes, storagePersisted, isReclaiming, formatMegabytes, handleReclaimImageSpace,
    } = useDataSettingsActions();
 
    // Hidden picker for the restore flow; resetting its value lets the same file be re-picked.
@@ -121,24 +122,27 @@ export function DataSettingsPane() {
    return (
       <>
          <div className="grid gap-6">
-            <div className="grid grid-cols-3 items-center gap-4">
-               <Label className="text-left">{t('SettingsDialog.storage.label')}</Label>
-               <div className="col-span-2 flex items-center gap-2">
-                  <span className="flex-1 min-w-0 truncate text-sm text-muted-foreground">
-                     {storageUsageBytes === null
-                        ? t('SettingsDialog.storage.usageUnavailable')
-                        : t('SettingsDialog.storage.usageUsed', { mb: formatMegabytes(storageUsageBytes) })}
-                  </span>
-                  <Button
-                     variant="outline"
-                     onClick={handleReclaimImageSpace}
-                     disabled={isReclaiming}
-                     title={t('SettingsDialog.storage.reclaimButton')}
-                     className="cursor-pointer min-w-0"
-                  >
-                     <HardDrive className="mr-2 h-4 w-4 shrink-0" />
-                     <span className="truncate">{t('SettingsDialog.storage.reclaimButton')}</span>
-                  </Button>
+            <div className="grid grid-cols-3 items-start gap-4">
+               <Label className="text-left mt-2">{t('SettingsDialog.storage.label')}</Label>
+               <div className="col-span-2 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2">
+                     <span className="flex-1 min-w-0 truncate text-sm text-muted-foreground">
+                        {storageUsageBytes === null
+                           ? t('SettingsDialog.storage.usageUnavailable')
+                           : t('SettingsDialog.storage.usageUsed', { mb: formatMegabytes(storageUsageBytes) })}
+                     </span>
+                     <Button
+                        variant="outline"
+                        onClick={handleReclaimImageSpace}
+                        disabled={isReclaiming}
+                        title={t('SettingsDialog.storage.reclaimButton')}
+                        className="cursor-pointer min-w-0"
+                     >
+                        <HardDrive className="mr-2 h-4 w-4 shrink-0" />
+                        <span className="truncate">{t('SettingsDialog.storage.reclaimButton')}</span>
+                     </Button>
+                  </div>
+                  <StoragePersistenceIndicator persisted={storagePersisted} />
                </div>
             </div>
 

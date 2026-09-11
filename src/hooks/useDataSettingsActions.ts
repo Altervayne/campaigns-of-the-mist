@@ -8,9 +8,12 @@ import toast from 'react-hot-toast';
 // -- Store and Hook Imports --
 import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
 import { runSweep, estimateStorageUsage } from '@/lib/assets/assetGarbageCollector';
+import { isStoragePersisted } from '@/lib/storage/persistentStorage';
 import { runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
 import { runMapSweep } from '@/lib/maps/mapGarbageCollector';
 import { runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
+import { runMapTileEviction } from '@/lib/maps/mapTileEviction';
+import { useMapStore } from '@/lib/stores/mapStore';
 import { clearWorkspace } from '@/lib/character/workspaceSession';
 import { clearAllDrawerData } from '@/lib/drawer/drawerRepository';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
@@ -92,12 +95,17 @@ export function useDataSettingsActions() {
    // Storage usage + reclaim (asset GC). `null` means the estimate API is unavailable; the readout shows "unavailable".
    const [storageUsageBytes, setStorageUsageBytes] = useState<number | null>(null);
    const [isReclaiming, setIsReclaiming] = useState(false);
+   // Whether stored data sits in the persistent box (evictable vs. safe); `null` when the API is unavailable.
+   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
 
-   // Refresh the usage readout when the consuming screen mounts.
+   // Refresh the usage + persistence readout when the consuming screen mounts.
    useEffect(() => {
       let active = true;
       void estimateStorageUsage().then((usage) => {
          if (active) setStorageUsageBytes(usage);
+      });
+      void isStoragePersisted().then((persisted) => {
+         if (active) setStoragePersisted(persisted);
       });
       return () => { active = false; };
    }, []);
@@ -114,9 +122,13 @@ export function useDataSettingsActions() {
             runMapSweep('manual'),
             runMapTileSweep('manual'),
          ]);
-         const deleted = images.deleted + pdfs.deleted + maps.deleted + tiles.deleted;
-         const reclaimedBytes = images.reclaimedBytes + pdfs.reclaimedBytes + maps.reclaimedBytes + tiles.reclaimedBytes;
+         // Orphans cleared; now trim the full-res tile cache if still over the cap, sparing the open map.
+         const evicted = await runMapTileEviction('manual', useMapStore.getState().map?.imageAssetHash ?? null);
+         const deleted = images.deleted + pdfs.deleted + maps.deleted + tiles.deleted + evicted.deleted;
+         const reclaimedBytes =
+            images.reclaimedBytes + pdfs.reclaimedBytes + maps.reclaimedBytes + tiles.reclaimedBytes + evicted.reclaimedBytes;
          setStorageUsageBytes(await estimateStorageUsage());
+         setStoragePersisted(await isStoragePersisted());
          if (deleted > 0) {
             toast.success(t('SettingsDialog.storage.reclaimed', { count: deleted, mb: formatMegabytes(reclaimedBytes) }));
          } else {
@@ -158,6 +170,7 @@ export function useDataSettingsActions() {
       refreshLegacyCharacterRemovable,
       // Storage usage + reclaim
       storageUsageBytes,
+      storagePersisted,
       isReclaiming,
       formatMegabytes,
       handleReclaimImageSpace,

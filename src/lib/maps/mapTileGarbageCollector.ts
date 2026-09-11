@@ -4,6 +4,7 @@ import {
    deleteMapTiles,
    getMapTileByteSizes,
    listMapTileMeta,
+   pruneMapTileAccess,
    readLastMapTileSweep,
    writeLastMapTileSweep,
 } from './mapTileRepository';
@@ -40,6 +41,11 @@ export async function runMapTileSweep(reason: 'startup' | 'manual' | 'periodic')
    const reclaimedBytes = await getMapTileByteSizes(candidates);
    await deleteMapTiles(candidates);
    await writeLastMapTileSweep({ at: now, tileCount: existing.length - candidates.length, reason });
+
+   // Drop eviction-recency entries whose source no longer has any tile rows, so the access map cannot leak.
+   const removed = new Set(candidates);
+   const liveHashes = new Set(existing.filter((tile) => !removed.has(tile.key)).map((tile) => tile.sourceHash));
+   await pruneMapTileAccess(liveHashes);
 
    return { deleted: candidates.length, reclaimedBytes };
 }

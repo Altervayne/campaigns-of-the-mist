@@ -3,6 +3,7 @@ import { type Table } from 'dexie';
 
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
+import { overviewKey } from './mapTiling';
 import { MapRepositoryError } from './mapErrors';
 
 // -- Type Imports --
@@ -58,18 +59,40 @@ export async function hasMapTile(key: string): Promise<boolean> {
 }
 
 /**
- * Lists every tile's `key` + `sourceHash` + `createdAt`, never the blobs - the GC's "what exists" side.
- * Reads only the `createdAt` index and the keys it traverses.
+ * Lists every tile's `key` + `sourceHash` + `createdAt` + `byteSize`, never the blobs - the "what exists"
+ * side shared by the orphan GC and the eviction cache. Reads only the `createdAt` index and the keys it traverses.
  */
-export async function listMapTileMeta(): Promise<{ key: string; sourceHash: string; createdAt: number }[]> {
+export async function listMapTileMeta(): Promise<
+   { key: string; sourceHash: string; createdAt: number; byteSize: number }[]
+> {
    const rows = await db.mapTiles.orderBy('createdAt').toArray();
-   return rows.map((row) => ({ key: row.key, sourceHash: row.sourceHash, createdAt: row.createdAt }));
+   return rows.map((row) => ({
+      key: row.key,
+      sourceHash: row.sourceHash,
+      createdAt: row.createdAt,
+      byteSize: row.byteSize,
+   }));
 }
 
 /** Bulk-deletes tiles by key. Idempotent. Used only by the GC sweep. */
 export function deleteMapTiles(keys: string[]): Promise<void> {
    return runWriteTransaction([db.mapTiles], async () => {
       await db.mapTiles.bulkDelete(keys);
+   });
+}
+
+/**
+ * Deletes every full-res tile (`${sourceHash}/${col}_${row}`) for a source but NEVER its overview
+ * (`${sourceHash}/ov`), returning the bytes freed. Powers the eviction cache: the overview stays resident
+ * and the full-res tiles regenerate from the retained source on next open.
+ */
+export function deleteFullResTilesForSource(sourceHash: string): Promise<number> {
+   const keepKey = overviewKey(sourceHash);
+   return runWriteTransaction([db.mapTiles], async () => {
+      const rows = await db.mapTiles.where('sourceHash').equals(sourceHash).toArray();
+      const victims = rows.filter((row) => row.key !== keepKey);
+      await db.mapTiles.bulkDelete(victims.map((row) => row.key));
+      return victims.reduce((total, row) => total + row.byteSize, 0);
    });
 }
 
@@ -104,4 +127,33 @@ export async function readLastMapTileSweep(): Promise<MapTileSweepRecord | undef
 /** Records the outcome of a tile sweep in the `meta` store, for the periodic pressure gate. */
 export async function writeLastMapTileSweep(record: MapTileSweepRecord): Promise<void> {
    await db.meta.put({ key: 'mapTilesLastSwept', value: record });
+}
+
+/** The last-viewed map, keyed by `sourceHash`; the LRU recency the eviction cache evicts coldest-first by. */
+const MAP_TILE_ACCESS_KEY = 'mapTilesLastAccess';
+
+/** Reads the sourceHash -> last-viewed epoch-ms map from the `meta` store, or `{}` if never written. */
+export async function readMapTileAccess(): Promise<Record<string, number>> {
+   const row = await db.meta.get(MAP_TILE_ACCESS_KEY);
+   return (row?.value as Record<string, number> | undefined) ?? {};
+}
+
+/** Stamps `sourceHash` as viewed now (read-modify-write the single access row). */
+export async function touchMapTileAccess(sourceHash: string): Promise<void> {
+   const access = await readMapTileAccess();
+   access[sourceHash] = Date.now();
+   await db.meta.put({ key: MAP_TILE_ACCESS_KEY, value: access });
+}
+
+/** Drops access entries for sources that no longer have any tile rows, so the map cannot leak stale keys. */
+export async function pruneMapTileAccess(liveHashes: Set<string>): Promise<void> {
+   const access = await readMapTileAccess();
+   let changed = false;
+   for (const hash of Object.keys(access)) {
+      if (!liveHashes.has(hash)) {
+         delete access[hash];
+         changed = true;
+      }
+   }
+   if (changed) await db.meta.put({ key: MAP_TILE_ACCESS_KEY, value: access });
 }

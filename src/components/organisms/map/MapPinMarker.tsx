@@ -90,7 +90,8 @@ export function MapPinMarker({ poi, viewport, selected, interactive, editable, d
       <div
          // A dimmed POI (tag-filtered in dim mode) fades but keeps every interaction, so its window/toolbar
          // still work; this is intentional and unlike the inert quick stamps.
-         className={cn('group absolute', interactive ? 'cursor-pointer' : 'pointer-events-none', dimmed && 'opacity-40')}
+         // z-[25] rides above the z-20 path/measurement layers (a point marker sits over the routes) but below the screen chrome (z-30) and windows.
+         className={cn('group absolute z-[25]', interactive ? 'cursor-pointer' : 'pointer-events-none', dimmed && 'opacity-40')}
          // Scale about the tip so the teardrop grows/shrinks while its point stays pinned to the world anchor.
          style={{ left: screenX, top: screenY, transform: `translate(-50%, -100%) scale(${chromeScale})`, transformOrigin: 'bottom center' }}
          onPointerDown={handlePointerDown}
