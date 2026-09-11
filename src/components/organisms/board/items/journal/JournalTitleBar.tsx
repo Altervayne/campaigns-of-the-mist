@@ -7,6 +7,9 @@ import { JournalTitle } from './JournalTitle';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
+// -- Hook Imports --
+import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
+
 // -- Type Imports --
 import type { RefObject } from 'react';
 
@@ -40,6 +43,7 @@ export function JournalTitleBar({
    onRequestSelect: () => void;
 }) {
    const { t } = useTranslation();
+   useScrollerAttach(titleAreaRef);
 
    return (
       <div className="flex shrink-0 items-start border-b border-paper-border bg-paper-primary text-paper-primary-foreground px-1.5 py-1">
@@ -55,7 +59,7 @@ export function JournalTitleBar({
                rows={1}
                // Editing -> the board's wheel listener skips this so the wheel scrolls the title, not zoom.
                data-board-wheel-scroll
-               className={cn('max-h-24 w-full resize-none overflow-y-auto bg-transparent font-semibold leading-snug outline-none placeholder:text-paper-primary-foreground/50 cursor-text', touch ? 'text-base' : 'text-sm')}
+               className={cn('max-h-24 w-full resize-none bg-transparent font-semibold leading-snug outline-none placeholder:text-paper-primary-foreground/50 cursor-text', touch ? 'text-base' : 'text-sm')}
             />
          ) : (
             <div className={cn('line-clamp-3 w-full whitespace-pre-wrap break-words font-semibold leading-snug', touch ? 'text-base' : 'text-sm')}>

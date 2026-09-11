@@ -356,7 +356,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
       newLayerArmed,
    } = useBoardLayers({ store, actions, items, clipRef, viewportRef, activeTool, activeLayerId });
 
-   // The bottom-bar overflow-scroll UX (wheel scrolls, hidden scrollbar, edge arrows).
+   // The bottom-bar horizontal-scroll UX (wheel scrolls, hidden scrollbar, edge arrows).
    const { barScrollRef, barContentRef, barCanScrollLeft, barCanScrollRight, scrollBarBy } = useBoardBarScroll(activeTool);
 
    // ==================

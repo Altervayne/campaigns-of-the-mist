@@ -87,7 +87,7 @@ function DesktopWorkspacePage() {
    // hosts the Ctrl/Cmd+wheel gesture; the control + shortcuts drive it (character tabs only).
    const sheetZoom = useActiveSheetZoom();
    const activeTabId = useTabManagerStore((state) => state.activeTabId);
-   const sheetScrollRef = useRef<HTMLElement>(null);
+   const sheetScrollRef = useRef<HTMLDivElement>(null);
 
    // ==================
    //  General App Stores

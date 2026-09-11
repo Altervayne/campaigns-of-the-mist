@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
 import { AddCardButton } from '@/components/molecules/AddThemeCardButton';
 import { MobileJournalCard } from '@/components/mobile/character-sheet/MobileJournalCard';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { Card as CardData } from '@/lib/types/character';
@@ -49,12 +50,12 @@ export function MobileSheetCardSlot({ item, isLeftHanded, isEditing, onOpenAddCa
 
    if (!item) {
       return (
-         <div className="flex h-full w-full flex-col overflow-y-auto">
+         <Scroller className="h-full w-full" viewportClassName="flex flex-col">
             <div className="m-auto flex flex-col items-center gap-4 p-8 text-center">
                <p className="text-lg text-muted-foreground">{t('MobileCardCarousel.noCards')}</p>
                {onOpenAddCard && <AddCardButton onClick={onOpenAddCard} />}
             </div>
-         </div>
+         </Scroller>
       );
    }
 
@@ -71,11 +72,11 @@ export function MobileSheetCardSlot({ item, isLeftHanded, isEditing, onOpenAddCa
       : { paddingRight: FAB_CLEARANCE_PADDING };
 
    return (
-      <div className="h-full w-full overflow-x-hidden overflow-y-auto p-3">
+      <Scroller className="h-full w-full" viewportClassName="h-full p-3">
          <div className="flex min-h-full items-center justify-center" style={clearanceStyle}>
             <MobileSheetCard key={item.card.id} card={item.card} isEditing={isEditing} />
          </div>
-      </div>
+      </Scroller>
    );
 }
 

@@ -27,9 +27,34 @@
    --os-size: 10px;
 }
 
+/*
+ * Paper variant for scrollers on colored card/note surfaces (markdown code blocks, tables). The token bar's
+ * `--color-border` can clash on a tinted post-it or journal page, so the thumb rides `currentColor` (the
+ * surface's own text color) instead, at rest/hover opacities mirroring the token bar's contrast.
+ */
+.os-theme-cotm-paper {
+   --os-size: 12px;
+   --os-padding-perpendicular: 1px;
+   --os-padding-axis: 2px;
+   --os-track-bg: transparent;
+   --os-handle-border-radius: 9999px;
+   --os-handle-bg: color-mix(in oklab, currentColor 22%, transparent);
+   --os-handle-bg-hover: color-mix(in oklab, currentColor 42%, transparent);
+   --os-handle-bg-active: color-mix(in oklab, currentColor 42%, transparent);
+   --os-handle-perpendicular-size: 80%;
+   --os-handle-perpendicular-size-hover: 100%;
+   --os-handle-perpendicular-size-active: 100%;
+}
+
+.os-theme-cotm-paper.os-scrollbar-horizontal {
+   --os-size: 10px;
+}
+
 @media (prefers-reduced-motion: reduce) {
    .os-theme-cotm.os-scrollbar,
-   .os-theme-cotm .os-scrollbar-handle {
+   .os-theme-cotm .os-scrollbar-handle,
+   .os-theme-cotm-paper.os-scrollbar,
+   .os-theme-cotm-paper .os-scrollbar-handle {
       transition: none;
    }
 }

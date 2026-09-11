@@ -20,7 +20,7 @@ import { DEFAULT_SHEET_ZOOM, stepSheetZoom } from '@/lib/character/sheetZoom';
  * @param scrollRef - The sheet's scroll container (the wheel listener's host).
  * @param activeTabId - The active tab id (the zoom target), or null at the menu.
  */
-export function useSheetZoomShortcuts(scrollRef: RefObject<HTMLElement | null>, activeTabId: string | null): void {
+export function useSheetZoomShortcuts(scrollRef: RefObject<HTMLDivElement | null>, activeTabId: string | null): void {
    const { setTabZoom } = useTabManagerActions();
 
    useEffect(() => {

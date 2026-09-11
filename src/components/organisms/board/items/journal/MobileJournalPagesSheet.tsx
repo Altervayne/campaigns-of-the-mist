@@ -11,6 +11,7 @@ import { GripVertical } from 'lucide-react';
 // -- Component Imports --
 import { MobileBottomSheet } from '@/components/mobile/shared/MobileBottomSheet';
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Hook Imports --
 import { useMobileDragSensors } from '@/hooks/mobile/useMobileDragSensors';
@@ -67,7 +68,7 @@ export function MobileJournalPagesSheet({
             <h2 className="text-lg font-semibold">{t('BoardView.journalPages')}</h2>
          </div>
 
-         <div className="flex-1 overflow-y-auto p-2 pb-safe">
+         <Scroller className="flex-1 min-h-0" viewportClassName="p-2 pb-safe">
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
                <SortableContext items={pageIds} strategy={verticalListSortingStrategy}>
                   <div className="flex flex-col gap-2">
@@ -117,7 +118,7 @@ export function MobileJournalPagesSheet({
                   </div>
                </SortableContext>
             </DndContext>
-         </div>
+         </Scroller>
       </MobileBottomSheet>
    );
 }

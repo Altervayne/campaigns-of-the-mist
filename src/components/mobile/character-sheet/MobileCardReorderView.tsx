@@ -5,6 +5,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 
 // -- Component Imports --
 import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- DnD Component Imports --
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
@@ -98,14 +99,14 @@ export function MobileCardReorderView({ items, isMobileFABMode, isLeftHanded, on
 	);
 
 	return (
-		<div
-			className="flex-1 overflow-y-auto overflow-x-hidden p-3"
-			// In FAB mode the floating "Done" button rests over this list at the base
-			// floating offset; derive the bottom clearance from the same system rather
-			// than a fixed pb-32 so the last item scrolls clear of it.
-			style={isMobileFABMode ? { paddingBottom: getFloatingContentPadding() } : undefined}
-		>
-			<div className="max-w-2xl mx-auto space-y-3">
+		<Scroller className="flex-1 min-h-0">
+			<div
+				className="max-w-2xl mx-auto space-y-3 p-3"
+				// In FAB mode the floating "Done" button rests over this list at the base
+				// floating offset; derive the bottom clearance from the same system rather
+				// than a fixed pb-32 so the last item scrolls clear of it.
+				style={isMobileFABMode ? { paddingBottom: getFloatingContentPadding() } : undefined}
+			>
 				{/* Header */}
 				<div className="flex items-center justify-center mb-2 sticky top-0 bg-background z-10 pb-2">
 					<h2 className="text-lg font-semibold">{t('MobileCharacterSheet.cardOverview')}</h2>
@@ -178,6 +179,6 @@ export function MobileCardReorderView({ items, isMobileFABMode, isLeftHanded, on
 					</button>
 				)}
 			</div>
-		</div>
+		</Scroller>
 	);
 }

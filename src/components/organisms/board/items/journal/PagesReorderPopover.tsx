@@ -18,6 +18,7 @@ import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
 import { PageReorderRow } from './PageReorderRow';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { DragEndEvent } from '@dnd-kit/core';
@@ -74,7 +75,7 @@ export function PagesReorderPopover({
          <PopoverContent align="end" className="w-64 p-1.5" onOpenAutoFocus={(event) => event.preventDefault()}>
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={handleDragEnd}>
                <SortableContext items={pages.map((page) => page.id)} strategy={verticalListSortingStrategy}>
-                  <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+                  <Scroller className="max-h-64" viewportClassName="flex flex-col gap-0.5">
                      {pages.map((page, index) => (
                         <Sortable key={page.id} id={page.id} data={{ type: DRAG_TYPES.JOURNAL_PAGE, item: page }}>
                            {({ dragAttributes, dragListeners, isBeingDragged }) => (
@@ -93,7 +94,7 @@ export function PagesReorderPopover({
                            )}
                         </Sortable>
                      ))}
-                  </div>
+                  </Scroller>
                </SortableContext>
             </DndContext>
          </PopoverContent>

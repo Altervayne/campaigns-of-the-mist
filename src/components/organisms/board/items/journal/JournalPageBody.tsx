@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 // -- Component Imports --
 import { NoteMarkdown } from '@/components/molecules/NoteMarkdown';
 import { Scroller } from '@/components/ui/Scroller';
+import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -44,6 +45,8 @@ export function JournalPageBody({
    onMentionClick: (segment: MentionSegment) => void;
 }) {
    const { t } = useTranslation();
+   // The editing textarea owns its scroll; the themed bar attaches directly (no-op while the resting branch renders).
+   useScrollerAttach(pageAreaRef);
    const style = paddingBottom ? { paddingBottom } : undefined;
    const body = text.trim() ? <NoteMarkdown content={text} onMentionClick={onMentionClick} /> : null;
 

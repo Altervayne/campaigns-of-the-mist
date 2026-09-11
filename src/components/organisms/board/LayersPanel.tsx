@@ -12,6 +12,7 @@ import { Combine, Layers, X } from 'lucide-react';
 
 // -- Component Imports --
 import { LayersPanelRow } from './LayersPanelRow';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -227,7 +228,7 @@ export function LayersPanel({ store, onClose, onSelect, onActivate, onHover, onC
                onDragCancel={handleDragCancel}
             >
                <SortableContext items={rowIds} strategy={staticListSortingStrategy}>
-                  <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5">
+                  <Scroller className="min-h-0 flex-1" viewportClassName="flex flex-col gap-1 overscroll-contain p-1.5">
                      {groups.map((group) => {
                         if (!('zone' in group)) return renderRow(group.solo);
                         const color = zoneColor(group.zone.item.id);
@@ -245,7 +246,7 @@ export function LayersPanel({ store, onClose, onSelect, onActivate, onHover, onC
                      {/* The empty tail below every group is a drop target: release here to pull an item out to
                          the root stack - the way out the bottom of a zone that has nothing under it. */}
                      <RootEndDropZone showLine={indicator?.overId === LAYERS_ROOT_END} />
-                  </div>
+                  </Scroller>
                </SortableContext>
                <DragOverlay dropAnimation={null}>
                   {activeItem ? <LayerDragPreview item={activeItem} t={t} /> : null}

@@ -10,6 +10,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import MobileFolderItem from '@/components/mobile/drawer/MobileFolderItem';
 import MobileDrawerItem from '@/components/mobile/drawer/MobileDrawerItem';
 import MobileDrawerDragOverlay from '@/components/mobile/drawer/MobileDrawerDragOverlay';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Utils Imports --
 import { restrictToVerticalAxis } from '@/lib/utils/dndModifiers';
@@ -84,7 +85,7 @@ export default function MobileDrawerBrowseList({
          onDragEnd={onDragEnd}
          onDragCancel={onDragCancel}
       >
-         <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-2">
+         <Scroller className="flex-1 min-h-0" viewportClassName="p-3 space-y-2">
             {!hasContent && (
                <div className="h-full flex items-center justify-center text-center p-8">
                   <div>
@@ -129,7 +130,7 @@ export default function MobileDrawerBrowseList({
                   />
                ))}
             </SortableContext>
-         </div>
+         </Scroller>
 
          {/* Overlay snapshot of the active row, floating with the pointer */}
          <DragOverlay dropAnimation={null}>

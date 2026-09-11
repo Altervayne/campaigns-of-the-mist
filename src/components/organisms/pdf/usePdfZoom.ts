@@ -70,7 +70,10 @@ export function usePdfZoom(store: PdfStore, { scrollRef, measuredWidth, baseWidt
    const fitPage = useCallback(() => {
       const scroller = scrollRef.current;
       if (!scroller || baseWidth <= 0 || pageAspect <= 0) return;
-      const styles = getComputedStyle(scroller);
+      // The page padding rides the scroller's content wrapper (its first child), not the scroll node
+      // itself, so read it there to keep the same breathing room above and below a fitted page.
+      const content = scroller.firstElementChild ?? scroller;
+      const styles = getComputedStyle(content);
       const padY = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
       const available = scroller.clientHeight - padY;
       if (available <= 0) return;

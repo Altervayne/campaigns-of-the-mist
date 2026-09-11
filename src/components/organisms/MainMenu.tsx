@@ -7,12 +7,13 @@ import { motion } from 'framer-motion';
 
 // -- Component Imports --
 import { TabTypeChooser } from '@/components/molecules/TabTypeChooser';
+import { Scroller } from '@/components/ui/Scroller';
 
 const MainMenu: React.FC = () => {
    const { t } = useTranslation();
 
    // Bottom scroll cue: shown only while there's more content below the fold.
-   const scrollRef = useRef<HTMLElement>(null);
+   const scrollRef = useRef<HTMLDivElement>(null);
    const contentRef = useRef<HTMLDivElement>(null);
    const [canScrollDown, setCanScrollDown] = useState(false);
    useEffect(() => {
@@ -33,7 +34,7 @@ const MainMenu: React.FC = () => {
    }, []);
 
    return (
-      <main ref={scrollRef} className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-linear-to-br from-background via-background to-muted/20">
+      <Scroller ref={scrollRef} className="absolute inset-0 bg-linear-to-br from-background via-background to-muted/20">
        {/* Content layer: fills the viewport when short, grows when tall; sits above the mist. */}
        <div ref={contentRef} className="relative z-10 flex min-h-full w-full flex-col items-center">
 
@@ -130,7 +131,7 @@ const MainMenu: React.FC = () => {
        >
           <div className="absolute bottom-0 left-0 right-0 h-20" style={{ background: 'linear-gradient(to top, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.08) 45%, transparent)' }} />
        </div>
-      </main>
+      </Scroller>
    );
 };
 

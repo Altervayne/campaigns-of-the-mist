@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 
 // -- Component Imports --
 import { MentionPill } from './MentionPill';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { Components } from 'react-markdown';
@@ -31,13 +32,18 @@ export const proseMarkdownComponents: Components = {
    li: ({ className, ...props }) => <li className={cn('my-0.5', className?.includes('task-list-item') && 'list-none -ml-5')} {...props} />,
    input: ({ ...props }) => <input {...props} disabled className="mr-1 align-middle" style={{ accentColor: 'currentColor' }} />,
    code: ({ ...props }) => <code className="rounded bg-current/10 px-1 py-0.5 font-mono text-[0.85em]" {...props} />,
-   pre: ({ ...props }) => <pre className="my-1 overflow-x-auto rounded bg-current/10 p-2 font-mono text-[0.85em] [&>code]:bg-transparent [&>code]:p-0" {...props} />,
+   // Code and tables overflow sideways within a paper-variant Scroller (currentColor bar reads on any card).
+   pre: ({ ...props }) => (
+      <Scroller orientation="horizontal" paper className="my-1 rounded bg-current/10">
+         <pre className="w-max whitespace-pre p-2 font-mono text-[0.85em] [&>code]:bg-transparent [&>code]:p-0" {...props} />
+      </Scroller>
+   ),
    blockquote: ({ ...props }) => <blockquote className="my-1 border-l-2 border-current/40 pl-2 opacity-90" {...props} />,
    hr: ({ ...props }) => <hr className="my-2 border-current/20" {...props} />,
    table: ({ ...props }) => (
-      <div className="my-1 overflow-x-auto">
+      <Scroller orientation="horizontal" paper className="my-1">
          <table className="w-full border-collapse text-[0.85em]" {...props} />
-      </div>
+      </Scroller>
    ),
    th: ({ ...props }) => <th className="border border-current/30 px-1.5 py-0.5 text-left font-semibold" {...props} />,
    td: ({ ...props }) => <td className="border border-current/30 px-1.5 py-0.5" {...props} />,

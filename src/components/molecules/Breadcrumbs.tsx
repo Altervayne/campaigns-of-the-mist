@@ -7,6 +7,9 @@ import { ChevronRight } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 /** Minimal breadcrumb entry - any object carrying an id and a display name. */
 interface BreadcrumbEntry {
     id: string;
@@ -78,30 +81,35 @@ export function Breadcrumb({ path, onNavigate }: BreadcrumbProps) {
       ? `linear-gradient(to right, transparent 0, black ${maskLeft}px, black calc(100% - ${maskRight}px), transparent 100%)`
       : undefined;
 
+   // The bar is hidden - the edge fade masks (on the viewport, driven by scrollRef) are the affordance.
    return (
-      <div
+      <Scroller
          ref={scrollRef}
-         className="flex h-6 min-w-0 flex-1 items-center overflow-x-auto text-sm text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+         orientation="horizontal"
+         hideBar
+         className="h-6 min-w-0 flex-1"
          style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
       >
-         {path.map((part, index) => {
-            const isLast = index === path.length - 1;
-            return (
-               <React.Fragment key={part.id}>
-                  <span
-                     className={cn(
-                        'shrink-0 cursor-pointer whitespace-nowrap hover:text-foreground',
-                        isLast && 'font-semibold text-foreground',
-                     )}
-                     onClick={(e) => { e.stopPropagation(); onNavigate(part.id); }}
-                     title={part.name}
-                  >
-                     {part.name}
-                  </span>
-                  {!isLast && <ChevronRight className="mx-1 h-4 w-4 shrink-0" />}
-               </React.Fragment>
-            );
-         })}
-      </div>
+         <div className="flex h-full w-max items-center text-sm text-muted-foreground">
+            {path.map((part, index) => {
+               const isLast = index === path.length - 1;
+               return (
+                  <React.Fragment key={part.id}>
+                     <span
+                        className={cn(
+                           'shrink-0 cursor-pointer whitespace-nowrap hover:text-foreground',
+                           isLast && 'font-semibold text-foreground',
+                        )}
+                        onClick={(e) => { e.stopPropagation(); onNavigate(part.id); }}
+                        title={part.name}
+                     >
+                        {part.name}
+                     </span>
+                     {!isLast && <ChevronRight className="mx-1 h-4 w-4 shrink-0" />}
+                  </React.Fragment>
+               );
+            })}
+         </div>
+      </Scroller>
    );
 };

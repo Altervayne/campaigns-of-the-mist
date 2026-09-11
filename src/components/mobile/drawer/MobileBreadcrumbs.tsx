@@ -8,6 +8,9 @@ import { Home, ChevronRight } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 
 
 interface MobileBreadcrumbsProps {
@@ -38,46 +41,50 @@ export default function MobileBreadcrumbs({
 	}, [currentFolderId]);
 
 	return (
-		<div
+		<Scroller
 			ref={scrollContainerRef}
-			className="flex items-center gap-1 overflow-x-auto overflow-y-hidden py-2 px-4 bg-card border-b border-border scrollbar-hide"
-			style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+			orientation="horizontal"
+			hideBar
+			className="bg-card border-b border-border"
+			viewportClassName="py-2 px-4"
 		>
-			{/* Home/Root crumb */}
-			<button
-				onClick={() => onNavigate(null)}
-				className={cn(
-					"flex items-center gap-1 px-2 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0",
-					currentFolderId === null
-						? "bg-primary text-primary-foreground"
-						: "text-muted-foreground hover:text-foreground hover:bg-muted"
-				)}
-			>
-				<Home className="w-4 h-4" />
-				<span>{t('Drawer.root')}</span>
-			</button>
+			<div className="flex w-max items-center gap-1">
+				{/* Home/Root crumb */}
+				<button
+					onClick={() => onNavigate(null)}
+					className={cn(
+						"flex items-center gap-1 px-2 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0",
+						currentFolderId === null
+							? "bg-primary text-primary-foreground"
+							: "text-muted-foreground hover:text-foreground hover:bg-muted"
+					)}
+				>
+					<Home className="w-4 h-4" />
+					<span>{t('Drawer.root')}</span>
+				</button>
 
-			{/* Folder path crumbs */}
-			{breadcrumbPath.map((folder, index) => {
-				const isLast = index === breadcrumbPath.length - 1;
+				{/* Folder path crumbs */}
+				{breadcrumbPath.map((folder, index) => {
+					const isLast = index === breadcrumbPath.length - 1;
 
-				return (
-					<div key={folder.id} className="flex items-center gap-1 shrink-0">
-						<ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
-						<button
-							onClick={() => onNavigate(folder.id)}
-							className={cn(
-								"px-2 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
-								isLast
-									? "bg-primary text-primary-foreground"
-									: "text-muted-foreground hover:text-foreground hover:bg-muted"
-							)}
-						>
-							{folder.name}
-						</button>
-					</div>
-				);
-			})}
-		</div>
+					return (
+						<div key={folder.id} className="flex items-center gap-1 shrink-0">
+							<ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+							<button
+								onClick={() => onNavigate(folder.id)}
+								className={cn(
+									"px-2 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
+									isLast
+										? "bg-primary text-primary-foreground"
+										: "text-muted-foreground hover:text-foreground hover:bg-muted"
+								)}
+							>
+								{folder.name}
+							</button>
+						</div>
+					);
+				})}
+			</div>
+		</Scroller>
 	);
 }

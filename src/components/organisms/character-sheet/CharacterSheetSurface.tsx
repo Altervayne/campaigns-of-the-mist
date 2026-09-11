@@ -2,6 +2,7 @@
 import type { RefObject } from 'react';
 
 // -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
 import { CharacterNameHeader } from '@/components/molecules/CharacterNameHeader';
 import { SheetMainDropZone } from '@/components/organisms/SheetMainDropZone';
 import { TrackersSection } from '@/components/organisms/TrackersSection';
@@ -15,7 +16,7 @@ import type { Journal } from '@/lib/types/board';
 
 interface CharacterSheetSurfaceProps {
    /** Created by the page, where the zoom hook binds its wheel listener against this element. */
-   scrollRef: RefObject<HTMLElement | null>;
+   scrollRef: RefObject<HTMLDivElement | null>;
    character: Character;
    namePlaceholder: string;
    /** The active character's own name writer, resolved at render time, never at flush time. */
@@ -39,14 +40,14 @@ interface CharacterSheetSurfaceProps {
 }
 
 /**
- * The character tab's work surface: the scrolling `<main>` itself, the name header, and the zoomed
+ * The character tab's work surface: the scrolling surface itself, the name header, and the zoomed
  * trackers + cards regions. It renders the scroll container so the element the page's ref, the
  * tutorial anchor and the wheel gesture all point at is one and the same. Presentational: every
  * value arrives as a prop.
  */
 export function CharacterSheetSurface({ scrollRef, character, namePlaceholder, onCommitName, sheetZoom, isEditing, areTrackersEditable, onExportComponent, onAddStatus, onAddStoryTag, statusIds, storyTagIds, storyThemeIds, onEditCard, onAddCard, onAddPortrait, onAddChallenge, onAddJournal, sheetHighlight }: CharacterSheetSurfaceProps) {
    return (
-      <main ref={scrollRef} data-tutorial="character-sheet" className="absolute w-full h-full flex-1 flex flex-col overflow-y-auto overflow-x-hidden">
+      <Scroller ref={scrollRef} data-tutorial="character-sheet" className="absolute w-full h-full" viewportClassName="flex flex-col">
          <CharacterNameHeader
             key={character.id}
             name={character.name}
@@ -92,6 +93,6 @@ export function CharacterSheetSurface({ scrollRef, character, namePlaceholder, o
          {/* Scroll runway below the content so the last cards can clear the floating zoom control
              (bottom-right). Outside the zoom layer, so it keeps its size at any sheet zoom. */}
          <div aria-hidden className="h-20 shrink-0" />
-      </main>
+      </Scroller>
    );
 }

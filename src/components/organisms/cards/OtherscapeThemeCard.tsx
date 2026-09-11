@@ -7,6 +7,7 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Flame, Circle, PlusCircle, Disc2 } from 'lucide-react';
@@ -222,7 +223,7 @@ export const OtherscapeThemeCard = React.memo(
                      </div>
 
                      {/* Tags section with more space */}
-                     <div className="flex flex-col grow overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={tagsScrollRef}>
+                     <Scroller ref={tagsScrollRef} className="grow min-w-0" viewportClassName="flex flex-col overscroll-contain">
                         {/* Loaded Gear Section - gear that is NOT burned */}
                         <CardSectionHeader title={t('OtherscapeThemeCard.loadedGear')} />
                         {details.powerTags.filter(tag => !tag.isScratched).length > 0 ? (
@@ -250,7 +251,7 @@ export const OtherscapeThemeCard = React.memo(
                            <TagItem key={tag.id} cardId={card.id} tag={tag} tagType="weakness" isEditing={isEditing} index={index} isDark />
                         )}
                         {isEditing && <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'weaknessTags')}><PlusCircle className="h-4 w-4 mr-2"/>{t('OtherscapeThemeCard.addFlawTag')}</Button>}
-                     </div>
+                     </Scroller>
                   </>
                ) : (
                   // Regular theme card: Main Tag + Power/Weakness Tags
@@ -283,13 +284,13 @@ export const OtherscapeThemeCard = React.memo(
                            )}
                         </div>
                      </div>
-                     <div className="flex flex-col grow align-middle overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={tagsScrollRef}>
+                     <Scroller ref={tagsScrollRef} className="grow min-w-0" viewportClassName="flex flex-col align-middle overscroll-contain">
                         {details.powerTags.map((tag, index) => <TagItem key={tag.id} cardId={card.id} tag={tag} tagType="power" isEditing={isEditing} index={index} />)}
                         {isEditing && <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'powerTags')}><PlusCircle className="h-4 w-4 mr-2"/>{t('ThemeCard.addPowerTag')}</Button>}
 
                         {details.weaknessTags.map((tag, index) => <TagItem key={tag.id} cardId={card.id} tag={tag} tagType="weakness" isEditing={isEditing} index={index} isDark />)}
                         {isEditing && <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'weaknessTags')}><PlusCircle className="h-4 w-4 mr-2"/>{t('ThemeCard.addWeaknessTag')}</Button>}
-                     </div>
+                     </Scroller>
                   </>
                )}
             </CardContent>
@@ -307,7 +308,7 @@ export const OtherscapeThemeCard = React.memo(
                                  : t('OtherscapeThemeCard.itchTitle'))
                            : t('OtherscapeThemeCard.descriptionTitle')
                   }`}></CardSectionHeader>
-                  <div className="w-full grow overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={mysteryScrollRef}>
+                  <Scroller ref={mysteryScrollRef} className="w-full grow min-w-0" viewportClassName="h-full overscroll-contain">
                      {isEditing ? (
                         <Textarea
                            className="h-full p-0.5 text-xs text-center bg-card-paper-bg/10 border-card-accent/20 resize-none"
@@ -340,7 +341,7 @@ export const OtherscapeThemeCard = React.memo(
                            }]`
                         }</p>
                      )}
-                  </div>
+                  </Scroller>
 
                   <div className="flex justify-around items-center py-2 px-2 shrink-0 w-full border-t border-card-accent/30">
                      <PipTracker label="Upgrade" value={details.attention} onUpdate={(val) => handleDetailChange('attention', val)} />
@@ -378,7 +379,7 @@ export const OtherscapeThemeCard = React.memo(
             <CardSectionHeader title={t('Common.specialImprovements')} />
 
             <CardContent className="grow flex flex-col p-0 overflow-hidden min-h-0">
-               <div className="grow overflow-y-auto space-y-0 p-0 overscroll-contain" ref={improvementsScrollRef}>
+               <Scroller ref={improvementsScrollRef} className="grow" viewportClassName="space-y-0 p-0 overscroll-contain">
                   {details.improvements.map((imp, index) => (
                      <BlandTagItem
                         key={imp.id}
@@ -396,7 +397,7 @@ export const OtherscapeThemeCard = React.memo(
                         </Button>
                      </div>
                   )}
-               </div>
+               </Scroller>
             </CardContent>
          </Card>
       );

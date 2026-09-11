@@ -22,6 +22,7 @@ import { storeAsset } from '@/lib/assets/assetRepository';
 import { ACCEPT_IMAGE } from '@/lib/utils/fileAccept';
 
 // -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
 import { NoteDocument } from '@/components/molecules/NoteDocument';
 import { NoteEditor } from '@/components/organisms/note/NoteEditor';
 import { NoteToolbar } from '@/components/organisms/note/NoteToolbar';
@@ -394,7 +395,7 @@ function NoteSurface() {
              and reflows into the freed space, so the rail divides the tool panel from the canvas. */}
          <div className="flex min-h-0 flex-1 flex-row">
             <NoteOutline body={localBody} isOpen={isOutlineOpen} onJump={jumpToHeading} />
-            <div ref={deskRef} className="min-w-0 flex-1 overflow-y-auto bg-background px-4 py-8 md:px-8 md:py-12">
+            <Scroller ref={deskRef} className="min-w-0 flex-1" viewportClassName="bg-background px-4 py-8 md:px-8 md:py-12">
                {/* The paper sheet: parchment by default, re-themed by a custom theme's --paper-* tokens. Both
                    modes share the sheet, so toggling reading/editing stays on the same page. */}
                <div data-tutorial="note-editor" className="mx-auto w-full max-w-[46rem] rounded-lg border border-paper-border bg-paper-background text-paper-foreground shadow-lg shadow-black/5">
@@ -445,7 +446,7 @@ function NoteSurface() {
                <input ref={coverInputRef} type="file" accept={ACCEPT_IMAGE} className="hidden" onChange={handleCoverSelected} />
                {coverCropperDialog}
                </div>
-            </div>
+            </Scroller>
          </div>
 
          {/* Broken-link re-point picker: opened from a dead chip's popover in Reading; the pick rewrites this

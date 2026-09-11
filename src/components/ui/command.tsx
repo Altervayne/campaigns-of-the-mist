@@ -3,6 +3,7 @@ import { Command as CommandPrimitive } from "cmdk"
 import { SearchIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { Scroller } from "@/components/ui/Scroller"
 import {
   Dialog,
   DialogContent,
@@ -84,15 +85,16 @@ function CommandList({
   className,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.List>) {
+  // The themed overlay bar owns the scroll; the cmdk List rides inside it. Keyboard nav's
+  // scrollIntoView walks up to the viewport, so highlighted items still center on arrow.
   return (
-    <CommandPrimitive.List
-      data-slot="command-list"
-      className={cn(
-        "max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto",
-        className
-      )}
-      {...props}
-    />
+    <Scroller className="max-h-[300px]">
+      <CommandPrimitive.List
+        data-slot="command-list"
+        className={cn("scroll-py-1", className)}
+        {...props}
+      />
+    </Scroller>
   )
 }
 

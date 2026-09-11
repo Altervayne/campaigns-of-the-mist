@@ -4,6 +4,9 @@ import { useState } from 'react';
 // -- Other Library Imports --
 import { motion, AnimatePresence } from 'framer-motion';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Step Components --
 import OnboardingWelcome from './OnboardingWelcome';
 import OnboardingLanguage from './OnboardingLanguage';
@@ -156,9 +159,11 @@ export default function MobileOnboarding({ isOpen, onComplete }: MobileOnboardin
 						x: { type: 'spring', stiffness: 300, damping: 30 },
 						opacity: { duration: 0.2 },
 					}}
-					className="absolute inset-0 flex flex-col overflow-y-auto"
+					className="absolute inset-0 flex flex-col"
 				>
-					{renderStep()}
+					<Scroller className="min-h-0 flex-1" viewportClassName="flex flex-col">
+						{renderStep()}
+					</Scroller>
 				</motion.div>
 			</AnimatePresence>
 		</div>

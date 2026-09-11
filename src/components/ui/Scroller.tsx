@@ -1,13 +1,14 @@
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentPropsWithoutRef, ReactNode, UIEvent } from 'react';
 import { useOverlayScrollbars } from 'overlayscrollbars-react';
-import type { PartialOptions } from 'overlayscrollbars';
 import 'overlayscrollbars/overlayscrollbars.css';
 import './Scroller.css';
 
 import { cn } from '@/lib/utils';
 import { IDLE_SCROLLER_STATE, ScrollerContext } from './scrollerContext';
 import type { ScrollerAxisState, ScrollerState } from './scrollerContext';
+import { osOptions } from './useScrollerAttach';
+import type { ScrollerOrientation, ScrollerType } from './useScrollerAttach';
 
 /*
  * The one scroll container. Wraps overlayscrollbars so every scrollable region ships a themed, token-driven
@@ -25,9 +26,6 @@ import type { ScrollerAxisState, ScrollerState } from './scrollerContext';
  * child) or a definite `max-h-*` / `h-*`.
  */
 
-type ScrollerOrientation = 'vertical' | 'horizontal' | 'both';
-type ScrollerType = 'auto' | 'always' | 'scroll' | 'hover';
-
 export interface ScrollerProps extends Omit<ComponentPropsWithoutRef<'div'>, 'children'> {
    /** Classes for the host (the sized box). Put max-height / flex sizing here. */
    className?: string;
@@ -39,6 +37,8 @@ export interface ScrollerProps extends Omit<ComponentPropsWithoutRef<'div'>, 'ch
    type?: ScrollerType;
    /** Scroll but render no visible bar (strip-style scrollers). */
    hideBar?: boolean;
+   /** Use the `currentColor` bar variant instead of the token bar - for colored card/note paper. */
+   paper?: boolean;
    /** Extension seam: content rendered over the scroll area, positioned from ScrollerContext (position tooltip, markers). */
    scrollbarSlot?: ReactNode;
    children?: ReactNode;
@@ -56,23 +56,8 @@ function readAxis(el: HTMLElement, axis: 'vertical' | 'horizontal'): ScrollerAxi
    return { progress, visible, overflow };
 }
 
-/** Maps the public props to overlayscrollbars options. */
-function osOptions(orientation: ScrollerOrientation, type: ScrollerType, hideBar: boolean): PartialOptions {
-   return {
-      scrollbars: {
-         theme: 'os-theme-cotm',
-         autoHide: type === 'always' ? 'never' : type === 'scroll' ? 'scroll' : 'leave',
-         visibility: hideBar ? 'hidden' : 'auto',
-      },
-      overflow: {
-         x: orientation === 'vertical' ? 'hidden' : 'scroll',
-         y: orientation === 'horizontal' ? 'hidden' : 'scroll',
-      },
-   };
-}
-
 export const Scroller = forwardRef<HTMLDivElement, ScrollerProps>(function Scroller(
-   { className, viewportClassName, orientation = 'vertical', type = 'hover', hideBar = false, scrollbarSlot, children, onScroll, ...rest },
+   { className, viewportClassName, orientation = 'vertical', type = 'hover', hideBar = false, paper = false, scrollbarSlot, children, onScroll, ...rest },
    ref,
 ) {
    const hostRef = useRef<HTMLDivElement | null>(null);
@@ -86,7 +71,7 @@ export const Scroller = forwardRef<HTMLDivElement, ScrollerProps>(function Scrol
       [ref],
    );
 
-   const options = useMemo(() => osOptions(orientation, type, hideBar), [orientation, type, hideBar]);
+   const options = useMemo(() => osOptions(orientation, type, hideBar, paper), [orientation, type, hideBar, paper]);
    const [initialize, getInstance] = useOverlayScrollbars({ options });
 
    useEffect(() => {

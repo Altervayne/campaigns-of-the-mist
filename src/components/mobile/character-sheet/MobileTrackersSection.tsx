@@ -13,6 +13,7 @@ import { StoryTagTrackerCard } from '@/components/organisms/trackers/StoryTagTra
 import { StoryThemeTrackerCard } from '@/components/organisms/trackers/StoryThemeTracker';
 import { Button } from '@/components/ui/button';
 import MobileSortableTracker from '@/components/mobile/character-sheet/MobileSortableTracker';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { PlusCircle } from 'lucide-react';
@@ -90,20 +91,19 @@ export function MobileTrackersSection({ character, areTrackersEditable, isEditin
 
 	return (
 		<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-		<div
-			// `overflow-x-hidden` is the safeguard against horizontal drag runaway:
-			// the trackers grid is 2D (rectSortingStrategy), so an axis lock would
-			// break valid horizontal reorder moves; clipping the scroll container
-			// instead caps the visual blast radius without changing drag semantics.
-			className="h-full overflow-y-auto overflow-x-hidden p-3"
-			// In FAB mode the resting FAB cluster (toolbelt FAB at stagger 1 is the
-			// tallest) floats over this scroll area; derive the bottom clearance from
-			// the same floating system instead of a fixed pb-32, so trackers always
-			// scroll clear of the FAB.
-			style={isMobileFABMode ? { paddingBottom: getFloatingContentPadding({ stagger: 1 }) } : undefined}
-			data-tutorial="trackers-section"
-		>
-			<div className="max-w-7xl mx-auto space-y-4">
+		{/* A vertical Scroller clips horizontal overflow, the safeguard against horizontal
+		    drag runaway: the trackers grid is 2D (rectSortingStrategy), so an axis lock
+		    would break valid horizontal reorder moves; clipping caps the visual blast
+		    radius without changing drag semantics. */}
+		<Scroller className="h-full" data-tutorial="trackers-section">
+			<div
+				className="max-w-7xl mx-auto space-y-4 p-3"
+				// In FAB mode the resting FAB cluster (toolbelt FAB at stagger 1 is the
+				// tallest) floats over this scroll area; derive the bottom clearance from
+				// the same floating system instead of a fixed pb-32, so trackers always
+				// scroll clear of the FAB.
+				style={isMobileFABMode ? { paddingBottom: getFloatingContentPadding({ stagger: 1 }) } : undefined}
+			>
 				{/* Statuses Section */}
 				{(character.trackers.statuses.length > 0 || areTrackersEditable) && (
 				<section>
@@ -242,7 +242,7 @@ export function MobileTrackersSection({ character, areTrackersEditable, isEditin
 				</section>
 				)}
 			</div>
-		</div>
+		</Scroller>
 		</DndContext>
 	);
 }

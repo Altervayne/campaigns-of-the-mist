@@ -10,6 +10,7 @@ import { BoardFloatingWindow } from '@/components/organisms/board/windows/BoardF
 import { TagPicker } from '@/components/molecules/tags/TagPicker';
 import { TagChip } from '@/components/molecules/tags/TagChip';
 import MarkdownContent from '@/components/molecules/MarkdownContent';
+import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
 
 // -- Hook Imports --
 import { useEntityTags } from '@/hooks/tags/useEntityTags';
@@ -104,6 +105,8 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
    const [nameBuffer, setNameBuffer] = useState(name);
    const [bodyBuffer, setBodyBuffer] = useState(body ?? '');
    const nameInputRef = useRef<HTMLInputElement>(null);
+   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+   useScrollerAttach(descriptionRef);
 
    // A fresh-create window opens in edit; focus the name and select its default so the first keystroke replaces
    // it. The window shell opts out of the package's focus-on-open, so this explicit focus wins; a rAF lets it
@@ -189,6 +192,7 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                   <label className={SECTION}>
                      <span className={SECTION_LABEL}>{t('MapView.place.descriptionLabel')}</span>
                      <textarea
+                        ref={descriptionRef}
                         value={bodyBuffer}
                         onChange={(event) => setBodyBuffer(event.target.value)}
                         onBlur={() => bodyBuffer !== (body ?? '') && onEditBody(bodyBuffer)}

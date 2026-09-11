@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 // -- Other Library Imports --
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Step Components --
 import DesktopOnboardingWelcome from './DesktopOnboardingWelcome';
 import DesktopOnboardingLanguage from './DesktopOnboardingLanguage';
@@ -115,7 +118,7 @@ export default function DesktopOnboarding({ isOpen, onComplete }: DesktopOnboard
 			</div>
 
 			{/* Step Content */}
-			<div className="flex-1 flex items-center justify-center p-6 overflow-y-auto">
+			<Scroller className="min-h-0 flex-1" viewportClassName="flex items-center justify-center p-6">
 				<AnimatePresence mode="wait" custom={direction}>
 					<motion.div
 						key={currentStep}
@@ -133,7 +136,7 @@ export default function DesktopOnboarding({ isOpen, onComplete }: DesktopOnboard
 						{renderStep()}
 					</motion.div>
 				</AnimatePresence>
-			</div>
+			</Scroller>
 		</div>
 	);
 }

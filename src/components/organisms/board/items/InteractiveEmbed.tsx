@@ -12,6 +12,9 @@ import { Pencil } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Board / Character Imports --
 import { useEmbedCharacterStore, getReadonlyEmbedStore, embedGame, readEmbedItem, type EmbedSlot } from '@/lib/board/useEmbedCharacterStore';
 import { ActiveCharacterStoreContext } from '@/lib/character/ActiveCharacterStoreContext';
@@ -52,9 +55,9 @@ export function InteractiveEmbed(props: InteractiveEmbedProps) {
       return (
          <ActiveCharacterStoreContext.Provider value={getReadonlyEmbedStore(embedGame(props.data))}>
             {/* Matches the live body's unselected wrapper: inert, so a click selects and the wheel zooms. */}
-            <div className="pointer-events-none flex h-full w-full items-center justify-center overflow-auto">
+            <Scroller orientation="both" className="pointer-events-none h-full w-full" viewportClassName="flex items-center justify-center">
                {props.data != null ? props.render(props.data, false) : null}
-            </div>
+            </Scroller>
          </ActiveCharacterStoreContext.Provider>
       );
    }
@@ -89,19 +92,21 @@ function LiveInteractiveEmbed({ slot, data, isSelected, toolbarSlot, onCommit, r
 
    return (
       <ActiveCharacterStoreContext.Provider value={store}>
-         <div
+         <Scroller
             ref={wrapperRef}
+            orientation="both"
             // Selected: stop the pointer here so editing never bubbles into a canvas move; the
             // child controls still receive it. Unselected: pe-none lets a click reach the box (select).
             onPointerDown={(event) => { if (isSelected) event.stopPropagation(); }}
             // No background here: the card/tracker carries its own, so the embed reads as a bare item.
             className={cn(
-               'flex h-full w-full items-center justify-center overflow-auto',
+               'h-full w-full',
                isSelected ? 'pointer-events-auto' : 'pointer-events-none',
             )}
+            viewportClassName="flex items-center justify-center"
          >
             {liveData != null ? render(liveData, isEditing) : null}
-         </div>
+         </Scroller>
 
          {isSelected && toolbarSlot && createPortal(
             <>

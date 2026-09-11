@@ -10,6 +10,7 @@ import cuid from 'cuid';
 
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Plus, ArrowLeft, Inbox, ArrowUpToLine, Download, Upload, Maximize2 } from 'lucide-react';
@@ -220,8 +221,14 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.15, delay: 0.1 }}
                         exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                        className="grow bg-popover overflow-y-auto flex flex-col"
+                        // min-h-0 keeps this filled-but-bounded so the Scroller inside can scroll (the body's
+                        // former scroll class used to supply that bound); it stays a static flex column
+                        // owning only the expand<->reduce cross-fade.
+                        className="grow min-h-0 bg-popover flex flex-col"
                      >
+                        {/* flex-col on the viewport lets the items area fill (its rect is the
+                            move-into-current-folder drop target). */}
+                        <Scroller className="flex-1 min-h-0" viewportClassName="flex flex-col">
                         {isSearchActive ? (
                            /* Flat results: a light row per matching item; the browse chrome (back / folders /
                               add-folder / items) is absent, not overlaid. Results are not draggable/reorderable. */
@@ -388,6 +395,7 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                         </div>
                         </>
                         )}
+                        </Scroller>
                      </motion.div>
 
                      <div className="flex flex-col shrink-0 p-2 mt-auto gap-2 bg-card border-t-2 border-border">

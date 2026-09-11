@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 // -- Component Imports --
 import { Tab } from './Tab';
 import { NewTabDialog } from '@/components/organisms/dialogs/NewTabDialog';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store Imports --
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
@@ -117,10 +118,9 @@ export function TabStrip({ forceDropHighlight = false }: { forceDropHighlight?: 
       };
    }, [updateScrollAffordances]);
 
-   // Recompute when the tab set changes (add / remove / reorder). A reorder runs a drag,
-   // whose auto-scroll can nudge the container down its 1px vertical scroll range (the
-   // active tab's 1px bottom overlap, exposed because `overflow-x-auto` also makes y
-   // scrollable), leaving the tabs shifted up by 1px. Pin `scrollTop` back to 0.
+   // Recompute the chevrons when the tab set changes (add / remove / reorder). The
+   // horizontal Scroller clips vertical overflow, so pinning `scrollTop` back to 0 is a
+   // no-op safeguard against any stray vertical nudge from a reorder's auto-scroll.
    useEffect(() => {
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
       updateScrollAffordances();
@@ -180,34 +180,38 @@ export function TabStrip({ forceDropHighlight = false }: { forceDropHighlight?: 
 
          {/* Scroll container: the only horizontally-scrollable element. `min-w-0 flex-1`
              lets it shrink to the capped strip width so it scrolls instead of growing.
-             `scrollbar-hide` hides the bar; it also removes the need for an explicit
-             `overflow-y-hidden` (which would clip the active tab's 1px bottom overlap now
-             that the border lives on the outer strip); the wheel handler maps vertical
-             wheel to horizontal scroll, so there is no vertical scrolling to show. */}
-         <div
+             `hideBar` keeps it bar-less; the wheel handler maps vertical wheel to
+             horizontal scroll. The inner `w-max` row holds the tabs and trailing `+` so
+             it sizes to content and overflows horizontally. */}
+         <Scroller
             ref={scrollRef}
-            className="min-w-0 h-12 flex-1 flex items-end gap-1.5 overflow-y-hide overflow-x-auto overscroll-x-contain scrollbar-hide"
+            orientation="horizontal"
+            hideBar
+            className="min-w-0 h-12 flex-1"
+            viewportClassName="overscroll-x-contain"
          >
-            <SortableContext items={openTabs.map((tab) => tab.id)} strategy={horizontalListSortingStrategy}>
-               <div className="flex items-end">
-                  {openTabs.map((tab) => (
-                     <Tab key={tab.id} tab={tab} isActive={tab.id === activeTabId} />
-                  ))}
-               </div>
-            </SortableContext>
+            <div className="flex w-max items-end gap-1.5">
+               <SortableContext items={openTabs.map((tab) => tab.id)} strategy={horizontalListSortingStrategy}>
+                  <div className="flex items-end">
+                     {openTabs.map((tab) => (
+                        <Tab key={tab.id} tab={tab} isActive={tab.id === activeTabId} />
+                     ))}
+                  </div>
+               </SortableContext>
 
-            {/* New-tab button sits right after the last tab and scrolls with them. */}
-            <button
-               type="button"
-               data-tutorial="tab-new"
-               onClick={() => setIsNewTabDialogOpen(true)}
-               aria-label={t('Tabs.newTab')}
-               title={t('Tabs.newTab')}
-               className="shrink-0 mb-2 ml-1 mr-1.5 flex items-center justify-center rounded-md px-2 py-2 touch-target text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-            >
-               <Plus className="h-4 w-4" />
-            </button>
-         </div>
+               {/* New-tab button sits right after the last tab and scrolls with them. */}
+               <button
+                  type="button"
+                  data-tutorial="tab-new"
+                  onClick={() => setIsNewTabDialogOpen(true)}
+                  aria-label={t('Tabs.newTab')}
+                  title={t('Tabs.newTab')}
+                  className="shrink-0 mb-2 ml-1 mr-1.5 flex items-center justify-center rounded-md px-2 py-2 touch-target text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+               >
+                  <Plus className="h-4 w-4" />
+               </button>
+            </div>
+         </Scroller>
 
          <AnimatePresence>
             {canScrollRight && (

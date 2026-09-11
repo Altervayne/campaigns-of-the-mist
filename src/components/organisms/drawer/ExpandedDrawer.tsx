@@ -9,6 +9,7 @@ import cuid from 'cuid';
 
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { ArrowLeft, ArrowUpToLine, ChevronsUp, Eye, Inbox, Minimize2, Plus } from 'lucide-react';
@@ -240,7 +241,7 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
             {/* Folder side-nav. Internal spacing/padding mirrors the side-panel Drawer's folder section
                 (p-2 pt-0; the inter-folder rhythm comes from the reorder slots, not a flat gap), so the
                 two read identically; only the column chrome (w-80, border, bg-popover) is Library-specific. */}
-            <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-r-2 border-border bg-popover p-2 pt-0">
+            <Scroller className="w-80 shrink-0 border-r-2 border-border" viewportClassName="flex flex-col bg-popover p-2 pt-0">
                {/* Breadcrumb moved to the header's full-width row; the side-nav starts at Back / the folders. */}
                {currentFolderId && (
                   // `data-drawer-back` makes this a Back hit-area for the drag dwell (read live by the
@@ -298,10 +299,12 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                      {t('Drawer.addFolder')}
                   </Button>
                </div>
-            </aside>
+            </Scroller>
 
-            {/* Item area: a responsive grid of items (browse) or search results. */}
-            <main data-tutorial="drawer-expanded" className="relative flex-1 overflow-y-auto bg-popover p-1">
+            {/* Item area: a responsive grid of items (browse) or search results. flex-col on the viewport
+                lets the items area fill (its rect is the current-folder drop target); data-tutorial rides
+                through to the scroll node so the tour still anchors here. */}
+            <Scroller className="flex-1" data-tutorial="drawer-expanded" viewportClassName="flex flex-col bg-popover p-1">
                {isSearchActive ? (
                   <div className="flex flex-col gap-3">
                      <DrawerSortControl />
@@ -334,7 +337,7 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                   <div
                      data-drawer-items-area
                      className={cn(
-                        'min-h-full rounded-md border-2 border-dashed border-transparent p-1 transition-all duration-200 ease-in-out',
+                        'grow min-h-full rounded-md border-2 border-dashed border-transparent p-1 transition-all duration-200 ease-in-out',
                         drawerDropTarget?.kind === 'current-folder' && 'border-primary bg-primary/10',
                      )}
                   >
@@ -407,7 +410,7 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                )}
                   </div>
                )}
-            </main>
+            </Scroller>
          </motion.div>
 
          {/* The modification window (rename / delete / move / add-folder). On this full-screen surface it

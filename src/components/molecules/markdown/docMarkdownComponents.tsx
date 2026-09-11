@@ -4,6 +4,9 @@ import { cn } from '@/lib/utils';
 // -- Local Imports --
 import { DocHeading } from './DocHeading';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Type Imports --
 import type { Components } from 'react-markdown';
 
@@ -42,20 +45,24 @@ export const docMarkdownComponents: Components = {
    li: ({ className, ...props }) => <li className={cn('my-1', className?.includes('task-list-item') && 'list-none -ml-6')} {...props} />,
    input: ({ ...props }) => <input {...props} disabled className="mr-1.5 align-middle" style={{ accentColor: 'currentColor' }} />,
    code: ({ ...props }) => <code className="rounded bg-current/10 px-1.5 py-0.5 font-mono text-[0.9em]" {...props} />,
-   pre: ({ ...props }) => <pre className="my-4 overflow-x-auto rounded-md bg-current/10 p-3 font-mono text-[0.9em] [&>code]:bg-transparent [&>code]:p-0" {...props} />,
+   pre: ({ ...props }) => (
+      <Scroller orientation="horizontal" paper className="my-4 rounded-md bg-current/10">
+         <pre className="w-max whitespace-pre p-3 font-mono text-[0.9em] [&>code]:bg-transparent [&>code]:p-0" {...props} />
+      </Scroller>
+   ),
    // A proper quote BLOCK (callout-like): left accent bar + subtle tint + padding. Matches the Live `.cm-md-quote-line`.
    blockquote: ({ ...props }) => (
       <blockquote className="clear-both my-4 rounded-r border-l-4 border-current/40 bg-current/5 py-2 pl-4 pr-3 italic opacity-90 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" {...props} />
    ),
    hr: ({ ...props }) => <hr className="clear-both my-6 border-t-2 border-current/25" {...props} />,
    // A table always clears the cover float and renders full-width below it (never squished beside the cover). A
-   // too-wide table (more columns than fit) scrolls sideways WITHIN this wrapper instead of clipping out of the
+   // too-wide table (more columns than fit) scrolls sideways WITHIN this Scroller instead of clipping out of the
    // paper. The per-cell `min-w` mirrors the Live grid's cell min-width so columns keep a legible floor and the
    // table overflows into the scroll (a normal, fitting table stays full-width - the min never binds there).
    table: ({ ...props }) => (
-      <div className="clear-both my-4 overflow-x-auto">
+      <Scroller orientation="horizontal" paper className="clear-both my-4">
          <table className="w-full border-collapse text-[0.95em]" {...props} />
-      </div>
+      </Scroller>
    ),
    th: ({ ...props }) => <th className="min-w-[3.25rem] border border-current/30 px-2.5 py-1.5 text-left font-semibold" {...props} />,
    td: ({ ...props }) => <td className="min-w-[3.25rem] border border-current/30 px-2.5 py-1.5" {...props} />,

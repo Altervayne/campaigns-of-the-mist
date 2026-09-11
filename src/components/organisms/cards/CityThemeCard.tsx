@@ -7,6 +7,7 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Scroller } from '@/components/ui/Scroller';
 
 // -- Icon Imports --
 import { Flame, Circle, PlusCircle, Disc2 } from 'lucide-react';
@@ -191,19 +192,19 @@ export const CityThemeCard = React.memo(
                      )}
                   </div>
                </div>
-               <div className="flex flex-col grow align-middle overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={tagsScrollRef}>
+               <Scroller ref={tagsScrollRef} className="grow min-w-0" viewportClassName="flex flex-col align-middle overscroll-contain">
                   {details.powerTags.map((tag, index) => <TagItem key={tag.id} cardId={card.id} tag={tag} tagType="power" isEditing={isEditing} index={index} />)}
                   {isEditing && <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'powerTags')}><PlusCircle className="h-4 w-4 mr-2"/>{t('ThemeCard.addPowerTag')}</Button>}
 
                   {details.weaknessTags.map((tag, index) => <TagItem key={tag.id} cardId={card.id} tag={tag} tagType="weakness" isEditing={isEditing} index={index} />)}
                   {isEditing && <Button variant="ghost" size="sm" className="m-2 border border-dashed cursor-pointer" onClick={() => actions.addTag(card.id, 'weaknessTags')}><PlusCircle className="h-4 w-4 mr-2"/>{t('ThemeCard.addWeaknessTag')}</Button>}
-               </div>
+               </Scroller>
             </CardContent>
 
             {!isDrawerPreview &&
                <CardFooter className="p-0 flex flex-col min-h-[37%] max-h-[37%]">
                   <CardSectionHeader title={`${card.cardType === 'GROUP_THEME' ? t('Common.identity') : ((details as CityThemeDetails).themeType === 'Mythos' ? t('ThemeCard.mysteryTitle') : t('Common.identity'))}`}></CardSectionHeader>
-                  <div className="w-full grow overflow-y-auto overflow-x-hidden overscroll-contain min-w-0" ref={mysteryScrollRef}>
+                  <Scroller ref={mysteryScrollRef} className="w-full grow min-w-0" viewportClassName="h-full overscroll-contain">
                      {isEditing ? (
                         <Textarea
                            className="h-full p-0.5 text-xs text-center bg-card-paper-bg/10 border-card-accent/20 resize-none"
@@ -214,7 +215,7 @@ export const CityThemeCard = React.memo(
                      ) : (
                         <p className="p-2 text-xs text-center whitespace-pre-wrap">{mysteryOrIdentity || `[${card.cardType === 'GROUP_THEME' ? t('Common.emptyIdentityText') : ((details as CityThemeDetails).themeType === 'Mythos' ? t('ThemeCard.noMystery') : t('Common.emptyIdentityText'))}]`}</p>
                      )}
-                  </div>
+                  </Scroller>
 
                   {/* Pass raw PipTracker label keys (Attention / Crack / Fade); PipTracker
                       itself resolves `PipTracker.<label>`. Passing a pre-translated
@@ -252,7 +253,7 @@ export const CityThemeCard = React.memo(
             <CardSectionHeader title={t('Common.specialImprovements')} />
 
             <CardContent className="grow flex flex-col p-0 overflow-hidden min-h-0">
-               <div className="grow overflow-y-auto space-y-0 p-0 overscroll-contain" ref={improvementsScrollRef}>
+               <Scroller ref={improvementsScrollRef} className="grow" viewportClassName="space-y-0 p-0 overscroll-contain">
                   {details.improvements.map((imp, index) => (
                      <BlandTagItem
                         key={imp.id}
@@ -270,7 +271,7 @@ export const CityThemeCard = React.memo(
                         </Button>
                      </div>
                   )}
-               </div>
+               </Scroller>
             </CardContent>
          </Card>
       );

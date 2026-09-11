@@ -13,6 +13,7 @@ import { PORTAL_IMAGE_SIZE_DEFAULT, PORTAL_MIN_SIZE } from '@/lib/board/portalSi
 
 // -- Store and Hook Imports --
 import { useCommitOnUnmount } from '@/hooks/useCommitOnUnmount';
+import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
 
 // -- Component Imports --
 import { IconPicker } from '@/components/molecules/IconPicker';
@@ -139,6 +140,7 @@ export function BoardPortalEditor({ content, onCommitStyle, onToggleShowTags, on
 
    // The multiline label textarea grows to fit its content up to a cap, then scrolls.
    const labelRef = useRef<HTMLTextAreaElement>(null);
+   useScrollerAttach(labelRef);
    useEffect(() => {
       const el = labelRef.current;
       if (!el) return;
@@ -306,7 +308,7 @@ export function BoardPortalEditor({ content, onCommitStyle, onToggleShowTags, on
                      placeholder={t('BoardView.portalLabelPlaceholder')}
                      onChange={(event) => setLabel(event.target.value)}
                      onBlur={commitLabel}
-                     className="max-h-40 min-h-[5.75rem] resize-none overflow-y-auto rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                     className="max-h-40 min-h-[5.75rem] resize-none rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                   />
                </label>
                {isComposedKind(mode) && (

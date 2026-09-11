@@ -11,6 +11,7 @@ import { FileWarning } from 'lucide-react';
 
 // -- Component Imports --
 import { MistSpinner } from '@/components/molecules/MistSpinner';
+import { Scroller } from '@/components/ui/Scroller';
 import { PdfPageCanvas } from './PdfPageCanvas';
 import { PdfToolbar } from './PdfToolbar';
 import { PdfMarkupToolbar } from './PdfMarkupToolbar';
@@ -770,7 +771,7 @@ function PdfReader({ store, proxy, pageCount }: PdfReaderProps) {
                      />
                   </div>
                </div>
-               <div ref={scrollRef} className="min-w-0 flex-1 overflow-auto overscroll-contain bg-background px-4 py-6">
+               <Scroller ref={scrollRef} className="min-w-0 flex-1" viewportClassName="overscroll-contain bg-background px-4 py-6">
                   {/* Zero-height full-width probe: measures the scroller's content width independent of the page
                       column, which can grow wider than the container when zoomed. */}
                   <div ref={measureRef} className="h-0 w-full" />
@@ -794,7 +795,7 @@ function PdfReader({ store, proxy, pageCount }: PdfReaderProps) {
                            />
                         ))}
                   </div>
-               </div>
+               </Scroller>
                {/* The panel width animates 0 <-> w-88 so it slides the pages over rather than snapping; its content
                    is pinned right and clipped, so it reveals from the edge. `inert` while closed keeps the still-mounted
                    list out of tab order. */}

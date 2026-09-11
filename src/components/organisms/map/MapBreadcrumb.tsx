@@ -9,6 +9,9 @@ import { ChevronRight, CornerLeftUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MAP_FROST } from './mapChrome';
 
+// -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
+
 // -- Store Imports --
 import { useMapStore, useMapActions } from '@/lib/stores/mapStore';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
@@ -63,7 +66,8 @@ export function MapBreadcrumb() {
             </button>
          ) : null}
 
-         <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+         <Scroller orientation="horizontal" className="min-w-0">
+         <div className="flex w-max items-center gap-0.5">
             {trail.map((node, index) => {
                const isCurrent = index === currentIndex;
                const label = node.name.trim() || (index === 0 ? t('MapView.breadcrumb.root') : t('MapView.breadcrumb.area'));
@@ -100,6 +104,7 @@ export function MapBreadcrumb() {
                );
             })}
          </div>
+         </Scroller>
       </div>
    );
 }

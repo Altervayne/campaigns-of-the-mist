@@ -21,6 +21,7 @@ import { ACCEPT_IMAGE } from '@/lib/utils/fileAccept';
 import { COVER_DEFAULT_WIDTH_PCT, clampCoverWidth, clampCoverAspect } from '@/components/molecules/note/noteCoverClasses';
 
 // -- Component Imports --
+import { Scroller } from '@/components/ui/Scroller';
 import { NoteDocument } from '@/components/molecules/NoteDocument';
 import { NoteEditor } from '@/components/organisms/note/NoteEditor';
 import { MobileNoteTopBar } from '@/components/mobile/character-sheet/MobileNoteTopBar';
@@ -343,7 +344,7 @@ function MobileNoteSurfaceInner({ store, onOpenSwitcher, onEditingActiveChange, 
          />
 
          {/* The one bounded scroll region; the parchment runs full-width edge-to-edge inside it. */}
-         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-paper-background text-paper-foreground">
+         <Scroller ref={scrollRef} className="min-h-0 flex-1" viewportClassName="bg-paper-background text-paper-foreground">
             <div
                className="mx-auto min-h-full w-full max-w-[46rem] px-5 py-6"
                // Reserve room in Edit mode so the last lines clear the keyboard-docked editing bar.
@@ -385,7 +386,7 @@ function MobileNoteSurfaceInner({ store, onOpenSwitcher, onEditingActiveChange, 
                   <p className="text-base text-paper-foreground/50">{t('NoteView.mobile.emptyReading')}</p>
                )}
             </div>
-         </div>
+         </Scroller>
 
          {/* Hidden picker for the editing bar's insert-image action; paste/drop never touch it. */}
          <input ref={fileInputRef} type="file" accept={ACCEPT_IMAGE} className="hidden" onChange={handleFileSelected} />
