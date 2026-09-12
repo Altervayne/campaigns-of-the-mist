@@ -5,6 +5,28 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 import tailwindcss from '@tailwindcss/postcss'
 import path from 'path'
 
+// @react-pdf/renderer's react-pdf-EXCLUSIVE dependency subtree (no other dependency uses these). The whole
+// subtree is co-located in one chunk so the lazy engine has no import cycle with the eager `vendor` chunk -
+// a cycle would drag the ~1 MiB engine into startup. Shared libs (scheduler / tslib / react-is / @babel
+// /runtime / color-name / js-tokens / fast-deep-equal) stay in vendor; react-pdf-vendor importing those is a
+// harmless one-way edge. Scoped @react-pdf/*, @foliojs-fork/*, @noble/* and @swc/helpers are matched by prefix.
+const REACT_PDF_PACKAGES = new Set([
+  'react-pdf', 'fontkit', 'pdfkit', 'yoga-layout', 'restructure', 'unicode-properties', 'unicode-trie',
+  'brotli', 'png-js', 'dfa', 'tiny-inflate', 'linebreak', 'clone', 'bidi-js', 'jay-peg', 'hyphen',
+  'media-engine', 'color-string', 'postcss-value-parser', 'hsl-to-hex', 'hsl-to-rgb-for-reals', 'is-url',
+  'abs-svg-path', 'normalize-svg-path', 'parse-svg-path', 'svg-arc-to-cubic-bezier', 'emoji-regex-xs',
+  'queue', 'require-from-string', 'object-assign', 'inherits', 'events', 'loose-envify', 'prop-types',
+  'base64-js', 'pako', 'fflate',
+])
+
+/** The npm package name that owns a module id (handles scoped packages), or '' when not under node_modules. */
+function packageOf(id: string): string {
+  const after = id.split(/[\\/]node_modules[\\/]/).pop()
+  if (!after) return ''
+  const parts = after.split(/[\\/]/)
+  return parts[0].startsWith('@') ? `${parts[0]}/${parts[1]}` : parts[0]
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   css: {
@@ -184,6 +206,16 @@ export default defineConfig({
           // the eager vendor bundle. The worker ships as its own emitted asset.
           if (/[\\/]node_modules[\\/]pdfjs-dist[\\/]/.test(id)) {
             return 'pdf-vendor'
+          }
+
+          // @react-pdf/renderer + its fontkit/yoga/PDF-writing stack. Heavy and only the lazy PDF-export
+          // surface imports it, so its whole exclusive subtree is isolated here - keeping the engine deferred
+          // + precached instead of loading eagerly, and with no import cycle back into the eager vendor chunk.
+          {
+            const pkg = packageOf(id)
+            if (pkg.startsWith('@react-pdf/') || pkg.startsWith('@foliojs-fork/') || pkg.startsWith('@noble/') || pkg === '@swc/helpers' || REACT_PDF_PACKAGES.has(pkg)) {
+              return 'react-pdf-vendor'
+            }
           }
 
           // Everything else falls to Rollup's default vendor grouping.

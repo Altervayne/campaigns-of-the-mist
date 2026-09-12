@@ -12,7 +12,7 @@ import { useDeviceType } from '@/hooks/useDeviceType';
 import toast from 'react-hot-toast';
 
 // -- Icon Imports --
-import { FileUp, FileText, Import, Save, SaveAll, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeft, PanelLeftOpen, BookOpen, FlipHorizontal, Type, Sun, Moon, Palette, SwatchBook, Undo2, Redo2, FilePlus, ListPlus, ListTree, Dices, UserPlus, LayoutGrid, Layers, Combine, Link, X, ChevronRight, ChevronLeft, Skull, NotebookText, NotebookPen, MousePointer2, Pen, Slash, Waypoints, Pentagon, Shapes, BoxSelect, Eraser, Brush, Highlighter, MessagesSquare, Square, Grip, Grid3x3, Rows3, Columns3, Hexagon, LocateFixed, FolderSearch, DatabaseBackup, ZoomIn, ZoomOut, RotateCcw, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Search, Image as ImageIcon, Tag, Tags, Filter, Map as MapIcon, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp, Stamp, Spline, Ruler, Lock, Link2, PackageOpen } from 'lucide-react';
+import { FileUp, FileDown, FileText, Import, Save, SaveAll, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeft, PanelLeftOpen, BookOpen, FlipHorizontal, Type, Sun, Moon, Palette, SwatchBook, Undo2, Redo2, FilePlus, ListPlus, ListTree, Dices, UserPlus, LayoutGrid, Layers, Combine, Link, X, ChevronRight, ChevronLeft, Skull, NotebookText, NotebookPen, MousePointer2, Pen, Slash, Waypoints, Pentagon, Shapes, BoxSelect, Eraser, Brush, Highlighter, MessagesSquare, Square, Grip, Grid3x3, Rows3, Columns3, Hexagon, LocateFixed, FolderSearch, DatabaseBackup, ZoomIn, ZoomOut, RotateCcw, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Search, Image as ImageIcon, Tag, Tags, Filter, Map as MapIcon, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp, Stamp, Spline, Ruler, Lock, Link2, PackageOpen } from 'lucide-react';
 
 // -- Utils Imports --
 import { exportCharacterSheet, exportDrawer, exportToFile, generateExportFilename } from '@/lib/utils/export-import';
@@ -37,6 +37,7 @@ import { collectBoardEmbeddedEntities } from '@/lib/board/collectBoardEmbeddedEn
 import { collectExportedTags } from '@/lib/tags/tagPortability';
 import { undoActiveContext, redoActiveContext } from '@/lib/history/undoRouting';
 import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
+import { useExportCharacterPdf } from '@/hooks/useExportCharacterPdf';
 import { CREATABLE_REGISTRY } from '@/lib/creation/creatableRegistry';
 import { CHALLENGE_GAME_OPTIONS } from '@/lib/constants/gameVisuals';
 import { hasChallengeVariant } from '@/lib/utils/character';
@@ -97,6 +98,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    // tutorials are authored; the `dev.` scenarios surface it in dev). openTutorials -> hub@learn stays regardless.
    const hasTutorials = getTutorialsForPlatform(deviceType).length > 0;
    const { saveCharacterToDrawer, saveBoardToDrawer, savePdfToDrawer, saveMapToDrawer } = useSaveToDrawer();
+   const { exportCharacterPdf } = useExportCharacterPdf();
    const { createBoardTab, createNoteTab, createMapTab, closeActiveTab, setActiveTab, setTabZoom } = useTabManagerActions();
    const activeNote = useActiveNoteInstance();
    const activePdf = useActivePdfInstance();
@@ -285,6 +287,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       // ###   EXPORT GROUP   ###
       // ########################
       { id: 'exportCharacter', scope: 'character', label: t('CommandPalette.commands.exportCharacter'), keywords: ['export', 'character', 'save'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportCharacter },
+      { id: 'exportCharacterPdf', scope: 'character', label: t('CommandPalette.commands.exportCharacterPdf'), keywords: ['export', 'character', 'pdf', 'print', 'sheet'], icon: FileDown, group: t('CommandPalette.groups.export'), action: exportCharacterPdf },
       { id: 'saveCharacterToDrawer', scope: 'character', label: t('CommandPalette.commands.saveCharacterToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'character'], icon: Save, group: t('CommandPalette.groups.export'), action: saveCharacterToDrawer },
       { id: 'exportBoard', scope: 'board', label: t('CommandPalette.commands.exportBoard'), keywords: ['export', 'board', 'save', 'file', '.cotm'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportBoard },
       { id: 'saveBoardToDrawer', scope: 'board', label: t('CommandPalette.commands.saveBoardToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'board'], icon: Save, group: t('CommandPalette.groups.export'), action: saveBoardToDrawer },

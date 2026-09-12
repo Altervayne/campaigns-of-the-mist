@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 
 // -- Icon Imports --
-import { Edit, Save, Download, Upload, Layers, Trash2, SaveAll, RefreshCw } from 'lucide-react';
+import { Edit, Save, Download, Upload, Layers, Trash2, SaveAll, RefreshCw, FileDown } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -22,6 +22,8 @@ interface SidebarPlayAreaActionsProps {
    saveCharacterToDrawer: () => void;
    saveCharacterAsToDrawer: () => void;
    onExportCharacter: () => void;
+   onExportCharacterPdf: () => void;
+   isExportingPdf: boolean;
    characterImportInputRef: RefObject<HTMLInputElement | null>;
    characterUpdateInputRef: RefObject<HTMLInputElement | null>;
    componentImportInputRef: RefObject<HTMLInputElement | null>;
@@ -29,7 +31,7 @@ interface SidebarPlayAreaActionsProps {
 }
 
 // The PLAY_AREA cluster: edit toggle, the character save/export/import actions, and the destructive reset.
-export function SidebarPlayAreaActions({ isCollapsed, isEditing, canReset, onToggleEditing, saveCharacterToDrawer, saveCharacterAsToDrawer, onExportCharacter, characterImportInputRef, characterUpdateInputRef, componentImportInputRef, onOpenResetDialog }: SidebarPlayAreaActionsProps) {
+export function SidebarPlayAreaActions({ isCollapsed, isEditing, canReset, onToggleEditing, saveCharacterToDrawer, saveCharacterAsToDrawer, onExportCharacter, onExportCharacterPdf, isExportingPdf, characterImportInputRef, characterUpdateInputRef, componentImportInputRef, onOpenResetDialog }: SidebarPlayAreaActionsProps) {
    const { t } = useTranslation();
 
    return (
@@ -54,6 +56,9 @@ export function SidebarPlayAreaActions({ isCollapsed, isEditing, canReset, onTog
             </SidebarButton>
             <SidebarButton data-tutorial="export-character-button" isCollapsed={isCollapsed} onClick={onExportCharacter} Icon={Upload}>
                {t('WorkspacePage.SidebarMenu.exportCharacter')}
+            </SidebarButton>
+            <SidebarButton data-tutorial="export-character-pdf-button" disabled={isExportingPdf} isCollapsed={isCollapsed} onClick={onExportCharacterPdf} Icon={FileDown}>
+               {t('WorkspacePage.SidebarMenu.exportCharacterPdf')}
             </SidebarButton>
             <SidebarButton data-tutorial="import-character-button" isCollapsed={isCollapsed} onClick={() => characterImportInputRef.current?.click()} Icon={Download}>
                {t('WorkspacePage.SidebarMenu.importCharacter')}

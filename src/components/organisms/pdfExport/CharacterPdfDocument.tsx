@@ -1,0 +1,64 @@
+// Assembles a character as open flip-cards, two cards (four faces) per landscape A4 page, in the sheet's
+// own layout order (journals are not exported), followed by the trackers section. Each card's faces come
+// from the print-view registry, so the document renders whatever card types a real character holds.
+
+import { Document, Page, View } from '@react-pdf/renderer';
+import { styles, FACE_W } from './pdfStyles';
+import { resolvePdfCardView } from './resolvePdfCardView';
+import { StatusesCard, StoryTagsCard, StoryThemeCard } from './TrackersSection';
+import type { PdfUnit } from './pdfCardView';
+import type { Character } from '@/lib/types/character';
+
+/** Resolves the character's cards (in sheet-layout order, journals skipped) and trackers into packable units. */
+function buildUnits(character: Character, portraitUri: string | null): PdfUnit[] {
+   const byId = new Map(character.cards.map((card) => [card.id, card]));
+   const ctx = { portraitUri };
+
+   const units: PdfUnit[] = [];
+   for (const entry of character.sheetLayout) {
+      if (entry.kind !== 'card') continue; // journals are not part of the character-sheet export
+      const card = byId.get(entry.id);
+      if (!card) continue;
+      const view = resolvePdfCardView(card.cardType, character.game);
+      units.push({ key: card.id, faces: view.buildFaces(card, ctx) });
+   }
+
+   // Trackers follow the cards as single-face units: statuses, then story tags, then one card per story theme.
+   const { statuses, storyTags, storyThemes } = character.trackers;
+   if (statuses.length > 0) units.push({ key: 'trackers-statuses', faces: [{ w: FACE_W, node: <StatusesCard statuses={statuses} /> }] });
+   if (storyTags.length > 0) units.push({ key: 'trackers-storytags', faces: [{ w: FACE_W, node: <StoryTagsCard storyTags={storyTags} /> }] });
+   for (const theme of storyThemes) units.push({ key: `trackers-storytheme-${theme.id}`, faces: [{ w: FACE_W, node: <StoryThemeCard theme={theme} /> }] });
+   return units;
+}
+
+export function CharacterPdfDocument({ character, portraitUri }: { character: Character; portraitUri: string | null }) {
+   const units = buildUnits(character, portraitUri);
+
+   // Two units per landscape page.
+   const pages: PdfUnit[][] = [];
+   for (let i = 0; i < units.length; i += 2) pages.push(units.slice(i, i + 2));
+
+   return (
+      <Document title={character.name} author="Campaigns of the Mist">
+         {pages.map((pageUnits, i) => (
+            <Page key={i} size="A4" orientation="landscape" style={styles.page}>
+               {pageUnits.map((unit) => (
+                  <View key={unit.key} style={styles.unit}>
+                     <View style={styles.faces}>
+                        {unit.faces.map((face, idx) => (
+                           <View
+                              key={idx}
+                              style={[styles.face, { width: face.w }, idx > 0 ? styles.faceGap : {}]}
+                              wrap={false}
+                           >
+                              {face.node}
+                           </View>
+                        ))}
+                     </View>
+                  </View>
+               ))}
+            </Page>
+         ))}
+      </Document>
+   );
+}
