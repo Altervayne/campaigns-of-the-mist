@@ -8,6 +8,7 @@ import {
 	SlidersHorizontal,
 	Palette,
 	SwatchBook,
+	Tags,
 	Database,
 	GraduationCap,
 	Sparkles,
@@ -31,6 +32,7 @@ interface MobileSettingsProps {
 	onOpenGeneral: () => void;
 	onOpenAppearance: () => void;
 	onOpenCardPalettes: () => void;
+	onOpenTags: () => void;
 	onOpenData: () => void;
 	onOpenLearn: () => void;
 	onOpenWhatsNew: () => void;
@@ -51,7 +53,7 @@ interface SettingsCategory {
  * The mobile settings hub: a category list that mirrors the desktop taxonomy, grouped into Configure and
  * Help & info. Each row pushes a sub-screen; the What's-new row carries the New! dot until it's opened.
  */
-export default function MobileSettings({ onOpenGeneral, onOpenAppearance, onOpenCardPalettes, onOpenData, onOpenLearn, onOpenWhatsNew, onOpenAnnouncements, onOpenAbout, onBack }: MobileSettingsProps) {
+export default function MobileSettings({ onOpenGeneral, onOpenAppearance, onOpenCardPalettes, onOpenTags, onOpenData, onOpenLearn, onOpenWhatsNew, onOpenAnnouncements, onOpenAbout, onBack }: MobileSettingsProps) {
 	const { t } = useTranslation();
 	const hasUnreadPatchNotes = useHasUnreadPatchNotes();
 	const hasUnseenAnnouncements = useHasUnseenAnnouncements();
@@ -63,6 +65,7 @@ export default function MobileSettings({ onOpenGeneral, onOpenAppearance, onOpen
 				{ id: 'general', labelKey: 'Common.general', icon: SlidersHorizontal, onOpen: onOpenGeneral },
 				{ id: 'appearance', labelKey: 'Common.appearance', icon: Palette, onOpen: onOpenAppearance },
 				{ id: 'cardPalettes', labelKey: 'SettingsShell.sections.cardPalettes', icon: SwatchBook, onOpen: onOpenCardPalettes },
+				{ id: 'tags', labelKey: 'SettingsShell.sections.tags', icon: Tags, onOpen: onOpenTags },
 				{ id: 'data', labelKey: 'SettingsShell.sections.data', icon: Database, onOpen: onOpenData },
 			],
 		},
