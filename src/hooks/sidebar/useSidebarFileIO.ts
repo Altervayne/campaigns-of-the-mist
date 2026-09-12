@@ -20,8 +20,10 @@ import { getActiveNoteStore } from '@/lib/notes/noteStoreRegistry';
 import { importNote } from '@/lib/notes/noteRepository';
 import { exportActiveNote } from '@/lib/notes/noteExport';
 import { reIdNote } from '@/lib/notes/reIdNote';
+import { collectExportedTags } from '@/lib/tags/tagPortability';
 import { reIdCharacterAggregate } from '@/lib/character/reIdCharacterAggregate';
 import { exportMapById } from '@/lib/maps/mapExport';
+import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
 import { importMapTree } from '@/lib/maps/mapImport';
 import { normalizeFullMap } from '@/lib/maps/normalizeFullMap';
 import { reIdMapTree } from '@/lib/maps/reIdMapTree';
@@ -127,6 +129,8 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
                await importBoard(prepared);
                await reloadCurrentFolder();
                await openBoardTab(prepared.id);
+               // A workspace import opens the board as an unlinked tab (no drawer item yet), so any file
+               // `tags` re-apply through the drawer import path, not here.
                toast.success(tNotifications('Notifications.board.imported'));
                break;
             }
@@ -139,7 +143,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
                break;
             }
             case 'FULL_MAP': {
-               const rootId = await importMapTree(importedData.content as FullMap);
+               const rootId = await importMapTree(importedData.content as FullMap, undefined, importedData.tags);
                await reloadCurrentFolder();
                await openMapTab(rootId);
                toast.success(tNotifications('Notifications.map.fileImported'));
@@ -183,7 +187,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
    const handleExportBoard = async () => {
       const store = getActiveBoardStore();
       if (!store) return;
-      const { boardId } = store.getState();
+      const { boardId, drawerItemId } = store.getState();
       if (!boardId) return;
       try {
          // Serialize from the repo (items persist optimistically); the generic export
@@ -193,7 +197,10 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          // Embed the full data of every character AND note the board's tiles reference, so those live
          // references survive on another machine (their portraits / covers / inline images ride the assets map).
          const embedded = await collectBoardEmbeddedEntities(aggregate);
-         await exportToFile(aggregate, 'FULL_BOARD', 'NEUTRAL', generateExportFilename('NEUTRAL', 'FULL_BOARD', aggregate.name), embedded);
+         // A saved board's tags live on its drawer item; carry them when the board is linked (re-applied on a
+         // drawer import). An unsaved board has no drawer item, so there is nothing to collect.
+         const tags = drawerItemId ? await collectExportedTags([{ entityType: 'drawerItem', entityId: drawerItemId }]) : undefined;
+         await exportToFile(aggregate, 'FULL_BOARD', 'NEUTRAL', generateExportFilename('NEUTRAL', 'FULL_BOARD', aggregate.name), embedded, tags);
          toast.success(tNotifications('Notifications.board.exported'));
       } catch {
          toast.error(tNotifications('Notifications.general.exportError'));
@@ -220,6 +227,8 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
             // re-read the current view so it shows without an app reload (a no-op on a pure link).
             await reloadCurrentFolder();
             await openBoardTab(prepared.id);
+            // Opened as an unlinked tab (no drawer item yet), so any file `tags` re-apply through the
+            // drawer import path, not here.
             toast.success(tNotifications('Notifications.board.imported'));
          } else {
             toast.error(tNotifications('Notifications.general.importFailed'));
@@ -236,7 +245,9 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
       const rootMapId = useMapStore.getState().activeMapId;
       if (!rootMapId) return;
       try {
-         await exportMapById(rootMapId);
+         // Resolve the map's drawer item so its own whole-map tag travels alongside the locations' tags.
+         const drawerItemId = (await getMapItemIdMap()).get(rootMapId);
+         await exportMapById(rootMapId, drawerItemId);
          toast.success(tNotifications('Notifications.map.fileExported'));
       } catch {
          toast.error(tNotifications('Notifications.general.exportError'));
@@ -249,7 +260,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
       try {
          const importedData = await importFromFile(file);
          if (importedData.fileType === 'FULL_MAP') {
-            const rootId = await importMapTree(importedData.content as FullMap);
+            const rootId = await importMapTree(importedData.content as FullMap, undefined, importedData.tags);
             await reloadCurrentFolder();
             await openMapTab(rootId);
             toast.success(tNotifications('Notifications.map.fileImported'));
@@ -517,7 +528,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          const normalized = normalizeFullMap(pending);
          // Preserve the ROOT id so the drawer-item link and any inbound `cotm://map/<root>` portal survive;
          // every descendant gets fresh ids.
-         const reIded = reIdMapTree(normalized, { forcedRootId: existingRootId });
+         const { tree: reIded } = reIdMapTree(normalized, { forcedRootId: existingRootId });
          const oldRoot = old?.maps.find((node) => node.id === existingRootId);
          const root = reIded.maps.find((node) => node.parentMapId === null);
          if (root && oldRoot) {

@@ -95,22 +95,25 @@ export function useDrawerFileImport(currentFolderId: string | null) {
 
          switch (importedData.fileType) {
             case 'FULL_DRAWER':
-               importDrawerAsFolder(
+               // Re-applies the tag membership the file carried onto the minted items (defs re-link by identity
+               // or are created; each item's in-file id re-points onto its fresh id).
+               await importDrawerAsFolder(
                   migratedContent as DrawerType,
-                  deriveDrawerFolderName(file.name, tNotifications('Drawer.importedDrawerDefaultName'))
+                  deriveDrawerFolderName(file.name, tNotifications('Drawer.importedDrawerDefaultName')),
+                  importedData.tags,
                );
                toast.success(tNotifications('Notifications.drawer.importedAsFolder'));
                break;
 
             case 'FOLDER':
-               addImportedFolder(migratedContent as FolderType, currentFolderId ?? undefined);
+               await addImportedFolder(migratedContent as FolderType, currentFolderId ?? undefined, importedData.tags);
                toast.success(tNotifications('Notifications.drawer.importSuccess'));
                break;
 
             case 'FULL_MAP':
                // A map is a durable tree, not an inline item copy: materialize it into the map repositories and
                // mint its reference in the open folder (no tab opened - a drawer import lands in the drawer).
-               await importMapTree(importedData.content as FullMap, currentFolderId ?? null);
+               await importMapTree(importedData.content as FullMap, currentFolderId ?? null, importedData.tags);
                await reloadCurrentFolder();
                toast.success(tNotifications('Notifications.map.fileImported'));
                break;
@@ -127,7 +130,9 @@ export function useDrawerFileImport(currentFolderId: string | null) {
                break;
 
             default:
-               addImportedItem(migratedContent as DrawerItemContent, importedData.fileType, importedData.game, currentFolderId ?? undefined);
+               // A single-item import re-applies the tag membership the file carried (defs re-link by
+               // identity or are created, membership re-points onto the new item).
+               await addImportedItem(migratedContent as DrawerItemContent, importedData.fileType, importedData.game, currentFolderId ?? undefined, importedData.tags);
                toast.success(tNotifications('Notifications.drawer.importSuccess'));
                break;
          }

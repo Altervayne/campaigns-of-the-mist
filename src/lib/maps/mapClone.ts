@@ -23,7 +23,7 @@ export async function cloneMapSubtree(rootId: string, parentFolderId: string | n
    const root = snapshot.maps.find((node) => node.id === rootId)!;
    const tree: FullMap = { rootId, name: `${root.name} (copy)`, maps: snapshot.maps, regions: snapshot.regions, pins: snapshot.pins };
 
-   const reIded = reIdMapTree(normalizeFullMap(tree));
+   const { tree: reIded } = reIdMapTree(normalizeFullMap(tree));
    const newRoot = reIded.maps.find((node) => node.parentMapId === null)!;
    newRoot.order = Date.now();
    // `db.maps.name` is the authority the drawer item syncs from, so the " (copy)" suffix lands on the node too.

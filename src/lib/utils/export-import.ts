@@ -7,7 +7,7 @@ import type { CardPalette } from '@/lib/theme/cardPalettes';
 import type { RollTableContent } from '@/lib/rolltable/types';
 import type { PdfDocument } from '@/lib/types/pdf';
 import type { FullMap } from '@/lib/types/map';
-import type { TagDisplayMode } from '@/lib/tags/tagRecords';
+import type { TagDisplayMode, TaggableEntityType } from '@/lib/tags/tagRecords';
 import { APP_VERSION } from '../config';
 import { getAsset, storeAsset } from '@/lib/assets/assetRepository';
 import { getMapAsset, storeMapAsset } from '@/lib/maps/mapAssetRepository';
@@ -15,6 +15,7 @@ import { getPdfBlob } from '@/lib/pdf/pdfAssetRepository';
 import { hashBytes } from '@/lib/assets/processImage';
 import type { ProcessedImage } from '@/lib/assets/processImage';
 import { collectFromNote } from '@/lib/notes/noteAssets';
+import { collectExportedTags } from '@/lib/tags/tagPortability';
 
 // `CUSTOM_THEME` is a 2.0-native type (themes live in app settings, not the drawer); it rides the same
 // envelope as everything else. A board (`FULL_BOARD`) rides it too. `STENCIL` is a library entry (its mask
@@ -80,6 +81,18 @@ export interface EmbeddedEntities {
    pdfs?: Record<string, PdfDocument>;
 }
 
+/**
+ * The tag membership a shared element carries so it re-applies on import (the tag twin of
+ * {@link EmbeddedEntities}): the referenced tag DEFINITIONS keyed by their in-file tag id, plus the
+ * membership rows in in-file ids. `assignments[].tagId` references a key of `definitions`; `entityId` is
+ * the exported entity's in-file id, re-pointed onto the new local id on import. Any tag image bytes ride
+ * the envelope's `assets` map.
+ */
+export interface ExportedTagChannel {
+   definitions: Record<string, ExportedTag>;
+   assignments: Array<{ entityType: TaggableEntityType; entityId: string; tagId: string }>;
+}
+
 export interface ExportFile {
    fileType: ExportableItemType;
    game: GameSystem;
@@ -103,6 +116,12 @@ export interface ExportFile {
     * carries it; every other export omits it.
     */
    mapAssets?: Record<string, EmbeddedAsset>;
+   /**
+    * The tag definitions + membership of the exported entities, so a shared element re-applies its tags on
+    * import. Optional and additive: a file written before this (or an untagged export) omits it and imports
+    * exactly as before.
+    */
+   tags?: ExportedTagChannel;
 };
 
 /**
@@ -513,8 +532,18 @@ export async function rehydrateEmbeddedMapAssets(assets: Record<string, Embedded
  * `embedded` carries the full data of entities the content only references (a board's
  * character elements); the caller resolves them (kept out of here so this stays
  * generic). Their own assets are unioned into the `assets` build so portraits ride along.
+ *
+ * `tags` carries the exported entities' tag membership (collected by the caller via `collectExportedTags`)
+ * so a shared element re-applies its tags on import; its tag-image hashes fold into the same `assets` map.
  */
-export async function exportToFile(item: ExportableContent, type: ExportableItemType, game: GameSystem, fileName: string, embedded?: EmbeddedEntities) {
+export async function exportToFile(
+   item: ExportableContent,
+   type: ExportableItemType,
+   game: GameSystem,
+   fileName: string,
+   embedded?: EmbeddedEntities,
+   tags?: { channel: ExportedTagChannel; imageHashes: Set<string> },
+) {
    const exportData: ExportFile = {
       fileType: type,
       game: game,
@@ -522,6 +551,7 @@ export async function exportToFile(item: ExportableContent, type: ExportableItem
       content: item,
    };
    if (embedded) exportData.embedded = embedded;
+   if (tags) exportData.tags = tags.channel;
 
    const ids = collectAssetIdsFromContent(item);
    // Fold in the embedded entities' own assets (character portraits, note covers + inline images) so they
@@ -531,6 +561,10 @@ export async function exportToFile(item: ExportableContent, type: ExportableItem
    }
    if (embedded?.notes) {
       for (const note of Object.values(embedded.notes)) collectFromNote(note, ids);
+   }
+   // Fold in any tag image bytes so they embed alongside the content's own assets.
+   if (tags) {
+      for (const hash of tags.imageHashes) ids.add(hash);
    }
    const assets = await buildEmbeddedAssets(ids);
    if (assets) exportData.assets = assets;
@@ -597,12 +631,56 @@ export async function exportCharacterSheet(character: Character) {
 };
 
 /**
+ * Collects every contained item's wrapper id as a taggable `drawerItem` ref, recursing sub-folders. Only items
+ * carry tags (folders do not), so a folder/drawer export walks its tree to gather the refs `collectExportedTags`
+ * reads. Accepts either a nested {@link Folder} or a whole {@link Drawer}. MAP items aren't in the export tree
+ * (they're references, dropped upstream), so their tags travel via the map export path, not here.
+ */
+export function collectItemTagRefs(content: Folder | Drawer): Array<{ entityType: TaggableEntityType; entityId: string }> {
+   const refs: Array<{ entityType: TaggableEntityType; entityId: string }> = [];
+   const walkFolder = (folder: Folder): void => {
+      for (const item of folder.items) refs.push({ entityType: 'drawerItem', entityId: item.id });
+      for (const sub of folder.folders) walkFolder(sub);
+   };
+   if ('rootItems' in content) {
+      for (const item of content.rootItems) refs.push({ entityType: 'drawerItem', entityId: item.id });
+      for (const folder of content.folders) walkFolder(folder);
+   } else {
+      walkFolder(content);
+   }
+   return refs;
+}
+
+/**
+ * Collects the tag channel for a folder/drawer tree (its items' membership + image hashes), swallowing a read
+ * hiccup so a tag problem never blocks the file download (a full-drawer backup is user-data safety critical).
+ */
+async function collectTreeTags(content: Folder | Drawer): Promise<{ channel: ExportedTagChannel; imageHashes: Set<string> } | undefined> {
+   try {
+      return await collectExportedTags(collectItemTagRefs(content));
+   } catch (error) {
+      console.error('Export: failed to collect tree tags; exporting without them:', error);
+      return undefined;
+   }
+}
+
+/**
  * Exports the entire drawer - all your characters, folders, and components in one file.
- * Perfect for backups or transferring your whole collection to another device.
+ * Perfect for backups or transferring your whole collection to another device. Carries every item's tag
+ * membership so the tags re-apply on import.
  */
 export async function exportDrawer(drawer: Drawer) {
    const drawerFileName = generateExportFilename('NEUTRAL', 'FULL_DRAWER', 'Full Drawer');
-   await exportToFile(drawer, 'FULL_DRAWER', 'NEUTRAL', drawerFileName);
+   await exportToFile(drawer, 'FULL_DRAWER', 'NEUTRAL', drawerFileName, undefined, await collectTreeTags(drawer));
+};
+
+/**
+ * Exports a reassembled folder subtree to a `.cotm` file, carrying its items' tag membership so the tags
+ * re-apply on import. A folder is game-agnostic (NEUTRAL); the filename is derived from the folder's name.
+ */
+export async function exportFolder(folder: Folder) {
+   const fileName = generateExportFilename('NEUTRAL', 'FOLDER', folder.name);
+   await exportToFile(folder, 'FOLDER', 'NEUTRAL', fileName, undefined, await collectTreeTags(folder));
 };
 
 /**

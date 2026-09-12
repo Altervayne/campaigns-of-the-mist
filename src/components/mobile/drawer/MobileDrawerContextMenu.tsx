@@ -37,7 +37,7 @@ import { exportFolderAsNestedTree, getItem } from '@/lib/drawer/drawerRepository
 import { hasDrawerItemCapability } from '@/lib/drawer/drawerItemCapabilities';
 
 // -- Utils Imports --
-import { exportToFile, generateExportFilename } from '@/lib/utils/export-import';
+import { exportFolder } from '@/lib/utils/export-import';
 import { canExportPdfMarkup, exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
 import { deleteMapDrawerItem } from '@/lib/maps/mapDrawerItem';
 
@@ -180,8 +180,7 @@ export default function MobileDrawerContextMenu({
 			try {
 				// Reassemble the folder's full subtree before exporting.
 				const nestedFolder = await exportFolderAsNestedTree(target.id);
-				const fileName = generateExportFilename('NEUTRAL', 'FOLDER', nestedFolder.name);
-				exportToFile(nestedFolder, 'FOLDER', 'NEUTRAL', fileName);
+				await exportFolder(nestedFolder);
 				toast.success(t('Notifications.drawer.folderExported'));
 			} catch {
 				toast.error(t('Notifications.general.exportError'));

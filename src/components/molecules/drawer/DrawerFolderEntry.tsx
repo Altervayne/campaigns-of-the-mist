@@ -24,7 +24,7 @@ import { Folder, MoreHorizontal, Pencil, Trash2, Move, GripVertical, Upload, Che
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { DRAWER_MENU_TRIGGER_CLASS } from '@/components/molecules/drawer/drawerMenuTrigger';
-import { exportToFile, generateExportFilename } from '@/lib/utils/export-import';
+import { exportFolder } from '@/lib/utils/export-import';
 import { exportFolderAsNestedTree } from '@/lib/drawer/drawerRepository';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 
@@ -45,8 +45,7 @@ export function DrawerFolderEntry({ folder, parentFolderId, isOver, isSpringTarg
       e.stopPropagation();
       try {
          const nestedFolder = await exportFolderAsNestedTree(folder.id);
-         const fileName = generateExportFilename('NEUTRAL', 'FOLDER', folder.name);
-         await exportToFile(nestedFolder, 'FOLDER', 'NEUTRAL', fileName);
+         await exportFolder(nestedFolder);
          toast.success(t('Notifications.drawer.folderExported'));
       } catch {
          toast.error(t('Notifications.drawer.actionFailed'));

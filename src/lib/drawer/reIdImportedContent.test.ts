@@ -85,7 +85,7 @@ describe('reIdImportedFolderTree', () => {
          ],
       } as unknown as Folder;
 
-      const fresh = reIdImportedFolderTree(folder);
+      const { tree: fresh } = reIdImportedFolderTree(folder);
 
       // Structure preserved.
       expect(fresh.items).toHaveLength(2);
@@ -102,6 +102,29 @@ describe('reIdImportedFolderTree', () => {
       expect((fresh.items[1].content as { id: string }).id).not.toBe('theme-c');
       // Nested (deeper folder) character also stays consistent.
       assertManifestConsistent(fresh.folders[0].items[0].content as unknown as Character);
+   });
+
+   it('returns a complete old->new item id map across every nested folder, ids actually changed', () => {
+      const folder = {
+         id: 'f1', name: 'Party',
+         items: [
+            { id: 'item-char', game: 'LEGENDS', type: 'FULL_CHARACTER_SHEET', name: 'Hero', content: characterWithCrossRefs() },
+            { id: 'item-theme', game: 'LEGENDS', type: 'CHARACTER_THEME', name: 'Theme', content: { id: 'theme-c', title: '', isFlipped: false, cardType: 'CHARACTER_THEME', details: { game: 'LEGENDS' } } },
+         ],
+         folders: [
+            { id: 'sub', name: 'Sub', items: [{ id: 'nested-char', game: 'LEGENDS', type: 'FULL_CHARACTER_SHEET', name: 'H2', content: characterWithCrossRefs() }], folders: [] },
+         ],
+      } as unknown as Folder;
+
+      const { tree: fresh, itemIdMap } = reIdImportedFolderTree(folder);
+
+      // Every item across all nesting levels is mapped (root + sub-folder), and nothing else.
+      expect([...itemIdMap.keys()].sort()).toEqual(['item-char', 'item-theme', 'nested-char'].sort());
+      // Each mapped value is a genuinely fresh id, matching the minted wrapper ids in the tree.
+      for (const [oldId, newId] of itemIdMap) expect(newId).not.toBe(oldId);
+      expect(itemIdMap.get('item-char')).toBe(fresh.items[0].id);
+      expect(itemIdMap.get('item-theme')).toBe(fresh.items[1].id);
+      expect(itemIdMap.get('nested-char')).toBe(fresh.folders[0].items[0].id);
    });
 
    it('leaves the input untouched', () => {

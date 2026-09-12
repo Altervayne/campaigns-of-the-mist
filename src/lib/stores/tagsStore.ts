@@ -57,6 +57,9 @@ export interface TagsState {
    actions: {
       /** Reads the library into memory once; a no-op after the first successful load or while one runs. */
       load: () => Promise<void>;
+      /** Re-reads the library (active + soft-deleted) into memory, for a write made outside the store (a
+       *  tag-portability import creates/re-links tags through the repository). */
+      reload: () => Promise<void>;
       /** Creates a tag, reconciles the list, and returns the new record. */
       create: (input: CreateTagInput) => Promise<TagRecord>;
       /** Edits a tag's appearance, then reconciles the list. */
@@ -119,6 +122,11 @@ export const useTagsStore = create<TagsState>()((set, get) => {
             } finally {
                set({ isLoading: false });
             }
+         },
+         reload: async () => {
+            await reconcile();
+            set({ loaded: true });
+            bumpRevision();
          },
          create: async (input) => {
             const record = await createTag(input);

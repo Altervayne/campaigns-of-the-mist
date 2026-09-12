@@ -30,10 +30,11 @@ import { getActiveSheetZoom, useTabManagerStore, useTabManagerActions } from '@/
 import { DEFAULT_SHEET_ZOOM, stepSheetZoom } from '@/lib/character/sheetZoom';
 import { useActiveNoteInstance } from '@/lib/notes/ActiveNoteStoreContext';
 import { useActivePdfInstance } from '@/lib/pdf/ActivePdfStoreContext';
-import { exportEntireDrawerAsNestedTree } from '@/lib/drawer/drawerRepository';
+import { exportEntireDrawerAsNestedTree, getMapItemIdMap } from '@/lib/drawer/drawerRepository';
 import { revealDrawerItem } from '@/lib/portals/revealDrawerItem';
 import { getActiveBoardStore } from '@/lib/board/boardStoreRegistry';
 import { collectBoardEmbeddedEntities } from '@/lib/board/collectBoardEmbeddedEntities';
+import { collectExportedTags } from '@/lib/tags/tagPortability';
 import { undoActiveContext, redoActiveContext } from '@/lib/history/undoRouting';
 import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 import { CREATABLE_REGISTRY } from '@/lib/creation/creatableRegistry';
@@ -159,7 +160,9 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
          const board: Board = { id: s.boardId!, name: s.name, viewport: s.viewport, grid: s.grid, nextLayerSeq: s.nextLayerSeq, items: Object.values(s.items) };
          const embedded = await collectBoardEmbeddedEntities(board);
          const fileName = generateExportFilename('NEUTRAL', 'FULL_BOARD', board.name);
-         await exportToFile(board, 'FULL_BOARD', 'NEUTRAL', fileName, embedded);
+         // Carry a linked board's tag membership (its drawer item's tags), re-applied on a drawer import.
+         const tags = s.drawerItemId ? await collectExportedTags([{ entityType: 'drawerItem', entityId: s.drawerItemId }]) : undefined;
+         await exportToFile(board, 'FULL_BOARD', 'NEUTRAL', fileName, embedded, tags);
          toast.success(tNotifications('Notifications.board.exported'));
       } catch {
          toast.error(tNotifications('Notifications.general.exportError'));
@@ -172,7 +175,9 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       const rootMapId = useMapStore.getState().activeMapId;
       if (!rootMapId) return;
       try {
-         await exportMapById(rootMapId);
+         // Resolve the map's drawer item so its own whole-map tag travels alongside the locations' tags.
+         const drawerItemId = (await getMapItemIdMap()).get(rootMapId);
+         await exportMapById(rootMapId, drawerItemId);
          toast.success(tNotifications('Notifications.map.fileExported'));
       } catch {
          toast.error(tNotifications('Notifications.general.exportError'));

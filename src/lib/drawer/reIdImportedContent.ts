@@ -38,12 +38,27 @@ export function reIdImportedItemContent(type: GeneralItemType, content: DrawerIt
  * Re-IDs a whole imported folder subtree: fresh folder ids, fresh item-wrapper ids, and each item's content
  * re-ID'd through {@link reIdImportedItemContent} (NOT a blanket `deepReId`, which would break the cross-refs
  * a nested character / board / journal carries). The input is left unmodified.
+ *
+ * Returns the re-ID'd `tree` plus `itemIdMap`, the old->new wrapper-id map across every nested folder, so the
+ * import can re-point the tag membership the file carried onto the freshly minted item ids (folders aren't
+ * taggable, so only item ids are tracked).
  */
-export function reIdImportedFolderTree(folder: Folder): Folder {
+export function reIdImportedFolderTree(folder: Folder): { tree: Folder; itemIdMap: Map<string, string> } {
+   const itemIdMap = new Map<string, string>();
+   const tree = reIdFolder(folder, itemIdMap);
+   return { tree, itemIdMap };
+}
+
+/** Recurses one folder, minting fresh ids and recording each item's old->new wrapper id in `itemIdMap`. */
+function reIdFolder(folder: Folder, itemIdMap: Map<string, string>): Folder {
    return {
       ...folder,
       id: cuid(),
-      items: folder.items.map((item) => ({ ...item, id: cuid(), content: reIdImportedItemContent(item.type, item.content) })),
-      folders: folder.folders.map(reIdImportedFolderTree),
+      items: folder.items.map((item) => {
+         const newId = cuid();
+         itemIdMap.set(item.id, newId);
+         return { ...item, id: newId, content: reIdImportedItemContent(item.type, item.content) };
+      }),
+      folders: folder.folders.map((sub) => reIdFolder(sub, itemIdMap)),
    };
 }

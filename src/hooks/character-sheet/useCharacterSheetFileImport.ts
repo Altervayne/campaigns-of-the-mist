@@ -92,6 +92,8 @@ export function useCharacterSheetFileImport() {
             // re-read the current view so it shows without an app reload (a no-op on a pure link).
             await reloadCurrentFolder();
             await openBoardTab(prepared.id);
+            // Opened as an unlinked tab (no drawer item yet), so any file `tags` re-apply through the
+            // drawer import path, not here.
             toast.success(tNotifications('Notifications.board.imported'));
             return;
          }

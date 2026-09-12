@@ -6,6 +6,7 @@ import { deriveExportHandle, exportPdfBytes, exportToFile, generateExportFilenam
 import { exportPdfMarkup } from '@/lib/pdf/pdfMarkupTransfer';
 import { hasAnnotations } from '@/lib/pdf/annotations';
 import { exportMapById } from '@/lib/maps/mapExport';
+import { collectExportedTags } from '@/lib/tags/tagPortability';
 
 // -- Type Imports --
 import type { TFunction } from 'i18next';
@@ -17,7 +18,7 @@ import type { PdfDocument } from '@/lib/types/pdf';
  * envelope, no annotations baked in, any size) named after the item; every other type rides the `.cotm`
  * export envelope. Shared by the desktop and mobile drawer menus so the branch and its toasts stay in one place.
  */
-export async function exportDrawerItem(item: Pick<DrawerItem, 'content' | 'type' | 'game' | 'name'>, t: TFunction): Promise<void> {
+export async function exportDrawerItem(item: Pick<DrawerItem, 'id' | 'content' | 'type' | 'game' | 'name'>, t: TFunction): Promise<void> {
    const { content, type, game, name } = item;
    try {
       if (type === 'PDF') {
@@ -27,8 +28,9 @@ export async function exportDrawerItem(item: Pick<DrawerItem, 'content' | 'type'
       }
 
       if (type === 'MAP') {
-         // A MAP item is a reference; its `.cotm` reads the tree from the repositories by root id.
-         await exportMapById((content as MapReferenceContent).rootMapId);
+         // A MAP item is a reference; its `.cotm` reads the tree from the repositories by root id. The item id
+         // carries the map's own drawer-item tag membership alongside its locations' tags.
+         await exportMapById((content as MapReferenceContent).rootMapId, item.id);
          toast.success(t('Notifications.drawer.itemExported'));
          return;
       }
@@ -37,7 +39,9 @@ export async function exportDrawerItem(item: Pick<DrawerItem, 'content' | 'type'
       if (!exportable) return;
       const handle = deriveExportHandle(exportable, name);
       const fileName = generateExportFilename(game, type, handle);
-      await exportToFile(exportable, type, game, fileName);
+      // Carry the item's tag membership so the share re-applies its tags on import.
+      const tags = await collectExportedTags([{ entityType: 'drawerItem', entityId: item.id }]);
+      await exportToFile(exportable, type, game, fileName, undefined, tags);
       toast.success(t('Notifications.drawer.itemExported'));
    } catch (error) {
       console.error('Drawer item export failed:', error);

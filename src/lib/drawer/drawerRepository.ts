@@ -758,17 +758,21 @@ export function reorderItems(parentFolderId: string | null, oldIndex: number, ne
  * is deep-re-ID'd first (fresh ids throughout) so importing a copy never collides
  * with existing rows - matching today's `addImportedFolder`.
  *
- * @returns The created top-level folder record (with its fresh id), so callers
- *   such as the undo command layer can later target the created subtree.
+ * @returns The created top-level folder `record` (with its fresh id), so callers such as the undo command
+ *   layer can later target the created subtree, plus `itemIdMap` (old->new item-wrapper ids) so the import
+ *   can re-point the tag membership the file carried onto the minted items.
  */
-export function importNestedFolderAsRecords(folder: Folder, parentFolderId: string | null): Promise<DrawerFolderRecord> {
+export function importNestedFolderAsRecords(
+   folder: Folder,
+   parentFolderId: string | null,
+): Promise<{ record: DrawerFolderRecord; itemIdMap: Map<string, string> }> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.refuseImport();
    const storedParentId = toStoredParentId(parentFolderId);
    return runWriteTransaction([db.folders, db.items], async () => {
-      const freshFolder = reIdImportedFolderTree(folder);
+      const { tree: freshFolder, itemIdMap } = reIdImportedFolderTree(folder);
       const appendOrder = await db.folders.where('parentFolderId').equals(storedParentId).count();
       await writeFolderSubtree(freshFolder, storedParentId, appendOrder);
-      return { id: freshFolder.id, name: freshFolder.name, parentFolderId: storedParentId, order: appendOrder };
+      return { record: { id: freshFolder.id, name: freshFolder.name, parentFolderId: storedParentId, order: appendOrder }, itemIdMap };
    });
 }
 
@@ -778,14 +782,15 @@ export function importNestedFolderAsRecords(folder: Folder, parentFolderId: stri
  * folders nested inside it. Everything is deep-re-ID'd - matching today's
  * `importDrawerAsFolder`.
  *
- * @returns The created wrapper folder record (with its fresh id), so the undo
- *   command layer can later target the created subtree.
+ * @returns The created wrapper folder `record` (with its fresh id), so the undo command layer can later
+ *   target the created subtree, plus `itemIdMap` (old->new item-wrapper ids) so the import can re-point the
+ *   tag membership the file carried onto the minted items.
  */
 export function importDrawerAsFolder(
    drawer: Drawer,
    folderName: string,
    parentFolderId: string | null = null,
-): Promise<DrawerFolderRecord> {
+): Promise<{ record: DrawerFolderRecord; itemIdMap: Map<string, string> }> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.refuseImport();
    const storedParentId = toStoredParentId(parentFolderId);
    return runWriteTransaction([db.folders, db.items], async () => {
@@ -795,10 +800,10 @@ export function importDrawerAsFolder(
          items: drawer.rootItems,
          folders: drawer.folders,
       };
-      const freshFolder = reIdImportedFolderTree(syntheticFolder);
+      const { tree: freshFolder, itemIdMap } = reIdImportedFolderTree(syntheticFolder);
       const appendOrder = await db.folders.where('parentFolderId').equals(storedParentId).count();
       await writeFolderSubtree(freshFolder, storedParentId, appendOrder);
-      return { id: freshFolder.id, name: freshFolder.name, parentFolderId: storedParentId, order: appendOrder };
+      return { record: { id: freshFolder.id, name: freshFolder.name, parentFolderId: storedParentId, order: appendOrder }, itemIdMap };
    });
 }
 

@@ -343,13 +343,20 @@ export function createReorderItemsCommand(parentFolderId: string | null, oldInde
    return new DrawerReorderCommand('item', parentFolderId, oldIndex, newIndex);
 }
 
+/** An import command that exposes the old->new item-id map from its re-id (available after `do()` has run). */
+export interface DrawerImportCommand extends DrawerCommand {
+   /** The import's old->new item-wrapper id map once `do()` has run, otherwise `null`. Lets the store re-point the file's tag membership onto the minted items. */
+   getItemIdMap(): Map<string, string> | null;
+}
+
 /**
  * Import a nested folder as a new subtree (today's `addImportedFolder`). `do()`
  * imports (deep-re-ID'd) on first run and captures the created subtree; undo
  * deletes it; redo restores the captured records verbatim (id-stable).
  */
-export function createImportFolderCommand(folder: Folder, parentFolderId: string | null = null): DrawerCommand {
+export function createImportFolderCommand(folder: Folder, parentFolderId: string | null = null): DrawerImportCommand {
    let createdTopFolderId: string | null = null;
+   let itemIdMap: Map<string, string> | null = null;
    let capturedSubtree: { folderRecords: DrawerFolderRecord[]; itemRecords: DrawerItemRecord[] } | null = null;
    return {
       label: 'import-folder',
@@ -358,13 +365,15 @@ export function createImportFolderCommand(folder: Folder, parentFolderId: string
             await restoreRecords(capturedSubtree.folderRecords, capturedSubtree.itemRecords);
          } else {
             const created = await importNestedFolderAsRecords(folder, parentFolderId);
-            createdTopFolderId = created.id;
+            createdTopFolderId = created.record.id;
+            itemIdMap = created.itemIdMap;
             capturedSubtree = await getFolderSubtreeRecords(createdTopFolderId);
          }
       },
       async undo() {
          if (createdTopFolderId) await deleteFolder(createdTopFolderId);
       },
+      getItemIdMap: () => itemIdMap,
    };
 }
 
@@ -376,8 +385,9 @@ export function createImportDrawerAsFolderCommand(
    drawer: Drawer,
    folderName: string,
    parentFolderId: string | null = null,
-): DrawerCommand {
+): DrawerImportCommand {
    let createdTopFolderId: string | null = null;
+   let itemIdMap: Map<string, string> | null = null;
    let capturedSubtree: { folderRecords: DrawerFolderRecord[]; itemRecords: DrawerItemRecord[] } | null = null;
    return {
       label: 'import-drawer-as-folder',
@@ -386,13 +396,15 @@ export function createImportDrawerAsFolderCommand(
             await restoreRecords(capturedSubtree.folderRecords, capturedSubtree.itemRecords);
          } else {
             const created = await importDrawerAsFolder(drawer, folderName, parentFolderId);
-            createdTopFolderId = created.id;
+            createdTopFolderId = created.record.id;
+            itemIdMap = created.itemIdMap;
             capturedSubtree = await getFolderSubtreeRecords(createdTopFolderId);
          }
       },
       async undo() {
          if (createdTopFolderId) await deleteFolder(createdTopFolderId);
       },
+      getItemIdMap: () => itemIdMap,
    };
 }
 

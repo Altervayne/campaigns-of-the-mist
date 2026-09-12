@@ -12,11 +12,13 @@ import { collectMapImageHashesFromTree, collectSharedAssetIdsFromTree } from './
 // -- Data Layer Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
+import { createTag, findActiveTagByIdentity, getTagsForEntity } from '@/lib/tags/tagRepository';
 import { collectReferencedMapHashes } from './collectReferencedMapHashes';
 import { collectReferencedAssetHashes } from '@/lib/assets/collectReferencedAssetHashes';
 
 // -- Type Imports --
 import type { FullMap, MapNode, MapPoi, MapQuickPin, MapRegion } from '@/lib/types/map';
+import type { ExportedTagChannel } from '@/lib/utils/export-import';
 
 /*
  * FULL_MAP serialization: normalize (invariant guard + tile reset), tree-aware re-id (references + intra-tree
@@ -106,6 +108,7 @@ async function clearMapTables(): Promise<void> {
    await drawerDatabase.mapPins.clear();
    await drawerDatabase.items.clear();
    await drawerDatabase.tagAssignments.clear();
+   await drawerDatabase.tags.clear();
 }
 
 beforeEach(clearMapTables);
@@ -152,7 +155,7 @@ describe('normalizeFullMap', () => {
 
 describe('reIdMapTree', () => {
    it('mints fresh ids while keeping parent/child/mapId links resolving within the tree', () => {
-      const out = reIdMapTree(normalizeFullMap(sampleTree()));
+      const { tree: out } = reIdMapTree(normalizeFullMap(sampleTree()));
       const ids = new Set(out.maps.map((m) => m.id));
       expect(ids.has('r')).toBe(false);
       expect(ids.has('c')).toBe(false);
@@ -170,7 +173,7 @@ describe('reIdMapTree', () => {
    });
 
    it('rewrites within-tree map portals and leaves external ones untouched', () => {
-      const out = reIdMapTree(normalizeFullMap(sampleTree()));
+      const { tree: out } = reIdMapTree(normalizeFullMap(sampleTree()));
       const newChildId = out.maps.find((m) => m.parentMapId !== null)!.id;
       const p = out.pins.find((pin): pin is MapPoi => pin.kind === 'poi')!;
       expect(p.target).toBe(`cotm://map/${newChildId}`);
@@ -182,25 +185,39 @@ describe('reIdMapTree', () => {
    it('remaps an owned child but leaves a link region\'s external mapId unmapped', () => {
       const tree = sampleTree();
       tree.regions.push(linkRegion('lreg', 'r', 'external-root'));
-      const out = reIdMapTree(normalizeFullMap(tree));
+      const { tree: out } = reIdMapTree(normalizeFullMap(tree));
       const newChildId = out.maps.find((m) => m.parentMapId !== null)!.id;
       expect(out.regions.find((r) => r.target.kind === 'owned')?.target).toEqual({ kind: 'owned', childMapId: newChildId });
       expect(out.regions.find((r) => r.target.kind === 'link')?.target).toEqual({ kind: 'link', mapId: 'external-root' });
    });
 
    it('leaves legend keys and a quick stamp legendKey unchanged', () => {
-      const out = reIdMapTree(normalizeFullMap(sampleTree()));
+      const { tree: out } = reIdMapTree(normalizeFullMap(sampleTree()));
       expect(out.maps.find((m) => m.parentMapId === null)?.legend?.[0].key).toBe('lk');
       const q = out.pins.find((pin): pin is MapQuickPin => pin.kind === 'quick')!;
       expect(q.legendKey).toBe('lk');
    });
 
    it('honors forcedRootId: root id preserved, descendants re-id\'d', () => {
-      const out = reIdMapTree(normalizeFullMap(sampleTree()), { forcedRootId: 'kept-root' });
+      const { tree: out } = reIdMapTree(normalizeFullMap(sampleTree()), { forcedRootId: 'kept-root' });
       const root = out.maps.find((m) => m.parentMapId === null)!;
       expect(root.id).toBe('kept-root');
       expect(out.rootId).toBe('kept-root');
       expect(out.maps.find((m) => m.parentMapId !== null)!.id).not.toBe('c');
+   });
+
+   it('surfaces complete pin/region old->new id maps with ids actually changed', () => {
+      const { tree: out, pinIdMap, regionIdMap } = reIdMapTree(normalizeFullMap(sampleTree()));
+
+      // Every source pin/region is present, keyed by its old id.
+      expect([...pinIdMap.keys()].sort()).toEqual(['p', 'q']);
+      expect([...regionIdMap.keys()]).toEqual(['reg']);
+
+      // Every new id is fresh (differs from the old) and matches the re-IDed row in the tree.
+      for (const [oldId, newId] of pinIdMap) expect(newId).not.toBe(oldId);
+      for (const [oldId, newId] of regionIdMap) expect(newId).not.toBe(oldId);
+      expect(new Set(out.pins.map((p) => p.id))).toEqual(new Set(pinIdMap.values()));
+      expect(new Set(out.regions.map((r) => r.id))).toEqual(new Set(regionIdMap.values()));
    });
 });
 
@@ -235,6 +252,49 @@ describe('importMapTree', () => {
       const referencedShared = await collectReferencedAssetHashes();
       expect(referencedShared.has('cover-reg')).toBe(true);
       expect(referencedShared.has('cover-poi')).toBe(true);
+   });
+
+   it('re-applies a file tag channel onto the fresh location + map-item ids (re-link + create)', async () => {
+      // Pre-seed a same-name library tag so the file's 'Danger' re-links instead of duplicating.
+      const existingDanger = await createTag({ name: 'Danger', icon: 'skull', imageAssetHash: null, description: '', color: null, display: 'icon' });
+
+      const oldMapItemId = 'old-map-item';
+      const tags: ExportedTagChannel = {
+         definitions: {
+            ft_cap: { name: 'Capital', icon: 'star', imageAssetHash: null, description: '', color: null, display: 'icon' },
+            ft_dan: { name: 'Danger', icon: 'skull', imageAssetHash: null, description: '', color: null, display: 'icon' },
+         },
+         assignments: [
+            { entityType: 'mapLocation', entityId: 'p', tagId: 'ft_cap' },   // POI -> created tag
+            { entityType: 'mapLocation', entityId: 'reg', tagId: 'ft_dan' }, // region -> re-linked tag
+            { entityType: 'drawerItem', entityId: oldMapItemId, tagId: 'ft_cap' }, // whole map -> created tag
+         ],
+      };
+
+      const rootId = await importMapTree(sampleTree(), null, tags);
+
+      const pins = await drawerDatabase.mapPins.where('mapId').equals(rootId).toArray();
+      const poiPin = pins.find((pin) => pin.kind === 'poi')!;
+      const quickPin = pins.find((pin) => pin.kind === 'quick')!;
+      const region = (await drawerDatabase.mapRegions.where('parentMapId').equals(rootId).toArray())[0];
+      const mapItemId = (await getMapItemIdMap()).get(rootId)!;
+
+      const names = async (entityType: 'mapLocation' | 'drawerItem', id: string) =>
+         (await getTagsForEntity(entityType, id)).map((tag) => tag.name).sort();
+
+      // Tags landed on the NEW ids, matched by entity.
+      expect(await names('mapLocation', poiPin.id)).toEqual(['Capital']);
+      expect(await names('mapLocation', region.id)).toEqual(['Danger']);
+      expect(await names('drawerItem', mapItemId)).toEqual(['Capital']);
+      expect(await names('mapLocation', quickPin.id)).toEqual([]); // untagged pin stays bare
+
+      // Re-link: 'Danger' resolved to the pre-existing tag, no duplicate minted.
+      const regionTags = await getTagsForEntity('mapLocation', region.id);
+      expect(regionTags[0].id).toBe(existingDanger.id);
+      // Create: 'Capital' did not pre-exist, so a fresh library tag now carries both its memberships.
+      const capital = await findActiveTagByIdentity('Capital');
+      expect(capital).toBeTruthy();
+      expect((await getTagsForEntity('drawerItem', mapItemId))[0].id).toBe(capital!.id);
    });
 });
 
@@ -281,7 +341,7 @@ describe('update-in-place', () => {
       fileTree.pins = [poi('filePoi', 'fileRoot', { target: 'cotm://map/fileChild' })];
       fileTree.rootId = 'fileRoot';
 
-      const reIded = reIdMapTree(normalizeFullMap(fileTree), { forcedRootId: rootId });
+      const { tree: reIded } = reIdMapTree(normalizeFullMap(fileTree), { forcedRootId: rootId });
       const newRoot = reIded.maps.find((m) => m.parentMapId === null)!;
       newRoot.order = old!.maps.find((m) => m.id === rootId)!.order;
       await replaceMapSubtree(rootId, reIded);
@@ -309,7 +369,7 @@ describe('update-in-place', () => {
 
 describe('snapshot/write round-trip', () => {
    it('writeMapSubtree then snapshotMapSubtree returns the same rows', async () => {
-      const tree = reIdMapTree(normalizeFullMap(sampleTree()));
+      const { tree } = reIdMapTree(normalizeFullMap(sampleTree()));
       await writeMapSubtree(tree);
       const rootId = tree.maps.find((m) => m.parentMapId === null)!.id;
       const snap = await snapshotMapSubtree(rootId);
