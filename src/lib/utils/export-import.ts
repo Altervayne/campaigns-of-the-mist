@@ -16,12 +16,13 @@ import { hashBytes } from '@/lib/assets/processImage';
 import type { ProcessedImage } from '@/lib/assets/processImage';
 import { collectFromNote } from '@/lib/notes/noteAssets';
 import { collectExportedTags } from '@/lib/tags/tagPortability';
+import { listActiveTags } from '@/lib/tags/tagRepository';
 
 // `CUSTOM_THEME` is a 2.0-native type (themes live in app settings, not the drawer); it rides the same
 // envelope as everything else. A board (`FULL_BOARD`) rides it too. `STENCIL` is a library entry (its mask
 // bytes ride the envelope's `assets` map, unlike the pure-JSON theme/palette exports).
-export type ExportableItemType = GeneralItemType | 'CUSTOM_THEME' | 'CARD_PALETTE' | 'STENCIL' | 'TAG' | 'FULL_MAP';
-export type ExportableContent = Card | Tracker | Character | Folder | Drawer | Board | CustomTheme | CardPalette | PostItNote | Journal | Note | RollTableContent | ExportedStencil | ExportedTag | FullMap;
+export type ExportableItemType = GeneralItemType | 'CUSTOM_THEME' | 'CARD_PALETTE' | 'STENCIL' | 'TAG' | 'TAG_LIBRARY' | 'FULL_MAP';
+export type ExportableContent = Card | Tracker | Character | Folder | Drawer | Board | CustomTheme | CardPalette | PostItNote | Journal | Note | RollTableContent | ExportedStencil | ExportedTag | ExportedTagLibrary | FullMap;
 
 /**
  * The content of a stencil-library export: the entry's name plus the hash of its owned mask asset. Unlike a
@@ -51,6 +52,15 @@ export interface ExportedTag {
    color: string | null;
    /** How the tag renders on an element; a file that predates the field imports as the default. */
    display: TagDisplayMode;
+}
+
+/**
+ * The content of a whole-library tag export: every ACTIVE tag's DEFINITION (never any membership), each
+ * entry the same {@link ExportedTag} shape a single-tag export carries. Image-bearing entries' bytes ride
+ * the envelope's `assets` map (keyed by each `imageAssetHash`) and rehydrate through `storeAsset` on import.
+ */
+export interface ExportedTagLibrary {
+   tags: ExportedTag[];
 }
 
 /** One asset's bytes carried inside an exported file so the file is self-contained. */
@@ -227,6 +237,10 @@ export function generateExportFilename(game: GameSystem, type: ExportableItemTyp
 
       case "TAG":
          textType = "Tag"
+         break;
+
+      case "TAG_LIBRARY":
+         textType = "Tag-Library"
          break;
 
       case "FULL_MAP":
@@ -778,6 +792,61 @@ export function isExportedTag(file: ExportFile): boolean {
    // An image-bearing tag must ship its bytes; an icon-only tag (null hash) has nothing to check.
    if (hash !== null && !(file.assets && file.assets[hash])) return false;
    return true;
+}
+
+/**
+ * Exports the whole ACTIVE tag library to one .cotm file (definitions only, never membership). Reads every
+ * active tag, maps each to its portable definition, and embeds any image bytes so the file is self-contained
+ * on another machine. A library is game-agnostic (NEUTRAL). Builds the envelope directly (like a map export),
+ * since the content is a flat `{ tags }` list rather than a single asset-referencing item.
+ */
+export async function exportTagLibrary(): Promise<void> {
+   const content: ExportedTagLibrary = {
+      tags: (await listActiveTags()).map((tag) => ({
+         name: tag.name,
+         icon: tag.icon,
+         imageAssetHash: tag.imageAssetHash,
+         description: tag.description,
+         color: tag.color,
+         display: tag.display,
+      })),
+   };
+
+   const envelope: ExportFile = {
+      fileType: 'TAG_LIBRARY',
+      game: 'NEUTRAL',
+      version: APP_VERSION,
+      content,
+   };
+
+   // Fold every image-bearing entry's hash into one asset set so all tag images ride the envelope.
+   const ids = new Set<string>();
+   for (const tag of content.tags) if (tag.imageAssetHash) ids.add(tag.imageAssetHash);
+   const assets = await buildEmbeddedAssets(ids);
+   if (assets) envelope.assets = assets;
+
+   const fileName = `${generateExportFilename('NEUTRAL', 'TAG_LIBRARY', 'Tag Library')}.cotm`;
+   triggerBlobDownload(fileName, new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' }));
+}
+
+/**
+ * Whether a parsed file is a tag-library export: the `TAG_LIBRARY` type over a `content.tags` array whose every
+ * entry carries a tag definition (mirroring {@link isExportedTag} per entry - name + icon, and any image's bytes
+ * present in the `assets` map). An empty library is valid. The import resolves each entry resiliently, but this
+ * gate rejects a non-library/malformed `.cotm` before the bulk import runs.
+ */
+export function isExportedTagLibrary(file: ExportFile): boolean {
+   if (file.fileType !== 'TAG_LIBRARY') return false;
+   const content = file.content as Partial<ExportedTagLibrary>;
+   if (!Array.isArray(content.tags)) return false;
+   return content.tags.every((tag) => {
+      if (!tag || typeof tag.name !== 'string' || typeof tag.icon !== 'string') return false;
+      const hash = tag.imageAssetHash;
+      if (hash === undefined) return false;
+      // An image-bearing entry must ship its bytes; an icon-only entry (null hash) has nothing to check.
+      if (hash !== null && !(file.assets && file.assets[hash])) return false;
+      return true;
+   });
 }
 
 /**

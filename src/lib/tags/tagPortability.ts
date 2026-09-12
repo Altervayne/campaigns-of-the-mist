@@ -67,12 +67,33 @@ export async function collectExportedTags(
 }
 
 /**
+ * Resolves one imported tag DEFINITION to a local library tag id: re-links to a same-identity ACTIVE tag
+ * (its appearance left untouched) when one exists, else creates a fresh tag from the definition. The single
+ * identity-resolve path every tag import shares - element membership ({@link applyImportedTags}) and the bulk
+ * library import both route through it, so re-link-vs-create behaves identically. Returns the local id and
+ * whether a tag was minted (the bulk import tallies created vs re-linked from this).
+ */
+export async function resolveOrCreateTagDefinition(def: ExportedTag): Promise<{ id: string; created: boolean }> {
+   const existing = await findActiveTagByIdentity(def.name);
+   if (existing) return { id: existing.id, created: false };
+   const created = await createTag({
+      name: def.name,
+      icon: def.icon,
+      imageAssetHash: def.imageAssetHash,
+      description: def.description,
+      color: def.color,
+      display: def.display,
+   });
+   return { id: created.id, created: true };
+}
+
+/**
  * Re-applies an imported channel's tag membership onto the local copy. Each file definition resolves by
- * identity: a same-name active library tag is re-linked to (its appearance left untouched), else a fresh
- * tag is created from the definition. `remap` maps `"${entityType}:${oldEntityId}"` to the new local
- * entity id; a membership whose entity is absent from the remap is left dangling (never thrown on). A
- * single bad row logs and is skipped so it never blocks the rest of the import. A no-op on an absent
- * channel. Any tag image bytes rode the file's `assets` map and were re-stored before this runs.
+ * identity through {@link resolveOrCreateTagDefinition} (re-link to a same-name active tag, else create).
+ * `remap` maps `"${entityType}:${oldEntityId}"` to the new local entity id; a membership whose entity is
+ * absent from the remap is left dangling (never thrown on). A single bad row logs and is skipped so it
+ * never blocks the rest of the import. A no-op on an absent channel. Any tag image bytes rode the file's
+ * `assets` map and were re-stored before this runs.
  */
 export async function applyImportedTags(channel: ExportedTagChannel | undefined, remap: Map<string, string>): Promise<void> {
    if (!channel) return;
@@ -81,20 +102,8 @@ export async function applyImportedTags(channel: ExportedTagChannel | undefined,
    const localTagIdByFileId = new Map<string, string>();
    for (const [fileTagId, def] of Object.entries(channel.definitions)) {
       try {
-         const existing = await findActiveTagByIdentity(def.name);
-         if (existing) {
-            localTagIdByFileId.set(fileTagId, existing.id);
-         } else {
-            const created = await createTag({
-               name: def.name,
-               icon: def.icon,
-               imageAssetHash: def.imageAssetHash,
-               description: def.description,
-               color: def.color,
-               display: def.display,
-            });
-            localTagIdByFileId.set(fileTagId, created.id);
-         }
+         const { id } = await resolveOrCreateTagDefinition(def);
+         localTagIdByFileId.set(fileTagId, id);
       } catch (error) {
          console.error(`Import: failed to resolve tag "${def.name}":`, error);
       }

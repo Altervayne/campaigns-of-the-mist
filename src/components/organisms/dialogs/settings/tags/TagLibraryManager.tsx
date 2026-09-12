@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 // -- Icon Imports --
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus, Upload } from 'lucide-react';
 
 // -- DnD Component Imports --
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
@@ -25,7 +25,7 @@ import { MergeTagDialog } from './MergeTagDialog';
 // -- Utils Imports --
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { restrictToParentElement, restrictToVerticalAxis } from '@/lib/utils/dndModifiers';
-import { exportTag, importFromFile } from '@/lib/utils/export-import';
+import { exportTag, exportTagLibrary, importFromFile } from '@/lib/utils/export-import';
 import { ACCEPT_TAG_IMPORT } from '@/lib/utils/fileAccept';
 
 // -- Store / Hook Imports --
@@ -34,6 +34,7 @@ import { useActiveTags } from '@/hooks/tags/useActiveTags';
 import { useDeletedTags } from '@/hooks/tags/useDeletedTags';
 import { useTagActions } from '@/lib/stores/tagsStore';
 import { useTagImport } from '@/hooks/tags/useTagImport';
+import { useTagLibraryImport } from '@/hooks/tags/useTagLibraryImport';
 
 // -- Type Imports --
 import type { DragEndEvent } from '@dnd-kit/core';
@@ -54,6 +55,11 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
    const importInputRef = useRef<HTMLInputElement>(null);
    const importFormRef = useRef<HTMLFormElement>(null);
    const importTag = useTagImport();
+
+   // The whole-library import rides its own hidden input so it stays separate from the per-tag import.
+   const libraryImportInputRef = useRef<HTMLInputElement>(null);
+   const libraryImportFormRef = useRef<HTMLFormElement>(null);
+   const importTagLibrary = useTagLibraryImport();
 
    // The tag a merge was invoked on (the loser); drives the merge dialog.
    const [mergeSource, setMergeSource] = useState<TagRecord | null>(null);
@@ -124,12 +130,41 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
       importFormRef.current?.reset();
    };
 
+   const handleExportAll = async () => {
+      try {
+         await exportTagLibrary();
+         toast.success(t('Notifications.tag.libraryExported'));
+      } catch (error) {
+         console.error('Tag library export failed:', error);
+         toast.error(t('Notifications.general.exportError'));
+      }
+   };
+
+   const handleLibraryImportSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+         const imported = await importFromFile(file);
+         await importTagLibrary(imported);
+      } catch (error) {
+         console.error('Tag library import failed:', error);
+         toast.error(t('Notifications.general.importFailed'));
+      }
+      libraryImportFormRef.current?.reset();
+   };
+
    return (
       <div className="flex flex-col gap-3">
-         {/* Toolbar: New + Import (import icon-only, its label in the tooltip). */}
+         {/* Toolbar: New + whole-library export/import + per-tag import (import icon-only, its label in the tooltip). */}
          <div className="flex items-center justify-end gap-1.5">
             <Button variant="outline" size="sm" onClick={createNew} className="cursor-pointer">
                <Plus className="mr-1 h-4 w-4" />{t('SettingsDialog.tags.newTag')}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleExportAll} className="cursor-pointer text-muted-foreground hover:text-foreground">
+               <Upload className="mr-1 h-4 w-4" />{t('SettingsDialog.tags.exportAll')}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => libraryImportInputRef.current?.click()} className="cursor-pointer text-muted-foreground hover:text-foreground">
+               <Download className="mr-1 h-4 w-4" />{t('SettingsDialog.tags.importLibrary')}
             </Button>
             <Tooltip>
                <TooltipTrigger asChild>
@@ -190,6 +225,9 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
 
          <form ref={importFormRef} className="hidden">
             <input type="file" ref={importInputRef} onChange={handleImportSelected} accept={ACCEPT_TAG_IMPORT} />
+         </form>
+         <form ref={libraryImportFormRef} className="hidden">
+            <input type="file" ref={libraryImportInputRef} onChange={handleLibraryImportSelected} accept={ACCEPT_TAG_IMPORT} />
          </form>
       </div>
    );

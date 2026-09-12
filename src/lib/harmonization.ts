@@ -202,7 +202,7 @@ const hasRegisteredMigration = (dataType: GeneralItemType): boolean =>
 // Accepts any envelope item type the importers pass. A type with no registered migration (e.g. the
 // 2.0-native CUSTOM_THEME, CARD_PALETTE, and FULL_MAP) has nothing to migrate and passes straight through
 // unchanged; a FULL_MAP's own forward-safety seam is `normalizeFullMap`, run on its dedicated import path.
-export function harmonizeData<T extends object>(data: T, dataType: GeneralItemType | 'CUSTOM_THEME' | 'CARD_PALETTE' | 'STENCIL' | 'TAG' | 'FULL_MAP'): T {
+export function harmonizeData<T extends object>(data: T, dataType: GeneralItemType | 'CUSTOM_THEME' | 'CARD_PALETTE' | 'STENCIL' | 'TAG' | 'TAG_LIBRARY' | 'FULL_MAP'): T {
    if (!data || typeof data !== 'object') {
       return data;
    }

@@ -11,17 +11,20 @@ import {
    collectAssetIdsFromContent,
    exportStencil,
    exportTag,
+   exportTagLibrary,
    exportToFile,
    generateExportFilename,
    isExportedCustomTheme,
    isExportedStencil,
    isExportedTag,
+   isExportedTagLibrary,
    rehydrateEmbeddedAssets,
 } from './export-import';
 import { addStencil, listStencils } from '@/lib/assets/stencilRepository';
+import { createTag } from '@/lib/tags/tagRepository';
 
 // -- Type Imports --
-import type { EmbeddedAsset, ExportFile, ExportedStencil, ExportedTag } from './export-import';
+import type { EmbeddedAsset, ExportFile, ExportedStencil, ExportedTag, ExportedTagLibrary } from './export-import';
 import type { Card, Character } from '@/lib/types/character';
 import type { Board } from '@/lib/types/board';
 import type { Drawer, DrawerItem } from '@/lib/types/drawer';
@@ -289,6 +292,50 @@ describe('TAG export/import', () => {
    it('an icon-only tag exports as pure config (no assets map)', async () => {
       const file = await captureExport(() => exportTag(tag()));
       expect(file.assets).toBeUndefined();
+   });
+});
+
+describe('TAG_LIBRARY export/import', () => {
+   beforeEach(async () => {
+      await drawerDatabase.tags.clear();
+      await drawerDatabase.tagAssignments.clear();
+   });
+
+   /** Stores a small image asset under `hash`, so an image-bearing tag can embed its bytes. */
+   async function storeImage(hash: string): Promise<void> {
+      const bytes = new Uint8Array([2, 4, 6, 8, 10, 12]);
+      await storeAsset({ hash, blob: new Blob([bytes], { type: 'image/webp' }), mimeType: 'image/webp', width: 8, height: 8, byteSize: bytes.length });
+   }
+
+   it('names the file with a Tag-Library label and no game prefix', () => {
+      const name = generateExportFilename('NEUTRAL', 'TAG_LIBRARY', 'Tag Library');
+      expect(name).toContain('Tag-Library');
+      expect(name).not.toMatch(/LitM|CoM|OS/);
+   });
+
+   it('exports every active tag as definition-only, embedding image bytes, and validates', async () => {
+      await storeImage('img-h');
+      await createTag({ name: 'NPC', icon: 'user', description: 'People' });
+      await createTag({ name: 'Portrait', icon: 'user', imageAssetHash: 'img-h' });
+
+      const file = await captureExport(() => exportTagLibrary());
+
+      expect(file.fileType).toBe('TAG_LIBRARY');
+      const content = file.content as ExportedTagLibrary;
+      expect(content.tags.map((t) => t.name).sort()).toEqual(['NPC', 'Portrait']);
+      // Definition only - no local id/order rides along.
+      expect(content.tags[0]).not.toHaveProperty('id');
+      expect(content.tags[0]).not.toHaveProperty('order');
+      // The image-bearing entry's bytes embed in the shared assets map.
+      expect(file.assets?.['img-h']).toMatchObject({ mimeType: 'image/webp', width: 8, height: 8 });
+      expect(isExportedTagLibrary(file)).toBe(true);
+   });
+
+   it('exports an empty library as a valid, asset-free envelope', async () => {
+      const file = await captureExport(() => exportTagLibrary());
+      expect((file.content as ExportedTagLibrary).tags).toEqual([]);
+      expect(file.assets).toBeUndefined();
+      expect(isExportedTagLibrary(file)).toBe(true);
    });
 });
 

@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import * as repository from './tagRepository';
-import { applyImportedTags, collectExportedTags } from './tagPortability';
+import { applyImportedTags, collectExportedTags, resolveOrCreateTagDefinition } from './tagPortability';
+import { isExportedTagLibrary } from '@/lib/utils/export-import';
 
 // -- Type Imports --
-import type { ExportedTagChannel } from '@/lib/utils/export-import';
+import type { ExportFile, ExportedTag, ExportedTagChannel } from '@/lib/utils/export-import';
 
 /*
  * Unit tests for tag portability against fake-indexeddb. Covers collecting a shared element's tag channel
@@ -153,5 +154,74 @@ describe('applyImportedTags', () => {
       await applyImportedTags(undefined, new Map([['drawerItem:x', 'y']]));
       expect(await repository.listActiveTags()).toHaveLength(0);
       expect(await drawerDatabase.tagAssignments.toArray()).toHaveLength(0);
+   });
+});
+
+describe('resolveOrCreateTagDefinition', () => {
+   const def = (over: Partial<ExportedTag> = {}): ExportedTag => ({ name: 'NPC', icon: 'star', imageAssetHash: null, description: 'imported', color: 'blue', display: 'full', ...over });
+
+   it('re-links to a same-name active tag without duplicating or touching its appearance', async () => {
+      const existing = await repository.createTag({ name: 'NPC', icon: 'user', color: 'red', description: 'local' });
+
+      const result = await resolveOrCreateTagDefinition(def());
+
+      expect(result).toEqual({ id: existing.id, created: false });
+      const active = await repository.listActiveTags();
+      expect(active).toHaveLength(1);
+      expect(active[0]).toMatchObject({ id: existing.id, icon: 'user', color: 'red', description: 'local' });
+   });
+
+   it('matches identity case- and space-insensitively', async () => {
+      const existing = await repository.createTag({ name: 'NPC', icon: 'user' });
+      const result = await resolveOrCreateTagDefinition(def({ name: '  npc  ' }));
+      expect(result).toEqual({ id: existing.id, created: false });
+      expect(await repository.listActiveTags()).toHaveLength(1);
+   });
+
+   it('creates a fresh tag from the definition when none matches', async () => {
+      const result = await resolveOrCreateTagDefinition(def({ name: 'Fresh', icon: 'map' }));
+
+      expect(result.created).toBe(true);
+      const active = await repository.listActiveTags();
+      expect(active).toHaveLength(1);
+      expect(active[0]).toMatchObject({ id: result.id, name: 'Fresh', icon: 'map', color: 'blue', description: 'imported' });
+   });
+});
+
+describe('bulk tag library import', () => {
+   const def = (over: Partial<ExportedTag> = {}): ExportedTag => ({ name: 'NPC', icon: 'user', imageAssetHash: null, description: '', color: null, display: 'full', ...over });
+
+   it('validates a TAG_LIBRARY envelope and rejects non-library shapes', () => {
+      const file = { fileType: 'TAG_LIBRARY', game: 'NEUTRAL', content: { tags: [def(), def({ name: 'Location', icon: 'map' })] } } as unknown as ExportFile;
+      expect(isExportedTagLibrary(file)).toBe(true);
+
+      // An empty library is valid.
+      expect(isExportedTagLibrary({ fileType: 'TAG_LIBRARY', game: 'NEUTRAL', content: { tags: [] } } as unknown as ExportFile)).toBe(true);
+      // Wrong type, missing array, and an image-bearing entry whose bytes are absent are all rejected.
+      expect(isExportedTagLibrary({ fileType: 'TAG', game: 'NEUTRAL', content: { tags: [] } } as unknown as ExportFile)).toBe(false);
+      expect(isExportedTagLibrary({ fileType: 'TAG_LIBRARY', game: 'NEUTRAL', content: {} } as unknown as ExportFile)).toBe(false);
+      expect(isExportedTagLibrary({ fileType: 'TAG_LIBRARY', game: 'NEUTRAL', content: { tags: [def({ imageAssetHash: 'img-h' })] }, assets: {} } as unknown as ExportFile)).toBe(false);
+   });
+
+   it('creates the new tags and re-links the already-present ones, tallying counts', async () => {
+      // A library of three: one matches an existing tag by identity, two are new.
+      const existing = await repository.createTag({ name: 'NPC', icon: 'user', color: 'red' });
+      const library = [def({ name: 'NPC' }), def({ name: 'Location', icon: 'map' }), def({ name: 'Faction', icon: 'flag' })];
+
+      // Mirror the hook's loop over a validated library, tallying created vs re-linked.
+      let created = 0;
+      let relinked = 0;
+      for (const entry of library) {
+         const result = await resolveOrCreateTagDefinition(entry);
+         if (result.created) created += 1;
+         else relinked += 1;
+      }
+
+      expect(created).toBe(2);
+      expect(relinked).toBe(1);
+      const active = await repository.listActiveTags();
+      expect(active.map((tag) => tag.name).sort()).toEqual(['Faction', 'Location', 'NPC']);
+      // The re-linked tag kept its local appearance (never clobbered by the file definition).
+      expect(active.find((tag) => tag.name === 'NPC')).toMatchObject({ id: existing.id, icon: 'user', color: 'red' });
    });
 });
