@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import * as repository from './boardRepository';
+import { assignTag, listAssignmentsForEntities } from '@/lib/tags/tagRepository';
 import { BOARD_SCHEMA_VERSION } from './boardRecords';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 
@@ -43,6 +44,8 @@ beforeEach(async () => {
    await drawerDatabase.boards.clear();
    await drawerDatabase.boardItems.clear();
    await drawerDatabase.items.clear();
+   await drawerDatabase.tags.clear();
+   await drawerDatabase.tagAssignments.clear();
 });
 
 describe('board CRUD', () => {
@@ -182,6 +185,22 @@ describe('deleteBoard (cascade)', () => {
 
    it('is a no-op for a missing board', async () => {
       await expect(repository.deleteBoard('nope')).resolves.toBeUndefined();
+   });
+
+   it('reaps every contained item\'s boardElement tag assignments, leaving other boards\' tags', async () => {
+      const target = await repository.createBoard('Target');
+      const other = await repository.createBoard('Other');
+      await repository.bulkPutItems([makeItem('t1', target.id, 0), makeItem('t2', target.id, 1)]);
+      await repository.addItem(makeItem('o1', other.id, 0));
+      await assignTag('boardElement', 't1', 'tag-a');
+      await assignTag('boardElement', 't2', 'tag-b');
+      await assignTag('boardElement', 'o1', 'tag-a');
+
+      await repository.deleteBoard(target.id);
+
+      expect(await listAssignmentsForEntities('boardElement', ['t1', 't2'])).toEqual([]);
+      // The surviving board's item keeps its tag.
+      expect(await listAssignmentsForEntities('boardElement', ['o1'])).toHaveLength(1);
    });
 });
 
@@ -332,5 +351,19 @@ describe('clearAllBoards', () => {
 
       expect(await drawerDatabase.boards.count()).toBe(0);
       expect(await drawerDatabase.boardItems.count()).toBe(0);
+   });
+
+   it('reaps every boardElement tag assignment, leaving other entity kinds untouched', async () => {
+      const board = await repository.createBoard('Board');
+      await repository.bulkPutItems([makeItem('i1', board.id, 0), makeItem('i2', board.id, 1)]);
+      await assignTag('boardElement', 'i1', 'tag-a');
+      await assignTag('boardElement', 'i2', 'tag-b');
+      await assignTag('drawerItem', 'drawer-1', 'tag-a');
+
+      await repository.clearAllBoards();
+
+      expect(await listAssignmentsForEntities('boardElement', ['i1', 'i2'])).toEqual([]);
+      // A non-board entity's assignment is left alone.
+      expect(await listAssignmentsForEntities('drawerItem', ['drawer-1'])).toHaveLength(1);
    });
 });

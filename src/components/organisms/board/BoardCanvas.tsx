@@ -44,6 +44,8 @@ import { BoardGridLayer } from './layers/BoardGridLayer';
 import { BoardItemsLayer } from './layers/BoardItemsLayer';
 import { BoardToolbar } from './toolbar/BoardToolbar';
 import { BoardNamePill } from './toolbar/BoardNamePill';
+import { BoardTagFilterPanel } from './BoardTagFilterPanel';
+import { useBoardTagMembership } from './useBoardTagMembership';
 import { isTextEditableKind, RIGHT_PAN_THRESHOLD } from './boardCanvasConstants';
 import { isEditableTarget } from '@/lib/utils/textEntry';
 
@@ -196,6 +198,11 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
       resetForBoard,
    } = useBoardTools();
    const { toggleLayersPanel, setLayersPanelOpen } = useAppSettingsActions();
+
+   // Board-local tag filter: the item -> tag membership (bulk-joined), the in-use tags the panel lists, and
+   // the excluded ids the items layer fades/removes. Ephemeral view state lives on this board's store.
+   const { inUseTagIds, excludedIds, filterMode: tagFilterMode } = useBoardTagMembership(store);
+   const tagFilterPanelOpen = useStore(store, (state) => state.tagFilterPanelOpen);
    // Space and Alt each arm a mode-independent pan while held; the flags drive the cursor and the Space ref
    // twin is read live by the pointer handlers. Both clear on a window blur so an alt-tab leaves no stuck pan.
    const { spaceHeld, spaceHeldRef, altHeld } = useBoardPanKeys();
@@ -276,7 +283,10 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
       resetForBoard();
       resetDrawingForBoard();
       resetTransformForBoard();
-   }, [boardId, resetForBoard, resetDrawingForBoard, resetTransformForBoard]);
+      // The tag filter is per-board ephemeral view state: clear it and close its panel on a board switch.
+      actions.clearBoardTagFilter();
+      actions.setTagFilterPanelOpen(false);
+   }, [boardId, resetForBoard, resetDrawingForBoard, resetTransformForBoard, actions]);
 
    // Paint order is the scope-relative tree flatten (root items by z, each zone immediately followed by
    // its members), NOT a global z-sort - so a zone's members band contiguously with it. Connections
@@ -699,6 +709,8 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
             selectedIds={selectedIds}
             soleSelectedId={soleSelectedId}
             editingId={editingId}
+            excludedIds={excludedIds}
+            tagFilterMode={tagFilterMode}
             layerRank={layerRank}
             layerCount={layerCount}
             moveDeltaFor={moveDeltaFor}
@@ -812,6 +824,8 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
             toggleLayersPanel={toggleLayersPanel}
             layersPanelOpen={layersPanelOpen}
             layersPanelWidth={LAYERS_PANEL_WIDTH}
+            toggleTagFilter={actions.toggleTagFilterPanel}
+            tagFilterPanelOpen={tagFilterPanelOpen}
             handleFitToContent={handleFitToContent}
             originViewport={originViewport}
             viewport={viewport}
@@ -838,6 +852,16 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
                onReorder={handleLayerReorder}
                onToggleZoneCollapse={handleZoneCollapseToggle}
                onMerge={handleLayerMerge}
+            />
+         )}
+
+         {/* Tag filter: a frosted top-left panel dimming/hiding items by tag (screen-space, outside the
+             pan/zoom transform). Reads membership from the hook and the hidden set from this board's store. */}
+         {tagFilterPanelOpen && (
+            <BoardTagFilterPanel
+               store={store}
+               inUseTagIds={inUseTagIds}
+               onClose={() => actions.setTagFilterPanelOpen(false)}
             />
          )}
 

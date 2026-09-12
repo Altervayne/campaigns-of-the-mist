@@ -10,10 +10,12 @@ import {
    putItem,
    updateItem,
 } from './boardRepository';
+import { listAssignmentsForEntities, reapEntityAssignments, restoreAssignments } from '@/lib/tags/tagRepository';
 
 // -- Type Imports --
 import type { BoardItemRecord } from './boardRecords';
 import type { BoardItemContent, Stroke } from '@/lib/types/board';
+import type { TagAssignmentRecord } from '@/lib/tags/tagRecords';
 
 /*
  * Operation/command-based undo for the board, mirroring the drawer's command engine.
@@ -515,11 +517,14 @@ export function createCompoundCommand(commands: BoardCommand[]): BoardCommand {
 }
 
 /**
- * Delete an item (any kind, including connection). Captures the full record before
- * deleting; undo re-adds it verbatim (id-stable), and redo deletes it again.
+ * Delete an item (any kind, including connection). Captures the full record AND the item's
+ * `boardElement` tag assignments before deleting, reaping the assignments so no membership
+ * outlives the item; undo re-adds the record verbatim (id-stable) and restores the
+ * assignments onto the same id, and redo deletes (and reaps) again.
  */
 export function createDeleteItemCommand(id: string): BoardCommand {
    let capturedRecord: BoardItemRecord | null = null;
+   let capturedAssignments: TagAssignmentRecord[] = [];
    return {
       label: 'delete-item',
       async do() {
@@ -527,11 +532,14 @@ export function createDeleteItemCommand(id: string): BoardCommand {
             const item = await getItem(id);
             if (!item) throw new BoardNotFoundError(`Board item not found: ${id}`);
             capturedRecord = item;
+            capturedAssignments = await listAssignmentsForEntities('boardElement', [id]);
          }
          await deleteItem(id);
+         await reapEntityAssignments('boardElement', id);
       },
       async undo() {
          if (capturedRecord) await addItem(capturedRecord);
+         await restoreAssignments(capturedAssignments);
       },
    };
 }

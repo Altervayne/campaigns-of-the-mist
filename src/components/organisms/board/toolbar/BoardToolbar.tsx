@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'framer-motion';
 
 // -- Icon Imports --
-import { ChevronLeft, ChevronRight, Crosshair, Layers, Maximize, MousePointer2, PenTool } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crosshair, Layers, Maximize, MousePointer2, PenTool, Tags } from 'lucide-react';
 
 // -- Basic UI Imports --
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -70,6 +70,8 @@ interface BoardToolbarProps {
    toggleLayersPanel: () => void;
    layersPanelOpen: boolean;
    layersPanelWidth: number;
+   toggleTagFilter: () => void;
+   tagFilterPanelOpen: boolean;
    handleFitToContent: () => void;
    originViewport: () => Viewport;
    viewport: Viewport;
@@ -115,6 +117,8 @@ export function BoardToolbar({
    toggleLayersPanel,
    layersPanelOpen,
    layersPanelWidth,
+   toggleTagFilter,
+   tagFilterPanelOpen,
    handleFitToContent,
    originViewport,
    viewport,
@@ -228,6 +232,9 @@ export function BoardToolbar({
                />
                <ToolbarButton title={t('LayersPanel.toggle')} active={layersPanelOpen} onClick={toggleLayersPanel} dataTutorial="board-layers-toggle">
                   <Layers className="h-4 w-4" />
+               </ToolbarButton>
+               <ToolbarButton title={t('BoardView.tagFilter.toggle')} active={tagFilterPanelOpen} onClick={toggleTagFilter}>
+                  <Tags className="h-4 w-4" />
                </ToolbarButton>
                <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />
                {/* Positioning cluster: the recenter button, the center on contents button, the live zoom %, then the world point

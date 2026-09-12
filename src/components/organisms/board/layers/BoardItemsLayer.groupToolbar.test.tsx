@@ -81,6 +81,8 @@ function renderLayer(overrides: {
          selectedIds={new Set(['a', 'b'])}
          soleSelectedId={null}
          editingId={null}
+         excludedIds={new Set()}
+         tagFilterMode="dim"
          layerRank={new Map()}
          layerCount={2}
          moveDeltaFor={overrides.moveDeltaFor ?? (() => null)}

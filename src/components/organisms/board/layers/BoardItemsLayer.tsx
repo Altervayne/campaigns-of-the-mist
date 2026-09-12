@@ -23,23 +23,14 @@ import { SnapOverlay } from './SnapOverlay';
 
 // -- Type Imports --
 import type { BoardState } from '@/lib/stores/boardStore';
-import type { ActiveTool, BoardItem, BoardItemContent, BrushKind, ConnectionStyle, Viewport } from '@/lib/types/board';
+import type { ActiveTool, BoardItem, BrushKind, Viewport } from '@/lib/types/board';
 import type { AlignEdge, DistributeAxis } from '@/lib/board/boardAlign';
-import type { Point } from '@/lib/board/boardConnections';
+import { buildConnectionContent, type Point } from '@/lib/board/boardConnections';
 import type { WorldRect } from '@/lib/drawing/strokeGeometry';
 import type { Mat } from '@/lib/drawing/strokeTransform';
 import type { StrokeStyleFold, StrokeStylePatch } from '@/lib/drawing/strokeStyle';
 import type { StrokeStructureOp } from '@/lib/drawing/strokeStructure';
 import type { DistanceBadge, GuideSegment, Rect as SnapRect } from '@/lib/board/boardSnapping';
-
-/** Rebuilds a connection's content with a new style, preserving its endpoints. The style carries
- *  the full set (width + color + dash), so any single-facet edit keeps the others. */
-function buildConnectionContent(item: BoardItem | undefined, style: ConnectionStyle): BoardItemContent {
-   const content = item?.content;
-   const from = content?.kind === 'connection' ? content.from : '';
-   const to = content?.kind === 'connection' ? content.to : '';
-   return { kind: 'connection', from, to, style };
-}
 
 interface BoardItemsLayerProps {
    viewport: Viewport;
@@ -55,6 +46,10 @@ interface BoardItemsLayerProps {
    selectedIds: Set<string>;
    soleSelectedId: string | null;
    editingId: string | null;
+   /** Board tag filter: item ids carrying a hidden tag; empty when the filter is inactive. */
+   excludedIds: ReadonlySet<string>;
+   /** How an excluded item renders: faded-but-interactive (dim) or removed (hide). */
+   tagFilterMode: 'dim' | 'hide';
    /** The item's index in stored-z order, feeding the disjoint z-index bands. */
    layerRank: Map<string, number>;
    layerCount: number;
@@ -124,6 +119,8 @@ export function BoardItemsLayer({
    selectedIds,
    soleSelectedId,
    editingId,
+   excludedIds,
+   tagFilterMode,
    layerRank,
    layerCount,
    moveDeltaFor,
@@ -203,11 +200,15 @@ export function BoardItemsLayer({
       // A zone carries its member count (collapsed-bar badge) and a resize floor (the extent of its
       // members), so it can't be dragged smaller than it encloses; other kinds floor at MIN_ITEM_SIZE.
       const members = item.kind === 'zone' ? Object.values(items).filter((other) => other.zoneId === item.id) : null;
+      // Board tag filter: an item carrying a hidden tag fades (dim) or drops out (hide).
+      const excluded = excludedIds.has(item.id);
       return (
          <BoardItemBox
             key={item.id}
             item={item}
             isSelected={selectedIds.has(item.id)}
+            dimmed={excluded && tagFilterMode === 'dim'}
+            filteredOut={excluded && tagFilterMode === 'hide'}
             soleSelected={item.id === soleSelectedId}
             isEditing={item.id === editingId}
             toolbarClamp={toolbarClampFor(item)}

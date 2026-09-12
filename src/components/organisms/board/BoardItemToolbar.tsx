@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 
 // -- Icon Imports --
-import { ArrowDownToLine, ArrowUpToLine, GripVertical, Spline, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, GripVertical, Spline, Tags, Trash2 } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
 // -- Component Imports --
 import { BoardAngleField } from './fields/BoardAngleField';
+import { TagPickerPopover } from '@/components/molecules/tags/TagPickerPopover';
 
 /*
  * The floating action bar for a selected board item: a frosted row that pops up offset
@@ -36,6 +37,8 @@ interface BoardItemToolbarProps {
    onBringToFront: () => void;
    onSendToBack: () => void;
    onDelete: () => void;
+   /** The item's tag entity id (its board-item id); opens the shared tag picker against `boardElement`. */
+   tagEntityId: string;
    /** True for the free-form kinds that can be rotated: shows the angle field. */
    rotatable?: boolean;
    /** The item's current rotation in degrees (shown in the angle field). */
@@ -54,7 +57,7 @@ interface BoardItemToolbarProps {
    measureRef: (node: HTMLDivElement | null) => void;
 }
 
-export function BoardItemToolbar({ zoom, onMoveStart, onConnectStart, onBringToFront, onSendToBack, onDelete, rotatable = false, rotation = 0, onRotate, slotRef, measureRef, extraBottom = 0, clampDown = 0, clampX = 0 }: BoardItemToolbarProps) {
+export function BoardItemToolbar({ zoom, onMoveStart, onConnectStart, onBringToFront, onSendToBack, onDelete, tagEntityId, rotatable = false, rotation = 0, onRotate, slotRef, measureRef, extraBottom = 0, clampDown = 0, clampX = 0 }: BoardItemToolbarProps) {
    const { t } = useTranslation();
 
    // The bar anchors at the item's top edge (bottom:100%), lifted by any zone title-bar and lowered by the
@@ -107,6 +110,21 @@ export function BoardItemToolbar({ zoom, onMoveStart, onConnectStart, onBringToF
                <ToolbarButton title={t('BoardView.sendToBack')} onClick={onSendToBack}>
                   <ArrowDownToLine className="h-4 w-4" />
                </ToolbarButton>
+
+               {/* Tags: the shared apply picker against this item's `boardElement` join. The trigger stops its
+                   pointer-down (the popover content does too) so the synthetic event can't bubble the portal
+                   back into the canvas and deselect the item out from under the bar. */}
+               <TagPickerPopover entityType="boardElement" entityId={tagEntityId} align="center">
+                  <button
+                     type="button"
+                     title={t('BoardView.tagItem')}
+                     aria-label={t('BoardView.tagItem')}
+                     onPointerDown={(event) => event.stopPropagation()}
+                     className="flex cursor-pointer items-center justify-center rounded p-1 text-popover-foreground hover:bg-muted"
+                  >
+                     <Tags className="h-4 w-4" />
+                  </button>
+               </TagPickerPopover>
 
                {/* Rotation angle field, bracketed like the per-kind slot. Only the free-form rotatable kinds
                    show it (post-it / image / text / drawing). */}

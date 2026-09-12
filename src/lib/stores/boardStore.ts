@@ -82,6 +82,14 @@ export interface BoardState {
    /** The hovered item id, or `null`. Ephemeral view state, same discipline as the selection. */
    hoveredId: string | null;
    /**
+    * The board-local tag filter: tag ids whose carrying items are faded or removed (per {@link tagFilterMode}),
+    * the render mode, and the filter panel's open flag. Ephemeral view state in the same tier as the selection -
+    * never persisted, never a command, never dirties the board; cleared on board switch.
+    */
+   tagFilterHiddenIds: string[];
+   tagFilterMode: 'dim' | 'hide';
+   tagFilterPanelOpen: boolean;
+   /**
     * The next drawing-layer name ordinal, seeded on hydrate (above the board's stored counter and its live
     * drawings) and advanced at each drawing mint. Persisted on the board record so a number is never reused.
     */
@@ -230,6 +238,18 @@ export interface BoardState {
       clearSelection: () => void;
       /** Sets (or clears with `null`) the hovered item. Ephemeral view state. */
       setHovered: (id: string | null) => void;
+      /** Toggles a tag id's hidden state in the board-local filter (its items fade/vanish per the mode). */
+      toggleBoardTagHidden: (tagId: string) => void;
+      /** Spotlights one tag: hides every OTHER in-use tag, showing only this one. Re-soloing restores all. */
+      soloBoardTag: (tagId: string, inUseTagIds: string[]) => void;
+      /** Clears the hidden-tag filter (every item back to full strength); keeps the render mode. */
+      clearBoardTagFilter: () => void;
+      /** Sets how filtered items render (faded-but-usable, or removed). */
+      setBoardTagFilterMode: (mode: 'dim' | 'hide') => void;
+      /** Toggles the tag-filter panel's open flag. */
+      toggleTagFilterPanel: () => void;
+      /** Sets the tag-filter panel's open flag. */
+      setTagFilterPanelOpen: (open: boolean) => void;
    };
 }
 
@@ -251,7 +271,7 @@ function seedNextLayerSeq(stored: number | undefined, items: Record<string, Boar
 
 const initialState: Pick<
    BoardState,
-   'boardId' | 'name' | 'viewport' | 'grid' | 'background' | 'drawerItemId' | 'hasUnsavedChanges' | 'items' | 'selectedIds' | 'hoveredId' | 'nextLayerSeq' | 'canUndo' | 'canRedo' | 'isLoading' | 'error'
+   'boardId' | 'name' | 'viewport' | 'grid' | 'background' | 'drawerItemId' | 'hasUnsavedChanges' | 'items' | 'selectedIds' | 'hoveredId' | 'tagFilterHiddenIds' | 'tagFilterMode' | 'tagFilterPanelOpen' | 'nextLayerSeq' | 'canUndo' | 'canRedo' | 'isLoading' | 'error'
 > = {
    boardId: null,
    name: '',
@@ -263,6 +283,9 @@ const initialState: Pick<
    items: {},
    selectedIds: new Set(),
    hoveredId: null,
+   tagFilterHiddenIds: [],
+   tagFilterMode: 'dim',
+   tagFilterPanelOpen: false,
    nextLayerSeq: 1,
    canUndo: false,
    canRedo: false,
@@ -1044,6 +1067,29 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
             clearSelection: () => set({ selectedIds: new Set() }),
 
             setHovered: (id) => set({ hoveredId: id }),
+
+            toggleBoardTagHidden: (tagId) =>
+               set((state) => ({
+                  tagFilterHiddenIds: state.tagFilterHiddenIds.includes(tagId)
+                     ? state.tagFilterHiddenIds.filter((id) => id !== tagId)
+                     : [...state.tagFilterHiddenIds, tagId],
+               })),
+
+            soloBoardTag: (tagId, inUseTagIds) =>
+               set((state) => {
+                  const others = inUseTagIds.filter((id) => id !== tagId);
+                  // Already spotlit on this tag (every other in-use tag hidden, this one shown): re-soloing restores all.
+                  const alreadySolo = others.length > 0 && !state.tagFilterHiddenIds.includes(tagId) && others.every((id) => state.tagFilterHiddenIds.includes(id));
+                  return { tagFilterHiddenIds: alreadySolo ? [] : others };
+               }),
+
+            clearBoardTagFilter: () => set({ tagFilterHiddenIds: [] }),
+
+            setBoardTagFilterMode: (mode) => set({ tagFilterMode: mode }),
+
+            toggleTagFilterPanel: () => set((state) => ({ tagFilterPanelOpen: !state.tagFilterPanelOpen })),
+
+            setTagFilterPanelOpen: (open) => set({ tagFilterPanelOpen: open }),
          },
       };
    });

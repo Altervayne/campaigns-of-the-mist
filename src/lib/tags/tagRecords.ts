@@ -59,10 +59,10 @@ export interface TagRecord {
 
 /**
  * The kind of thing a tag can be applied to. A string union, extensible with zero
- * schema change: a future `'boardElement'` is added here and works against the same
- * join store and indexes.
+ * schema change: a new kind is added here and works against the same join store and
+ * indexes. `boardElement` keys on a board item's id.
  */
-export type TaggableEntityType = 'drawerItem' | 'mapLocation';
+export type TaggableEntityType = 'drawerItem' | 'mapLocation' | 'boardElement';
 
 /**
  * One membership row in the `tagAssignments` store (Dexie `version(9)`): tag `tagId`

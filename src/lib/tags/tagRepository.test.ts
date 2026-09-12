@@ -152,6 +152,17 @@ describe('assignments', () => {
       expect(tags.map((t) => t.id)).toEqual([a.id, c.id]);
    });
 
+   it('round-trips a boardElement assignment (the entity-type union extension needs no per-type code)', async () => {
+      const tag = await repository.createTag({ name: 'Faction', icon: 'i' });
+
+      await repository.assignTag('boardElement', 'board-item-1', tag.id);
+
+      expect((await repository.getTagsForEntity('boardElement', 'board-item-1')).map((t) => t.id)).toEqual([tag.id]);
+      // Scoped to its kind, and off the other kinds keyed by the same raw id.
+      expect(await repository.listMembers(tag.id, 'boardElement')).toHaveLength(1);
+      expect(await repository.getTagsForEntity('drawerItem', 'board-item-1')).toEqual([]);
+   });
+
    it('lists members scoped to an entity type and unscoped', async () => {
       const tag = await repository.createTag({ name: 'Shared', icon: 'i' });
       await repository.assignTag('drawerItem', 'item-1', tag.id);

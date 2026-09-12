@@ -2,7 +2,7 @@
 import { rotateVec } from './boardRotation';
 
 // -- Type Imports --
-import type { BoardItem, ConnectionDash, ConnectionLabelSize, ConnectionMarker, ConnectionMarkerPosition, ConnectionMarkers, ConnectionStyle } from '@/lib/types/board';
+import type { BoardItem, BoardItemContent, ConnectionDash, ConnectionLabelSize, ConnectionMarker, ConnectionMarkerPosition, ConnectionMarkers, ConnectionStyle } from '@/lib/types/board';
 import type { Point } from '@/lib/geometry/point';
 
 /*
@@ -80,6 +80,17 @@ export const CONNECTION_PALETTE = ['#3b82f6', '#ef4444', '#22c55e', '#eab308', '
  * destructive migration. Idempotent: the arrow migration only fires while `arrow` is present and
  * `markers` is absent, so a re-normalized style is returned unchanged.
  */
+/**
+ * Rebuilds a connection's content with a new style, preserving its endpoints. The style carries the full
+ * set (width + color + dash), so any single-facet edit keeps the others.
+ */
+export function buildConnectionContent(item: BoardItem | undefined, style: ConnectionStyle): BoardItemContent {
+   const content = item?.content;
+   const from = content?.kind === 'connection' ? content.from : '';
+   const to = content?.kind === 'connection' ? content.to : '';
+   return { kind: 'connection', from, to, style };
+}
+
 export function normalizeConnectionStyle(style: ConnectionStyle): ConnectionStyle {
    // Legacy pre-positional-markers shape carried a single center `arrow`.
    const legacy = style as ConnectionStyle & { arrow?: ConnectionMarker };

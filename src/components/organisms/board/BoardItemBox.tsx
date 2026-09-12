@@ -152,6 +152,10 @@ interface BoardItemBoxProps {
    onResizeSnapGuides?: (guides: GuideSegment[], badges: DistanceBadge[]) => void;
    /** Stacking band for this box: selection raises it via z-index, NOT a DOM re-order (no remount). */
    zIndex?: number;
+   /** Board tag filter, dim mode: the item carries a hidden tag, so it renders faded but stays interactive. */
+   dimmed?: boolean;
+   /** Board tag filter, hide mode: the item carries a hidden tag, so it is removed from the surface. */
+   filteredOut?: boolean;
 }
 
 /** A live drag rect during a move/resize gesture (world coords); `null` when idle. */
@@ -205,6 +209,8 @@ export const BoardItemBox = memo(function BoardItemBox({
    resizeSnapTargetsFor,
    onResizeSnapGuides,
    zIndex,
+   dimmed,
+   filteredOut,
 }: BoardItemBoxProps) {
    const { t } = useTranslation();
    // Live resize rect (full rect during a resize); the commit reads from the ref so it
@@ -472,7 +478,8 @@ export const BoardItemBox = memo(function BoardItemBox({
    return (
       <div
          data-board-item-id={item.id}
-         className={cn('absolute', isZone && !isCollapsedZone && 'pointer-events-none')}
+         // Board tag filter: dim fades the item but keeps it usable; hide removes it from the surface.
+         className={cn('absolute', isZone && !isCollapsedZone && 'pointer-events-none', dimmed && 'opacity-40')}
          style={{
             left: rect.x,
             top: rect.y,
@@ -480,6 +487,7 @@ export const BoardItemBox = memo(function BoardItemBox({
             height: boxHeight,
             zIndex,
             transform: rotation ? `rotate(${rotation}deg)` : undefined,
+            display: filteredOut ? 'none' : undefined,
          }}
       >
          {/* A zone's tinted rectangle, filling the box behind the header/chrome (a later sibling paints on
@@ -607,6 +615,7 @@ export const BoardItemBox = memo(function BoardItemBox({
                            onBringToFront={() => onBringToFront(item.id)}
                            onSendToBack={() => onSendToBack(item.id)}
                            onDelete={() => onDelete(item.id)}
+                           tagEntityId={item.id}
                            rotatable={isRotatable}
                            rotation={rotation}
                            onRotate={(deg) => onRotate(item.id, deg)}

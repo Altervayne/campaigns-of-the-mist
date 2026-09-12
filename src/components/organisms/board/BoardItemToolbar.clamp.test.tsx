@@ -34,6 +34,7 @@ function renderBar(props: { zoom?: number; clampX?: number; clampDown?: number; 
          onBringToFront={() => {}}
          onSendToBack={() => {}}
          onDelete={() => {}}
+         tagEntityId="test-item"
          slotRef={() => {}}
          measureRef={() => {}}
          extraBottom={props.extraBottom}

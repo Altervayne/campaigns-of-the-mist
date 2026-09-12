@@ -8,6 +8,7 @@ import { BOARD_SCHEMA_VERSION, DEFAULT_BOARD_GRID } from './boardRecords';
 import { normalizeConnectionStyle } from './boardConnections';
 import { DEFAULT_PIN_STYLE } from './pinStyles';
 import { BoardNotFoundError, BoardTransactionError } from './boardErrors';
+import { reapAllAssignmentsOfKind, reapEntityAssignmentsBulk } from '@/lib/tags/tagRepository';
 import * as demoBoardBackend from '@/lib/tutorial/demo/demoBoardBackend';
 
 // -- Type Imports --
@@ -171,10 +172,14 @@ export function renameBoard(id: string, name: string): Promise<void> {
 
 /**
  * Deletes a board and CASCADE-deletes its items in the same transaction, so no
- * orphan `boardItems` are left behind. Idempotent: deleting an absent board is a no-op.
+ * orphan `boardItems` are left behind. The items' `boardElement` tag assignments reap in
+ * the same transaction (a whole-board delete is not undoable, so no capture is needed).
+ * Idempotent: deleting an absent board is a no-op.
  */
 export function deleteBoard(id: string): Promise<void> {
-   return runWriteTransaction([db.boards, db.boardItems], async () => {
+   return runWriteTransaction([db.boards, db.boardItems, db.tagAssignments], async () => {
+      const itemIds = (await db.boardItems.where('boardId').equals(id).primaryKeys()) as string[];
+      await reapEntityAssignmentsBulk('boardElement', itemIds);
       await db.boardItems.where('boardId').equals(id).delete();
       await db.boards.delete(id);
    });
@@ -382,9 +387,13 @@ export function linkBoardToDrawerItem(boardId: string, drawerItemId: string, vie
    });
 }
 
-/** Deletes all board + board-item rows (powers "Reset app"), mirroring `clearAllAssets`. */
+/**
+ * Deletes all board + board-item rows (powers "Reset app"), mirroring `clearAllAssets`, and
+ * reaps every `boardElement` tag assignment in the same transaction so no membership is stranded.
+ */
 export function clearAllBoards(): Promise<void> {
-   return runWriteTransaction([db.boards, db.boardItems], async () => {
+   return runWriteTransaction([db.boards, db.boardItems, db.tagAssignments], async () => {
+      await reapAllAssignmentsOfKind('boardElement');
       await db.boards.clear();
       await db.boardItems.clear();
    });

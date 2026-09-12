@@ -1144,3 +1144,34 @@ describe('syncItemSize (non-undoable size follow)', () => {
       expect(store.getState().items['a']).toMatchObject({ width: 200, height: 100 });
    });
 });
+
+describe('board tag filter (ephemeral view state)', () => {
+   it('toggles a hidden tag on and off', () => {
+      const store = createBoardStore();
+      store.getState().actions.toggleBoardTagHidden('t1');
+      expect(store.getState().tagFilterHiddenIds).toEqual(['t1']);
+      store.getState().actions.toggleBoardTagHidden('t1');
+      expect(store.getState().tagFilterHiddenIds).toEqual([]);
+   });
+
+   it('solos a tag by hiding every other in-use tag, and restores all on re-solo', () => {
+      const store = createBoardStore();
+      const inUse = ['t1', 't2', 't3'];
+      store.getState().actions.soloBoardTag('t2', inUse);
+      expect(new Set(store.getState().tagFilterHiddenIds)).toEqual(new Set(['t1', 't3']));
+      // Re-soloing the same tag (already the only one shown) restores all.
+      store.getState().actions.soloBoardTag('t2', inUse);
+      expect(store.getState().tagFilterHiddenIds).toEqual([]);
+   });
+
+   it('clears the filter and sets the render mode without dirtying the board', () => {
+      const store = createBoardStore();
+      store.getState().actions.toggleBoardTagHidden('t1');
+      store.getState().actions.setBoardTagFilterMode('hide');
+      store.getState().actions.clearBoardTagFilter();
+      expect(store.getState().tagFilterHiddenIds).toEqual([]);
+      expect(store.getState().tagFilterMode).toBe('hide');
+      // Filtering is pure view state - it never marks the board unsaved.
+      expect(store.getState().hasUnsavedChanges).toBe(false);
+   });
+});
