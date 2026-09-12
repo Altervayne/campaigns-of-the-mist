@@ -15,7 +15,8 @@ import type { DrawerItemContent } from '@/lib/types/drawer';
  * Unit tests for the tagging substrate against fake-indexeddb. Covers tag CRUD +
  * fractional ordering, soft-delete/restore (memberships survive), the entity-side
  * cascade (a deleted item/folder reaps its assignments), idempotent assignment (the
- * unique compound index), member listing, purge, and the asset-GC contributor.
+ * unique compound index), member listing, purge, identity matching, merging (re-point +
+ * dedupe), and the asset-GC contributor.
  */
 
 /** A drawer item to hang assignments on; content is irrelevant to tagging, so a bare stub is enough. */
@@ -231,6 +232,102 @@ describe('entity-delete cascade', () => {
       expect(await repository.listMembers(tag.id, 'drawerItem')).toEqual([]);
       expect(await repository.listMembers(tag.id, 'mapLocation')).toHaveLength(1);
       expect(await repository.getTagById(tag.id)).toBeDefined();
+   });
+});
+
+describe('findActiveTagByIdentity', () => {
+   it('matches by normalized name (case- and space-insensitive)', async () => {
+      const tag = await repository.createTag({ name: 'NPC', icon: 'user' });
+
+      expect((await repository.findActiveTagByIdentity('npc'))?.id).toBe(tag.id);
+      expect((await repository.findActiveTagByIdentity('  NPC  '))?.id).toBe(tag.id);
+      expect((await repository.findActiveTagByIdentity('nPc'))?.id).toBe(tag.id);
+   });
+
+   it('ignores a soft-deleted tag of the same name', async () => {
+      const tag = await repository.createTag({ name: 'Region', icon: 'i' });
+      await repository.softDeleteTag(tag.id);
+
+      expect(await repository.findActiveTagByIdentity('Region')).toBeUndefined();
+   });
+
+   it('returns undefined when no active tag matches', async () => {
+      await repository.createTag({ name: 'NPC', icon: 'user' });
+
+      expect(await repository.findActiveTagByIdentity('Location')).toBeUndefined();
+   });
+});
+
+describe('mergeTags', () => {
+   it('re-points a loser\'s memberships onto the survivor and deletes the loser definition', async () => {
+      const survivor = await repository.createTag({ name: 'Keep', icon: 'i' });
+      const loser = await repository.createTag({ name: 'Drop', icon: 'i' });
+      await repository.assignTag('drawerItem', 'item-1', loser.id);
+      await repository.assignTag('drawerItem', 'item-2', loser.id);
+
+      const moved = await repository.mergeTags(survivor.id, [loser.id]);
+
+      expect(moved).toBe(2);
+      expect(await repository.getTagById(loser.id)).toBeUndefined();
+      expect(await repository.listMembers(loser.id)).toEqual([]);
+      const survivorMembers = await repository.listMembers(survivor.id);
+      expect(survivorMembers.map((m) => m.entityId).sort()).toEqual(['item-1', 'item-2']);
+   });
+
+   it('dedupes an entity the survivor already carries, across both entity types (no index violation)', async () => {
+      const survivor = await repository.createTag({ name: 'Keep', icon: 'i' });
+      const loser = await repository.createTag({ name: 'Drop', icon: 'i' });
+      // Shared on both kinds, plus one loser-only of each kind.
+      await repository.assignTag('drawerItem', 'shared', survivor.id);
+      await repository.assignTag('drawerItem', 'shared', loser.id);
+      await repository.assignTag('mapLocation', 'loc-shared', survivor.id);
+      await repository.assignTag('mapLocation', 'loc-shared', loser.id);
+      await repository.assignTag('drawerItem', 'item-only', loser.id);
+      await repository.assignTag('mapLocation', 'loc-only', loser.id);
+
+      const moved = await repository.mergeTags(survivor.id, [loser.id]);
+
+      // Only the two loser-only entities move; the two shared ones are dropped as dedupes.
+      expect(moved).toBe(2);
+      const members = await repository.listMembers(survivor.id);
+      // One row per entity: the two shared stay single, the two loser-only are added.
+      expect(members.map((m) => `${m.entityType}:${m.entityId}`).sort()).toEqual([
+         'drawerItem:item-only',
+         'drawerItem:shared',
+         'mapLocation:loc-only',
+         'mapLocation:loc-shared',
+      ]);
+   });
+
+   it('merges multiple losers at once, deduping a shared entity across them', async () => {
+      const survivor = await repository.createTag({ name: 'Keep', icon: 'i' });
+      const loserA = await repository.createTag({ name: 'A', icon: 'i' });
+      const loserB = await repository.createTag({ name: 'B', icon: 'i' });
+      await repository.assignTag('drawerItem', 'shared', loserA.id);
+      await repository.assignTag('drawerItem', 'shared', loserB.id);
+      await repository.assignTag('drawerItem', 'a-only', loserA.id);
+      await repository.assignTag('drawerItem', 'b-only', loserB.id);
+
+      const moved = await repository.mergeTags(survivor.id, [loserA.id, loserB.id]);
+
+      // 'shared' counts once despite two losers carrying it.
+      expect(moved).toBe(3);
+      expect(await repository.getTagById(loserA.id)).toBeUndefined();
+      expect(await repository.getTagById(loserB.id)).toBeUndefined();
+      const members = await repository.listMembers(survivor.id);
+      expect(members.map((m) => m.entityId).sort()).toEqual(['a-only', 'b-only', 'shared']);
+   });
+
+   it('is a no-op for empty losers and for a loser equal to the survivor', async () => {
+      const survivor = await repository.createTag({ name: 'Keep', icon: 'i' });
+      await repository.assignTag('drawerItem', 'item-1', survivor.id);
+
+      expect(await repository.mergeTags(survivor.id, [])).toBe(0);
+      expect(await repository.mergeTags(survivor.id, [survivor.id])).toBe(0);
+
+      // The survivor and its membership are untouched.
+      expect(await repository.getTagById(survivor.id)).toBeDefined();
+      expect(await repository.listMembers(survivor.id)).toHaveLength(1);
    });
 });
 

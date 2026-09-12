@@ -22,6 +22,11 @@ export function normalizeTagRecord(row: TagRecord): TagRecord {
    return TAG_DISPLAY_MODES.includes(row.display) ? row : { ...row, display: DEFAULT_TAG_DISPLAY };
 }
 
+/** Identity used to dedupe and re-link a tag: its name, trimmed and lowercased. */
+export function normalizeTagIdentity(name: string): string {
+   return name.trim().toLowerCase();
+}
+
 /**
  * A tag definition in the `tags` store (Dexie `version(9)`) - a managed library entry
  * like a theme or card palette. The tag's identity and appearance only; membership

@@ -1017,6 +1017,8 @@
       "tag": {
          "exported": "Tag exported to downloads.",
          "imported": "Tag imported.",
+         "alreadyInLibrary": "This tag is already in your library.",
+         "merged": "Tags merged.",
          "deleted": "Tag deleted. Restore it from the deleted tags section."
       },
       "card": {
@@ -1526,6 +1528,7 @@
          "reorder": "Reorder",
          "duplicate": "Duplicate",
          "export": "Export",
+         "merge": "Merge into…",
          "delete": "Delete",
          "newTagName": "New tag",
          "copyName": "{{name}} copy",
@@ -1551,6 +1554,14 @@
          "purgeConfirmTitle": "Delete tag permanently?",
          "purgeConfirmDescription": "\"{{name}}\" and its assignments will be removed for good. This cannot be undone.",
          "purgeConfirmButton": "Delete permanently",
+         "mergeTitle": "Merge \"{{name}}\" into…",
+         "mergePickSurvivor": "Pick the tag to keep. Its members and this tag's members combine onto it.",
+         "mergeSearchPlaceholder": "Search tags…",
+         "mergeNoCandidates": "No other tags to merge into.",
+         "mergeConfirmTitle": "Merge tags?",
+         "mergeConfirmDescription_one": "Move 1 membership to \"{{survivor}}\" and delete \"{{loser}}\". This cannot be undone.",
+         "mergeConfirmDescription_other": "Move {{count}} memberships to \"{{survivor}}\" and delete \"{{loser}}\". This cannot be undone.",
+         "mergeConfirmButton": "Merge and delete",
          "members": "Members",
          "membersCount": "Members ({{count}})",
          "addMembers": "Add members",

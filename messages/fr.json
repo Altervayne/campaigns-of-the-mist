@@ -1017,6 +1017,8 @@
       "tag": {
          "exported": "[TO COMPLETE]",
          "imported": "[TO COMPLETE]",
+         "alreadyInLibrary": "[TO COMPLETE]",
+         "merged": "[TO COMPLETE]",
          "deleted": "[TO COMPLETE]"
       },
       "card": {
@@ -1526,6 +1528,7 @@
          "reorder": "[TO COMPLETE]",
          "duplicate": "[TO COMPLETE]",
          "export": "[TO COMPLETE]",
+         "merge": "[TO COMPLETE]",
          "delete": "[TO COMPLETE]",
          "newTagName": "[TO COMPLETE]",
          "copyName": "[TO COMPLETE]",
@@ -1551,6 +1554,14 @@
          "purgeConfirmTitle": "[TO COMPLETE]",
          "purgeConfirmDescription": "[TO COMPLETE]",
          "purgeConfirmButton": "[TO COMPLETE]",
+         "mergeTitle": "[TO COMPLETE]",
+         "mergePickSurvivor": "[TO COMPLETE]",
+         "mergeSearchPlaceholder": "[TO COMPLETE]",
+         "mergeNoCandidates": "[TO COMPLETE]",
+         "mergeConfirmTitle": "[TO COMPLETE]",
+         "mergeConfirmDescription_one": "[TO COMPLETE]",
+         "mergeConfirmDescription_other": "[TO COMPLETE]",
+         "mergeConfirmButton": "[TO COMPLETE]",
          "members": "[TO COMPLETE]",
          "membersCount": "[TO COMPLETE]",
          "addMembers": "[TO COMPLETE]",

@@ -20,6 +20,7 @@ import { Sortable, DragStaticWrapper } from '@/components/dnd';
 // -- Component Imports --
 import { TagRow } from './TagRow';
 import { DeletedTagsSection } from './DeletedTagsSection';
+import { MergeTagDialog } from './MergeTagDialog';
 
 // -- Utils Imports --
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
@@ -53,6 +54,9 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
    const importInputRef = useRef<HTMLInputElement>(null);
    const importFormRef = useRef<HTMLFormElement>(null);
    const importTag = useTagImport();
+
+   // The tag a merge was invoked on (the loser); drives the merge dialog.
+   const [mergeSource, setMergeSource] = useState<TagRecord | null>(null);
 
    // The row to reveal + flash after an import, so a new entry is never lost below the fold.
    const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -167,6 +171,7 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
                                        onEdit={onEdit}
                                        onDuplicate={duplicate}
                                        onExport={exportOne}
+                                       onMerge={setMergeSource}
                                        onDelete={deleteOne}
                                     />
                                  </div>
@@ -180,6 +185,8 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
          )}
 
          <DeletedTagsSection deletedTags={deletedTags} onRestore={(id) => void restore(id)} onPurge={(id) => void purge(id)} />
+
+         {mergeSource && <MergeTagDialog key={mergeSource.id} loser={mergeSource} tags={tags} onClose={() => setMergeSource(null)} />}
 
          <form ref={importFormRef} className="hidden">
             <input type="file" ref={importInputRef} onChange={handleImportSelected} accept={ACCEPT_TAG_IMPORT} />

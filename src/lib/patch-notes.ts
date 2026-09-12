@@ -6,6 +6,18 @@ export interface PatchNote {
 }
 
 export const patchNotes: PatchNote[] = [
+   // 
+   // V2.6.0 IS NOT SHIPPED YET, WORK IN PROGRESS
+   //
+   {
+      version: '2.6.0',
+      content: `
+
+`,
+   },
+   // 
+   // V2.6.0 IS NOT SHIPPED YET, WORK IN PROGRESS
+   //
    {
       version: '2.5.0',
       content: `

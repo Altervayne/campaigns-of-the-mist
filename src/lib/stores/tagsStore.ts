@@ -9,6 +9,7 @@ import {
    getTagsForEntity,
    listActiveTags,
    listDeletedTags,
+   mergeTags,
    purgeTag,
    reorderTag,
    restoreTag,
@@ -66,6 +67,8 @@ export interface TagsState {
       restore: (id: string) => Promise<void>;
       /** Hard-deletes a tag and its assignments, then reconciles the list. */
       purge: (id: string) => Promise<void>;
+      /** Collapses losers into the survivor (memberships re-pointed + deduped, losers purged), then reconciles. */
+      merge: (survivorId: string, loserIds: string[]) => Promise<void>;
       /** Moves the active tag at `oldIndex` to `newIndex`, rewriting only its fractional order key. */
       reorder: (oldIndex: number, newIndex: number) => Promise<void>;
       /** Populates the cache with an entity's applied active-tag ids (order-sorted). */
@@ -140,6 +143,11 @@ export const useTagsStore = create<TagsState>()((set, get) => {
          },
          purge: async (id) => {
             await purgeTag(id);
+            await reconcile();
+            bumpRevision();
+         },
+         merge: async (survivorId, loserIds) => {
+            await mergeTags(survivorId, loserIds);
             await reconcile();
             bumpRevision();
          },

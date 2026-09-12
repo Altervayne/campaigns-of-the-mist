@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 // -- Icon Imports --
-import { Copy, GripVertical, MoreHorizontal, Pencil, Trash2, Upload } from 'lucide-react';
+import { Copy, GripVertical, Merge, MoreHorizontal, Pencil, Trash2, Upload } from 'lucide-react';
 
 // -- Component Imports --
 import { TagGlyph } from '@/components/molecules/tags/TagGlyph';
@@ -28,6 +28,7 @@ interface TagRowProps {
    onEdit: (id: string) => void;
    onDuplicate: (tag: TagRecord) => void;
    onExport: (tag: TagRecord) => void;
+   onMerge: (tag: TagRecord) => void;
    onDelete: (tag: TagRecord) => void;
 }
 
@@ -36,7 +37,7 @@ interface TagRowProps {
  * one-click edit, a hover "..." menu (Edit / Duplicate / Export / Delete), and a hover grip that carries the
  * reorder listeners. The row body opens the editor; the grip and menu swallow their own clicks so neither fires it.
  */
-export function TagRow({ tag, dragHandle, onEdit, onDuplicate, onExport, onDelete }: TagRowProps) {
+export function TagRow({ tag, dragHandle, onEdit, onDuplicate, onExport, onMerge, onDelete }: TagRowProps) {
    const { t } = useTranslation();
 
    return (
@@ -99,6 +100,9 @@ export function TagRow({ tag, dragHandle, onEdit, onDuplicate, onExport, onDelet
                </DropdownMenuItem>
                <DropdownMenuItem onClick={() => onExport(tag)} className="cursor-pointer">
                   <Upload className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.tags.export')}</span>
+               </DropdownMenuItem>
+               <DropdownMenuItem onClick={() => onMerge(tag)} className="cursor-pointer">
+                  <Merge className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.tags.merge')}</span>
                </DropdownMenuItem>
                <DropdownMenuItem onClick={() => onDelete(tag)} className="cursor-pointer text-destructive">
                   <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.tags.delete')}</span>
