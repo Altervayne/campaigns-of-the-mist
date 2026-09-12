@@ -190,7 +190,10 @@ export function TabStrip({ forceDropHighlight = false }: { forceDropHighlight?: 
             className="min-w-0 h-12 flex-1"
             viewportClassName="overscroll-x-contain"
          >
-            <div className="flex w-max items-end gap-1.5">
+            {/* `h-12` matches the strip height so `items-end` seats the tabs on the bottom border. The
+                Scroller wraps children in a `min-h-full` block, so without a full-height row the tabs would
+                float at the top of the viewport, detached from the strip's bottom edge. */}
+            <div className="flex h-12 w-max items-end gap-1.5">
                <SortableContext items={openTabs.map((tab) => tab.id)} strategy={horizontalListSortingStrategy}>
                   <div className="flex items-end">
                      {openTabs.map((tab) => (
