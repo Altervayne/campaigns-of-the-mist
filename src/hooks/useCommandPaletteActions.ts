@@ -12,7 +12,7 @@ import { useDeviceType } from '@/hooks/useDeviceType';
 import toast from 'react-hot-toast';
 
 // -- Icon Imports --
-import { FileUp, FileText, Import, Save, SaveAll, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeft, PanelLeftOpen, BookOpen, FlipHorizontal, Type, Sun, Moon, Palette, SwatchBook, Undo2, Redo2, FilePlus, ListPlus, ListTree, Dices, UserPlus, LayoutGrid, Layers, Combine, Link, X, ChevronRight, ChevronLeft, Skull, NotebookText, NotebookPen, MousePointer2, Pen, Slash, Waypoints, Pentagon, Shapes, BoxSelect, Eraser, Brush, Highlighter, MessagesSquare, Square, Grip, Grid3x3, Rows3, Columns3, Hexagon, LocateFixed, FolderSearch, DatabaseBackup, ZoomIn, ZoomOut, RotateCcw, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Search, Image as ImageIcon, Tag, Map as MapIcon, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp, Stamp, Spline, Ruler, Lock, Link2, PackageOpen } from 'lucide-react';
+import { FileUp, FileText, Import, Save, SaveAll, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeft, PanelLeftOpen, BookOpen, FlipHorizontal, Type, Sun, Moon, Palette, SwatchBook, Undo2, Redo2, FilePlus, ListPlus, ListTree, Dices, UserPlus, LayoutGrid, Layers, Combine, Link, X, ChevronRight, ChevronLeft, Skull, NotebookText, NotebookPen, MousePointer2, Pen, Slash, Waypoints, Pentagon, Shapes, BoxSelect, Eraser, Brush, Highlighter, MessagesSquare, Square, Grip, Grid3x3, Rows3, Columns3, Hexagon, LocateFixed, FolderSearch, DatabaseBackup, ZoomIn, ZoomOut, RotateCcw, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Search, Image as ImageIcon, Tag, Tags, Filter, Map as MapIcon, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp, Stamp, Spline, Ruler, Lock, Link2, PackageOpen } from 'lucide-react';
 
 // -- Utils Imports --
 import { exportCharacterSheet, exportDrawer, exportToFile, generateExportFilename } from '@/lib/utils/export-import';
@@ -84,7 +84,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    const character = useCharacterStore((state) => state.character);
    const { resetCharacter, addPortrait } = useCharacterActions();
    const { setSideBySideView, toggleDiceTray, toggleNoteOutline, toggleLayersPanel, toggleNavigator } = useAppSettingsActions();
-   const { setSettingsOpen, setSettingsInitialSection, requestBoardAction, requestDrawerImport, requestPdfMarkupApply } = useAppGeneralStateActions();
+   const { setSettingsOpen, setSettingsInitialSection, requestBoardAction, requestDrawerImport, requestPdfMarkupApply, requestDrawerFilters } = useAppGeneralStateActions();
 
    // Deep-link the hub to a section (What's new / About / Learn), mirroring the sidebar doors.
    const openSettingsSection = (section: string) => {
@@ -220,6 +220,8 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       // #########################
       { id: 'toggleEdit', scope: 'character', label: t('CommandPalette.commands.toggleEdit'), keywords: ['edit', 'toggle'], icon: Pencil, group: t('Common.general'), action: onToggleEditMode },
       { id: 'toggleDrawer', scope: 'global', label: t('CommandPalette.commands.toggleDrawer'), keywords: ['drawer', 'toggle'], icon: PanelLeftOpen, group: t('Common.general'), action: onToggleDrawer },
+      // Opens the drawer and reveals its search Filters panel (whose tag facet is the filter target).
+      { id: 'filterByTag', scope: 'global', label: t('CommandPalette.commands.filterByTag'), keywords: ['filter', 'tag', 'tags', 'drawer', 'search', 'facet'], icon: Filter, group: t('Common.general'), action: requestDrawerFilters },
       { id: 'toggleNavigator', scope: 'global', label: t('CommandPalette.commands.toggleNavigator'), keywords: ['navigator', 'portals', 'graph', 'links', 'crawl', 'jump', 'toggle', 'panel'], icon: Waypoints, group: t('Common.general'), action: toggleNavigator },
       { id: 'openSettings', scope: 'global', label: t('CommandPalette.commands.openSettings'), keywords: ['settings', 'preferences', 'config'], icon: Settings, group: t('Common.general'), action: onOpenSettings },
       { id: 'openWhatsNew', scope: 'global', label: t('CommandPalette.commands.openWhatsNew'), keywords: ['what', 'new', 'patch', 'notes', 'release', 'changelog', 'update'], icon: Sparkles, group: t('Common.general'), action: () => openSettingsSection('whatsNew') },
@@ -273,6 +275,9 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       { id: 'openCardPalettes', scope: 'global', label: t('CommandPalette.commands.openCardPalettes'), keywords: ['card', 'palette', 'palettes', 'game', 'color', 'theme'], icon: Layers, group: t('CommandPalette.groups.settings'), action: () => openSettingsSection('cardPalettes') },
       { id: 'openStencilLibrary', scope: 'global', label: t('CommandPalette.commands.openStencilLibrary'), keywords: ['stencil', 'mask', 'shape', 'image', 'cutout'], icon: Shapes, group: t('CommandPalette.groups.settings'), action: () => openSettingsSection('stencils') },
       { id: 'openTagLibrary', scope: 'global', label: t('CommandPalette.commands.openTagLibrary'), keywords: ['tag', 'tags', 'label', 'category', 'organize', 'library'], icon: Tag, group: t('CommandPalette.groups.settings'), action: () => openSettingsSection('tags') },
+      // Quick-create routes to the tag library (Settings -> Tags), where New is the first action; minting + opening
+      // the editor from here would straddle the desktop dialog and mobile nav, so it stays a jump to the library.
+      { id: 'createTag', scope: 'global', label: t('CommandPalette.commands.createTag'), keywords: ['tag', 'create', 'new', 'label', 'add'], icon: Tags, group: t('CommandPalette.groups.settings'), action: () => openSettingsSection('tags') },
       { id: 'viewFlipping', scope: 'character', label: t('CommandPalette.commands.viewFlipping'), keywords: ['flip', 'view', 'card'], icon: FlipHorizontal, group: t('CommandPalette.groups.settings'), action: () => setSideBySideView(false) },
       { id: 'viewSideBySide', scope: 'character', label: t('CommandPalette.commands.viewSideBySide'), keywords: ['side', 'view', 'card'], icon: BookOpen, group: t('CommandPalette.groups.settings'), action: () => setSideBySideView(true) },
 

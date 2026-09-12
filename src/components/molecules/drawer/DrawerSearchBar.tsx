@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Basic UI Imports --
@@ -20,6 +20,9 @@ import { cn } from '@/lib/utils';
 import { useDrawerSearch } from '@/hooks/drawer/useDrawerSearch';
 import { useBreakpoint } from '@/hooks/useAdaptive';
 
+// -- Store Imports --
+import { useAppGeneralStateStore, useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
+
 /*
  * The shared drawer search bar: the text field + result count + clear, a Filters toggle (with an
  * active-filter count badge) opening the inline filter panel. One component over the same `drawerStore`
@@ -29,10 +32,27 @@ import { useBreakpoint } from '@/hooks/useAdaptive';
 export function DrawerSearchBar({ wide = false, isMobile = false }: { wide?: boolean; isMobile?: boolean }) {
    const { t } = useTranslation();
    const { text, setText, clear, isSearchActive, resultCount, activeFilterCount } = useDrawerSearch();
-   const [filtersOpen, setFiltersOpen] = useState(false);
+   // The "Filter by tag" palette command reveals the Filters panel (its tag facet) through a one-shot signal,
+   // since the panel's open state lives here. A flag already pending at mount (the command opened the drawer
+   // in the same tick) seeds the panel open via the lazy initializer.
+   const [filtersOpen, setFiltersOpen] = useState(() => useAppGeneralStateStore.getState().pendingDrawerFilters);
    // A tablet renders this desktop bar with a coarse pointer; give it the same touch sizing as mobile.
    const { isCoarse } = useBreakpoint();
    const touch = isMobile || isCoarse;
+
+   const { clearDrawerFilters } = useAppGeneralStateActions();
+   useEffect(() => {
+      // Clear a flag consumed at mount (the initializer already opened the panel).
+      if (useAppGeneralStateStore.getState().pendingDrawerFilters) clearDrawerFilters();
+      // For an already-mounted bar (the drawer was open when the command fired), react to a later request in
+      // the store-change callback - not synchronously in the effect body.
+      return useAppGeneralStateStore.subscribe((state, prev) => {
+         if (state.pendingDrawerFilters && !prev.pendingDrawerFilters) {
+            setFiltersOpen(true);
+            clearDrawerFilters();
+         }
+      });
+   }, [clearDrawerFilters]);
 
    return (
       <div>

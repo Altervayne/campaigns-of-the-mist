@@ -106,6 +106,12 @@ interface AppGeneralState {
    // through here (the command is pdf-scoped, so the reader is already mounted).
    pendingPdfMarkupApply: boolean;
 
+   // A one-shot request the drawer search bar consumes and clears: reveal its Filters panel (whose tag facet
+   // is the "filter by tag" target). The panel's open state is local to the search bar, so the palette's
+   // "Filter by tag" command signals through here; `requestDrawerFilters` also opens the drawer as the side
+   // panel so the responder is mounted.
+   pendingDrawerFilters: boolean;
+
    // Nav requests the mobile page consumes against its own local setters and drains (mirrors
    // `pendingBoardAction`). The mobile shell keeps its nav state component-local, above the store the
    // tutorial runner can reach, so a drive signals through here. It is a QUEUE, not a slot: one arrival
@@ -162,6 +168,10 @@ interface AppGeneralState {
       requestPdfMarkupApply: () => void;
       clearPdfMarkupApply: () => void;
 
+      // Pending drawer filters (open the drawer + reveal the search Filters panel)
+      requestDrawerFilters: () => void;
+      clearDrawerFilters: () => void;
+
       // Pending mobile nav actions + the write-only landing-position mirror
       requestMobileNavAction: (action: MobileNavAction) => void;
       clearMobileNavActions: () => void;
@@ -208,6 +218,9 @@ export const useAppGeneralStateStore = create<AppGeneralState>((set) => ({
 
    // Pending pdf markup apply
    pendingPdfMarkupApply: false,
+
+   // Pending drawer filters
+   pendingDrawerFilters: false,
 
    // Pending mobile nav actions + landing-position mirror
    pendingMobileNavActions: [],
@@ -260,6 +273,11 @@ export const useAppGeneralStateStore = create<AppGeneralState>((set) => ({
       // is pdf-scoped), so this just flags the request.
       requestPdfMarkupApply: () => set({ pendingPdfMarkupApply: true }),
       clearPdfMarkupApply: () => set({ pendingPdfMarkupApply: false }),
+
+      // Pending drawer filters. Opens the drawer as the side panel (the search bar's home) so the responder
+      // is mounted whether the drawer was closed or expanded, then flags the request.
+      requestDrawerFilters: () => set({ pendingDrawerFilters: true, isDrawerOpen: true, isDrawerExpanded: false, isDrawerReceded: false }),
+      clearDrawerFilters: () => set({ pendingDrawerFilters: false }),
 
       // Pending mobile nav actions + landing-position mirror. Requests APPEND: a step's arrival dispatches
       // its axes one after another in the same tick, and every one of them has to reach the page.
