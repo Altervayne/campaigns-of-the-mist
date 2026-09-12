@@ -34,7 +34,7 @@ const MainMenu: React.FC = () => {
    }, []);
 
    return (
-      <Scroller ref={scrollRef} className="absolute inset-0 bg-linear-to-br from-background via-background to-muted/20">
+      <Scroller ref={scrollRef} className="h-full w-full bg-linear-to-br from-background via-background to-muted/20">
        {/* Content layer: fills the viewport when short, grows when tall; sits above the mist. */}
        <div ref={contentRef} className="relative z-10 flex min-h-full w-full flex-col items-center">
 

@@ -23,7 +23,8 @@ import type { ScrollerOrientation, ScrollerType } from './useScrollerAttach';
  * as a user-provided element; it does not wrap the children, so inner flex/grid on the viewport's child works.
  *
  * Sizing: give the host (`className`) a bounded height - a flex-resolved height (`flex-1 min-h-0` as a flex
- * child) or a definite `max-h-*` / `h-*`.
+ * child) or a definite `max-h-*` / `h-*`. NOT `absolute inset-0`: overlayscrollbars forces the host to
+ * `position: relative`, so inset-based sizing collapses to content height and never scrolls - use `h-full`.
  */
 
 export interface ScrollerProps extends Omit<ComponentPropsWithoutRef<'div'>, 'children'> {
