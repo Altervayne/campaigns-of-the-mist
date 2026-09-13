@@ -90,7 +90,7 @@ function buildStyles(s: Surface): StyleSheetInput {
       headerType: { flexShrink: 0, marginLeft: 5, fontFamily: SANS, fontWeight: 'bold', fontSize: 7.5, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.92 },
 
       legend: { textAlign: 'center', fontFamily: SANS, fontWeight: 'bold', fontSize: 7, letterSpacing: 0.8, textTransform: 'uppercase', color: s.muted, paddingVertical: 3 },
-      legendWeak: { color: s.weakInk },
+      legendWeak: { color: s.weakAccent },
 
       mainTagBand: {
          borderTopWidth: 1,
@@ -303,7 +303,7 @@ function buildStyles(s: Surface): StyleSheetInput {
 
 /** A stable cache key for a surface: its roles fully determine the styles. */
 function surfaceKey(s: Surface): string {
-   return [s.paper, s.ink, s.muted, s.scratch, s.weakInk, s.band, s.bandInk, s.destructive].join('|');
+   return [s.paper, s.ink, s.muted, s.scratch, s.weakInk, s.weakAccent, s.band, s.bandInk, s.destructive].join('|');
 }
 
 const styleCache = new Map<string, ReturnType<typeof StyleSheet.create>>();

@@ -72,20 +72,24 @@ export function resolveThemePalette(themeType: LegendsThemeType): TypePalette {
 
 // The body color roles a card surface drives. Legends + City cards print on light paper; Otherscape
 // theme/crew/loadout print on their dark paper with light ink. `band`/`bandInk` color the section-header
-// bands; `destructive` is the weakness-row tint base; `weakInk` is the weakness/scratch text color.
+// bands; `destructive` is the weakness-row tint base; `weakInk` is the weakness/scratch text color;
+// `weakAccent` colors the "Weakness"/"Flaw" legend word so it flags the weakness rows (lime on Otherscape).
 export interface Surface {
    paper: string;
    ink: string;
    muted: string;
    scratch: string;
    weakInk: string;
+   weakAccent: string;
    band: string;
    bandInk: string;
    destructive: string;
 }
 
 // Lifted light-red for weakness text on the dark Otherscape paper (the desaturated LitM red is unreadable there).
-export const OS_WEAK_INK = '#f0a39c';
+// On the dark Otherscape cards weakness text is neutralized, not reddened: the on-screen card strips the tag's
+// tint to grayscale and lifts its luminance, so it reads as a bright neutral over the faint lime weakness wash.
+export const OS_WEAK_INK = hslToHex(0, 0, 90);
 
 /** Fills the derived roles (muted/scratch) from ink+paper; `destructive` defaults to the LitM tint. */
 export function buildSurface(base: {
@@ -94,6 +98,7 @@ export function buildSurface(base: {
    band: string;
    bandInk: string;
    weakInk: string;
+   weakAccent?: string;
    destructive?: string;
 }): Surface {
    return {
@@ -102,6 +107,7 @@ export function buildSurface(base: {
       muted: mix(base.ink, base.paper, 0.42),
       scratch: mix(base.ink, base.paper, 0.55),
       weakInk: base.weakInk,
+      weakAccent: base.weakAccent ?? base.weakInk,
       band: base.band,
       bandInk: base.bandInk,
       destructive: base.destructive ?? DESTRUCTIVE,
@@ -144,23 +150,23 @@ export const CITY_RIFT: CardTypeStyle = {
 const OS_DESTRUCTIVE = hslToHex(76, 100, 70);
 
 const OS_MYTHOS: CardTypeStyle = {
-   surface: buildSurface({ paper: hslToHex(268, 60, 8), ink: hslToHex(268, 30, 85), band: hslToHex(268, 40, 12), bandInk: hslToHex(268, 30, 85), weakInk: OS_WEAK_INK, destructive: OS_DESTRUCTIVE }),
+   surface: buildSurface({ paper: hslToHex(268, 60, 8), ink: hslToHex(268, 30, 85), band: hslToHex(268, 40, 12), bandInk: hslToHex(268, 30, 85), weakInk: OS_WEAK_INK, weakAccent: OS_DESTRUCTIVE, destructive: OS_DESTRUCTIVE }),
    palette: { header: hslToHex(268, 65, 45), headerFg: WHITE, accent: hslToHex(268, 65, 45) },
 };
 const OS_SELF: CardTypeStyle = {
-   surface: buildSurface({ paper: hslToHex(338, 60, 8), ink: hslToHex(338, 30, 85), band: hslToHex(338, 40, 12), bandInk: hslToHex(338, 30, 85), weakInk: OS_WEAK_INK, destructive: OS_DESTRUCTIVE }),
+   surface: buildSurface({ paper: hslToHex(338, 60, 8), ink: hslToHex(338, 30, 85), band: hslToHex(338, 40, 12), bandInk: hslToHex(338, 30, 85), weakInk: OS_WEAK_INK, weakAccent: OS_DESTRUCTIVE, destructive: OS_DESTRUCTIVE }),
    palette: { header: hslToHex(338, 70, 40), headerFg: WHITE, accent: hslToHex(338, 70, 40) },
 };
 const OS_NOISE: CardTypeStyle = {
-   surface: buildSurface({ paper: hslToHex(187, 60, 8), ink: hslToHex(187, 30, 85), band: hslToHex(187, 40, 12), bandInk: hslToHex(187, 30, 85), weakInk: OS_WEAK_INK, destructive: OS_DESTRUCTIVE }),
+   surface: buildSurface({ paper: hslToHex(187, 60, 8), ink: hslToHex(187, 30, 85), band: hslToHex(187, 40, 12), bandInk: hslToHex(187, 30, 85), weakInk: OS_WEAK_INK, weakAccent: OS_DESTRUCTIVE, destructive: OS_DESTRUCTIVE }),
    palette: { header: hslToHex(187, 60, 35), headerFg: WHITE, accent: hslToHex(187, 60, 35) },
 };
 export const OS_CREW: CardTypeStyle = {
-   surface: buildSurface({ paper: hslToHex(200, 10, 12), ink: hslToHex(200, 15, 85), band: hslToHex(200, 10, 15), bandInk: hslToHex(200, 15, 85), weakInk: OS_WEAK_INK, destructive: OS_DESTRUCTIVE }),
+   surface: buildSurface({ paper: hslToHex(200, 10, 12), ink: hslToHex(200, 15, 85), band: hslToHex(200, 10, 15), bandInk: hslToHex(200, 15, 85), weakInk: OS_WEAK_INK, weakAccent: OS_DESTRUCTIVE, destructive: OS_DESTRUCTIVE }),
    palette: { header: hslToHex(200, 15, 25), headerFg: WHITE, accent: hslToHex(200, 15, 25) },
 };
 export const OS_LOADOUT: CardTypeStyle = {
-   surface: buildSurface({ paper: hslToHex(145, 40, 8), ink: hslToHex(145, 25, 85), band: hslToHex(145, 30, 12), bandInk: hslToHex(145, 25, 85), weakInk: OS_WEAK_INK, destructive: OS_DESTRUCTIVE }),
+   surface: buildSurface({ paper: hslToHex(145, 40, 8), ink: hslToHex(145, 25, 85), band: hslToHex(145, 30, 12), bandInk: hslToHex(145, 25, 85), weakInk: OS_WEAK_INK, weakAccent: OS_DESTRUCTIVE, destructive: OS_DESTRUCTIVE }),
    palette: { header: hslToHex(145, 50, 35), headerFg: WHITE, accent: hslToHex(145, 50, 35) },
 };
 export const OS_CHARACTER: CardTypeStyle = {
