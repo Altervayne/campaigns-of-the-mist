@@ -2,11 +2,11 @@
 // track, and the zebra tag / bland rows. Each view composes these so the card chrome stays identical.
 
 import { View, Text } from '@react-pdf/renderer';
-import { styles } from './pdfStyles';
-import { PAPER, INK, DESTRUCTIVE, mix } from '@/lib/pdfExport/pdfExportPalettes';
+import { useSurfaceStyles } from './surfaceStyles';
 import type { Tag } from '@/lib/types/character';
 
-/** A framed card face with a colored header band, matching the on-screen card header. */
+/** A framed card face with a colored header band, matching the on-screen card header. Header colors are
+ *  per-type props; the body surface comes from context. */
 export function CardFace({
    title,
    type,
@@ -22,6 +22,7 @@ export function CardFace({
    accent: string;
    children: React.ReactNode;
 }) {
+   const styles = useSurfaceStyles();
    return (
       <View style={[styles.card, { borderColor: accent }]}>
          <View style={[styles.headerBand, { backgroundColor: header }]}>
@@ -35,6 +36,7 @@ export function CardFace({
 
 /** One value-pip track (label over pips); filled pips up to `count`. */
 export function Pips({ label, count, max = 3, color }: { label: string; count: number; max?: number; color: string }) {
+   const styles = useSurfaceStyles();
    return (
       <View style={styles.track}>
          <Text style={styles.trackLabel}>{label}</Text>
@@ -52,15 +54,16 @@ export function Pips({ label, count, max = 3, color }: { label: string; count: n
 
 /** A zebra-striped tag row (power or weakness); scratched (burned) renders struck-through. */
 export function TagRow({ tag, index, weakness }: { tag: Tag; index: number; weakness?: boolean }) {
+   const styles = useSurfaceStyles();
    const even = index % 2 === 0;
-   const bg = weakness
-      ? mix(PAPER, DESTRUCTIVE, even ? 0.3 : 0.16)
-      : mix(PAPER, INK, even ? 0.08 : 0.03);
+   const zebra = weakness
+      ? even ? styles.tagRowWeakEven : styles.tagRowWeakOdd
+      : even ? styles.tagRowEven : styles.tagRowOdd;
    return (
       <Text
          style={[
             styles.tagRow,
-            { backgroundColor: bg },
+            zebra,
             weakness ? styles.tagWeak : {},
             tag.isScratched ? styles.tagScratched : !weakness && tag.isActive ? styles.tagActive : {},
          ]}
@@ -72,16 +75,6 @@ export function TagRow({ tag, index, weakness }: { tag: Tag; index: number; weak
 
 /** A plain bottom-ruled row (quintessences, improvements). */
 export function BlandRow({ name }: { name: string }) {
+   const styles = useSurfaceStyles();
    return <Text style={styles.blandRow}>{name}</Text>;
-}
-
-/** A pip row driven by an explicit filled/empty boolean per tier (a status tracker's tiers). */
-export function BoolPips({ tiers, color }: { tiers: boolean[]; color: string }) {
-   return (
-      <View style={styles.pipsRow}>
-         {tiers.map((on, i) => (
-            <View key={i} style={[styles.pip, { borderColor: color, backgroundColor: on ? color : 'transparent' }]} />
-         ))}
-      </View>
-   );
 }

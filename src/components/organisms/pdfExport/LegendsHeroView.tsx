@@ -3,11 +3,12 @@
 
 import { View, Text } from '@react-pdf/renderer';
 import { CardFace, Pips, TagRow, BlandRow } from './PdfCardParts';
-import { styles } from './pdfStyles';
+import { useSurfaceStyles } from './surfaceStyles';
 import { HERO } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, LegendsHeroDetails } from '@/lib/types/character';
 
 export function HeroFront({ card }: { card: Card }) {
+   const styles = useSurfaceStyles();
    const details = card.details as LegendsHeroDetails;
    return (
       <CardFace title="Hero Card" header={HERO.header} headerFg={HERO.headerFg} accent={HERO.accent}>
@@ -41,6 +42,7 @@ export function HeroFront({ card }: { card: Card }) {
 }
 
 export function HeroBack({ card }: { card: Card }) {
+   const styles = useSurfaceStyles();
    const details = card.details as LegendsHeroDetails;
    return (
       <CardFace title="Hero Card" header={HERO.header} headerFg={HERO.headerFg} accent={HERO.accent}>

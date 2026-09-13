@@ -4,8 +4,8 @@
 
 import { View, Text } from '@react-pdf/renderer';
 import { CardFace, Pips, TagRow, BlandRow } from './PdfCardParts';
-import { styles } from './pdfStyles';
-import { resolveThemePalette, PAPER, mix, type TypePalette } from '@/lib/pdfExport/pdfExportPalettes';
+import { useSurfaceStyles } from './surfaceStyles';
+import { resolveThemePalette, LIGHT, mix, type TypePalette } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, LegendsThemeDetails } from '@/lib/types/character';
 
 // The front-face fields a theme and a fellowship share (the fellowship drops themebook/themeType only).
@@ -13,6 +13,7 @@ type ThemeBody = Pick<LegendsThemeDetails, 'mainTag' | 'powerTags' | 'weaknessTa
 
 /** The shared theme body (main-tag band, power/weakness rows, quest, tracks) — reused by the fellowship view. */
 export function ThemeFront({ details, palette }: { details: ThemeBody; palette: TypePalette }) {
+   const styles = useSurfaceStyles();
    const main = details.mainTag;
    return (
       <>
@@ -20,7 +21,7 @@ export function ThemeFront({ details, palette }: { details: ThemeBody; palette: 
             Power {'•'} <Text style={styles.legendWeak}>Weakness</Text>
          </Text>
 
-         <View style={[styles.mainTagBand, { borderColor: mix(palette.accent, PAPER, 0.4) }]}>
+         <View style={[styles.mainTagBand, { borderColor: mix(palette.accent, LIGHT.paper, 0.4) }]}>
             <Text
                style={[
                   styles.mainTag,
@@ -58,6 +59,7 @@ export function ThemeFront({ details, palette }: { details: ThemeBody; palette: 
 
 /** The shared improvements body (theme + fellowship back face). */
 export function ImprovementsBody({ improvements }: { improvements: { id: string; name: string }[] }) {
+   const styles = useSurfaceStyles();
    return (
       <>
          <Text style={styles.sectionBand}>Special Improvements</Text>
