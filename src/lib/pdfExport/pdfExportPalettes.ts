@@ -126,13 +126,15 @@ export interface CardTypeStyle {
 
 export const WHITE = hslToHex(0, 0, 100);
 
-// Muted dark gray for secondary/weakness text on the printer-friendly white paper.
-export const PRINT_WEAK_INK = hslToHex(0, 0, 35);
+// Printer-friendly weakness color: on white paper the negative signal reads as red (as the light cards already
+// do), so the dark-card gray/lime treatment gives way to a legible red for the weakness text and legend word.
+export const PRINT_WEAK_RED = hslToHex(2, 62, 43);
 
 /** The printer-friendly variant of a card style: white paper + dark ink, section bands a faint accent wash.
- *  The header/accent palette and the weakness/destructive accents are kept, so the game's identity survives as
- *  color while the ink-heavy fills and washes (dark Otherscape paper, parchment/tint) drop out. The zebra and
- *  weakness washes recompute light against the white paper on their own. */
+ *  The header/accent palette is kept, so the game's identity survives as color while the ink-heavy fills and
+ *  washes (dark Otherscape paper, parchment/tint) drop out. Weakness reverts to the universal red the light
+ *  cards use (the dark-card gray/lime only made sense on dark paper). The zebra and weakness washes recompute
+ *  light against the white paper on their own. */
 export function toPrinterFriendly(style: CardTypeStyle): CardTypeStyle {
    return {
       surface: buildSurface({
@@ -140,9 +142,9 @@ export function toPrinterFriendly(style: CardTypeStyle): CardTypeStyle {
          ink: INK,
          band: mix(style.palette.accent, WHITE, 0.85),
          bandInk: INK,
-         weakInk: PRINT_WEAK_INK,
-         weakAccent: style.surface.weakAccent,
-         destructive: style.surface.destructive,
+         weakInk: PRINT_WEAK_RED,
+         weakAccent: PRINT_WEAK_RED,
+         destructive: DESTRUCTIVE,
       }),
       palette: style.palette,
    };
@@ -258,21 +260,23 @@ export function resolveTrackerPrintStyle(game: GameSystem): TrackerPrintStyle {
    return LEGENDS_TRACKER;
 }
 
-/** The printer-friendly variant of a tracker style: only the body surface goes white + dark ink (matching
- *  {@link toPrinterFriendly}); the per-kind palettes (headers, accents, the weakness pill flood) stay colored. */
+/** The printer-friendly variant of a tracker style: the body surface goes white + dark ink (matching
+ *  {@link toPrinterFriendly}), header/accent colors stay, and the weakness signals revert to the universal red
+ *  — so a weakness story-tag pill reads red on white instead of the dark-card lime. */
 export function toPrinterFriendlyTracker(style: TrackerPrintStyle): TrackerPrintStyle {
+   const redPill = (p: TrackerPalette): TrackerPalette => ({ ...p, destructiveBg: DESTRUCTIVE, destructiveFg: INK });
    return {
       surface: buildSurface({
          paper: WHITE,
          ink: INK,
          band: mix(style.status.accent, WHITE, 0.85),
          bandInk: INK,
-         weakInk: PRINT_WEAK_INK,
-         weakAccent: style.surface.weakAccent,
-         destructive: style.surface.destructive,
+         weakInk: PRINT_WEAK_RED,
+         weakAccent: PRINT_WEAK_RED,
+         destructive: DESTRUCTIVE,
       }),
-      status: style.status,
-      storyTag: style.storyTag,
-      storyTheme: style.storyTheme,
+      status: redPill(style.status),
+      storyTag: redPill(style.storyTag),
+      storyTheme: redPill(style.storyTheme),
    };
 }
