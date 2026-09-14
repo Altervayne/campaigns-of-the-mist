@@ -7,6 +7,7 @@ import { Document, Page, View } from '@react-pdf/renderer';
 import { makeStyles } from './pdfStyles';
 import { resolvePdfCardView } from './resolvePdfCardView';
 import { TrackersSection } from './trackers/TrackersSection';
+import { PrintModeProvider } from './SurfaceProvider';
 import { LIGHT } from '@/lib/pdfExport/pdfExportPalettes';
 import type { PdfUnit } from './pdfCardView';
 import type { Character } from '@/lib/types/character';
@@ -30,7 +31,7 @@ function buildUnits(character: Character, portraitUri: string | null): PdfUnit[]
    return units;
 }
 
-export function CharacterPdfDocument({ character, portraitUri }: { character: Character; portraitUri: string | null }) {
+export function CharacterPdfDocument({ character, portraitUri, printerFriendly = false }: { character: Character; portraitUri: string | null; printerFriendly?: boolean }) {
    const units = buildUnits(character, portraitUri);
 
    // Two units per landscape page.
@@ -40,31 +41,37 @@ export function CharacterPdfDocument({ character, portraitUri }: { character: Ch
    const { statuses, storyTags, storyThemes } = character.trackers;
    const hasTrackers = statuses.length > 0 || storyTags.length > 0 || storyThemes.length > 0;
 
+   // The print-mode provider must sit inside each <Page>, not between <Document> and <Page> (react-pdf rejects
+   // that), so every page carries its own.
    return (
       <Document title={character.name} author="Campaigns of the Mist">
          {pages.map((pageUnits, i) => (
             <Page key={i} size="A4" orientation="landscape" style={styles.page}>
-               {pageUnits.map((unit) => (
-                  <View key={unit.key} style={styles.unit}>
-                     <View style={styles.faces}>
-                        {unit.faces.map((face, idx) => (
-                           <View
-                              key={idx}
-                              style={[styles.face, { width: face.w }, idx > 0 ? styles.faceGap : {}]}
-                              wrap={false}
-                           >
-                              {face.node}
-                           </View>
-                        ))}
+               <PrintModeProvider value={printerFriendly}>
+                  {pageUnits.map((unit) => (
+                     <View key={unit.key} style={styles.unit}>
+                        <View style={styles.faces}>
+                           {unit.faces.map((face, idx) => (
+                              <View
+                                 key={idx}
+                                 style={[styles.face, { width: face.w }, idx > 0 ? styles.faceGap : {}]}
+                                 wrap={false}
+                              >
+                                 {face.node}
+                              </View>
+                           ))}
+                        </View>
                      </View>
-                  </View>
-               ))}
+                  ))}
+               </PrintModeProvider>
             </Page>
          ))}
 
          {hasTrackers && (
             <Page size="A4" orientation="landscape" style={styles.trackersPage}>
-               <TrackersSection character={character} />
+               <PrintModeProvider value={printerFriendly}>
+                  <TrackersSection character={character} />
+               </PrintModeProvider>
             </Page>
          )}
       </Document>

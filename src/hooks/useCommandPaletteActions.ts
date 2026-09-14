@@ -37,7 +37,6 @@ import { collectBoardEmbeddedEntities } from '@/lib/board/collectBoardEmbeddedEn
 import { collectExportedTags } from '@/lib/tags/tagPortability';
 import { undoActiveContext, redoActiveContext } from '@/lib/history/undoRouting';
 import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
-import { useExportCharacterPdf } from '@/hooks/useExportCharacterPdf';
 import { CREATABLE_REGISTRY } from '@/lib/creation/creatableRegistry';
 import { CHALLENGE_GAME_OPTIONS } from '@/lib/constants/gameVisuals';
 import { hasChallengeVariant } from '@/lib/utils/character';
@@ -85,7 +84,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    const character = useCharacterStore((state) => state.character);
    const { resetCharacter, addPortrait } = useCharacterActions();
    const { setSideBySideView, toggleDiceTray, toggleNoteOutline, toggleLayersPanel, toggleNavigator } = useAppSettingsActions();
-   const { setSettingsOpen, setSettingsInitialSection, requestBoardAction, requestDrawerImport, requestPdfMarkupApply, requestDrawerFilters } = useAppGeneralStateActions();
+   const { setSettingsOpen, setSettingsInitialSection, requestBoardAction, requestDrawerImport, requestPdfMarkupApply, requestDrawerFilters, setExportPdfDialogOpen } = useAppGeneralStateActions();
 
    // Deep-link the hub to a section (What's new / About / Learn), mirroring the sidebar doors.
    const openSettingsSection = (section: string) => {
@@ -98,7 +97,6 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    // tutorials are authored; the `dev.` scenarios surface it in dev). openTutorials -> hub@learn stays regardless.
    const hasTutorials = getTutorialsForPlatform(deviceType).length > 0;
    const { saveCharacterToDrawer, saveBoardToDrawer, savePdfToDrawer, saveMapToDrawer } = useSaveToDrawer();
-   const { exportCharacterPdf } = useExportCharacterPdf();
    const { createBoardTab, createNoteTab, createMapTab, closeActiveTab, setActiveTab, setTabZoom } = useTabManagerActions();
    const activeNote = useActiveNoteInstance();
    const activePdf = useActivePdfInstance();
@@ -287,7 +285,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       // ###   EXPORT GROUP   ###
       // ########################
       { id: 'exportCharacter', scope: 'character', label: t('CommandPalette.commands.exportCharacter'), keywords: ['export', 'character', 'save'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportCharacter },
-      { id: 'exportCharacterPdf', scope: 'character', label: t('CommandPalette.commands.exportCharacterPdf'), keywords: ['export', 'character', 'pdf', 'print', 'sheet'], icon: FileDown, group: t('CommandPalette.groups.export'), action: exportCharacterPdf },
+      { id: 'exportCharacterPdf', scope: 'character', label: t('CommandPalette.commands.exportCharacterPdf'), keywords: ['export', 'character', 'pdf', 'print', 'sheet'], icon: FileDown, group: t('CommandPalette.groups.export'), action: () => setExportPdfDialogOpen(true) },
       { id: 'saveCharacterToDrawer', scope: 'character', label: t('CommandPalette.commands.saveCharacterToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'character'], icon: Save, group: t('CommandPalette.groups.export'), action: saveCharacterToDrawer },
       { id: 'exportBoard', scope: 'board', label: t('CommandPalette.commands.exportBoard'), keywords: ['export', 'board', 'save', 'file', '.cotm'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportBoard },
       { id: 'saveBoardToDrawer', scope: 'board', label: t('CommandPalette.commands.saveBoardToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'board'], icon: Save, group: t('CommandPalette.groups.export'), action: saveBoardToDrawer },

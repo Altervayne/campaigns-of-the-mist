@@ -5,6 +5,7 @@ import type { ChangeEvent, ReactNode, RefObject } from 'react';
 import { CommandPalette } from '@/components/organisms/command-palette/CommandPalette';
 import { CreateCardDialog } from '@/components/organisms/dialogs/CreateCardDialog';
 import { ChallengeCardEditor } from '@/components/organisms/dialogs/ChallengeCardEditor';
+import { ExportCharacterPdfDialog } from '@/components/organisms/dialogs/ExportCharacterPdfDialog';
 import { SettingsShell } from '@/components/organisms/dialogs/settings/SettingsShell';
 
 // -- Utils Imports --
@@ -72,6 +73,8 @@ export function WorkspaceDialogStack({ formRef, fileInputRef, onFileSelected, no
             card={challengeCardToEdit}
             modal={true}
          />
+         {/* Self-contained: reads its open-state from the store (opened by the sidebar action + palette command). */}
+         <ExportCharacterPdfDialog />
          <SettingsShell
             isOpen={isSettingsOpen}
             onOpenChange={onSettingsOpenChange}

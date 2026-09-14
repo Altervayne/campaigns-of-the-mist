@@ -6,8 +6,9 @@ import { CharacterPdfDocument } from '@/components/organisms/pdfExport/Character
 import { resolveCharacterPortrait } from './resolveCharacterPortrait';
 import type { Character } from '@/lib/types/character';
 
-/** Resolves the portrait, builds the document, and returns the rendered PDF blob. */
-export async function renderCharacterPdf(character: Character): Promise<Blob> {
+/** Resolves the portrait, builds the document, and returns the rendered PDF blob. Printer-friendly renders
+ *  the white-paper variant (color kept only as header/accent/hexagon), for a low-ink print. */
+export async function renderCharacterPdf(character: Character, opts?: { printerFriendly?: boolean }): Promise<Blob> {
    const portraitUri = await resolveCharacterPortrait(character);
-   return pdf(<CharacterPdfDocument character={character} portraitUri={portraitUri} />).toBlob();
+   return pdf(<CharacterPdfDocument character={character} portraitUri={portraitUri} printerFriendly={opts?.printerFriendly} />).toBlob();
 }

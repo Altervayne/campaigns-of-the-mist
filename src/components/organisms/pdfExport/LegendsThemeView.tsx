@@ -4,8 +4,9 @@
 
 import { View, Text } from '@react-pdf/renderer';
 import { CardFace, Pips, TagRow, BlandRow } from './PdfCardParts';
-import { useSurfaceStyles } from './surfaceStyles';
-import { resolveThemePalette, LIGHT, mix, type TypePalette } from '@/lib/pdfExport/pdfExportPalettes';
+import { useSurface, useSurfaceStyles, usePrinterFriendly } from './surfaceStyles';
+import { SurfaceProvider } from './SurfaceProvider';
+import { resolveThemePalette, toPrinterFriendly, LIGHT, mix, type CardTypeStyle, type TypePalette } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, LegendsThemeDetails } from '@/lib/types/character';
 
 // The front-face fields a theme and a fellowship share (the fellowship drops themebook/themeType only).
@@ -14,6 +15,7 @@ type ThemeBody = Pick<LegendsThemeDetails, 'mainTag' | 'powerTags' | 'weaknessTa
 /** The shared theme body (main-tag band, power/weakness rows, quest, tracks) — reused by the fellowship view. */
 export function ThemeFront({ details, palette }: { details: ThemeBody; palette: TypePalette }) {
    const styles = useSurfaceStyles();
+   const surface = useSurface();
    const main = details.mainTag;
    return (
       <>
@@ -21,7 +23,7 @@ export function ThemeFront({ details, palette }: { details: ThemeBody; palette: 
             Power {'•'} <Text style={styles.legendWeak}>Weakness</Text>
          </Text>
 
-         <View style={[styles.mainTagBand, { borderColor: mix(palette.accent, LIGHT.paper, 0.4) }]}>
+         <View style={[styles.mainTagBand, { borderColor: mix(palette.accent, surface.paper, 0.4) }]}>
             <Text
                style={[
                   styles.mainTag,
@@ -74,20 +76,26 @@ export function ImprovementsBody({ improvements }: { improvements: { id: string;
 
 export function LegendsThemeFront({ card }: { card: Card }) {
    const details = card.details as LegendsThemeDetails;
-   const palette = resolveThemePalette(details.themeType);
+   const colorStyle: CardTypeStyle = { surface: LIGHT, palette: resolveThemePalette(details.themeType) };
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(colorStyle) : colorStyle;
    return (
-      <CardFace title={details.themebook} type={details.themeType} header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
-         <ThemeFront details={details} palette={palette} />
-      </CardFace>
+      <SurfaceProvider surface={surface}>
+         <CardFace title={details.themebook} type={details.themeType} header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
+            <ThemeFront details={details} palette={palette} />
+         </CardFace>
+      </SurfaceProvider>
    );
 }
 
 export function LegendsThemeBack({ card }: { card: Card }) {
    const details = card.details as LegendsThemeDetails;
-   const palette = resolveThemePalette(details.themeType);
+   const colorStyle: CardTypeStyle = { surface: LIGHT, palette: resolveThemePalette(details.themeType) };
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(colorStyle) : colorStyle;
    return (
-      <CardFace title={details.themebook} type={details.themeType} header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
-         <ImprovementsBody improvements={details.improvements} />
-      </CardFace>
+      <SurfaceProvider surface={surface}>
+         <CardFace title={details.themebook} type={details.themeType} header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
+            <ImprovementsBody improvements={details.improvements} />
+         </CardFace>
+      </SurfaceProvider>
    );
 }

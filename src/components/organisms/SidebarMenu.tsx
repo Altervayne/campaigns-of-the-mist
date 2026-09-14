@@ -30,10 +30,10 @@ import { SidebarUpdateDialogs } from './sidebar/SidebarUpdateDialogs';
 // -- Store and Hook Imports --
 import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
+import { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
 import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 import { useFindInDrawer } from '@/hooks/useFindInDrawer';
 import { useSidebarFileIO } from '@/hooks/sidebar/useSidebarFileIO';
-import { useExportCharacterPdf } from '@/hooks/useExportCharacterPdf';
 
 // -- Type Imports --
 import type { ActiveWindow } from '@/lib/character/activeWindow';
@@ -66,14 +66,11 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
    const character = useCharacterStore((state) => state.character);
    const { resetCharacter } = useCharacterActions();
    const { deactivate } = useTabManagerActions();
+   const { setExportPdfDialogOpen } = useAppGeneralStateActions();
 
    // Save-to-drawer (Save + Save-As, character + board + note) lives in a shared hook so the sidebar and
    // the command palette drive one implementation.
    const { saveCharacterToDrawer, saveCharacterAsToDrawer, saveBoardToDrawer, saveBoardAsToDrawer, saveNoteToDrawer, saveNoteAsToDrawer, savePdfToDrawer, saveMapToDrawer, saveMapAsToDrawer } = useSaveToDrawer();
-
-   // PDF export of the active character sheet (lazy-loads the render engine on click); drives the sidebar
-   // button and the command palette through one implementation.
-   const { exportCharacterPdf, isGenerating: isExportingPdf } = useExportCharacterPdf();
 
    const {
       characterImportInputRef,
@@ -187,8 +184,7 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
                      saveCharacterToDrawer={saveCharacterToDrawer}
                      saveCharacterAsToDrawer={saveCharacterAsToDrawer}
                      onExportCharacter={handleExportCharacter}
-                     onExportCharacterPdf={exportCharacterPdf}
-                     isExportingPdf={isExportingPdf}
+                     onExportCharacterPdf={() => setExportPdfDialogOpen(true)}
                      characterImportInputRef={characterImportInputRef}
                      characterUpdateInputRef={characterUpdateInputRef}
                      componentImportInputRef={componentImportInputRef}

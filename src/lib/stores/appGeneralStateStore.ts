@@ -76,6 +76,8 @@ interface AppGeneralState {
    isDesktopOnboardingOpen: boolean;
    isLegacyDataDialogOpen: boolean;
    isMobileOnboardingOpen: boolean;
+   // The character PDF export dialog (printer-friendly toggle). Opened by the sidebar action + palette command.
+   isExportPdfDialogOpen: boolean;
 
    // Edit Mode
    isEditing: boolean;
@@ -140,6 +142,7 @@ interface AppGeneralState {
       setDesktopOnboardingOpen: (isOpen: boolean) => void;
       setLegacyDataDialogOpen: (isOpen: boolean) => void;
       setMobileOnboardingOpen: (isOpen: boolean) => void;
+      setExportPdfDialogOpen: (isOpen: boolean) => void;
 
       // Edit Mode
       setIsEditing: (isEditing: boolean) => void;
@@ -198,6 +201,7 @@ export const useAppGeneralStateStore = create<AppGeneralState>((set) => ({
    isDesktopOnboardingOpen: false,
    isLegacyDataDialogOpen: false,
    isMobileOnboardingOpen: false,
+   isExportPdfDialogOpen: false,
 
    // Edit Mode
    isEditing: false,
@@ -244,6 +248,7 @@ export const useAppGeneralStateStore = create<AppGeneralState>((set) => ({
       setDesktopOnboardingOpen: (isOpen) => set({ isDesktopOnboardingOpen: isOpen }),
       setLegacyDataDialogOpen: (isOpen) => set({ isLegacyDataDialogOpen: isOpen }),
       setMobileOnboardingOpen: (isOpen) => set({ isMobileOnboardingOpen: isOpen }),
+      setExportPdfDialogOpen: (isOpen) => set({ isExportPdfDialogOpen: isOpen }),
 
       // Edit Mode
       setIsEditing: (isEditing) => set({ isEditing }),

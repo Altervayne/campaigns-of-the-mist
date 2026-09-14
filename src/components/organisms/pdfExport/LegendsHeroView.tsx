@@ -3,15 +3,21 @@
 
 import { View, Text } from '@react-pdf/renderer';
 import { CardFace, Pips, TagRow, BlandRow } from './PdfCardParts';
-import { useSurfaceStyles } from './surfaceStyles';
-import { HERO } from '@/lib/pdfExport/pdfExportPalettes';
+import { useSurfaceStyles, usePrinterFriendly } from './surfaceStyles';
+import { SurfaceProvider } from './SurfaceProvider';
+import { HERO, LIGHT, toPrinterFriendly, type CardTypeStyle, type TypePalette } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, LegendsHeroDetails } from '@/lib/types/character';
 
-export function HeroFront({ card }: { card: Card }) {
+/** The color style (light paper) the hero card resolves; printer-friendly swaps only the paper/ink. */
+function useHeroStyle(): CardTypeStyle {
+   const colorStyle: CardTypeStyle = { surface: LIGHT, palette: HERO };
+   return usePrinterFriendly() ? toPrinterFriendly(colorStyle) : colorStyle;
+}
+
+function HeroFrontBody({ details, palette }: { details: LegendsHeroDetails; palette: TypePalette }) {
    const styles = useSurfaceStyles();
-   const details = card.details as LegendsHeroDetails;
    return (
-      <CardFace title="Hero Card" header={HERO.header} headerFg={HERO.headerFg} accent={HERO.accent}>
+      <CardFace title="Hero Card" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
          <Text style={styles.heroName}>{details.characterName}</Text>
 
          <Text style={styles.sectionBand}>Relationships</Text>
@@ -30,7 +36,7 @@ export function HeroFront({ card }: { card: Card }) {
 
          <View style={styles.heroFooter}>
             <View style={styles.promiseRow}>
-               <Pips label="Promise" count={details.promise} max={5} color={HERO.accent} />
+               <Pips label="Promise" count={details.promise} max={5} color={palette.accent} />
             </View>
             <Text style={styles.sectionLabel}>Quintessences</Text>
             {details.quintessences.map((q) => (
@@ -41,11 +47,10 @@ export function HeroFront({ card }: { card: Card }) {
    );
 }
 
-export function HeroBack({ card }: { card: Card }) {
+function HeroBackBody({ details, palette }: { details: LegendsHeroDetails; palette: TypePalette }) {
    const styles = useSurfaceStyles();
-   const details = card.details as LegendsHeroDetails;
    return (
-      <CardFace title="Hero Card" header={HERO.header} headerFg={HERO.headerFg} accent={HERO.accent}>
+      <CardFace title="Hero Card" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
          <Text style={styles.sectionBand}>Backpack</Text>
          <View style={styles.body}>
             {details.backpack.map((t, i) => (
@@ -53,5 +58,23 @@ export function HeroBack({ card }: { card: Card }) {
             ))}
          </View>
       </CardFace>
+   );
+}
+
+export function HeroFront({ card }: { card: Card }) {
+   const { surface, palette } = useHeroStyle();
+   return (
+      <SurfaceProvider surface={surface}>
+         <HeroFrontBody details={card.details as LegendsHeroDetails} palette={palette} />
+      </SurfaceProvider>
+   );
+}
+
+export function HeroBack({ card }: { card: Card }) {
+   const { surface, palette } = useHeroStyle();
+   return (
+      <SurfaceProvider surface={surface}>
+         <HeroBackBody details={card.details as LegendsHeroDetails} palette={palette} />
+      </SurfaceProvider>
    );
 }

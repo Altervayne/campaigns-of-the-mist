@@ -22,7 +22,7 @@ export function useExportCharacterPdf() {
    const character = useCharacterStore((state) => state.character);
    const [isGenerating, setIsGenerating] = useState(false);
 
-   const exportCharacterPdf = useCallback(async () => {
+   const exportCharacterPdf = useCallback(async (opts?: { printerFriendly?: boolean }) => {
       if (!character) {
          toast.error(t('Notifications.character.exportFailedNoChar'));
          return;
@@ -34,9 +34,11 @@ export function useExportCharacterPdf() {
       });
       try {
          const { renderCharacterPdf } = await import('@/lib/pdfExport/renderCharacterPdf');
-         const blob = await renderCharacterPdf(character);
+         const blob = await renderCharacterPdf(character, opts);
          const fileName = generateExportFilename(character.game, 'FULL_CHARACTER_SHEET', character.name);
-         triggerBlobDownload(`${fileName}.pdf`, blob);
+         // Distinguish the two variants on disk so a printer copy doesn't overwrite the full-color one.
+         const suffixed = opts?.printerFriendly ? `${fileName}-print` : fileName;
+         triggerBlobDownload(`${suffixed}.pdf`, blob);
          toast.success(t('Notifications.character.pdfExported'), { id: toastId });
       } catch (error) {
          console.error('Failed to export character PDF:', error);

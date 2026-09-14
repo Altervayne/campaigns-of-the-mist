@@ -1493,6 +1493,14 @@
       "weaknessTagCountLabel": "Weakness Tags",
       "gearTagCountLabel": "Gear Items"
    },
+   "ExportPdfDialog": {
+      "title": "Export character sheet as PDF",
+      "description": "Choose how the printable sheet should look.",
+      "printerFriendlyLabel": "Printer-friendly",
+      "printerFriendlyHint": "White background, minimal ink — keeps game colors as accents.",
+      "exportButton": "Export",
+      "generating": "Generating…"
+   },
    "SettingsShell": {
       "title": "Settings",
       "groups": {

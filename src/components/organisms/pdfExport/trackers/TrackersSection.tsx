@@ -4,11 +4,11 @@
 
 import { View, Text } from '@react-pdf/renderer';
 import { SurfaceProvider } from '../SurfaceProvider';
-import { useSurfaceStyles } from '../surfaceStyles';
+import { useSurfaceStyles, usePrinterFriendly } from '../surfaceStyles';
 import { StatusWidget } from './StatusWidget';
 import { StoryTagWidget } from './StoryTagWidget';
 import { StoryThemeWidget } from './StoryThemeWidget';
-import { resolveTrackerPrintStyle } from '@/lib/pdfExport/pdfExportPalettes';
+import { resolveTrackerPrintStyle, toPrinterFriendlyTracker } from '@/lib/pdfExport/pdfExportPalettes';
 import type { TrackerPrintStyle } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Character } from '@/lib/types/character';
 
@@ -53,7 +53,8 @@ function TrackerGroups({ character, style }: { character: Character; style: Trac
 }
 
 export function TrackersSection({ character }: { character: Character }) {
-   const style = resolveTrackerPrintStyle(character.game);
+   const colorStyle = resolveTrackerPrintStyle(character.game);
+   const style = usePrinterFriendly() ? toPrinterFriendlyTracker(colorStyle) : colorStyle;
    return (
       <SurfaceProvider surface={style.surface}>
          <TrackerGroups character={character} style={style} />

@@ -5,12 +5,15 @@
 import { View, Text } from '@react-pdf/renderer';
 import { CardFace, Pips, TagRow } from './PdfCardParts';
 import { ImprovementsBody } from './LegendsThemeView';
-import { useSurfaceStyles } from './surfaceStyles';
+import { useSurfaceStyles, usePrinterFriendly } from './surfaceStyles';
 import { SurfaceProvider } from './SurfaceProvider';
-import { OS_LOADOUT } from '@/lib/pdfExport/pdfExportPalettes';
+import { OS_LOADOUT, toPrinterFriendly, type CardTypeStyle, type TypePalette } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, OtherscapeLoadoutDetails, Tag } from '@/lib/types/character';
 
-const { surface, palette } = OS_LOADOUT;
+/** The loadout color style; printer-friendly swaps only the paper/ink. */
+function useLoadoutStyle(): CardTypeStyle {
+   return usePrinterFriendly() ? toPrinterFriendly(OS_LOADOUT) : OS_LOADOUT;
+}
 
 /** A gear row: zebra-striped like a tag, but never struck; unloaded gear renders dimmed. */
 function GearRow({ name, index, dimmed }: { name: string; index: number; dimmed?: boolean }) {
@@ -37,7 +40,7 @@ function GearSection({ title, gear, dimmed }: { title: string; gear: Tag[]; dimm
    );
 }
 
-function LoadoutFrontBody({ details }: { details: OtherscapeLoadoutDetails }) {
+function LoadoutFrontBody({ details, palette }: { details: OtherscapeLoadoutDetails; palette: TypePalette }) {
    const styles = useSurfaceStyles();
    const loaded = details.powerTags.filter((t) => !t.isScratched);
    const unloaded = details.powerTags.filter((t) => t.isScratched);
@@ -69,7 +72,7 @@ function LoadoutFrontBody({ details }: { details: OtherscapeLoadoutDetails }) {
    );
 }
 
-function LoadoutBackBody({ details }: { details: OtherscapeLoadoutDetails }) {
+function LoadoutBackBody({ details, palette }: { details: OtherscapeLoadoutDetails; palette: TypePalette }) {
    return (
       <CardFace title="Loadout Theme" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
          <ImprovementsBody improvements={details.improvements} />
@@ -78,17 +81,19 @@ function LoadoutBackBody({ details }: { details: OtherscapeLoadoutDetails }) {
 }
 
 export function LoadoutFront({ card }: { card: Card }) {
+   const { surface, palette } = useLoadoutStyle();
    return (
       <SurfaceProvider surface={surface}>
-         <LoadoutFrontBody details={card.details as OtherscapeLoadoutDetails} />
+         <LoadoutFrontBody details={card.details as OtherscapeLoadoutDetails} palette={palette} />
       </SurfaceProvider>
    );
 }
 
 export function LoadoutBack({ card }: { card: Card }) {
+   const { surface, palette } = useLoadoutStyle();
    return (
       <SurfaceProvider surface={surface}>
-         <LoadoutBackBody details={card.details as OtherscapeLoadoutDetails} />
+         <LoadoutBackBody details={card.details as OtherscapeLoadoutDetails} palette={palette} />
       </SurfaceProvider>
    );
 }

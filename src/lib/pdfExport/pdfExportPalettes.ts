@@ -124,7 +124,29 @@ export interface CardTypeStyle {
    palette: TypePalette;
 }
 
-const WHITE = hslToHex(0, 0, 100);
+export const WHITE = hslToHex(0, 0, 100);
+
+// Muted dark gray for secondary/weakness text on the printer-friendly white paper.
+export const PRINT_WEAK_INK = hslToHex(0, 0, 35);
+
+/** The printer-friendly variant of a card style: white paper + dark ink, section bands a faint accent wash.
+ *  The header/accent palette and the weakness/destructive accents are kept, so the game's identity survives as
+ *  color while the ink-heavy fills and washes (dark Otherscape paper, parchment/tint) drop out. The zebra and
+ *  weakness washes recompute light against the white paper on their own. */
+export function toPrinterFriendly(style: CardTypeStyle): CardTypeStyle {
+   return {
+      surface: buildSurface({
+         paper: WHITE,
+         ink: INK,
+         band: mix(style.palette.accent, WHITE, 0.85),
+         bandInk: INK,
+         weakInk: PRINT_WEAK_INK,
+         weakAccent: style.surface.weakAccent,
+         destructive: style.surface.destructive,
+      }),
+      palette: style.palette,
+   };
+}
 
 // --- City of Mist (light paper; see .card-type-*-com in global.css) ---
 
@@ -234,4 +256,23 @@ export function resolveTrackerPrintStyle(game: GameSystem): TrackerPrintStyle {
    if (game === 'CITY_OF_MIST') return CITY_TRACKER;
    if (game === 'OTHERSCAPE') return OS_TRACKER;
    return LEGENDS_TRACKER;
+}
+
+/** The printer-friendly variant of a tracker style: only the body surface goes white + dark ink (matching
+ *  {@link toPrinterFriendly}); the per-kind palettes (headers, accents, the weakness pill flood) stay colored. */
+export function toPrinterFriendlyTracker(style: TrackerPrintStyle): TrackerPrintStyle {
+   return {
+      surface: buildSurface({
+         paper: WHITE,
+         ink: INK,
+         band: mix(style.status.accent, WHITE, 0.85),
+         bandInk: INK,
+         weakInk: PRINT_WEAK_INK,
+         weakAccent: style.surface.weakAccent,
+         destructive: style.surface.destructive,
+      }),
+      status: style.status,
+      storyTag: style.storyTag,
+      storyTheme: style.storyTheme,
+   };
 }

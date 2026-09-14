@@ -25,8 +25,8 @@ describe('makeStyles(LIGHT) parity', () => {
       expect(styles.tagRowWeakOdd.backgroundColor).toBe(mix(PAPER, DESTRUCTIVE, 0.16));
    });
 
-   it('keeps the parchment desk ground constant', () => {
-      expect(styles.page.backgroundColor).toBe('#efe6d3');
+   it('keeps the page ground constant (plain white sheet)', () => {
+      expect(styles.page.backgroundColor).toBe('#ffffff');
    });
 
    it('memoizes per surface', () => {

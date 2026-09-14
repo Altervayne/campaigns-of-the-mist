@@ -3,14 +3,17 @@
 
 import { View, Text } from '@react-pdf/renderer';
 import { CardFace, Pips, TagRow } from './PdfCardParts';
-import { useSurfaceStyles } from './surfaceStyles';
+import { useSurfaceStyles, usePrinterFriendly } from './surfaceStyles';
 import { SurfaceProvider } from './SurfaceProvider';
-import { CITY_RIFT } from '@/lib/pdfExport/pdfExportPalettes';
+import { CITY_RIFT, toPrinterFriendly, type CardTypeStyle, type TypePalette } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, CityRiftDetails } from '@/lib/types/character';
 
-const { surface, palette } = CITY_RIFT;
+/** The rift color style; printer-friendly swaps only the paper/ink. */
+function useRiftStyle(): CardTypeStyle {
+   return usePrinterFriendly() ? toPrinterFriendly(CITY_RIFT) : CITY_RIFT;
+}
 
-function RiftFrontBody({ details }: { details: CityRiftDetails }) {
+function RiftFrontBody({ details, palette }: { details: CityRiftDetails; palette: TypePalette }) {
    const styles = useSurfaceStyles();
    return (
       <CardFace title="Rift Card" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
@@ -45,7 +48,7 @@ function RiftFrontBody({ details }: { details: CityRiftDetails }) {
    );
 }
 
-function RiftBackBody({ details }: { details: CityRiftDetails }) {
+function RiftBackBody({ details, palette }: { details: CityRiftDetails; palette: TypePalette }) {
    const styles = useSurfaceStyles();
    return (
       <CardFace title="Rift Card" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
@@ -60,17 +63,19 @@ function RiftBackBody({ details }: { details: CityRiftDetails }) {
 }
 
 export function RiftFront({ card }: { card: Card }) {
+   const { surface, palette } = useRiftStyle();
    return (
       <SurfaceProvider surface={surface}>
-         <RiftFrontBody details={card.details as CityRiftDetails} />
+         <RiftFrontBody details={card.details as CityRiftDetails} palette={palette} />
       </SurfaceProvider>
    );
 }
 
 export function RiftBack({ card }: { card: Card }) {
+   const { surface, palette } = useRiftStyle();
    return (
       <SurfaceProvider surface={surface}>
-         <RiftBackBody details={card.details as CityRiftDetails} />
+         <RiftBackBody details={card.details as CityRiftDetails} palette={palette} />
       </SurfaceProvider>
    );
 }

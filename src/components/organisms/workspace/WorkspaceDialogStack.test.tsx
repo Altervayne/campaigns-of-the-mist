@@ -20,6 +20,7 @@ import { ACCEPT_SHEET_IMPORT } from '@/lib/utils/fileAccept';
 vi.mock('@/components/organisms/command-palette/CommandPalette', () => ({ CommandPalette: () => <div /> }));
 vi.mock('@/components/organisms/dialogs/CreateCardDialog', () => ({ CreateCardDialog: () => <div /> }));
 vi.mock('@/components/organisms/dialogs/ChallengeCardEditor', () => ({ ChallengeCardEditor: () => <div /> }));
+vi.mock('@/components/organisms/dialogs/ExportCharacterPdfDialog', () => ({ ExportCharacterPdfDialog: () => <div /> }));
 vi.mock('@/components/organisms/dialogs/settings/SettingsShell', () => ({ SettingsShell: () => <div /> }));
 
 describe('WorkspaceDialogStack import picker', () => {

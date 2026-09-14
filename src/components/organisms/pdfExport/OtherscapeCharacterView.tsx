@@ -5,13 +5,16 @@
 
 import { View, Text, Svg, Polygon, Line, Circle } from '@react-pdf/renderer';
 import { CardFace, TagRow } from './PdfCardParts';
-import { useSurfaceStyles } from './surfaceStyles';
+import { useSurfaceStyles, usePrinterFriendly } from './surfaceStyles';
 import { SurfaceProvider } from './SurfaceProvider';
 import { FACE_W, SANS } from './pdfStyles';
-import { OS_CHARACTER, hslToHex } from '@/lib/pdfExport/pdfExportPalettes';
+import { OS_CHARACTER, toPrinterFriendly, hslToHex, type CardTypeStyle, type TypePalette } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, OtherscapeCharacterDetails } from '@/lib/types/character';
 
-const { surface, palette } = OS_CHARACTER;
+/** The merc color style; printer-friendly swaps only the body paper/ink (the hexagon keeps its own colors). */
+function useMercStyle(): CardTypeStyle {
+   return usePrinterFriendly() ? toPrinterFriendly(OS_CHARACTER) : OS_CHARACTER;
+}
 
 // Hexagon fits the face width at the viewBox aspect ratio (220 x 180).
 const SVG_W = FACE_W - 16;
@@ -27,8 +30,9 @@ const NOISE_LABEL = hslToHex(187, 79, 25);
 const DOT_FILL = hslToHex(0, 0, 20);
 const DOT_STROKE = hslToHex(0, 0, 100);
 
-const ACCENT = palette.accent; // hexagon lines + center
-const LABEL = surface.ink; // vertex labels
+// The hexagon keeps its own colors in both modes; sourced from the merc card's own style, not the print surface.
+const ACCENT = OS_CHARACTER.palette.accent; // hexagon lines + center
+const LABEL = OS_CHARACTER.surface.ink; // vertex labels
 
 type Essence = OtherscapeCharacterDetails['essence'];
 
@@ -137,7 +141,7 @@ function EssenceDiagram({ essence }: { essence: Essence }) {
    );
 }
 
-function CharacterFrontBody({ details }: { details: OtherscapeCharacterDetails }) {
+function CharacterFrontBody({ details, palette }: { details: OtherscapeCharacterDetails; palette: TypePalette }) {
    const styles = useSurfaceStyles();
    const name = essenceName(details.essence);
    return (
@@ -165,7 +169,7 @@ function CharacterFrontBody({ details }: { details: OtherscapeCharacterDetails }
    );
 }
 
-function CharacterBackBody({ details }: { details: OtherscapeCharacterDetails }) {
+function CharacterBackBody({ details, palette }: { details: OtherscapeCharacterDetails; palette: TypePalette }) {
    const styles = useSurfaceStyles();
    return (
       <CardFace title="Merc Card" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
@@ -180,17 +184,19 @@ function CharacterBackBody({ details }: { details: OtherscapeCharacterDetails })
 }
 
 export function MercFront({ card }: { card: Card }) {
+   const { surface, palette } = useMercStyle();
    return (
       <SurfaceProvider surface={surface}>
-         <CharacterFrontBody details={card.details as OtherscapeCharacterDetails} />
+         <CharacterFrontBody details={card.details as OtherscapeCharacterDetails} palette={palette} />
       </SurfaceProvider>
    );
 }
 
 export function MercBack({ card }: { card: Card }) {
+   const { surface, palette } = useMercStyle();
    return (
       <SurfaceProvider surface={surface}>
-         <CharacterBackBody details={card.details as OtherscapeCharacterDetails} />
+         <CharacterBackBody details={card.details as OtherscapeCharacterDetails} palette={palette} />
       </SurfaceProvider>
    );
 }

@@ -6,12 +6,14 @@ import { CardFace } from './PdfCardParts';
 import { GenericThemeFront } from './GenericThemeView';
 import { ImprovementsBody } from './LegendsThemeView';
 import { SurfaceProvider } from './SurfaceProvider';
-import { resolveCityThemeStyle, CITY_CREW } from '@/lib/pdfExport/pdfExportPalettes';
+import { usePrinterFriendly } from './surfaceStyles';
+import { resolveCityThemeStyle, toPrinterFriendly, CITY_CREW } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, CityThemeDetails, CityCrewDetails } from '@/lib/types/character';
 
 export function CityThemeFront({ card }: { card: Card }) {
    const details = card.details as CityThemeDetails;
-   const { surface, palette } = resolveCityThemeStyle(details.themeType);
+   const colorStyle = resolveCityThemeStyle(details.themeType);
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(colorStyle) : colorStyle;
    const footerLabel = details.themeType === 'Mythos' ? 'Mystery' : 'Identity';
    const decayLabel = details.themeType === 'Mythos' ? 'Fade' : 'Crack';
    return (
@@ -35,7 +37,8 @@ export function CityThemeFront({ card }: { card: Card }) {
 
 export function CityThemeBack({ card }: { card: Card }) {
    const details = card.details as CityThemeDetails;
-   const { surface, palette } = resolveCityThemeStyle(details.themeType);
+   const colorStyle = resolveCityThemeStyle(details.themeType);
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(colorStyle) : colorStyle;
    return (
       <SurfaceProvider surface={surface}>
          <CardFace title={details.themebook} type={details.themeType} header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
@@ -47,7 +50,7 @@ export function CityThemeBack({ card }: { card: Card }) {
 
 export function CityCrewFront({ card }: { card: Card }) {
    const details = card.details as CityCrewDetails;
-   const { surface, palette } = CITY_CREW;
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(CITY_CREW) : CITY_CREW;
    return (
       <SurfaceProvider surface={surface}>
          <CardFace title="Crew Theme" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
@@ -69,7 +72,7 @@ export function CityCrewFront({ card }: { card: Card }) {
 
 export function CityCrewBack({ card }: { card: Card }) {
    const details = card.details as CityCrewDetails;
-   const { surface, palette } = CITY_CREW;
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(CITY_CREW) : CITY_CREW;
    return (
       <SurfaceProvider surface={surface}>
          <CardFace title="Crew Theme" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>

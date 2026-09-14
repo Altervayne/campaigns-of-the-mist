@@ -7,14 +7,16 @@ import { CardFace } from './PdfCardParts';
 import { GenericThemeFront } from './GenericThemeView';
 import { ImprovementsBody } from './LegendsThemeView';
 import { SurfaceProvider } from './SurfaceProvider';
-import { resolveOtherscapeThemeStyle, OS_CREW } from '@/lib/pdfExport/pdfExportPalettes';
+import { usePrinterFriendly } from './surfaceStyles';
+import { resolveOtherscapeThemeStyle, toPrinterFriendly, OS_CREW } from '@/lib/pdfExport/pdfExportPalettes';
 import type { Card, OtherscapeThemeDetails, OtherscapeCrewDetails, OtherscapeThemeType } from '@/lib/types/character';
 
 const RITUAL_LABEL: Record<OtherscapeThemeType, string> = { Mythos: 'Ritual', Self: 'Identity', Noise: 'Itch' };
 
 export function OtherscapeThemeFront({ card }: { card: Card }) {
    const details = card.details as OtherscapeThemeDetails;
-   const { surface, palette } = resolveOtherscapeThemeStyle(details.themeType);
+   const colorStyle = resolveOtherscapeThemeStyle(details.themeType);
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(colorStyle) : colorStyle;
    return (
       <SurfaceProvider surface={surface}>
          <CardFace title={details.themebook} type={details.themeType} header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
@@ -36,7 +38,8 @@ export function OtherscapeThemeFront({ card }: { card: Card }) {
 
 export function OtherscapeThemeBack({ card }: { card: Card }) {
    const details = card.details as OtherscapeThemeDetails;
-   const { surface, palette } = resolveOtherscapeThemeStyle(details.themeType);
+   const colorStyle = resolveOtherscapeThemeStyle(details.themeType);
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(colorStyle) : colorStyle;
    return (
       <SurfaceProvider surface={surface}>
          <CardFace title={details.themebook} type={details.themeType} header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
@@ -48,7 +51,7 @@ export function OtherscapeThemeBack({ card }: { card: Card }) {
 
 export function OtherscapeCrewFront({ card }: { card: Card }) {
    const details = card.details as OtherscapeCrewDetails;
-   const { surface, palette } = OS_CREW;
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(OS_CREW) : OS_CREW;
    return (
       <SurfaceProvider surface={surface}>
          <CardFace title="Crew Theme" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>
@@ -70,7 +73,7 @@ export function OtherscapeCrewFront({ card }: { card: Card }) {
 
 export function OtherscapeCrewBack({ card }: { card: Card }) {
    const details = card.details as OtherscapeCrewDetails;
-   const { surface, palette } = OS_CREW;
+   const { surface, palette } = usePrinterFriendly() ? toPrinterFriendly(OS_CREW) : OS_CREW;
    return (
       <SurfaceProvider surface={surface}>
          <CardFace title="Crew Theme" header={palette.header} headerFg={palette.headerFg} accent={palette.accent}>

@@ -17,3 +17,12 @@ export function useSurfaceStyles(): ReturnType<typeof makeStyles> {
 export function useSurface(): Surface {
    return useContext(SurfaceContext);
 }
+
+// Printer-friendly mode, carried alongside the surface so each card view can swap its color style for the
+// white-paper variant before it resolves its surface. Default off (full-color export).
+export const PrintModeContext = createContext<boolean>(false);
+
+/** Whether the document is rendering in printer-friendly mode. */
+export function usePrinterFriendly(): boolean {
+   return useContext(PrintModeContext);
+}

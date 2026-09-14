@@ -1493,6 +1493,14 @@
       "weaknessTagCountLabel": "Traits de Contrainte",
       "gearTagCountLabel": "Objets d'Équipement"
    },
+   "ExportPdfDialog": {
+      "title": "[TO COMPLETE]",
+      "description": "[TO COMPLETE]",
+      "printerFriendlyLabel": "[TO COMPLETE]",
+      "printerFriendlyHint": "[TO COMPLETE]",
+      "exportButton": "[TO COMPLETE]",
+      "generating": "[TO COMPLETE]"
+   },
    "SettingsShell": {
       "title": "Paramètres de l'Application",
       "groups": {

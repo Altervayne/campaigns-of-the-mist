@@ -36,8 +36,8 @@ export const TRACKER_STORYTAG_H = 34; // 220 x 55 on screen
 export const TRACKER_STORYTHEME_W = 195;
 export const TRACKER_STORYTHEME_H = 171; // 250 x 220 on screen
 
-// The desk behind the cards: a fixed parchment ground, not a card surface.
-const PAGE_GROUND = '#efe6d3';
+// The page behind the cards: a plain white sheet, not a card surface.
+const PAGE_GROUND = '#ffffff';
 
 type StyleSheetInput = Parameters<typeof StyleSheet.create>[0];
 
