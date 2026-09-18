@@ -56,12 +56,14 @@ export const DESKTOP_MAPS_TUTORIAL: TutorialDefinition = {
          advance: { on: 'next-click' },
       },
       {
-         // A lit look at the whole surface: pan/zoom freely, then Next. Full-surface anchor, no dim.
+         // A lit look at the whole surface: pan/zoom freely, then Next. Full-surface anchor, no dim. The card
+         // hugs the left edge (never centered) so the middle of the canvas stays clear to drag on - a centered
+         // card sits right over the area the beat asks you to work.
          id: 'canvas',
          anchorKey: 'map-canvas',
          titleKey: 'Tutorial.maps.canvas_title',
          bodyKey: 'Tutorial.maps.canvas_body',
-         placement: 'center',
+         placement: 'left',
          interaction: 'anchor-only',
          scrim: 'none',
          advance: { on: 'next-click' },
@@ -104,17 +106,20 @@ export const DESKTOP_MAPS_TUTORIAL: TutorialDefinition = {
       },
       {
          // Gate: the user drags out a region on the lit canvas. The fixture's one region sets the baseline, so
-         // the count gate can't be pre-satisfied. Lit + anchor-only so the drag reaches the surface.
+         // the count gate can't be pre-satisfied. Lit + anchor-only so the drag reaches the surface. A fresh
+         // region opens its detail window; close it on the way forward so it doesn't linger over later beats.
          id: 'draw-region',
          onArrive: [
             { type: 'map', action: { kind: 'setMapMode', mode: 'edit' } },
             { type: 'map', action: { kind: 'setTool', tool: 'region' } },
             { type: 'map', action: { kind: 'setRegionKind', regionKind: 'rect' } },
          ],
+         onForward: { type: 'map', action: { kind: 'closeAllPlaces' } },
          anchorKey: 'map-canvas',
          titleKey: 'Tutorial.maps.drawRegion_title',
          bodyKey: 'Tutorial.maps.drawRegion_body',
-         placement: 'center',
+         // Left edge, never centered - the middle of the canvas must stay clear for the drag.
+         placement: 'left',
          interaction: 'anchor-only',
          scrim: 'none',
          advance: {
@@ -136,16 +141,19 @@ export const DESKTOP_MAPS_TUTORIAL: TutorialDefinition = {
          advance: { on: 'next-click' },
       },
       {
-         // Gate: the user drops a POI on the lit canvas. The fixture's one POI sets the baseline.
+         // Gate: the user drops a POI on the lit canvas. The fixture's one POI sets the baseline. A new POI opens
+         // its detail window; close it on the way forward so it doesn't linger over later beats.
          id: 'place-poi',
          onArrive: [
             { type: 'map', action: { kind: 'setMapMode', mode: 'edit' } },
             { type: 'map', action: { kind: 'setTool', tool: 'poi' } },
          ],
+         onForward: { type: 'map', action: { kind: 'closeAllPlaces' } },
          anchorKey: 'map-canvas',
          titleKey: 'Tutorial.maps.placePoi_title',
          bodyKey: 'Tutorial.maps.placePoi_body',
-         placement: 'center',
+         // Left edge, never centered - the middle of the canvas must stay clear for the click.
+         placement: 'left',
          interaction: 'anchor-only',
          scrim: 'none',
          advance: {
@@ -206,7 +214,9 @@ export const DESKTOP_MAPS_TUTORIAL: TutorialDefinition = {
          anchorKey: 'map-canvas',
          titleKey: 'Tutorial.maps.submaps_title',
          bodyKey: 'Tutorial.maps.submaps_body',
-         placement: 'center',
+         // Left edge, not centered: the card must clear the region it points at (a centered card sits right
+         // over it on the full-canvas anchor).
+         placement: 'left',
          interaction: 'anchor-only',
          scrim: 'none',
          advance: { on: 'next-click' },
@@ -223,7 +233,9 @@ export const DESKTOP_MAPS_TUTORIAL: TutorialDefinition = {
          anchorKey: 'map-canvas',
          titleKey: 'Tutorial.maps.descend_title',
          bodyKey: 'Tutorial.maps.descend_body',
-         placement: 'center',
+         // Left edge, not centered: the card must leave the region visible AND clickable so the user can
+         // click its Enter chip to descend (a centered card covers it and blocks the click).
+         placement: 'left',
          interaction: 'anchor-only',
          scrim: 'none',
          advance: {
