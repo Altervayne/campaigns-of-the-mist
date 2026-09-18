@@ -5,6 +5,7 @@ import { type Table } from 'dexie';
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { overviewKey } from './mapTiling';
 import { MapRepositoryError } from './mapErrors';
+import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
 
 // -- Type Imports --
 import type { MapTileRecord } from './mapTileRecords';
@@ -33,6 +34,8 @@ async function runWriteTransaction<T>(tables: Table[], work: () => Promise<T>): 
  * worker and writing only the missing tiles.
  */
 export function storeMapTile(input: { key: string; sourceHash: string; blob: Blob }): Promise<void> {
+   // The demo map is non-oversized (no tiling), but guard so a demo source can never write a tile row.
+   if (isDemoId(input.sourceHash)) return Promise.resolve();
    return runWriteTransaction([db.mapTiles], async () => {
       const alreadyStored = await db.mapTiles.where('key').equals(input.key).count();
       if (alreadyStored > 0) return;
@@ -49,6 +52,7 @@ export function storeMapTile(input: { key: string; sourceHash: string; blob: Blo
 
 /** Returns a tile's blob for `key`, or `undefined` when absent. */
 export async function getMapTileBlob(key: string): Promise<Blob | undefined> {
+   if (isDemoId(key)) return undefined; // a demo source is namespaced by its prefixed hash; never Dexie
    const record = await db.mapTiles.get(key);
    return record?.blob;
 }
@@ -140,6 +144,7 @@ export async function readMapTileAccess(): Promise<Record<string, number>> {
 
 /** Stamps `sourceHash` as viewed now (read-modify-write the single access row). */
 export async function touchMapTileAccess(sourceHash: string): Promise<void> {
+   if (isDemoId(sourceHash)) return; // a demo source has no tiles; never stamp the access row
    const access = await readMapTileAccess();
    access[sourceHash] = Date.now();
    await db.meta.put({ key: MAP_TILE_ACCESS_KEY, value: access });

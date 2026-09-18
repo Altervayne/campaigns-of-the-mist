@@ -4,6 +4,8 @@ import { type Table } from 'dexie';
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { MapRepositoryError } from './mapErrors';
+import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
+import { DEMO_MAP_IMAGE_URL } from '@/lib/tutorial/demo/demoMapImage';
 
 // -- Type Imports --
 import type { MapAssetRecord } from './mapAssetRecords';
@@ -47,6 +49,8 @@ export function storeMapAsset(input: {
    height: number;
    byteSize: number;
 }): Promise<string> {
+   // The demo map's image is a bundled asset served through `getMapBlob`, never stored: swallow the write.
+   if (isDemoId(input.hash)) return Promise.resolve(input.hash);
    return runWriteTransaction([db.mapAssets], async () => {
       // Existence check on the primary key only - never loads the (potentially large) blob.
       const alreadyStored = await db.mapAssets.where('hash').equals(input.hash).count();
@@ -68,12 +72,15 @@ export function storeMapAsset(input: {
 
 /** Returns just the stored blob for `hash`, or `undefined` when no such asset exists. */
 export async function getMapBlob(hash: string): Promise<Blob | undefined> {
+   // The demo map's base texture short-circuits to the bundled image (mirrors the portrait seam), never Dexie.
+   if (isDemoId(hash)) return (await fetch(DEMO_MAP_IMAGE_URL)).blob();
    const record = await db.mapAssets.get(hash);
    return record?.blob;
 }
 
 /** Returns the full stored record for `hash` (blob + metadata), or `undefined` when absent. */
 export function getMapAsset(hash: string): Promise<MapAssetRecord | undefined> {
+   if (isDemoId(hash)) return Promise.resolve(undefined); // the demo image is bundled, never an asset row
    return db.mapAssets.get(hash);
 }
 

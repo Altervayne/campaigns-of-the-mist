@@ -8,8 +8,9 @@ import { cn } from '@/lib/utils';
     without one it is a square icon button (the creation tools, whose glyphs are self-evident + whose click
     opens the detail sub-bar). `title` is the hover tooltip and the a11y label either way; an optional `shortcut`
     trails the tooltip as a muted keycap (kept out of the a11y label), and an optional `shortcutHint` adds a muted
-    second line (e.g. a repeat-to-cycle note). Chrome is app tokens only. */
-export function MapToolButton({ active, title, label, shortcut, shortcutHint, onClick, children }: { active: boolean; title: string; label?: string; shortcut?: string; shortcutHint?: string; onClick: () => void; children: React.ReactNode }) {
+    second line (e.g. a repeat-to-cycle note). Chrome is app tokens only. An optional `dataTutorial` stamps a
+    `data-tutorial` anchor on the button for the tutorial engine. */
+export function MapToolButton({ active, title, label, shortcut, shortcutHint, onClick, children, dataTutorial }: { active: boolean; title: string; label?: string; shortcut?: string; shortcutHint?: string; onClick: () => void; children: React.ReactNode; dataTutorial?: string }) {
    return (
       <Tooltip>
          <TooltipTrigger asChild>
@@ -18,6 +19,7 @@ export function MapToolButton({ active, title, label, shortcut, shortcutHint, on
                onClick={onClick}
                aria-label={title}
                aria-pressed={active}
+               data-tutorial={dataTutorial}
                className={cn(
                   'flex h-7 shrink-0 items-center justify-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   label ? 'gap-1.5 px-2' : 'w-7',

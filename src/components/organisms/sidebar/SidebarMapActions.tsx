@@ -45,6 +45,7 @@ export function SidebarMapActions({ isCollapsed, saveMapToDrawer, saveMapAsToDra
                onClick={toggleMapMode}
                variant={viewLocked ? 'default' : 'secondary'}
                Icon={viewLocked ? Eye : Pencil}
+               data-tutorial="map-mode-toggle"
             >
                {viewLocked ? t('WorkspacePage.SidebarMenu.mapViewMode') : t('WorkspacePage.SidebarMenu.editMode')}
             </SidebarButton>

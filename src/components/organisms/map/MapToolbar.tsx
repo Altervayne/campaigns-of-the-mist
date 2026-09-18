@@ -74,7 +74,7 @@ export function MapToolbar() {
    }, []);
 
    return (
-      <div className="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100%-2.5rem)] -translate-x-1/2 flex-col items-center gap-1.5">
+      <div className="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100%-2.5rem)] -translate-x-1/2 flex-col items-center gap-1.5" data-tutorial="map-toolbar">
          {tool === 'quick' ? <QuickPinPicker /> : null}
 
          {/* Single bar: Select, the icon-only creation tools, the contextual arming section, then the view
@@ -92,13 +92,13 @@ export function MapToolbar() {
                      <>
                         <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
 
-                        <MapToolButton active={pinActive} title={t('MapView.tool.pin')} onClick={() => setTool(lastPinToolRef.current)}>
+                        <MapToolButton active={pinActive} title={t('MapView.tool.pin')} onClick={() => setTool(lastPinToolRef.current)} dataTutorial="map-tool-poi">
                            <MapPin className="h-4 w-4" />
                         </MapToolButton>
-                        <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} shortcut="R" shortcutHint={t('MapView.tool.repeatCycles')} onClick={() => setTool('region')}>
+                        <MapToolButton active={tool === 'region'} title={t('MapView.tool.region')} shortcut="R" shortcutHint={t('MapView.tool.repeatCycles')} onClick={() => setTool('region')} dataTutorial="map-tool-region">
                            <SquareDashedMousePointer className="h-4 w-4" />
                         </MapToolButton>
-                        <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} shortcut="T" onClick={() => setTool('path')}>
+                        <MapToolButton active={tool === 'path'} title={t('MapView.tool.path')} shortcut="T" onClick={() => setTool('path')} dataTutorial="map-tool-path">
                            <Spline className="h-4 w-4" />
                         </MapToolButton>
                         <MapToolButton active={tool === 'measure'} title={t('MapView.tool.measure')} shortcut="M" shortcutHint={t('MapView.tool.repeatCycles')} onClick={() => setTool('measure')}>

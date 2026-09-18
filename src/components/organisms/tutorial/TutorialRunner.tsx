@@ -11,6 +11,7 @@ import { useTutorialStore, returnToEntryPoint } from '@/lib/tutorial/tutorialSto
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
+import { useMapStore } from '@/lib/stores/mapStore';
 import { useNavigatorStore } from '@/lib/navigator/navigatorStore';
 import { getActiveCharacterStore } from '@/lib/character/characterStoreRegistry';
 import { getActiveNoteStore } from '@/lib/notes/noteStoreRegistry';
@@ -176,9 +177,10 @@ export default function TutorialRunner() {
             advanceOrComplete();
          };
          // A gate may read a store outside the app-level trio: the ACTIVE character store (create a status,
-         // story tag, card, journal, or portrait), the ACTIVE note store (type into the note body), or the
-         // Navigator (crawl a caret to grow `expandedIds`). Subscribe to each, else those mutations fire on a
-         // store nothing here listens to and the gate never advances.
+         // story tag, card, journal, or portrait), the ACTIVE note store (type into the note body), the
+         // Navigator (crawl a caret to grow `expandedIds`), or the singleton MAP store (place a POI, draw a
+         // region/path, descend a level). Subscribe to each, else those mutations fire on a store nothing here
+         // listens to and the gate never advances.
          const characterStore = getActiveCharacterStore();
          const noteStore = getActiveNoteStore();
          const unsubscribers = [
@@ -186,6 +188,7 @@ export default function TutorialRunner() {
             useAppSettingsStore.subscribe(check),
             useTabManagerStore.subscribe(check),
             useNavigatorStore.subscribe(check),
+            useMapStore.subscribe(check),
             ...(characterStore ? [characterStore.subscribe(check)] : []),
             ...(noteStore ? [noteStore.subscribe(check)] : []),
          ];

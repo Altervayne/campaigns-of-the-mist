@@ -2,6 +2,7 @@
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { getRegion } from './mapRegionRepository';
 import { listAssignmentsForEntities, reapEntityAssignmentsBulk, restoreAssignments } from '@/lib/tags/tagRepository';
+import * as demoMapBackend from '@/lib/tutorial/demo/demoMapBackend';
 
 // -- Type Imports --
 import type { MapNode, MapPin, MapRegion } from '@/lib/types/map';
@@ -14,6 +15,11 @@ import type { TagAssignmentRecord } from '@/lib/tags/tagRecords';
  * links survive. Assets and tiles (incl. place cover images) are NOT touched here: they garbage-collect by
  * reference (a hash referenced by no surviving row is reclaimed by the existing sweeps), so removing the
  * rows is enough.
+ *
+ * A demo subtree (owned by the tutorial engine's in-memory backend, classified by the sentinel prefix on the
+ * root/parent id, or the reverse index on a region id) routes here to that backend, touching Dexie for
+ * NOTHING. A demo tree never spans into real Dexie, so branching on the root/region id keeps a whole scan or
+ * cascade in memory. Real ids are unchanged.
  */
 
 /**
@@ -21,6 +27,7 @@ import type { TagAssignmentRecord } from '@/lib/tags/tagRecords';
  * indexes cleanly (only null-parent roots are absent from the index), so each level is one index query.
  */
 export async function collectSubtreeMapIds(rootId: string): Promise<string[]> {
+   if (demoMapBackend.ownsNode(rootId)) return demoMapBackend.collectSubtreeMapIds(rootId);
    const collected: string[] = [rootId];
    let frontier = [rootId];
    while (frontier.length > 0) {
@@ -37,6 +44,7 @@ export async function collectSubtreeMapIds(rootId: string): Promise<string[]> {
  * in ONE transaction. Idempotent. The freed images/tiles are left for the reference-counted GC.
  */
 export async function deleteMapSubtree(rootId: string): Promise<void> {
+   if (demoMapBackend.ownsNode(rootId)) return demoMapBackend.deleteMapSubtree(rootId);
    const ids = await collectSubtreeMapIds(rootId);
    await db.transaction('rw', [db.maps, db.mapRegions, db.mapPins, db.tagAssignments], async () => {
       // Reap the places' tag assignments before their rows (both POI ids and region ids are `mapLocation` entityIds).
@@ -55,6 +63,7 @@ export async function deleteMapSubtree(rootId: string): Promise<void> {
  * Backs the empty-scratch discard, which reaps a blank "New map" tab so it never lingers as drawer clutter.
  */
 export async function isMapSubtreeEmpty(rootId: string): Promise<boolean> {
+   if (demoMapBackend.ownsNode(rootId)) return demoMapBackend.isMapSubtreeEmpty(rootId);
    const ids = await collectSubtreeMapIds(rootId);
    const nodes = await db.maps.where('id').anyOf(ids).toArray();
    if (nodes.some((node) => node.imageAssetHash || node.assembly)) return false;
@@ -69,6 +78,7 @@ export async function isMapSubtreeEmpty(rootId: string): Promise<boolean> {
  * the region is already gone.
  */
 export async function deleteRegionAndChild(regionId: string): Promise<void> {
+   if (demoMapBackend.ownsRegion(regionId)) return demoMapBackend.deleteRegionAndChild(regionId);
    const region = await getRegion(regionId);
    if (!region) return;
    if (region.target.kind === 'owned') await deleteMapSubtree(region.target.childMapId);
@@ -99,6 +109,11 @@ export interface RegionSubtreeSnapshot {
  * revives it id-stable.
  */
 export async function snapshotRegionSubtree(regionId: string): Promise<RegionSubtreeSnapshot | null> {
+   if (demoMapBackend.ownsRegion(regionId)) {
+      const snapshot = await demoMapBackend.snapshotRegionSubtree(regionId);
+      // Demo places carry no tag joins, so the capture has no assignments.
+      return snapshot ? { ...snapshot, assignments: [] } : null;
+   }
    const region = await getRegion(regionId);
    if (!region) return null;
    if (region.target.kind !== 'owned') {
@@ -123,6 +138,7 @@ export async function snapshotRegionSubtree(regionId: string): Promise<RegionSub
  * redo and any later commands referencing those ids stay valid. Idempotent.
  */
 export function restoreRegionSubtree(snapshot: RegionSubtreeSnapshot): Promise<void> {
+   if (demoMapBackend.ownsNode(snapshot.region.parentMapId)) return demoMapBackend.restoreRegionSubtree(snapshot);
    return db.transaction('rw', [db.maps, db.mapRegions, db.mapPins, db.tagAssignments], async () => {
       await db.maps.bulkPut(snapshot.maps);
       await db.mapRegions.bulkPut([...snapshot.regions, snapshot.region]);

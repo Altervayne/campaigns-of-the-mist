@@ -1,6 +1,7 @@
 // -- Type Imports --
 import type { LucideIcon } from 'lucide-react';
 import type { BoardAction } from '@/lib/stores/appGeneralStateStore';
+import type { MapTool, RegionKind } from '@/lib/stores/mapStore';
 import type { MobileNavAction } from '@/lib/mobile/mobileNavTypes';
 
 export type TutorialPlatform = 'mobile' | 'desktop';
@@ -13,7 +14,8 @@ export type TutorialSystem =
    | 'portals'
    | 'drawer'
    | 'themes'
-   | 'palette';
+   | 'palette'
+   | 'maps';
 export type TutorialPlacement = 'top' | 'bottom' | 'left' | 'right' | 'center';
 
 /** How far a directional cue travels. */
@@ -43,6 +45,23 @@ export type TutorialGestureCue = {
  * verbs live here: focus-or-open an existing tab, toggle a flag, open a dialog. Nothing
  * that writes a new record (the engine performs zero repository writes).
  */
+/**
+ * A serializable drive for the map singleton (the demo map tab). Resolved fresh against `useMapStore` at
+ * dispatch. Only idempotent, harmless verbs: set a tool/mode/shape, arm a legend type, request a fit, clear
+ * a selection or the open detail windows, descend into a demo region by id, or ascend back to the tab root.
+ * Nothing writes a new record.
+ */
+export type MapTutorialAction =
+   | { kind: 'setTool'; tool: MapTool }
+   | { kind: 'setMapMode'; mode: 'view' | 'edit' }
+   | { kind: 'setRegionKind'; regionKind: RegionKind }
+   | { kind: 'armLegendKey'; key: string | null }
+   | { kind: 'requestFit' }
+   | { kind: 'clearSelection' }
+   | { kind: 'closeAllPlaces' }
+   | { kind: 'enterRegion'; regionId: string }
+   | { kind: 'goToRoot' };
+
 export type TutorialAction =
    | { type: 'openBoardTab'; boardId: string }
    | { type: 'openNoteTab'; noteId: string }
@@ -59,6 +78,7 @@ export type TutorialAction =
    | { type: 'setSettingsSection'; section: string }
    | { type: 'clearJourney' }
    | { type: 'board'; action: BoardAction }
+   | { type: 'map'; action: MapTutorialAction }
    | { type: 'mobileNav'; action: MobileNavAction };
 
 /** How a gated step detects the user's real action. */
@@ -139,6 +159,6 @@ export interface TutorialDefinition {
     * `'note'` seeds a single throwaway note; `'portal-graph'` seeds a two-board-plus-note graph the Navigator
     * crawls; `'drawer'` seeds a read-only demo library the drawer reads through an in-memory overlay.
     */
-   needsDemo?: 'character' | 'board' | 'note' | 'portal-graph' | 'drawer';
+   needsDemo?: 'character' | 'board' | 'note' | 'portal-graph' | 'drawer' | 'map';
    steps: TutorialStep[];
 }

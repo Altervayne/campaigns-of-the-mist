@@ -2233,6 +2233,9 @@
          "commandPalette": {
             "teach": "La barre de commandes au clavier : l'ouvrir, la rechercher, exécuter des commandes, et les commandes à plusieurs étapes."
          },
+         "maps": {
+            "teach": "[TO COMPLETE]"
+         },
          "mobileSheet": {
             "teach": "Votre nom, vos suivis et vos cartes, la ceinture à outils, et les gestes tactiles qui les pilotent."
          },
@@ -2543,6 +2546,36 @@
          "multiStep_body": "Certaines commandes ont besoin d'un détail avant de pouvoir aboutir, alors elles ouvrent une page de suivi au lieu de s'exécuter aussitôt. Essayez Nouveau Suivi. Elle demande quel type, puis vous demande de le nommer, et sa création le fait apparaître sur la fiche devant vous. La touche Retour arrière recule d'une page si vous changez d'avis.",
          "wrap_title": "Voilà la Palette de Commandes",
          "wrap_body": "Vous avez ouvert la palette, l'avez fouillée, exécuté une commande, et parcouru une commande qui en demandait plus. Elle est toujours à un Ctrl ou Cmd + K, où que vous soyez. Voilà toute l'application de bureau, et vous en avez maintenant vu chaque partie. Vous pouvez rejouer n'importe quelle leçon depuis la section Apprendre de vos Paramètres."
+      },
+      "maps": {
+         "welcome_body": "[TO COMPLETE]",
+         "canvas_title": "[TO COMPLETE]",
+         "canvas_body": "[TO COMPLETE]",
+         "toolbar_body": "[TO COMPLETE]",
+         "mode_title": "[TO COMPLETE]",
+         "mode_body": "[TO COMPLETE]",
+         "regionTool_title": "[TO COMPLETE]",
+         "regionTool_body": "[TO COMPLETE]",
+         "drawRegion_title": "[TO COMPLETE]",
+         "drawRegion_body": "[TO COMPLETE]",
+         "poiTool_title": "[TO COMPLETE]",
+         "poiTool_body": "[TO COMPLETE]",
+         "placePoi_title": "[TO COMPLETE]",
+         "placePoi_body": "[TO COMPLETE]",
+         "quickPins_title": "[TO COMPLETE]",
+         "quickPins_body": "[TO COMPLETE]",
+         "routes_title": "[TO COMPLETE]",
+         "routes_body": "[TO COMPLETE]",
+         "legend_title": "[TO COMPLETE]",
+         "legend_body": "[TO COMPLETE]",
+         "submaps_title": "[TO COMPLETE]",
+         "submaps_body": "[TO COMPLETE]",
+         "descend_title": "[TO COMPLETE]",
+         "descend_body": "[TO COMPLETE]",
+         "breadcrumb_title": "[TO COMPLETE]",
+         "breadcrumb_body": "[TO COMPLETE]",
+         "wrap_title": "[TO COMPLETE]",
+         "wrap_body": "[TO COMPLETE]"
       }
    },
    "ThemeCard": {
@@ -2991,6 +3024,7 @@
       "tutorials": "Tutoriels",
       "appNavigation": "Navigation dans l'App",
       "theBoard": "Le Tableau",
+      "theMap": "[TO COMPLETE]",
       "portalsAndTheNavigator": "Les Portails et le Navigateur",
       "theDrawer": "Le Tiroir",
       "themes": "Les Thèmes",

@@ -2233,6 +2233,9 @@
          "commandPalette": {
             "teach": "The keyboard command bar: opening it, searching, running commands, and multi-step commands."
          },
+         "maps": {
+            "teach": "The canvas, regions and points, quick pins, routes and scale, the legend, and submaps."
+         },
          "mobileSheet": {
             "teach": "Your name, trackers and cards, the toolbelt, and the touch gestures that drive them."
          },
@@ -2543,6 +2546,36 @@
          "multiStep_body": "Some commands need a detail before they can finish, so they open a follow-up page instead of running at once. Try New Tracker. It asks what kind, then asks you to name it, and creating it lands on the sheet in front of you. Backspace steps back a page if you change your mind.",
          "wrap_title": "That's the Command Palette",
          "wrap_body": "You have opened the palette, searched it, run a command, and walked one that asked for more. It is always a Ctrl or Cmd + K away, wherever you are. That is the whole desktop app, and you have now seen every part of it. You can replay any lesson from the Learn section in your Settings."
+      },
+      "maps": {
+         "welcome_body": "A map is a place your players explore: a picture you mark up with regions, points of interest, routes and pins, and that opens into deeper maps as you go. This lesson works a demo map, so nothing you do here touches your own.",
+         "canvas_title": "The Canvas",
+         "canvas_body": "This is the map surface. Drag to pan and scroll to zoom, the same as the board. Move around a little, then continue.",
+         "toolbar_body": "The bottom bar holds your tools: Select, then the creation tools (Pin, Region, Route, Measure), the active tool's options, and the view controls. We will use a few of them.",
+         "mode_title": "View and Edit",
+         "mode_body": "A map has two modes, shared across its whole tree. Edit is where you author it; View locks it down to a clean, read-only surface for the table. This button flips between them, and we will stay in Edit.",
+         "regionTool_title": "The Region Tool",
+         "regionTool_body": "A region is an area you draw on the map. It carries a name, a colour and notes, and it opens into a map of its own. This is the region tool, armed and ready.",
+         "drawRegion_title": "Draw a Region",
+         "drawRegion_body": "Drag out a box anywhere on the map to draw a region. Go ahead: press, drag, and release.",
+         "poiTool_title": "The Pin Tool",
+         "poiTool_body": "A point of interest marks a single spot: a door, a landmark, a trap. This is the Pin tool, set to drop one.",
+         "placePoi_title": "Place a Point",
+         "placePoi_body": "Click anywhere on the map to drop a point of interest. Try it.",
+         "quickPins_title": "Quick Pins",
+         "quickPins_body": "Quick pins stamp a repeated marker from a shared legend, so the same kind of thing looks the same everywhere. Choose a type here, then stamp as many as you like. The demo comes with one ready to use.",
+         "routes_title": "Routes, Ruler and Scale",
+         "routes_body": "The Route tool draws paths across the map, the Measure tool checks a distance, and once you set a scale from the bar in the corner the map reads in real units. The demo already has a route drawn for you.",
+         "legend_title": "The Legend",
+         "legend_body": "The legend on the left lists your pin types and the tags in use on this map. Each row is an eye toggle, so you can dim or hide a whole kind of marker at once and read the map one layer at a time.",
+         "submaps_title": "Maps Within Maps",
+         "submaps_body": "Every region opens into its own map. The blue region here already holds one, built and waiting. Find it on the canvas, and notice its Enter chip.",
+         "descend_title": "Go Deeper",
+         "descend_body": "Each region carries an Enter chip at its corner. Click it on the blue region to descend into the map it holds; the whole surface flies in around you.",
+         "breadcrumb_title": "Finding Your Way Back",
+         "breadcrumb_body": "This is the deeper map. The trail up top shows where you are: click a crumb, or the up arrow, to climb back out. Continue when you are ready.",
+         "wrap_title": "That's Maps",
+         "wrap_body": "You have drawn a region, dropped a point, and dived into a submap. Undo (Ctrl or Cmd + Z) walks back any change, and the command palette reaches every map action. A map lives in your Drawer like anything else: save it, park it, or export it to share. You can replay this lesson any time from the Learn section in your Settings."
       }
    },
    "ThemeCard": {
@@ -2991,6 +3024,7 @@
       "tutorials": "Tutorials",
       "appNavigation": "App Navigation",
       "theBoard": "The Board",
+      "theMap": "The Map",
       "portalsAndTheNavigator": "Portals and the Navigator",
       "theDrawer": "The Drawer",
       "themes": "Themes",

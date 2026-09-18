@@ -2,10 +2,11 @@
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
+import { useMapStore } from '@/lib/stores/mapStore';
 
 // -- Type Imports --
 import type { MobileNavAction } from '@/lib/mobile/mobileNavTypes';
-import type { TutorialAction } from './tutorialTypes';
+import type { MapTutorialAction, TutorialAction } from './tutorialTypes';
 
 /**
  * How long a queued nav request waits for the page to consume it. A drain lands within a render cycle, so
@@ -112,8 +113,50 @@ export function runTutorialAction(action: TutorialAction): void | Promise<void> 
       case 'board':
          general.requestBoardAction(action.action);
          return;
+      case 'map':
+         return runMapTutorialAction(action.action);
       case 'mobileNav':
          return dispatchMobileNav(action.action);
+   }
+}
+
+/**
+ * Drives the map singleton for a `{type:'map'}` action. The map store is a module singleton (only the active
+ * tab is resident), so this calls its actions directly - no bridge - reading state fresh at dispatch. Every
+ * verb is idempotent and writes no new record; `enterRegion` resolves the live region by id (a no-op when gone).
+ */
+function runMapTutorialAction(action: MapTutorialAction): void | Promise<void> {
+   const map = useMapStore.getState().actions;
+   switch (action.kind) {
+      case 'setTool':
+         map.setTool(action.tool);
+         return;
+      case 'setMapMode':
+         return map.setMapMode(action.mode);
+      case 'setRegionKind':
+         map.setRegionKind(action.regionKind);
+         return;
+      case 'armLegendKey':
+         map.armLegendKey(action.key);
+         return;
+      case 'requestFit':
+         map.requestFit();
+         return;
+      case 'clearSelection':
+         map.clearSelection();
+         return;
+      case 'closeAllPlaces':
+         map.closeAllPlaces();
+         return;
+      case 'enterRegion': {
+         const region = useMapStore.getState().regions.find((entry) => entry.id === action.regionId);
+         if (region) map.enterRegion(region);
+         return;
+      }
+      case 'goToRoot':
+         // Ascend to the tab root (a no-op when already there), so a descend gate always starts from the top.
+         map.goToTrailNode(0);
+         return;
    }
 }
 

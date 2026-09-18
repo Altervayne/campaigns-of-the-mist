@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-label="Demo map placeholder">
+   <defs>
+      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#2f4858"/>
+         <stop offset="1" stop-color="#1d2f3a"/>
+      </linearGradient>
+      <linearGradient id="land" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#c8b487"/>
+         <stop offset="1" stop-color="#9c8859"/>
+      </linearGradient>
+   </defs>
+   <rect width="1600" height="1000" fill="url(#sea)"/>
+   <path d="M240 620 C 360 380 620 300 820 360 C 1000 414 1120 340 1300 420 C 1420 474 1440 660 1300 760 C 1120 880 820 840 620 800 C 420 760 180 800 240 620 Z" fill="url(#land)"/>
+   <path d="M700 470 C 760 500 840 500 900 540 C 960 580 940 660 860 680 C 780 700 700 660 680 590 C 664 536 660 500 700 470 Z" fill="#8a7648" opacity="0.7"/>
+   <circle cx="560" cy="560" r="10" fill="#4a5262"/>
+   <circle cx="1080" cy="520" r="10" fill="#4a5262"/>
+   <g stroke="#26343f" stroke-width="2" opacity="0.35" fill="none">
+      <path d="M0 250 H1600 M0 500 H1600 M0 750 H1600 M400 0 V1000 M800 0 V1000 M1200 0 V1000"/>
+   </g>
+</svg>

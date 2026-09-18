@@ -104,7 +104,7 @@ export function MapWorkspace() {
    }, [bakeAssembly, t]);
 
    return (
-      <div className="absolute inset-0 bg-background">
+      <div className="absolute inset-0 bg-background" data-tutorial="map-canvas">
          {status === 'loading' && !map && !previousLevel ? (
             <div className="flex h-full items-center justify-center text-muted-foreground">
                <MistSpinner variant="disc" size={32} label={t('MapView.loading')} />

@@ -53,7 +53,7 @@ export function MapBreadcrumb() {
    };
 
    return (
-      <div className={cn('pointer-events-auto absolute left-[calc(50%+24px)] top-3 z-20 flex max-w-[80%] -translate-x-1/2 items-center gap-1 rounded-lg px-2 py-1', MAP_FROST)}>
+      <div className={cn('pointer-events-auto absolute left-[calc(50%+24px)] top-3 z-20 flex max-w-[80%] -translate-x-1/2 items-center gap-1 rounded-lg px-2 py-1', MAP_FROST)} data-tutorial="map-breadcrumb">
          {trail.length > 1 ? (
             <button
                type="button"

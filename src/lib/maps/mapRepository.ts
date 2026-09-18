@@ -4,6 +4,7 @@ import cuid from 'cuid';
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { storeMapAsset } from './mapAssetRepository';
+import * as demoMapBackend from '@/lib/tutorial/demo/demoMapBackend';
 
 // -- Type Imports --
 import type { MapAssembly, MapDims, MapMeasurement, MapNode, MapPath, MapScale, MapTileset, QuickPinType } from '@/lib/types/map';
@@ -14,6 +15,10 @@ import type { Viewport } from '@/lib/types/board';
  * toasts, no console. A node persists inline in one `maps` row (no sub-tables yet); nothing outside
  * this module touches `db.maps`. Mirrors the pdf/note repositories' create / load / patch / delete
  * surface. Image bytes are content-addressed in `mapAssets`; a node holds only the hash + dims.
+ *
+ * A demo node id (the sentinel prefix) routes to the tutorial engine's per-id in-memory backend, which
+ * touches Dexie for NOTHING, while every real id is unchanged - so a demo map does/undoes in memory and
+ * persists nowhere. Demo nodes never enter `db.maps`, so the listers exclude them inherently.
  */
 
 /** Default name for a freshly created map, until a rename UI exists. */
@@ -21,6 +26,7 @@ const DEFAULT_MAP_NAME = 'New map';
 
 /** Creates a fresh root map row and returns it. `parentMapId` is null in B1 (every map is a root). */
 export async function createMap(input?: { name?: string; parentMapId?: string | null }): Promise<MapNode> {
+   if (input?.parentMapId != null && demoMapBackend.ownsNode(input.parentMapId)) return demoMapBackend.createMap(input);
    const now = Date.now();
    const node: MapNode = {
       id: cuid(),
@@ -39,6 +45,7 @@ export async function createMap(input?: { name?: string; parentMapId?: string | 
 
 /** Loads a map node by id, or `undefined` when it does not exist. */
 export function getMap(id: string): Promise<MapNode | undefined> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.getMap(id);
    return db.maps.get(id);
 }
 
@@ -62,6 +69,7 @@ export async function setMapImage(
    id: string,
    input: { hash: string; blob: Blob; mime: string; dims: MapDims; tileset: MapTileset | null },
 ): Promise<MapNode | undefined> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.setMapImage(id, { hash: input.hash, dims: input.dims, tileset: input.tileset });
    await storeMapAsset({
       hash: input.hash,
       blob: input.blob,
@@ -85,6 +93,7 @@ export async function setMapImage(
  * A no-op when the row is absent, or when it carries no tileset (a single-image map).
  */
 export async function setMapTilesetStatus(id: string, status: MapTileset['status']): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.setMapTilesetStatus(id, status);
    const node = await db.maps.get(id);
    if (!node?.tileset) return;
    await db.maps.update(id, { tileset: { ...node.tileset, status } });
@@ -96,6 +105,7 @@ export async function setMapTilesetStatus(id: string, status: MapTileset['status
  * reaped it).
  */
 export async function updateViewport(id: string, viewport: Viewport): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.updateViewport(id, viewport);
    await db.maps.update(id, { viewport });
 }
 
@@ -105,6 +115,7 @@ export async function updateViewport(id: string, viewport: Viewport): Promise<vo
  * `updatedAt`. A no-op when the row is absent.
  */
 export async function updateAssembly(id: string, assembly: MapAssembly): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.updateAssembly(id, assembly);
    await db.maps.update(id, { assembly, updatedAt: Date.now() });
 }
 
@@ -113,6 +124,7 @@ export async function updateAssembly(id: string, assembly: MapAssembly): Promise
  * rewrites the node field (mirrors `updateAssembly`). A no-op when the row is absent.
  */
 export async function updatePaths(id: string, paths: MapPath[]): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.updatePaths(id, paths);
    await db.maps.update(id, { paths, updatedAt: Date.now() });
 }
 
@@ -121,11 +133,13 @@ export async function updatePaths(id: string, paths: MapPath[]): Promise<void> {
  * assets, so this only rewrites the node field (mirrors `updatePaths`). A no-op when the row is absent.
  */
 export async function updateMeasurements(id: string, measurements: MapMeasurement[]): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.updateMeasurements(id, measurements);
    await db.maps.update(id, { measurements, updatedAt: Date.now() });
 }
 
 /** Renames a map, refreshing `updatedAt`. A no-op when the row is absent. */
 export async function renameMap(id: string, name: string): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.renameMap(id, name);
    await db.maps.update(id, { name, updatedAt: Date.now() });
 }
 
@@ -134,6 +148,7 @@ export async function renameMap(id: string, name: string): Promise<void> {
  * routed through undo. A no-op when the row is absent.
  */
 export async function setMapScale(id: string, scale: MapScale | null): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.setMapScale(id, scale);
    await db.maps.update(id, { scale: scale ?? undefined, updatedAt: Date.now() });
 }
 
@@ -142,6 +157,7 @@ export async function setMapScale(id: string, scale: MapScale | null): Promise<v
  * it leaves `updatedAt` alone. A no-op when the row is absent.
  */
 export async function updateRootLegend(rootId: string, legend: QuickPinType[]): Promise<void> {
+   if (demoMapBackend.ownsNode(rootId)) return demoMapBackend.updateRootLegend(rootId, legend);
    await db.maps.update(rootId, { legend });
 }
 
@@ -150,6 +166,7 @@ export async function updateRootLegend(rootId: string, legend: QuickPinType[]): 
  * routed through undo (mirrors {@link setMapScale}). A no-op when the row is absent.
  */
 export async function setMapChromeScale(id: string, chromeScalesWithZoom: boolean): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.setMapChromeScale(id, chromeScalesWithZoom);
    await db.maps.update(id, { chromeScalesWithZoom, updatedAt: Date.now() });
 }
 
@@ -159,6 +176,7 @@ export async function setMapChromeScale(id: string, chromeScalesWithZoom: boolea
  * {@link updateRootLegend}). A no-op when the row is absent.
  */
 export async function setMapViewLocked(rootId: string, viewLocked: boolean): Promise<void> {
+   if (demoMapBackend.ownsNode(rootId)) return demoMapBackend.setMapViewLocked(rootId, viewLocked);
    await db.maps.update(rootId, { viewLocked });
 }
 
@@ -168,16 +186,19 @@ export async function setMapViewLocked(rootId: string, viewLocked: boolean): Pro
  * A no-op when the row is absent.
  */
 export async function reparentRoot(rootId: string, parentMapId: string | null): Promise<void> {
+   if (demoMapBackend.ownsNode(rootId)) return demoMapBackend.reparentRoot(rootId, parentMapId);
    await db.maps.update(rootId, { parentMapId, updatedAt: Date.now() });
 }
 
 /** Deletes a map. Idempotent: deleting an absent id is a no-op. */
 export async function deleteMap(id: string): Promise<void> {
+   if (demoMapBackend.ownsNode(id)) return demoMapBackend.deleteMap(id);
    await db.maps.delete(id);
 }
 
 /** Puts a map node row verbatim (no id minting), for a reversible create's redo. Idempotent. */
 export async function putMapNode(node: MapNode): Promise<void> {
+   if (demoMapBackend.ownsNode(node.id)) return demoMapBackend.putMapNode(node);
    await db.maps.put(node);
 }
 

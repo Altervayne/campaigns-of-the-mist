@@ -56,6 +56,36 @@ export const DEMO_DRAWER_ITEM_NOTE_ID = '__tutorial_demo_drawer_item_note__';
  */
 export const DEMO_PORTRAIT_ASSET_ID = '__tutorial_demo_portrait__';
 
+// The demo MAP tree ids. Nodes are classified by the sentinel PREFIX (a write for a demo node id can
+// never fall through to Dexie); regions/pins are cuid-keyed at runtime, so the map backend classifies
+// them by a reverse index instead. The fixture's own region/pin ids carry the prefix purely for
+// legibility in a dump and to keep them stable for the tutorial definition to reference.
+
+/** The demo map tree's ROOT node id, doubling as its map-tab id AND the sentinel the map backend claims. */
+export const DEMO_MAP_ID = '__tutorial_demo_map__';
+
+/** The demo map's pre-built child (sub)map node id (a descent lands here); prefixed so its writes route to memory. */
+export const DEMO_MAP_CHILD_ID = '__tutorial_demo_map_child__';
+
+/** The pre-drawn region on the root that opens the child submap. */
+export const DEMO_MAP_REGION_ID = '__tutorial_demo_map_region__';
+
+/** The pre-placed POI on the root node. */
+export const DEMO_MAP_POI_ID = '__tutorial_demo_map_poi__';
+
+/** The pre-placed POI on the child node, so a descent lands on real content. */
+export const DEMO_MAP_CHILD_POI_ID = '__tutorial_demo_map_child_poi__';
+
+/** The pre-authored quick-pin legend type on the root's shared legend. */
+export const DEMO_MAP_LEGEND_KEY = '__tutorial_demo_map_legend__';
+
+/**
+ * The demo map's base-image stand-in hash. NOT a content hash and never stored: the base-texture read
+ * seam (`getMapBlob`) short-circuits it to a bundled image before any `mapAssets` read, mirroring the
+ * portrait seam, so the demo map renders with zero Dexie access. Prefixed so `isDemoId` claims it.
+ */
+export const DEMO_MAP_IMAGE_HASH = '__tutorial_demo_map_image__';
+
 /** True for any reserved demo id (character, portrait, and future board/portal-graph ids). */
 export function isDemoId(id: string): boolean {
    return id.startsWith(DEMO_ID_PREFIX);

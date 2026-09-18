@@ -58,7 +58,7 @@ export function MapLegendPanel({ inUseTagIds }: { inUseTagIds: ReadonlySet<strin
    const resetAll = () => { clearLegendDim(); clearHiddenTags(); };
 
    return (
-      <div className={cn('absolute left-4 top-3 z-20 w-52 rounded-lg', MAP_FROST)}>
+      <div className={cn('absolute left-4 top-3 z-20 w-52 rounded-lg', MAP_FROST)} data-tutorial="map-legend">
          <div className="flex items-center justify-between px-2.5 py-1.5">
             <button type="button" onClick={() => setExpanded((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform', !expanded && '-rotate-90')} />

@@ -33,7 +33,7 @@ export function QuickPinPicker() {
    const showEditor = creating || legend.length === 0;
 
    return (
-      <div className={cn('w-72 rounded-lg p-2', MAP_FROST)}>
+      <div className={cn('w-72 rounded-lg p-2', MAP_FROST)} data-tutorial="map-tool-quick">
          {showEditor ? (
             <>
                <p className="mb-2 px-0.5 text-xs font-medium text-muted-foreground">{t('MapView.quickPin.newType')}</p>

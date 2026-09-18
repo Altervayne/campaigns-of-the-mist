@@ -7,6 +7,7 @@ import { DESKTOP_PORTALS_TUTORIAL } from './desktop.portals';
 import { DESKTOP_DRAWER_TUTORIAL } from './desktop.drawer';
 import { DESKTOP_THEMES_TUTORIAL } from './desktop.themes';
 import { DESKTOP_COMMAND_PALETTE_TUTORIAL } from './desktop.commandPalette';
+import { DESKTOP_MAPS_TUTORIAL } from './desktop.maps';
 import { MOBILE_NAV_TUTORIAL } from './mobile.nav';
 import { MOBILE_SHEET_TUTORIAL } from './mobile.sheet';
 import { MOBILE_DRAWER_TUTORIAL } from './mobile.drawer';
@@ -29,6 +30,7 @@ export const TUTORIALS: Record<string, TutorialDefinition> = {
    [DESKTOP_DRAWER_TUTORIAL.id]: DESKTOP_DRAWER_TUTORIAL,
    [DESKTOP_THEMES_TUTORIAL.id]: DESKTOP_THEMES_TUTORIAL,
    [DESKTOP_COMMAND_PALETTE_TUTORIAL.id]: DESKTOP_COMMAND_PALETTE_TUTORIAL,
+   [DESKTOP_MAPS_TUTORIAL.id]: DESKTOP_MAPS_TUTORIAL,
    [MOBILE_NAV_TUTORIAL.id]: MOBILE_NAV_TUTORIAL,
    [MOBILE_SHEET_TUTORIAL.id]: MOBILE_SHEET_TUTORIAL,
    [MOBILE_DRAWER_TUTORIAL.id]: MOBILE_DRAWER_TUTORIAL,

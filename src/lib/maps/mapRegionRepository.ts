@@ -4,6 +4,7 @@ import cuid from 'cuid';
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { clampTextureScale } from '@/lib/maps/regionTexture';
+import * as demoMapBackend from '@/lib/tutorial/demo/demoMapBackend';
 
 // -- Type Imports --
 import type { MapNode, MapRegion, RegionShape, RegionTarget, RegionTransform } from '@/lib/types/map';
@@ -16,6 +17,11 @@ type StoredRegion = MapRegion & { childMapId?: string };
  * no React, no zustand, no toasts, no console. A region is a rectangle on a parent node that opens a child
  * node; the child is a normal `maps` row with `parentMapId` set, so it garbage-collects by reference like
  * any other map. Nothing outside this module (and `mapCascade`) touches `db.mapRegions`.
+ *
+ * A demo region (owned by the tutorial engine's in-memory backend, classified by a reverse index since
+ * region ids are cuids) routes here to that backend, touching Dexie for NOTHING. A demo parent (the
+ * sentinel prefix) routes a fresh region + child there too. Real ids are unchanged; demo regions never
+ * enter `db.mapRegions`, so the whole-table readers exclude them inherently.
  */
 
 /** Default name for a freshly created child map, until a rename UI exists. */
@@ -33,6 +39,7 @@ export function createRegionWithChild(
    label = '',
    color?: string,
 ): Promise<{ region: MapRegion; child: MapNode }> {
+   if (demoMapBackend.ownsNode(parentMapId)) return demoMapBackend.createRegionWithChild(parentMapId, shape, transform, label, color);
    return db.transaction('rw', [db.maps, db.mapRegions], async () => {
       const now = Date.now();
       const child: MapNode = {
@@ -93,6 +100,7 @@ function hasValidGeometry(region: MapRegion): boolean {
 
 /** Loads a region by id, or `undefined` when absent or lacking valid geometry. */
 export async function getRegion(id: string): Promise<MapRegion | undefined> {
+   if (demoMapBackend.ownsRegion(id)) return demoMapBackend.getRegion(id);
    const row = await db.mapRegions.get(id);
    if (!row) return undefined;
    const region = normalizeRegionTarget(row);
@@ -101,12 +109,14 @@ export async function getRegion(id: string): Promise<MapRegion | undefined> {
 
 /** Lists the geometry-valid regions drawn on `parentMapId`, oldest first (invalid rows are ignored). */
 export async function listRegions(parentMapId: string): Promise<MapRegion[]> {
+   if (demoMapBackend.ownsNode(parentMapId)) return demoMapBackend.listRegions(parentMapId);
    const regions = await db.mapRegions.where('parentMapId').equals(parentMapId).sortBy('createdAt');
    return regions.map(normalizeRegionTarget).filter(hasValidGeometry);
 }
 
 /** Patches a region's editable fields (name/description/cover/colour/texture/geometry), refreshing `updatedAt`. A no-op when absent. */
 export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'label' | 'body' | 'coverAssetHash' | 'color' | 'texture' | 'textureScale' | 'shape' | 'transform'>>): Promise<void> {
+   if (demoMapBackend.ownsRegion(id)) return demoMapBackend.updateRegion(id, patch);
    // Clamp the texture scale to its valid range on the way in.
    const clamped = patch.textureScale === undefined ? patch : { ...patch, textureScale: clampTextureScale(patch.textureScale) };
    await db.mapRegions.update(id, { ...clamped, updatedAt: Date.now() });
@@ -114,16 +124,19 @@ export async function updateRegion(id: string, patch: Partial<Pick<MapRegion, 'l
 
 /** Repoints a region at a new target (owned child or linked map), refreshing `updatedAt`. A no-op when absent. */
 export async function setRegionTarget(id: string, target: RegionTarget): Promise<void> {
+   if (demoMapBackend.ownsRegion(id)) return demoMapBackend.setRegionTarget(id, target);
    await db.mapRegions.update(id, { target, updatedAt: Date.now() });
 }
 
 /** Puts a region row verbatim (no id minting), for a reversible create's redo. Idempotent. */
 export async function putRegionRow(region: MapRegion): Promise<void> {
+   if (demoMapBackend.ownsNode(region.parentMapId)) return demoMapBackend.putRegionRow(region);
    await db.mapRegions.put(region);
 }
 
 /** Deletes a region row by id, without cascading its child subtree (the inverse of a fresh {@link putRegionRow}). Idempotent. */
 export async function deleteRegionRow(id: string): Promise<void> {
+   if (demoMapBackend.ownsRegion(id)) return demoMapBackend.deleteRegionRow(id);
    await db.mapRegions.delete(id);
 }
 
@@ -132,6 +145,7 @@ export async function deleteRegionRow(id: string): Promise<void> {
  * root has no owning region), so it is skipped. Keeps a child map's name in sync with its region label.
  */
 export function getRegionByChild(childMapId: string): Promise<MapRegion | undefined> {
+   if (demoMapBackend.ownsNode(childMapId)) return demoMapBackend.getRegionByChild(childMapId);
    return db.mapRegions
       .filter((row) => {
          const { target } = normalizeRegionTarget(row);
