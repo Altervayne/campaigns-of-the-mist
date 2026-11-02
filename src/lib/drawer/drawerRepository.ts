@@ -13,6 +13,7 @@ import { DRAWER_ROOT_PARENT_ID } from './drawerRecords';
 import { listMembers, reapEntityAssignments, reapEntityAssignmentsBulk, reapAllAssignmentsOfKind } from '@/lib/tags/tagRepository';
 import { isTagFilterActive, resolveTaggedCandidates } from '@/lib/tags/tagFilter';
 import { DrawerInvalidOperationError, DrawerNotFoundError, DrawerTransactionError } from './drawerErrors';
+import { emitDrawerItemChanges } from './drawerItemChangeBus';
 
 // -- Tutorial Demo Imports --
 import * as demoDrawerBackend from '@/lib/tutorial/demo/demoDrawerBackend';
@@ -841,13 +842,15 @@ export function exportEntireDrawerAsNestedTree(): Promise<Drawer> {
  * retained legacy localStorage blob be re-imported on the next load, silently
  * resurrecting the drawer the user just deleted.
  */
-export function clearAllDrawerData(): Promise<void> {
-   return runWriteTransaction([db.folders, db.items, db.tagAssignments], async () => {
+export async function clearAllDrawerData(): Promise<void> {
+   await runWriteTransaction([db.folders, db.items, db.tagAssignments], async () => {
       // Every drawer item is gone, so its tag memberships go too (tag definitions are app-level and survive).
       await reapAllAssignmentsOfKind('drawerItem');
       await db.folders.clear();
       await db.items.clear();
    });
+   // A reset is announced as a whole-store change, after the commit.
+   emitDrawerItemChanges({ ids: new Set(), all: true });
 }
 
 // ==================

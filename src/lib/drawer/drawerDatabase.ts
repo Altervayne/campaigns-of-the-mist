@@ -1,6 +1,9 @@
 // -- Library Imports --
 import { Dexie, type EntityTable } from 'dexie';
 
+// -- Local Imports --
+import { installDrawerItemChangeHooks } from './drawerItemChangeHooks';
+
 // -- Type Imports --
 import type { DrawerFolderRecord, DrawerItemRecord, DrawerMetaRecord } from './drawerRecords';
 import type { CharacterRecord } from '@/lib/character/characterRecords';
@@ -247,3 +250,4 @@ export class DrawerDatabase extends Dexie {
  * API.
  */
 export const drawerDatabase = new DrawerDatabase();
+installDrawerItemChangeHooks(drawerDatabase);

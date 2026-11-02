@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 // -- Drawer Imports --
 import { getItem } from '@/lib/drawer/drawerRepository';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
+import { drawerItemChangeTouches, subscribeDrawerItemChanges } from '@/lib/drawer/drawerItemChangeBus';
 
 // -- Type Imports --
 import type { DrawerItemContent } from '@/lib/types/drawer';
@@ -14,13 +15,11 @@ import type { DrawerItemContent } from '@/lib/types/drawer';
  * live link: edit at the source, the board reflects it. Never writes
  * back.
  *
- * In-session reactivity rides `drawerCommandEngine.subscribe` (fires on every drawer
- * command). On-load is guaranteed because the hook re-reads on mount.
- *
- * Known boundary: the character->drawer direct save (`saveCharacterToLinkedDrawerItem`)
- * writes the drawer item WITHOUT a drawer command, so a reference may not reflect that
- * specific edit until the next re-read trigger (reload / drawer reopen). A unified
- * drawer-change signal is a later improvement; this leans on the command-engine signal.
+ * In-session reactivity rides the drawer item change bus, which reports every committed
+ * write to the source row whoever made it, including direct saves that bypass the drawer
+ * commands. The `drawerCommandEngine.subscribe` re-read stays for the tutorial demo
+ * drawer, whose writes never reach the database. On-load is guaranteed because the hook
+ * re-reads on mount.
  */
 
 /** The resolved state of a reference's source: live content, or dangling when the source is gone. */
@@ -41,7 +40,7 @@ export async function resolveReferencedDrawerItem(sourceDrawerItemId: string): P
 /**
  * Subscribes to a referenced drawer item, returning its live content + status. Pass
  * `null` for a non-reference (copy) item; the hook then stays idle. Re-reads on the
- * source id changing and on every drawer command.
+ * source id changing, on every drawer command, and on every committed write to the source.
  */
 export function useReferencedDrawerItem(sourceDrawerItemId: string | null): ReferencedDrawerItem {
    const [result, setResult] = useState<ReferencedDrawerItem>({ content: null, status: 'live' });
@@ -55,10 +54,14 @@ export function useReferencedDrawerItem(sourceDrawerItemId: string | null): Refe
          });
       };
       reread();
-      const unsubscribe = drawerCommandEngine.subscribe(reread);
+      const unsubscribeEngine = drawerCommandEngine.subscribe(reread);
+      const unsubscribeChanges = subscribeDrawerItemChanges((change) => {
+         if (drawerItemChangeTouches(change, sourceDrawerItemId)) reread();
+      });
       return () => {
          cancelled = true;
-         unsubscribe();
+         unsubscribeEngine();
+         unsubscribeChanges();
       };
    }, [sourceDrawerItemId]);
 

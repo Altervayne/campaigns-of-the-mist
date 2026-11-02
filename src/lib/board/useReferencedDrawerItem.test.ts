@@ -1,17 +1,22 @@
+// @vitest-environment jsdom
+
 // -- Library Imports --
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
-import { resolveReferencedDrawerItem } from './useReferencedDrawerItem';
+import { saveBoardItemToLinkedDrawerItem } from './boardItemSaveBack';
+import { resolveReferencedDrawerItem, useReferencedDrawerItem } from './useReferencedDrawerItem';
 
 // -- Type Imports --
 import type { DrawerItemContent } from '@/lib/types/drawer';
+import type { StatusTracker } from '@/lib/types/character';
 
 /*
  * Tests for the reference resolver (the read behind the live mirror), against
- * fake-indexeddb. The hook itself just re-runs this on drawer change / mount, so this
- * covers the cross-domain re-read: a source edit is reflected, a deleted source dangles.
+ * fake-indexeddb: a source edit is reflected, a deleted source dangles. The hook test
+ * covers the live re-read on a write that bypasses the drawer commands.
  */
 
 function seedDrawerItem(id: string, content: DrawerItemContent) {
@@ -21,6 +26,7 @@ function seedDrawerItem(id: string, content: DrawerItemContent) {
 beforeEach(async () => {
    await drawerDatabase.items.clear();
 });
+afterEach(cleanup);
 
 describe('resolveReferencedDrawerItem', () => {
    it('returns the live content of an existing source', async () => {
@@ -50,5 +56,20 @@ describe('resolveReferencedDrawerItem', () => {
 
       expect(result.status).toBe('dangling');
       expect(result.content).toBeNull();
+   });
+});
+
+describe('useReferencedDrawerItem', () => {
+   it('re-reads the source after a board save-back writes it directly', async () => {
+      const tracker: StatusTracker = { id: 'trk-1', name: 'Wounded', trackerType: 'STATUS', tiers: [true, false, false] };
+      await seedDrawerItem('src-1', tracker as unknown as DrawerItemContent);
+
+      const { result } = renderHook(() => useReferencedDrawerItem('src-1'));
+      await waitFor(() => expect(result.current.content).toMatchObject({ name: 'Wounded' }));
+
+      const saved = await saveBoardItemToLinkedDrawerItem('src-1', { ...tracker, name: 'Healed' });
+
+      expect(saved.linkedItemUpdated).toBe(true);
+      await waitFor(() => expect(result.current.content).toMatchObject({ name: 'Healed' }));
    });
 });
