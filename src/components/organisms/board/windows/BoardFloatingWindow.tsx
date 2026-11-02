@@ -12,8 +12,15 @@ import 'react-pop-a-window/styles.css';
 // -- Basic UI Imports --
 import { Scroller } from '@/components/ui/Scroller';
 
+// -- Hook Imports --
+import { useWindowFlash } from '@/hooks/useWindowFlash';
+
 // -- Store Imports --
 import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
+
+// -- Utils Imports --
+import { cn } from '@/lib/utils';
+import { seedWindowPosition } from '@/lib/windows/floatingWindowGeometry';
 
 /** Panel width for the card-creation window; mirrors the `w-96` footprint so the drag clamp knows it. */
 export const CARD_WINDOW_WIDTH = 384;
@@ -31,23 +38,26 @@ const WINDOW_MIN_WIDTH = 280;
 const WINDOW_MAX_WIDTH = 760;
 const WINDOW_MIN_HEIGHT = 200;
 const WINDOW_MAX_HEIGHT = 900;
+/** Default z-index for board windows: below Radix popovers and dialogs (z-50), level with the map window base. */
+export const BOARD_WINDOW_Z = 40;
 
 /*
  * Thin adapter over `react-pop-a-window` - the app's own package for non-modal, draggable, resizable floating
  * windows. The package themes through `--paw-*` custom properties; those are bound to the app's theme tokens so
  * the shell stays palette-adaptive across game / custom themes and light-dark (the tokens already flip under
- * `.dark`, so no `paw-dark` class is needed). The public prop contract and the exported width/margin constants
- * are unchanged; the one addition is an optional `persistKey` for size memory, so consumers that opt out stay
- * untouched.
+ * `.dark`, so no `paw-dark` class is needed). Every prop beyond the original contract is optional, so consumers
+ * that opt out stay untouched.
  *
  * Three things the package leaves to the caller are handled here:
  *  - Placement + size: the window seeds from an `initialScreen` anchor pre-clamped to the board/map surface
- *    rect (`clipRect`) so it opens fully inside the surface. Width comes from the per-consumer constant;
- *    height defaults to `DEFAULT_WINDOW_HEIGHT` or the remembered size. Drag + corner-resize then clamp to the
- *    viewport (package default) within min/max. The body scrolls inside the fixed frame.
+ *    rect (`clipRect`, or the viewport with `bounds: 'viewport'`) so it opens fully inside the bounds. Width
+ *    comes from the per-consumer constant; height defaults to `DEFAULT_WINDOW_HEIGHT` or the remembered size.
+ *    Drag + corner-resize then clamp to the viewport (package default) within min/max. The body scrolls inside
+ *    the fixed frame.
  *  - Size memory: when `persistKey` is set, the last committed size is loaded as the initial size and saved on
  *    resize-commit. Position is never persisted - a window re-anchors to its element on each open. Stored sizes
  *    are clamped to the current bounds on load, so a bad or stale entry can never place an unusable window.
+ *    A `fixedSize` window skips memory and locks min = max to its size.
  *  - Pointer bubbling: the package portals to <body>, so React synthetic events still bubble up the React tree
  *    to the board's deselect / pan handlers. The wrapper below stops the pointer + click synthetics (and the
  *    package stops the context menu), so interacting with a window never deselects or pans behind it.
@@ -67,8 +77,11 @@ const WINDOW_THEME_TOKENS = {
    '--paw-shadow': '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
 } as CSSProperties;
 
-/** Default window z-index, in the app's existing z-50 band (not the package's 9000 default). */
-const DEFAULT_WINDOW_Z = 50;
+// Front / back drop shadows; literals for the same reason as `--paw-shadow` above.
+const FOCUS_SHADOWS = {
+   front: '0 18px 36px -8px rgb(0 0 0 / 0.32), 0 6px 10px -4px rgb(0 0 0 / 0.2)',
+   back: '0 2px 6px -2px rgb(0 0 0 / 0.16)',
+} as const;
 
 /** A finite number within [min, max], else the fallback. Guards a stale / corrupt stored dimension. */
 function clampDimension(value: number | undefined, min: number, max: number, fallback: number): number {
@@ -79,9 +92,19 @@ function clampDimension(value: number | undefined, min: number, max: number, fal
 export function BoardFloatingWindow({
    initialScreen,
    clipRect,
+   bounds = 'surface',
    width,
+   fixedSize,
+   minSize,
    title,
    leading,
+   headerActions,
+   bodyHeader,
+   bodyFooter,
+   className,
+   focusState,
+   flash,
+   escapeCloses = true,
    persistKey,
    zIndex,
    onFocus,
@@ -89,14 +112,35 @@ export function BoardFloatingWindow({
    children,
 }: {
    initialScreen: { x: number; y: number };
-   clipRect: { left: number; top: number; width: number; height: number };
+   /** Surface rect the seed is clamped to. Falls back to the viewport when omitted. */
+   clipRect?: { left: number; top: number; width: number; height: number };
+   /** What the seed clamps against: the surface `clipRect` (default) or the whole viewport. */
+   bounds?: 'surface' | 'viewport';
    width: number;
+   /** Locks the window to this size: no resize and no remembered size (`persistKey` is ignored). */
+   fixedSize?: { width: number; height: number };
+   /** Overrides the shared resize floor, for consumers smaller than the default. */
+   minSize?: { width: number; height: number };
    title: string;
    /** Optional accessory rendered before the title (e.g. a coloured type glyph). */
    leading?: ReactNode;
+   /** Extra title-bar controls between the title and the close button. */
+   headerActions?: ReactNode;
+   /** Rendered between the title bar and the scrolling body. */
+   bodyHeader?: ReactNode;
+   /** Rendered below the scrolling body. */
+   bodyFooter?: ReactNode;
+   /** Extra class on the window root. */
+   className?: string;
+   /** Front / back emphasis for stacked windows. Unset keeps the neutral look. */
+   focusState?: 'front' | 'back';
+   /** Nonce; each new value plays the attention ring once. */
+   flash?: number;
+   /** Whether Escape closes the window. Off for a host that routes Escape itself. */
+   escapeCloses?: boolean;
    /** Stable key under which this window kind's size is remembered. Omit for no persistence. */
    persistKey?: string;
-   /** Per-window z-index, for stacking multiple open windows. Defaults to the single-window z-50 band. */
+   /** Per-window z-index, for stacking multiple open windows. Defaults to `BOARD_WINDOW_Z`. */
    zIndex?: number;
    /** Invoked on a pointer-down anywhere in the window, to bring it to front. */
    onFocus?: () => void;
@@ -104,29 +148,34 @@ export function BoardFloatingWindow({
    children: ReactNode;
 }) {
    const { t } = useTranslation();
+   const flashClass = useWindowFlash(flash);
 
    // Bind the per-window z-index into the shared token block (kept out of the constant so each window stacks).
-   const windowStyle = { ...WINDOW_THEME_TOKENS, '--paw-z': String(zIndex ?? DEFAULT_WINDOW_Z) } as CSSProperties;
+   const windowStyle = {
+      ...WINDOW_THEME_TOKENS,
+      ...(focusState ? { '--paw-shadow': FOCUS_SHADOWS[focusState] } : null),
+      '--paw-z': String(zIndex ?? BOARD_WINDOW_Z),
+   } as CSSProperties;
 
-   const storedSize = useAppSettingsStore((state) => (persistKey ? state.windowSizes[persistKey] : undefined));
+   const sizeKey = fixedSize ? undefined : persistKey;
+   const storedSize = useAppSettingsStore((state) => (sizeKey ? state.windowSizes[sizeKey] : undefined));
    const setWindowSize = useAppSettingsStore((state) => state.actions.setWindowSize);
+
+   const minWidth = minSize?.width ?? WINDOW_MIN_WIDTH;
+   const minHeight = minSize?.height ?? WINDOW_MIN_HEIGHT;
 
    // Width falls back to the per-consumer constant; height to the default (or the remembered size). Read only at
    // mount by the package - later store writes re-render but the package keeps its live size.
-   const initialSize = {
-      width: clampDimension(storedSize?.width, WINDOW_MIN_WIDTH, WINDOW_MAX_WIDTH, width),
-      height: clampDimension(storedSize?.height, WINDOW_MIN_HEIGHT, WINDOW_MAX_HEIGHT, DEFAULT_WINDOW_HEIGHT),
+   const initialSize = fixedSize ?? {
+      width: clampDimension(storedSize?.width, minWidth, WINDOW_MAX_WIDTH, width),
+      height: clampDimension(storedSize?.height, minHeight, WINDOW_MAX_HEIGHT, DEFAULT_WINDOW_HEIGHT),
    };
 
-   // Seed the top-left from the anchor, pre-clamped so the sized window sits fully inside the surface rect.
-   const minX = clipRect.left + BOARD_WINDOW_MARGIN;
-   const maxX = Math.max(minX, clipRect.left + clipRect.width - initialSize.width - BOARD_WINDOW_MARGIN);
-   const minY = clipRect.top + BOARD_WINDOW_MARGIN;
-   const maxY = Math.max(minY, clipRect.top + clipRect.height - initialSize.height - BOARD_WINDOW_MARGIN);
-   const initialPosition = {
-      left: Math.min(Math.max(initialScreen.x, minX), maxX),
-      top: Math.min(Math.max(initialScreen.y, minY), maxY),
-   };
+   // Seed the top-left from the anchor, pre-clamped so the sized window sits fully inside the bounds.
+   const seedBounds = bounds === 'surface' && clipRect
+      ? clipRect
+      : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+   const initialPosition = seedWindowPosition(initialScreen, initialSize, seedBounds, BOARD_WINDOW_MARGIN);
 
    return (
       // Empty in the DOM (the window portals to <body>), but a React-tree ancestor of the portal: pointer +
@@ -142,23 +191,32 @@ export function BoardFloatingWindow({
             icon={leading}
             initialPosition={initialPosition}
             initialSize={initialSize}
-            minSize={{ width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT }}
-            maxSize={{ width: WINDOW_MAX_WIDTH, height: WINDOW_MAX_HEIGHT }}
+            minSize={fixedSize ?? { width: minWidth, height: minHeight }}
+            maxSize={fixedSize ?? { width: WINDOW_MAX_WIDTH, height: WINDOW_MAX_HEIGHT }}
             margin={BOARD_WINDOW_MARGIN}
+            headerActions={headerActions}
             // Fill the frame below the title bar; the Scroller inside scrolls a tall body.
             bodyClassName="flex min-h-0 flex-1 flex-col"
-            className="cotm-board-window backdrop-blur-sm"
+            className={cn(
+               'cotm-board-window backdrop-blur-sm',
+               fixedSize && 'cotm-window-fixed',
+               focusState && `cotm-window-${focusState}`,
+               flashClass,
+               className,
+            )}
             style={windowStyle}
             focusOnOpen={false}
-            escapeCloses
+            escapeCloses={escapeCloses}
             sheetFallback={false}
-            onGeometryCommit={persistKey ? (geometry) => setWindowSize(persistKey, { width: geometry.width, height: geometry.height }) : undefined}
+            onGeometryCommit={sizeKey ? (geometry) => setWindowSize(sizeKey, { width: geometry.width, height: geometry.height }) : undefined}
             stopContextMenuPropagation
             closeIcon={<X className="h-4 w-4" />}
             closeLabel={t('Common.close')}
             onClose={onClose}
          >
+            {bodyHeader}
             <Scroller className="min-h-0 flex-1">{children}</Scroller>
+            {bodyFooter}
          </PopAWindow>
       </div>
    );

@@ -845,6 +845,41 @@ input[type='number']::-webkit-inner-spin-button {
    to { opacity: 1; }
 }
 
+/* Floating window variants (BoardFloatingWindow). A fixed-size window hides the resize grip. Front / back set the
+   title emphasis; the matching drop shadows are applied inline through `--paw-shadow`. */
+.cotm-window-fixed .paw-window-resize { display: none; }
+.cotm-window-front .paw-window-title { color: var(--foreground); font-weight: 700; }
+.cotm-window-back .paw-window-title { color: var(--muted-foreground); font-weight: 500; }
+
+/* Window attention ring: an inset ring that fades in and out once. Two keyframe names alternate by nonce parity
+   so a repeat flash restarts the animation. Reduced motion shows the ring statically while the class is applied. */
+.cotm-window-flash::after {
+   content: "";
+   position: absolute;
+   inset: 0;
+   z-index: 6;
+   border-radius: inherit;
+   pointer-events: none;
+   box-shadow: inset 0 0 0 3px var(--ring);
+   animation: cotm-window-ring 1800ms ease-out both;
+}
+.cotm-window-flash-alt::after { animation-name: cotm-window-ring-alt; }
+@keyframes cotm-window-ring {
+   0% { opacity: 0; }
+   12% { opacity: 1; }
+   40% { opacity: 0.9; }
+   100% { opacity: 0; }
+}
+@keyframes cotm-window-ring-alt {
+   0% { opacity: 0; }
+   12% { opacity: 1; }
+   40% { opacity: 0.9; }
+   100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+   .cotm-window-flash::after { animation: none; opacity: 0.9; }
+}
+
 /* PDF text layer: the minimal pdf.js text-layer rules the selectable layer needs. pdf.js lays transparent,
    absolutely-positioned spans over the page canvas; selection shows through the browser's native ::selection.
    `--total-scale-factor` is set per page on the container (the plain CSS scale) and governs glyph sizing. The

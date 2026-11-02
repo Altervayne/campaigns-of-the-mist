@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+
+// -- Testing Imports --
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+
+// -- Type Imports --
+import type { CSSProperties, ReactNode } from 'react';
+
+/*
+ * The adapter's variant props reach the package as expected: a fixed-size window ignores a remembered size and
+ * pins min = max, and board windows default to z 40.
+ */
+
+interface CapturedProps {
+   initialSize: { width: number; height: number };
+   minSize: { width: number; height: number };
+   maxSize: { width: number; height: number };
+   className: string;
+   style: CSSProperties;
+   escapeCloses: boolean;
+   onGeometryCommit?: unknown;
+   headerActions?: ReactNode;
+}
+
+const mocks = vi.hoisted(() => ({ captured: null as unknown }));
+
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-pop-a-window/styles.css', () => ({}));
+vi.mock('react-pop-a-window', () => ({
+   PopAWindow: (props: CapturedProps & { children: ReactNode }) => {
+      mocks.captured = props;
+      return <div>{props.headerActions}{props.children}</div>;
+   },
+}));
+vi.mock('@/components/ui/Scroller', () => ({
+   Scroller: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+
+import { BoardFloatingWindow, BOARD_WINDOW_Z } from './BoardFloatingWindow';
+import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
+
+const captured = () => mocks.captured as CapturedProps;
+
+const base = {
+   initialScreen: { x: 100, y: 100 },
+   clipRect: { left: 0, top: 0, width: 1000, height: 800 },
+   width: 384,
+   title: 'Window',
+   onClose: () => {},
+};
+
+beforeEach(() => {
+   useAppSettingsStore.setState({ windowSizes: { kind: { width: 600, height: 700 } } });
+});
+
+afterEach(() => {
+   cleanup();
+   useAppSettingsStore.setState({ windowSizes: {} });
+});
+
+describe('BoardFloatingWindow', () => {
+   it('restores a remembered size for a resizable window', () => {
+      render(<BoardFloatingWindow {...base} persistKey="kind">body</BoardFloatingWindow>);
+      expect(captured().initialSize).toEqual({ width: 600, height: 700 });
+      expect(captured().onGeometryCommit).toBeTypeOf('function');
+   });
+
+   it('pins a fixed-size window to its size, ignoring a stored size and persistence', () => {
+      const fixedSize = { width: 274, height: 660 };
+      render(<BoardFloatingWindow {...base} persistKey="kind" fixedSize={fixedSize}>body</BoardFloatingWindow>);
+      expect(captured().initialSize).toEqual(fixedSize);
+      expect(captured().minSize).toEqual(fixedSize);
+      expect(captured().maxSize).toEqual(fixedSize);
+      expect(captured().onGeometryCommit).toBeUndefined();
+      expect(captured().className).toContain('cotm-window-fixed');
+   });
+
+   it('applies a minSize override to the resize floor', () => {
+      render(<BoardFloatingWindow {...base} minSize={{ width: 240, height: 160 }}>body</BoardFloatingWindow>);
+      expect(captured().minSize).toEqual({ width: 240, height: 160 });
+   });
+
+   it('defaults to z 40 and Escape closing', () => {
+      render(<BoardFloatingWindow {...base}>body</BoardFloatingWindow>);
+      expect(BOARD_WINDOW_Z).toBe(40);
+      expect((captured().style as Record<string, string>)['--paw-z']).toBe('40');
+      expect(captured().escapeCloses).toBe(true);
+   });
+
+   it('honors an explicit z-index and escapeCloses=false', () => {
+      render(<BoardFloatingWindow {...base} zIndex={47} escapeCloses={false}>body</BoardFloatingWindow>);
+      expect((captured().style as Record<string, string>)['--paw-z']).toBe('47');
+      expect(captured().escapeCloses).toBe(false);
+   });
+
+   it('adds the focus class and shadow only when a focus state is set', () => {
+      const { rerender } = render(<BoardFloatingWindow {...base}>body</BoardFloatingWindow>);
+      const neutralShadow = (captured().style as Record<string, string>)['--paw-shadow'];
+      expect(captured().className).not.toContain('cotm-window-front');
+
+      rerender(<BoardFloatingWindow {...base} focusState="front">body</BoardFloatingWindow>);
+      expect(captured().className).toContain('cotm-window-front');
+      expect((captured().style as Record<string, string>)['--paw-shadow']).not.toBe(neutralShadow);
+   });
+
+   it('plays the ring once per nonce', () => {
+      const { rerender } = render(<BoardFloatingWindow {...base}>body</BoardFloatingWindow>);
+      expect(captured().className).not.toContain('cotm-window-flash');
+      rerender(<BoardFloatingWindow {...base} flash={1}>body</BoardFloatingWindow>);
+      expect(captured().className).toContain('cotm-window-flash');
+      expect(captured().className).not.toContain('cotm-window-flash-alt');
+      rerender(<BoardFloatingWindow {...base} flash={2}>body</BoardFloatingWindow>);
+      expect(captured().className).toContain('cotm-window-flash-alt');
+   });
+});
