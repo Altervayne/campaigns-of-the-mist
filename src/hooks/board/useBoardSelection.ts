@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 // -- Other Library Imports --
 import { useStore } from 'zustand';
 
+// -- Utils Imports --
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
+
 // -- Type Imports --
 import type { BoardState, BoardStore } from '@/lib/stores/boardStore';
 
@@ -65,7 +68,10 @@ export function useBoardSelection(
    // flush commits the buffer as it unmounts. Armed only while editing, so it never shadows other Escape uses.
    useEffect(() => {
       if (!editingId) return;
-      const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setEditingId(null); };
+      const onKeyDown = (event: KeyboardEvent) => {
+         if (isElementWindowTarget(event.target)) return;
+         if (event.key === 'Escape') setEditingId(null);
+      };
       window.addEventListener('keydown', onKeyDown);
       return () => window.removeEventListener('keydown', onKeyDown);
    }, [editingId]);

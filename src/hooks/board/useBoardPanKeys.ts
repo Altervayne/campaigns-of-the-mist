@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 // -- Utils Imports --
 import { isEditableTarget } from '@/lib/utils/textEntry';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 
 /*
  * The mode-independent pan-arm keys. Space and Alt each arm a pan while held; the hook returns the state
@@ -24,6 +25,7 @@ export function useBoardPanKeys() {
    useEffect(() => {
       const clearSpace = () => { spaceHeldRef.current = false; setSpaceHeld(false); };
       const onKeyDown = (event: KeyboardEvent) => {
+         if (isElementWindowTarget(event.target)) return;
          if (event.code === 'Space') {
             if (isEditableTarget(event.target)) return;
             if (!spaceHeldRef.current) { spaceHeldRef.current = true; setSpaceHeld(true); }

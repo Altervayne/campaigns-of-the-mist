@@ -7,6 +7,7 @@ import { getActiveSheetZoom, useTabManagerActions } from '@/lib/character/tabMan
 
 // -- Utils Imports --
 import { isEditableTarget } from '@/lib/utils/textEntry';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 
 // -- Constants --
 import { DEFAULT_SHEET_ZOOM, stepSheetZoom } from '@/lib/character/sheetZoom';
@@ -39,8 +40,8 @@ export function useSheetZoomShortcuts(scrollRef: RefObject<HTMLDivElement | null
       if (!activeTabId) return;
       const onKeyDown = (event: KeyboardEvent) => {
          if (!event.ctrlKey && !event.metaKey) return;
-         // Leave text entry alone: a field's own Ctrl/Cmd combos win.
-         if (isEditableTarget(event.target)) return;
+         // Leave text entry and element windows alone: their own Ctrl/Cmd combos win.
+         if (isElementWindowTarget(event.target) || isEditableTarget(event.target)) return;
          if (event.key === '=' || event.key === '+') {
             event.preventDefault();
             setTabZoom(activeTabId, stepSheetZoom(getActiveSheetZoom(), 1));

@@ -48,6 +48,7 @@ import { BoardTagFilterPanel } from './BoardTagFilterPanel';
 import { useBoardTagMembership } from './useBoardTagMembership';
 import { isTextEditableKind, RIGHT_PAN_THRESHOLD } from './boardCanvasConstants';
 import { isEditableTarget } from '@/lib/utils/textEntry';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 
 // -- Store Imports --
 import { useAppGeneralStateStore, useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
@@ -375,6 +376,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
    useEffect(() => {
       if (selectedIds.size === 0) return;
       const onKeyDown = (event: KeyboardEvent) => {
+         if (isElementWindowTarget(event.target)) return;
          if (isEditableTarget(event.target)) return;
          // The Transform tool owns Delete/Backspace + Ctrl/Cmd+D over its stroke selection (handled in the
          // effect below); don't let it fall through to element-delete or the polygon-vertex splice here.
@@ -398,6 +400,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
    useEffect(() => {
       if (activeTool !== 'transform' || !transformSelection) return;
       const onKeyDown = (event: KeyboardEvent) => {
+         if (isElementWindowTarget(event.target)) return;
          if (isEditableTarget(event.target)) return;
          if (event.key === 'Delete' || event.key === 'Backspace') {
             event.preventDefault();
@@ -422,7 +425,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
    useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
          if (event.ctrlKey || event.metaKey || event.altKey) return;
-         if (isEditableTarget(event.target)) return;
+         if (isElementWindowTarget(event.target) || isEditableTarget(event.target)) return;
          if (event.key === 'l' || event.key === 'L') {
             event.preventDefault();
             toggleLayersPanel();

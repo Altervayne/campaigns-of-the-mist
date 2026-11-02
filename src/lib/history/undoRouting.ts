@@ -9,12 +9,17 @@ import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 // -- Drawer Engine Imports --
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
 
+// -- Element Window Imports --
+import { resolveActiveWindowUndo } from '@/lib/elementWindow/elementWindowUndo';
+
 /*
  * Shared undo/redo routing for the whole app: the Ctrl/Cmd+Z / +Y shortcut and the palette both go
  * through these, so the target and precedence can't drift. Every read is fresh (nothing captured).
  *
- * Precedence: the drawer when it was the last store modified AND is open, else the active pdf, else the
- * active board, else the active map, else the active character (still zundo-based). A pdf/map tab parks the
+ * Precedence: the active element window first (its own handlers, or a consumed keystroke when it is
+ * view-only, so the tab behind it never moves), then the drawer when it was the last store modified AND is
+ * open, else the active pdf, else the active board, else the active map, else the active character (still
+ * zundo-based). A pdf/map tab parks the
  * board/character, so pdf sits between the drawer (which still wins when it is the open, last-touched store)
  * and the inert board branch, and the map follows the board. Each target acts only when it has history; the
  * drawer, board, pdf, and map go through their STORE ACTIONS so the surface resyncs after the revert. A map
@@ -30,6 +35,8 @@ function drawerHasFocus(): boolean {
 
 /** Whether the active context has an undo step available. */
 export function canUndoActiveContext(): boolean {
+   const windowUndo = resolveActiveWindowUndo();
+   if (windowUndo) return windowUndo.kind === 'target' && windowUndo.target.canUndo();
    if (drawerHasFocus()) return drawerCommandEngine.canUndo();
    const pdfStore = getActivePdfStore();
    if (pdfStore) return pdfStore.getState().undoStack.length > 0;
@@ -42,6 +49,8 @@ export function canUndoActiveContext(): boolean {
 
 /** Whether the active context has a redo step available. */
 export function canRedoActiveContext(): boolean {
+   const windowUndo = resolveActiveWindowUndo();
+   if (windowUndo) return windowUndo.kind === 'target' && windowUndo.target.canRedo();
    if (drawerHasFocus()) return drawerCommandEngine.canRedo();
    const pdfStore = getActivePdfStore();
    if (pdfStore) return pdfStore.getState().redoStack.length > 0;
@@ -54,6 +63,11 @@ export function canRedoActiveContext(): boolean {
 
 /** Undoes the active context (drawer / board / character), firing only when that target has history. */
 export function undoActiveContext(): void {
+   const windowUndo = resolveActiveWindowUndo();
+   if (windowUndo) {
+      if (windowUndo.kind === 'target' && windowUndo.target.canUndo()) windowUndo.target.undo();
+      return;
+   }
    if (drawerHasFocus()) {
       if (drawerCommandEngine.canUndo()) void useDrawerStore.getState().actions.undoDrawer();
       return;
@@ -81,6 +95,11 @@ export function undoActiveContext(): void {
 
 /** Redoes the active context (drawer / board / character), firing only when that target has a redo step. */
 export function redoActiveContext(): void {
+   const windowUndo = resolveActiveWindowUndo();
+   if (windowUndo) {
+      if (windowUndo.kind === 'target' && windowUndo.target.canRedo()) windowUndo.target.redo();
+      return;
+   }
    if (drawerHasFocus()) {
       if (drawerCommandEngine.canRedo()) void useDrawerStore.getState().actions.redoDrawer();
       return;

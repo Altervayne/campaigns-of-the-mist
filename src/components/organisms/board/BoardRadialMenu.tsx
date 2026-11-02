@@ -12,6 +12,7 @@ import { ArrowLeft } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { radialOffset, ringRadius } from '@/lib/board/radialMenu';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 
 /*
  * The board's right-click radial menu: a ring of icon actions around the cursor, driven by a node
@@ -73,7 +74,7 @@ export function BoardRadialMenu({ screen, root, onClose }: BoardRadialMenuProps)
 
    useEffect(() => {
       const onKey = (event: KeyboardEvent) => {
-         if (event.key !== 'Escape') return;
+         if (event.key !== 'Escape' || isElementWindowTarget(event.target)) return;
          // Escape steps back one level when deep, else closes the whole menu.
          setStack((s) => { if (s.length > 1) { setHovered(null); return s.slice(0, -1); } onClose(); return s; });
       };

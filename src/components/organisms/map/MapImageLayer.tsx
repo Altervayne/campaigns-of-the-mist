@@ -56,6 +56,7 @@ import { useMapStore, useMapActions, useMapEditable } from '@/lib/stores/mapStor
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 import { MAP_FROST, MAP_OVERLAY_CASING, MAP_OVERLAY_CASING_WIDTH, MAP_OVERLAY_CORE, MAP_OVERLAY_CORE_WIDTH } from './mapChrome';
 
 // -- Type Imports --
@@ -288,6 +289,7 @@ export function MapImageLayer({ map, suppressReveal = false }: { map: MapNode; s
    // state via getState() so the listener never re-registers and lose its ordering. Ignored while typing.
    useEffect(() => {
       const onKey = (event: KeyboardEvent) => {
+         if (isElementWindowTarget(event.target)) return;
          const el = document.activeElement as HTMLElement | null;
          const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
          if (typing) return; // a focused field owns every key, including the shortcuts

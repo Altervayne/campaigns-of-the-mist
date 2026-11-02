@@ -11,6 +11,7 @@ import { makeStroke } from '@/lib/drawing/strokeFactory';
 import { nextScopeZ } from '@/lib/board/boardTree';
 import { EMPTY_STROKE_IDS } from '@/lib/board/PendingEraseContext';
 import { isEditableTarget } from '@/lib/utils/textEntry';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 
 // -- Type Imports --
 import type { BoardState, BoardStore } from '@/lib/stores/boardStore';
@@ -201,6 +202,7 @@ export function useBoardDrawing({
    useEffect(() => {
       if (activeTool === 'select') return;
       const onKeyDown = (event: KeyboardEvent) => {
+         if (isElementWindowTarget(event.target)) return;
          if (isEditableTarget(event.target)) return;
          const verts = polygonRef.current;
          if (verts) {

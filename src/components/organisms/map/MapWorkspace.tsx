@@ -23,6 +23,7 @@ import { MAP_FROST } from './mapChrome';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 
 // -- Store Imports --
 import { useMapStore } from '@/lib/stores/mapStore';
@@ -67,7 +68,7 @@ export function MapWorkspace() {
    // Esc: drop an armed authoring tool back to select, else ascend one level. Ignore while typing in a field.
    useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
-         if (event.key !== 'Escape') return;
+         if (event.key !== 'Escape' || isElementWindowTarget(event.target)) return;
          const target = event.target as HTMLElement | null;
          if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
          const state = useMapStore.getState();

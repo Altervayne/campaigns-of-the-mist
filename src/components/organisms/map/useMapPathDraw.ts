@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 // -- Camera Imports --
 import { screenToWorld } from '@/lib/maps/mapCamera';
 
+// -- Utils Imports --
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
+
 // -- Type Imports --
 import type { Viewport } from '@/lib/types/board';
 import type { MapSnapController } from './useMapSnap';
@@ -113,6 +116,7 @@ export function useMapPathDraw(
    useEffect(() => {
       if (!armed) return;
       const onKey = (event: KeyboardEvent) => {
+         if (isElementWindowTarget(event.target)) return;
          const el = document.activeElement as HTMLElement | null;
          if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
          if (event.key === 'Backspace') {

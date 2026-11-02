@@ -39,6 +39,7 @@ import { useNoteLinkActivation } from '@/hooks/useNoteLinkActivation';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 import { annotationBounds, clampTranslation, filterVisibleAnnotations, groupAnnotationsByPage, isAnnotationVisible, listComments, resizeHandleAtPoint, resizeRect, translatePoints, translateRect } from '@/lib/pdf/annotationGeometry';
 import type { ResizeHandle } from '@/lib/pdf/annotationGeometry';
 import { annotationAtPoint } from '@/lib/pdf/annotationHitTest';
@@ -699,6 +700,7 @@ function PdfReader({ store, proxy, pageCount }: PdfReaderProps) {
    useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
          if (event.ctrlKey || event.metaKey || event.altKey) return;
+         if (isElementWindowTarget(event.target)) return;
          const target = event.target as HTMLElement | null;
          if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
          if (event.key === 'Delete' || event.key === 'Backspace') {

@@ -20,6 +20,7 @@ import { extractHeadings } from '@/lib/notes/noteOutline';
 import { processImage } from '@/lib/assets/processImage';
 import { storeAsset } from '@/lib/assets/assetRepository';
 import { ACCEPT_IMAGE } from '@/lib/utils/fileAccept';
+import { isElementWindowTarget } from '@/lib/elementWindow/elementWindowDom';
 
 // -- Component Imports --
 import { Scroller } from '@/components/ui/Scroller';
@@ -146,6 +147,7 @@ function NoteSurface() {
    useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
          if (!(event.ctrlKey || event.metaKey)) return;
+         if (isElementWindowTarget(event.target)) return; // a focused element window owns undo
          const key = event.key.toLowerCase();
          const isUndo = key === 'z' && !event.shiftKey;
          const isRedo = key === 'y' || (key === 'z' && event.shiftKey);
