@@ -192,4 +192,16 @@ export default defineConfig([
       'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
     },
   },
+  // Same guard for the element-window module: the host, its window and bodies, the open-set logic, and the
+  // hooks stay small.
+  {
+    files: [
+      'src/components/organisms/element-window/**/*.{ts,tsx}',
+      'src/lib/elementWindow/**/*.{ts,tsx}',
+      'src/hooks/elementWindow/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+    },
+  },
 ])

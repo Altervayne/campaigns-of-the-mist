@@ -13,6 +13,7 @@ import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { useMapStore } from '@/lib/stores/mapStore';
 import { useNavigatorStore } from '@/lib/navigator/navigatorStore';
+import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 import { getActiveCharacterStore } from '@/lib/character/characterStoreRegistry';
 import { getActiveNoteStore } from '@/lib/notes/noteStoreRegistry';
 
@@ -217,6 +218,8 @@ export default function TutorialRunner() {
             // (if any) BEFORE the first `onArrive`, so the surface is mounted before any anchor is queried
             // (the hooks and the anchor wait already await this promise).
             if (previousIndex === null) {
+               // Element windows have no demo routing, so none stay open under a tutorial.
+               useElementWindowStore.getState().actions.closeAll();
                chromeSnapshotRef.current = captureChromeSnapshot();
                entryPointRef.current = useTutorialStore.getState().entryPoint;
                if (definition.needsDemo && !demoHandleRef.current) {

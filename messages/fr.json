@@ -2941,6 +2941,32 @@
       "trackerLongPress": "Astuce : appuyez longuement sur un suivi pour le sélectionner pour la ceinture à outils.",
       "drawerLongPress": "Astuce : appuyez longuement sur un élément pour le déplacer, ou touchez son bouton ⋯ pour plus d'options."
    },
+   "ElementWindow": {
+      "moreActions": "[TO COMPLETE]",
+      "loading": "[TO COMPLETE]",
+      "chip": {
+         "live": "[TO COMPLETE]",
+         "saved": "[TO COMPLETE]",
+         "copy": "[TO COMPLETE]",
+         "sourceRemoved": "[TO COMPLETE]",
+         "updated": "[TO COMPLETE]"
+      },
+      "mode": {
+         "edit": "[TO COMPLETE]",
+         "doneEditing": "[TO COMPLETE]",
+         "unlock": "[TO COMPLETE]",
+         "lock": "[TO COMPLETE]"
+      },
+      "owner": {
+         "drawer": "[TO COMPLETE]",
+         "sheet": "[TO COMPLETE]",
+         "board": "[TO COMPLETE]"
+      },
+      "toast": {
+         "capClosed": "[TO COMPLETE]",
+         "reopen": "[TO COMPLETE]"
+      }
+   },
    "Common": {
       "dragHandle": "Glisser pour réorganiser",
       "findInDrawer": "Rechercher dans le Tiroir",

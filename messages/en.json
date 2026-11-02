@@ -2941,6 +2941,32 @@
       "trackerLongPress": "Tip: press and hold a tracker to select it for the toolbelt.",
       "drawerLongPress": "Tip: press and hold an item to drag it, or tap its ⋯ button for more options."
    },
+   "ElementWindow": {
+      "moreActions": "More actions",
+      "loading": "Loading...",
+      "chip": {
+         "live": "Live",
+         "saved": "Saved",
+         "copy": "Copy",
+         "sourceRemoved": "Source removed",
+         "updated": "Updated"
+      },
+      "mode": {
+         "edit": "Edit",
+         "doneEditing": "Done editing",
+         "unlock": "Unlock to edit",
+         "lock": "Lock"
+      },
+      "owner": {
+         "drawer": "Drawer",
+         "sheet": "{{name}}'s sheet",
+         "board": "Board: {{name}}"
+      },
+      "toast": {
+         "capClosed": "Closed {{closed}} to open {{opened}}",
+         "reopen": "Reopen"
+      }
+   },
    "Common": {
       "dragHandle": "Drag to reorder",
       "findInDrawer": "Find in Drawer",

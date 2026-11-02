@@ -30,6 +30,7 @@ import { WorkspaceDrawerRegion } from '@/components/organisms/workspace/Workspac
 import { WorkspaceDialogStack } from '@/components/organisms/workspace/WorkspaceDialogStack';
 import { WorkspaceDragOverlayLayer } from '@/components/organisms/workspace/WorkspaceDragOverlayLayer';
 import { DiceTrayPanel } from '@/components/organisms/dice/DiceTrayPanel';
+import { ElementWindowHost } from '@/components/organisms/element-window/ElementWindowHost';
 import { SidebarMenu } from '@/components/organisms/SidebarMenu';
 import { TabStrip } from '@/components/organisms/tabs/TabStrip';
 import { PortalTrailBar } from '@/components/organisms/tabs/PortalTrailBar';
@@ -353,6 +354,7 @@ function DesktopWorkspacePage() {
          {/* App-wide dice tray: a bottom panel overlaying any tab (mounted at the shell, not a page). */}
          <DiceTrayPanel />
 
+         <ElementWindowHost />
 
          <WorkspaceDialogStack
             formRef={formRef}
