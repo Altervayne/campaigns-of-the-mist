@@ -10,7 +10,7 @@ import { InternalLinkChip } from './InternalLinkChip';
 // -- Type Imports --
 import type { ReactNode } from 'react';
 import type { Components } from 'react-markdown';
-import type { LinkTarget } from '@/lib/portals/linkTarget';
+import type { LinkActivationOrigin, LinkTarget } from '@/lib/portals/linkTarget';
 import type { NoteHeading } from '@/lib/notes/noteOutline';
 
 /*
@@ -37,13 +37,15 @@ function childrenToText(children: ReactNode): string {
  * The `a` override for the note reading renderer. `onLinkActivate` runs an internal link; omit it for
  * display-only. `headings` (this note's outline) resolves a `#section` chip's liveness + name; `deadTooltip`
  * labels a confirmed-missing target. `onRePoint` (the tab host only) turns a dead chip into a re-point popover;
- * omit it and a dead chip keeps the plain tooltip + activate behavior.
+ * omit it and a dead chip keeps the plain tooltip + activate behavior. `opensWindows` marks a host whose
+ * element links open a window, so those chips are labelled with that action.
  */
 export function linkComponents(
-   onLinkActivate: ((href: string) => void) | undefined,
+   onLinkActivate: ((href: string, origin?: LinkActivationOrigin) => void) | undefined,
    headings: NoteHeading[],
    deadTooltip: string,
    onRePoint?: (target: LinkTarget) => void,
+   opensWindows?: boolean,
 ): Components {
    return {
       a: ({ href, children }) => {
@@ -57,7 +59,7 @@ export function linkComponents(
             );
          }
          return (
-            <InternalLinkChip target={target} href={raw} headings={headings} authorLabel={childrenToText(children).trim()} deadTooltip={deadTooltip} onActivate={onLinkActivate} onRePoint={onRePoint}>
+            <InternalLinkChip target={target} href={raw} headings={headings} authorLabel={childrenToText(children).trim()} deadTooltip={deadTooltip} onActivate={onLinkActivate} onRePoint={onRePoint} opensWindows={opensWindows}>
                {children}
             </InternalLinkChip>
          );

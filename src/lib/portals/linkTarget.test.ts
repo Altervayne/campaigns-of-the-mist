@@ -79,6 +79,17 @@ describe('resolveLinkAction', () => {
       });
    });
 
+   it('opens an element window in a tab host only when asked, and never overrides the board spawn', () => {
+      const element = { kind: 'element', drawerItemId: 'd1' } as const;
+      expect(resolveLinkAction(element, TAB_HOST, { elementInWindow: true })).toEqual({ type: 'open-element-window', drawerItemId: 'd1' });
+      expect(resolveLinkAction(element, TAB_HOST, { elementInWindow: false })).toEqual({ type: 'reveal-in-drawer', drawerItemId: 'd1' });
+      expect(resolveLinkAction(element, BOARD_HOST, { elementInWindow: true })).toEqual({ type: 'spawn-on-board', drawerItemId: 'd1', host: BOARD_HOST });
+   });
+
+   it('leaves non-element targets untouched by the window option', () => {
+      expect(resolveLinkAction({ kind: 'entity', entity: 'note', id: 'n1' }, TAB_HOST, { elementInWindow: true })).toEqual({ type: 'open-tab', entity: 'note', id: 'n1' });
+   });
+
    it('resolves external to open-external and unknown to noop', () => {
       expect(resolveLinkAction({ kind: 'external', href: 'https://x.y' }, TAB_HOST)).toEqual({ type: 'open-external', href: 'https://x.y' });
       expect(resolveLinkAction({ kind: 'unknown', href: 'zzz' }, TAB_HOST)).toEqual({ type: 'noop' });

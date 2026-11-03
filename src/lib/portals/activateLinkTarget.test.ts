@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // without a real tab manager, drawer, or DOM. `runLinkAction` + `resolveLinkAction` stay REAL (they are pure).
 vi.mock('@/lib/portals/openEntityTab', () => ({ openEntityTab: vi.fn() }));
 vi.mock('@/lib/portals/revealDrawerItem', () => ({ revealDrawerItem: vi.fn(() => Promise.resolve()) }));
+vi.mock('@/lib/portals/elementWindowLink', () => ({ openLinkedElementWindow: vi.fn() }));
 vi.mock('@/lib/board/spawnBesideItem', () => ({ spawnDrawerItemBeside: vi.fn() }));
 vi.mock('@/lib/character/tabManagerStore', () => ({ getActiveTabJourneyEntry: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn() } }));
@@ -13,6 +14,7 @@ import toast from 'react-hot-toast';
 import { activateLinkTarget } from './activateLinkTarget';
 import { openEntityTab } from './openEntityTab';
 import { revealDrawerItem } from './revealDrawerItem';
+import { openLinkedElementWindow } from './elementWindowLink';
 import { spawnDrawerItemBeside } from '@/lib/board/spawnBesideItem';
 import { getActiveTabJourneyEntry } from '@/lib/character/tabManagerStore';
 
@@ -29,6 +31,7 @@ import type { JourneyEntry } from '@/lib/character/journey';
 const openTab = vi.mocked(openEntityTab);
 const reveal = vi.mocked(revealDrawerItem);
 const spawnBeside = vi.mocked(spawnDrawerItemBeside);
+const openLinkedWindow = vi.mocked(openLinkedElementWindow);
 const activeEntry = vi.mocked(getActiveTabJourneyEntry);
 const toastError = vi.mocked(toast.error);
 
@@ -109,6 +112,16 @@ describe('activateLinkTarget - element split by host', () => {
       expect(reveal).toHaveBeenCalledWith('el-1', expect.anything());
       expect(spawnBeside).not.toHaveBeenCalled();
       expect(openTab).not.toHaveBeenCalled();
+      expect(pushJourney).not.toHaveBeenCalled();
+   });
+
+   it('opens an element window from a tab host that asks for it, beside the given anchor', () => {
+      const anchor = { left: 1, top: 2, right: 3, bottom: 4, width: 2, height: 2 } as DOMRect;
+      const target: LinkTarget = { kind: 'element', drawerItemId: 'el-3' };
+      activateLinkTarget(target, { host: { kind: 'tab' }, actions, t: (k) => k, originItemId: nextOrigin(), elementInWindow: true, anchor });
+
+      expect(openLinkedWindow).toHaveBeenCalledWith('el-3', anchor, expect.anything());
+      expect(reveal).not.toHaveBeenCalled();
       expect(pushJourney).not.toHaveBeenCalled();
    });
 

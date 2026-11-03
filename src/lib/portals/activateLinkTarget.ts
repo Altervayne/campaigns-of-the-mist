@@ -6,6 +6,7 @@ import { resolveLinkAction } from './linkTarget';
 import { runLinkAction } from './runLinkAction';
 import { openEntityTab } from './openEntityTab';
 import { revealDrawerItem } from './revealDrawerItem';
+import { openLinkedElementWindow } from './elementWindowLink';
 import { spawnDrawerItemBeside } from '@/lib/board/spawnBesideItem';
 import { getActiveTabJourneyEntry } from '@/lib/character/tabManagerStore';
 
@@ -22,7 +23,8 @@ import type { JourneyEntry } from '@/lib/character/journey';
  * host) and a Navigator jump (tab host) both ride this, so they build the SAME trail from two surfaces.
  *
  * The two host-dependent element actions split here exactly as they do in `resolveLinkAction`: a board-embed
- * host spawns the element beside its origin tile; a tab host reveals it in the drawer (no board to spawn onto).
+ * host spawns the element beside its origin tile; a tab host opens it in an element window when the caller sets
+ * `elementInWindow`, else reveals it in the drawer (no board to spawn onto).
  */
 
 // Reentrancy guard: `openEntityTab` has a double-open race (two rapid activations both pass the not-open check
@@ -43,6 +45,10 @@ export interface ActivateLinkTargetContext {
    originItemId?: string;
    /** The trail crumb name for an entity target (the resolved name, else its caption); empty falls back to untitled. */
    toName?: string;
+   /** A tab host's element link opens an element window instead of revealing in the drawer. */
+   elementInWindow?: boolean;
+   /** Viewport rect the element window opens beside, when the origin has one. */
+   anchor?: DOMRect | null;
 }
 
 /** A stable guard key for a target, used when no origin id is supplied. */
@@ -62,13 +68,13 @@ function targetGuardKey(target: LinkTarget): string {
 }
 
 /** Resolves + dispatches a link target and records its trail edge, guarding against a double-fire. */
-export function activateLinkTarget(linkTarget: LinkTarget, { host, actions, t, originItemId, toName }: ActivateLinkTargetContext): void {
+export function activateLinkTarget(linkTarget: LinkTarget, { host, actions, t, originItemId, toName, elementInWindow, anchor }: ActivateLinkTargetContext): void {
    const guardKey = originItemId ?? targetGuardKey(linkTarget);
    if (inFlight.has(guardKey)) return;
    inFlight.add(guardKey);
    const clear = () => inFlight.delete(guardKey);
 
-   const action = resolveLinkAction(linkTarget, host);
+   const action = resolveLinkAction(linkTarget, host, { elementInWindow });
    const onMissing = () => toast.error(t('Notifications.link.targetNotFound'));
 
    // Portal trail: capture the origin tab SYNCHRONOUSLY (before the async open flips the active pointer) and the
@@ -99,6 +105,7 @@ export function activateLinkTarget(linkTarget: LinkTarget, { host, actions, t, o
       },
       scrollToSection: () => {},
       spawnBeside,
+      openElementWindow: (drawerItemId) => void openLinkedElementWindow(drawerItemId, anchor, { onMissing }),
       revealInDrawer: (drawerItemId) => void revealDrawerItem(drawerItemId, { onMissing }),
    });
    if (!async) clear();

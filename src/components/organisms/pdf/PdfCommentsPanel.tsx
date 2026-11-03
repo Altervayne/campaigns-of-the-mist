@@ -10,6 +10,7 @@ import { Scroller } from '@/components/ui/Scroller';
 
 // -- Type Imports --
 import type { PdfComment } from '@/lib/types/pdfAnnotation';
+import type { LinkActivationOrigin } from '@/lib/portals/linkTarget';
 
 /*
  * The comments side panel: every comment across the PDF, ordered top-to-bottom by page, each rendered as a
@@ -27,7 +28,7 @@ interface PdfCommentsPanelProps {
    onChangeBody: (id: string, body: string) => void;
    onEndEdit: (id: string) => void;
    onDelete: (id: string) => void;
-   onLinkActivate: (href: string) => void;
+   onLinkActivate: (href: string, origin?: LinkActivationOrigin) => void;
    onClose: () => void;
 }
 

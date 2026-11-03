@@ -16,11 +16,12 @@ import { rePointableTargetId } from '@/lib/portals/rePoint';
 
 // -- Hook Imports --
 import { useLinkMetadata } from '@/hooks/useLinkMetadata';
+import { useCanOpenInWindow } from '@/hooks/elementWindow/useCanOpenInWindow';
 
 // -- Type Imports --
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import type { LinkTarget } from '@/lib/portals/linkTarget';
+import type { LinkActivationOrigin, LinkTarget } from '@/lib/portals/linkTarget';
 import type { LinkIconChoice } from '@/lib/portals/linkMetadata';
 import type { NoteHeading } from '@/lib/notes/noteOutline';
 
@@ -81,7 +82,7 @@ export function linkChipFallbackLabel(target: LinkTarget): string {
  * chip becomes a "Broken link" popover trigger instead: its button re-points the note's links to that target.
  * Without `onRePoint` (the board tile, the mobile surface) a dead chip keeps the tooltip + activate behavior.
  */
-export function InternalLinkChip({ target, href, headings, authorLabel, deadTooltip, onActivate, onRePoint, children }: {
+export function InternalLinkChip({ target, href, headings, authorLabel, deadTooltip, onActivate, onRePoint, opensWindows, children }: {
    target: LinkTarget;
    href: string;
    headings: NoteHeading[];
@@ -89,13 +90,20 @@ export function InternalLinkChip({ target, href, headings, authorLabel, deadTool
    authorLabel: string;
    /** The localized "target not found" tooltip for a dead chip. */
    deadTooltip: string;
-   onActivate?: (href: string) => void;
+   /** Runs the link; the origin carries the Alt modifier and the chip's rect so the host can open a window beside it. */
+   onActivate?: (href: string, origin?: LinkActivationOrigin) => void;
    /** Opens the note re-point flow for a dead, re-pointable target; omit to keep the plain dead-chip behavior. */
    onRePoint?: (target: LinkTarget) => void;
+   /** The host opens a hostable element link in a window; the chip then advertises it. */
+   opensWindows?: boolean;
    children: ReactNode;
 }) {
+   const { t } = useTranslation();
    const metadata = useLinkMetadata(target, headings);
    const dead = metadata?.exists === false;
+   // An element chip whose type a window can host advertises the window action and the Alt reveal.
+   const windowCapable = useCanOpenInWindow(target.kind === 'element' ? metadata?.itemType : undefined);
+   const advertisesWindow = !!opensWindows && windowCapable;
    // `iconForChoice` returns one of a handful of stable, module-level lucide components - it never constructs a
    // component - so static-components is a false positive here (same as `CardRenderer`).
    const Icon = iconForChoice(chooseLinkIcon(target, metadata));
@@ -115,11 +123,11 @@ export function InternalLinkChip({ target, href, headings, authorLabel, deadTool
       <a
          href={href}
          className={cn('pointer-events-auto cursor-pointer', INTERNAL_LINK_CHIP, dead && INTERNAL_LINK_CHIP_DEAD)}
-         title={dead ? deadTooltip : undefined}
+         title={dead ? deadTooltip : advertisesWindow ?t('ElementWindow.portalHint') : undefined}
          onPointerDown={(event) => event.stopPropagation()}
          onClick={(event) => {
             event.preventDefault();
-            onActivate?.(href);
+            onActivate?.(href, { altKey: event.altKey, anchor: event.currentTarget.getBoundingClientRect() });
          }}
       >
          {inner}

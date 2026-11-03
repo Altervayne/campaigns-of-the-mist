@@ -52,6 +52,11 @@ export function drawerItemCapabilities(type: GeneralItemType | undefined): reado
    return ITEM_CAPABILITIES.get(type) ?? NO_CAPABILITIES;
 }
 
+/** Every type that declares `capability`, in registry order. */
+export function itemTypesWithCapability(capability: DrawerItemCapability): GeneralItemType[] {
+   return [...ITEM_CAPABILITIES.entries()].filter(([, capabilities]) => capabilities.includes(capability)).map(([type]) => type);
+}
+
 /** Whether a type declares `capability`. */
 export function hasDrawerItemCapability(type: GeneralItemType | undefined, capability: DrawerItemCapability): boolean {
    return drawerItemCapabilities(type).includes(capability);

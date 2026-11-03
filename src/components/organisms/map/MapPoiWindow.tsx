@@ -15,6 +15,7 @@ import { resolvePortalIcon } from '@/lib/board/portalIcons';
 import { useLinkMetadata } from '@/hooks/useLinkMetadata';
 import { parseLinkHref } from '@/lib/portals/linkTarget';
 import { activateLinkTarget } from '@/lib/portals/activateLinkTarget';
+import { shouldOpenLinkInWindow } from '@/lib/portals/elementWindowLink';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
 // -- Store Imports --
@@ -55,7 +56,7 @@ export function MapPoiWindow({ poi, clipRect, viewport, cascadeIndex, zIndex, on
 
    const openTarget = () => {
       if (!linkTarget) return;
-      activateLinkTarget(linkTarget, { host: { kind: 'tab' }, actions, t, originItemId: poi.id, toName: poi.name });
+      activateLinkTarget(linkTarget, { host: { kind: 'tab' }, actions, t, originItemId: poi.id, toName: poi.name, elementInWindow: shouldOpenLinkInWindow() });
    };
 
    const initialScreen = {

@@ -19,12 +19,16 @@ import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterSt
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import { useActiveNoteInstance } from '@/lib/notes/ActiveNoteStoreContext';
 import { useTutorialStore } from '@/lib/tutorial/tutorialStore';
+import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
+import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
 import { useCommandPaletteNavigation } from '@/hooks/command-palette/useCommandPaletteNavigation';
 import { useCommandPaletteWizard } from '@/hooks/command-palette/useCommandPaletteWizard';
 
 // -- Local Imports --
 import { commandVariants } from './constants';
 import { RootPage } from './pages/RootPage';
+import { OpenElementWindow_PickPage } from './pages/OpenElementWindow_PickPage';
+import { FocusElementWindow_PickPage } from './pages/FocusElementWindow_PickPage';
 import { RenameCharacterPage, SetThemePalettePage, NewCharacter_GamePage, RollDicePage, EmbedNote_PickPage, JumpToSection_PickPage, StartTutorial_PickPage } from './pages/SimplePages';
 import {
    CreateCard_TypePage,
@@ -244,6 +248,18 @@ export function CommandPalette({ commands }: CommandPaletteProps) {
                         <EmbedNote_PickPage onSelect={(note) => {
                            // The canvas owns the drop point; it builds the reference from the note's drawer id.
                            requestBoardAction(`embedNote:${note.drawerItemId}`);
+                           setCommandPaletteOpen(false);
+                        }} />
+                     )}
+                     {activePage === 'openElementWindow' && (
+                        <OpenElementWindow_PickPage onSelect={(item) => {
+                           openDrawerItemWindow(item.id, item.name, null);
+                           setCommandPaletteOpen(false);
+                        }} />
+                     )}
+                     {activePage === 'focusElementWindow' && (
+                        <FocusElementWindow_PickPage onSelect={(key) => {
+                           useElementWindowStore.getState().actions.focus(key);
                            setCommandPaletteOpen(false);
                         }} />
                      )}

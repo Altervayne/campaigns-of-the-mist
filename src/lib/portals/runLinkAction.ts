@@ -4,8 +4,8 @@ import type { LinkAction, LinkEntity } from './linkTarget';
 /*
  * The imperative Portals dispatch: runs a resolved {@link LinkAction} by delegating to injected services (no
  * baked store imports, so it stays a thin, swappable seam). It composes the "easy" actions - section scroll,
- * external open, and entity open-or-create-tab - plus the two context-dependent ELEMENT actions: spawn the
- * element beside the origin note tile on a board, or reveal it in the drawer from a standalone tab.
+ * external open, and entity open-or-create-tab - plus the context-dependent ELEMENT actions: spawn the element
+ * beside the origin note tile on a board, or open it in a window / reveal it in the drawer from a standalone tab.
  */
 
 /** The services the dispatch composes. `openExternal` defaults to `window.open`; the rest are always injected. */
@@ -19,6 +19,8 @@ export interface RunLinkActionDeps {
     * it (it owns the board context); a tab host omits it, and a `spawn-on-board` action never reaches a tab.
     */
    spawnBeside?: (drawerItemId: string) => void;
+   /** Opens the drawer element in an element window. A surface without windows omits it and the link reveals instead. */
+   openElementWindow?: (drawerItemId: string) => void;
    /** Reveals the drawer element in the drawer (open + navigate + pulse). App-global, so always injected. */
    revealInDrawer: (drawerItemId: string) => void;
    /** Opens an external URL. Defaults to a `noopener,noreferrer` new tab. */
@@ -39,6 +41,9 @@ export function runLinkAction(action: LinkAction, deps: RunLinkActionDeps): void
          return;
       case 'spawn-on-board':
          deps.spawnBeside?.(action.drawerItemId);
+         return;
+      case 'open-element-window':
+         (deps.openElementWindow ?? deps.revealInDrawer)(action.drawerItemId);
          return;
       case 'reveal-in-drawer':
          deps.revealInDrawer(action.drawerItemId);

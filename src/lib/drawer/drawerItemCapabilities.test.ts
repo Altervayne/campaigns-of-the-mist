@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Module Imports --
-import { drawerItemCapabilities, hasDrawerItemCapability } from './drawerItemCapabilities';
+import { drawerItemCapabilities, hasDrawerItemCapability, itemTypesWithCapability } from './drawerItemCapabilities';
 
 // -- Type Imports --
 import type { GeneralItemType } from '@/lib/types/drawer';
@@ -46,6 +46,11 @@ describe('drawerItemCapabilities', () => {
       for (const type of NO_WINDOW_TYPES) {
          expect(hasDrawerItemCapability(type, 'OPEN_IN_WINDOW')).toBe(false);
       }
+   });
+
+   it('lists exactly the hostable types for OPEN_IN_WINDOW', () => {
+      expect([...itemTypesWithCapability('OPEN_IN_WINDOW')].sort()).toEqual([...ADD_TO_CHARACTER_TYPES, ...OPEN_IN_WINDOW_ONLY_TYPES].sort());
+      expect(itemTypesWithCapability('ADD_TO_CHARACTER')).toEqual(expect.arrayContaining([...ADD_TO_CHARACTER_TYPES]));
    });
 
    it('declares nothing for a listed-nowhere type, an unknown type, or an unresolved one', () => {

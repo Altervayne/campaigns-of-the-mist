@@ -437,7 +437,7 @@ function NoteSurface() {
                         placeholder={t('NoteView.bodyPlaceholder')}
                      />
                   ) : note.title.trim() || note.body.trim() || cover ? (
-                     <NoteDocument title={note.title} body={note.body} cover={cover} onLinkActivate={onLinkActivate} onRePoint={onRePoint} />
+                     <NoteDocument title={note.title} body={note.body} cover={cover} onLinkActivate={onLinkActivate} onRePoint={onRePoint} linksOpenWindows />
                   ) : (
                      <p className="text-base text-paper-foreground/50">
                         {t('NoteView.emptyPreview')}

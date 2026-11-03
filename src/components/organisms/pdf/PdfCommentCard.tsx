@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 
 // -- Type Imports --
 import type { PdfComment } from '@/lib/types/pdfAnnotation';
+import type { LinkActivationOrigin } from '@/lib/portals/linkTarget';
 
 /*
  * One comment as a card in the side panel: the read/edit home for a PDF comment. Read state renders the body
@@ -44,7 +45,7 @@ interface PdfCommentCardProps {
    onChangeBody: (body: string) => void;
    onEndEdit: () => void;
    onDelete: () => void;
-   onLinkActivate: (href: string) => void;
+   onLinkActivate: (href: string, origin?: LinkActivationOrigin) => void;
 }
 
 export function PdfCommentCard({ comment, isFocused, isEditing, onJump, onStartEdit, onChangeBody, onEndEdit, onDelete, onLinkActivate }: PdfCommentCardProps) {
@@ -140,7 +141,7 @@ export function PdfCommentCard({ comment, isFocused, isEditing, onJump, onStartE
                   className="mt-1.5 max-h-64"
                   viewportClassName="cursor-pointer text-sm"
                >
-                  <NoteDocument body={comment.body} compact onLinkActivate={onLinkActivate} />
+                  <NoteDocument body={comment.body} compact onLinkActivate={onLinkActivate} linksOpenWindows />
                </Scroller>
             )}
          </div>

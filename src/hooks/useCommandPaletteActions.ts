@@ -7,6 +7,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { useDeviceType } from '@/hooks/useDeviceType';
+import { useElementWindowCommands } from '@/hooks/command-palette/useElementWindowCommands';
 
 // -- Other Library Imports --
 import toast from 'react-hot-toast';
@@ -69,9 +70,9 @@ export interface CommandAction {
 }
 
 /** The workspace a command applies to. `global` shows everywhere; the rest only on that tab kind. */
-type CommandScope = 'global' | 'character' | 'board' | 'note' | 'pdf' | 'map';
+export type CommandScope = 'global' | 'character' | 'board' | 'note' | 'pdf' | 'map';
 
-type ScopedCommand = CommandAction & { scope: CommandScope };
+export type ScopedCommand = CommandAction & { scope: CommandScope };
 
 /** PascalCases a hyphenated creatable kind for a stable command id (`post-it` -> `PostIt`, `zone` -> `Zone`). */
 function boardCommandId(kind: string): string {
@@ -212,6 +213,8 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    const showMapLinkRegion = !!mapSelectedRegionId && mapRegionEditable;
    const showMapExtractRegion = showMapLinkRegion && mapExtractableRegionIds.includes(mapSelectedRegionId);
 
+   const elementWindowCommands = useElementWindowCommands();
+
    // Labels are clean i18n text; cmdk narrows on `keywords` (English alias tokens) too.
    const allCommands: ScopedCommand[] = [
 
@@ -255,6 +258,11 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
          { id: 'nextTab', scope: 'global' as const, label: t('CommandPalette.commands.nextTab'), keywords: ['tab', 'next', 'switch'], icon: ChevronRight, group: t('CommandPalette.groups.tabs'), action: () => nextTabId && setActiveTab(nextTabId) },
          { id: 'prevTab', scope: 'global' as const, label: t('CommandPalette.commands.prevTab'), keywords: ['tab', 'previous', 'switch'], icon: ChevronLeft, group: t('CommandPalette.groups.tabs'), action: () => prevTabId && setActiveTab(prevTabId) },
       ] : []),
+
+      // ##########################
+      // ###   WINDOWS GROUP    ###
+      // ##########################
+      ...elementWindowCommands,
 
       // ######################
       // ###   DICE GROUP   ###
