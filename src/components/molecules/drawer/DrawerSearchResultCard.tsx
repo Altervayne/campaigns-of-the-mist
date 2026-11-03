@@ -38,13 +38,13 @@ import type { DrawerSearchResultEntryProps } from '@/components/molecules/drawer
  * themselves (a plain draggable, not a SortableContext member).
  */
 
-/** The result menu (Jump-to / rename / move / delete), controlled so a right-click on the card drives it too. */
+/** The result menu, controlled so a right-click on the card drives it too. */
 function resultMenu(props: DrawerSearchResultEntryProps, open: boolean, onOpenChange: (open: boolean) => void): ReactNode {
    return (
       <DrawerResultMenu
          open={open}
          onOpenChange={onOpenChange}
-         drawerItemId={props.summary.id}
+         summary={props.summary}
          onJumpTo={props.onJumpTo}
          onRename={props.onRename}
          onMove={props.onMove}
@@ -76,7 +76,7 @@ function ResultCardShell(props: DrawerSearchResultEntryProps & { removed?: boole
    // removed message once the item is gone. Name + meta are the summary's, available immediately. The
    // menu floats in the corner (a sibling overlay, as on a loaded card).
    return (
-      <div className="relative" onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}>
+      <div data-drawer-row className="relative" onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}>
          <DrawerCardFrame
             stageClassName={removed ? 'bg-popover/30' : 'animate-pulse bg-muted/40'}
             fit="contain"
@@ -105,7 +105,7 @@ function DraggableResultCard(props: DrawerSearchResultEntryProps & { item: Drawe
 
    return (
       <DragStaticWrapper isBeingDragged={isDragging}>
-         <div ref={setNodeRef} className="relative" onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}>
+         <div ref={setNodeRef} data-drawer-row className="relative" onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}>
             <div {...attributes} {...listeners} className="cursor-grab">
                <DrawerItemPreview item={item} tags="show" />
             </div>

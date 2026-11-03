@@ -12,20 +12,22 @@ import { Sortable, DragStaticWrapper } from '@/components/dnd';
 import { SpringDwellAffordance } from '@/components/molecules/drawer/SpringDwellAffordance';
 import { FolderCountLabel } from '@/components/molecules/drawer/FolderCountLabel';
 import { CrossfadeReveal } from '@/components/molecules/CrossfadeReveal';
+import { DrawerActionMenuItems } from '@/components/molecules/drawer/DrawerActionMenuItems';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
 
 // -- Basic UI Imports --
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 
 // -- Icon Imports --
-import { Folder, MoreHorizontal, Pencil, Trash2, Move, GripVertical, Upload, ChevronRight } from 'lucide-react';
+import { Folder, MoreHorizontal, GripVertical, ChevronRight } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { DRAWER_MENU_TRIGGER_CLASS } from '@/components/molecules/drawer/drawerMenuTrigger';
 import { exportFolder } from '@/lib/utils/export-import';
 import { exportFolderAsNestedTree } from '@/lib/drawer/drawerRepository';
+import { drawerFolderMenuActions } from '@/lib/drawer/drawerMenuActions';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 
 // -- Type Imports --
@@ -128,22 +130,15 @@ export function DrawerFolderEntry({ folder, parentFolderId, isOver, isSpringTarg
                               </Button>
                            </DropdownMenuTrigger>
                            <DropdownMenuContent onClick={(e) => e.stopPropagation()}>
-                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onRename(); }} className="cursor-pointer">
-                                 <Pencil className="mr-2 h-4 w-4" />
-                                 <span>{t('Drawer.Actions.rename')}</span>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onMove(); }} className="cursor-pointer">
-                                 <Move className="mr-2 h-4 w-4" />
-                                 <span>{t('Common.move')}</span>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={handleExport} className="cursor-pointer">
-                                 <Upload className="mr-2 h-4 w-4" />
-                                 <span>{t('Drawer.Actions.export')}</span>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-destructive cursor-pointer">
-                                 <Trash2 className="mr-2 h-4 w-4" />
-                                 <span>{t('Drawer.Actions.delete')}</span>
-                              </DropdownMenuItem>
+                              <DrawerActionMenuItems
+                                 actions={drawerFolderMenuActions()}
+                                 handlers={{
+                                    RENAME: (e) => { e.stopPropagation(); onRename(); },
+                                    MOVE: (e) => { e.stopPropagation(); onMove(); },
+                                    EXPORT: handleExport,
+                                    DELETE: (e) => { e.stopPropagation(); onDelete(); },
+                                 }}
+                              />
                            </DropdownMenuContent>
                         </DropdownMenu>
                      </div>

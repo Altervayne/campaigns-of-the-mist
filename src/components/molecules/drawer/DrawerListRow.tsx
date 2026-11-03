@@ -93,7 +93,7 @@ export function DrawerListRowFrame({
    onContextMenu?: MouseEventHandler<HTMLDivElement>;
 }) {
    return (
-      <div ref={containerRef} onContextMenu={onContextMenu} className={cn('group/row relative rounded hover:bg-muted data-[state=open]:bg-muted', className)}>
+      <div ref={containerRef} data-drawer-row onContextMenu={onContextMenu} className={cn('group/row relative rounded hover:bg-muted data-[state=open]:bg-muted', className)}>
          {children}
          {menu && <div className="absolute inset-y-0 right-1 z-10 flex items-center">{menu}</div>}
       </div>

@@ -1,24 +1,36 @@
 // -- React Imports --
-import { useTranslation } from 'react-i18next';
+import { useRef } from 'react';
 
 // -- Basic UI Imports --
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 
 // -- Icon Imports --
-import { CornerUpRight, MoreHorizontal, Move, Pencil, Tag, Trash2 } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
+
+// -- Utils Imports --
+import { drawerItemMenuActions } from '@/lib/drawer/drawerMenuActions';
+import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
+
+// -- Hook Imports --
+import { useCanOpenInWindow } from '@/hooks/elementWindow/useCanOpenInWindow';
 
 // -- Component Imports --
 import { AnchoredTagPickerMenu } from '@/components/molecules/tags/AnchoredTagPickerMenu';
+import { DrawerActionMenuItems } from '@/components/molecules/drawer/DrawerActionMenuItems';
 
 // -- Local Imports --
 import { DRAWER_MENU_TRIGGER_CLASS } from '@/components/molecules/drawer/drawerMenuTrigger';
 
+// -- Type Imports --
+import type { DrawerItemSummary } from '@/lib/drawer/drawerRepository';
+
 /*
- * The search-result action menu: Jump-to-folder + rename / move / tags / delete. Every action is id-based,
- * so it works in every result state - even while the rich card is still a content-free skeleton. Shared by
- * the light List row and the rich Rich card (in the card's header-action slot). "Tags..." opens the shared
- * picker anchored to the trigger (search cards show read-only chips, so this is their apply path).
+ * The search-result action menu: the shared drawer actions plus Jump-to-folder. Every action is id-based,
+ * so it works in every result state - even while the rich card is still a content-free skeleton, which is
+ * why Export (it needs the content) is not offered here. Shared by the light List row and the rich Rich card
+ * (in the card's header-action slot). "Tags..." opens the shared picker anchored to the trigger (search
+ * cards show read-only chips, so this is their apply path). "Open in window" anchors to the result's row,
+ * found from the trigger through the `data-drawer-row` marker.
  */
 
 interface DrawerResultMenuProps {
@@ -26,8 +38,8 @@ interface DrawerResultMenuProps {
    onRename: () => void;
    onDelete: () => void;
    onMove: () => void;
-   /** The result's drawer item id; drives the "Tags..." apply popover. */
-   drawerItemId: string;
+   /** The result's summary; drives the action list, the "Tags..." popover and the window label. */
+   summary: Pick<DrawerItemSummary, 'id' | 'name' | 'type'>;
    /** Extra classes for the trigger button (the row hides it until hover; the card keeps it visible). */
    triggerClassName?: string;
    /** Controlled open state, so a right-click on the result can drive the same menu (else uncontrolled). */
@@ -35,43 +47,34 @@ interface DrawerResultMenuProps {
    onOpenChange?: (open: boolean) => void;
 }
 
-export function DrawerResultMenu({ onJumpTo, onRename, onDelete, onMove, drawerItemId, triggerClassName, open, onOpenChange }: DrawerResultMenuProps) {
-   const { t } = useTranslation();
+export function DrawerResultMenu({ onJumpTo, onRename, onDelete, onMove, summary, triggerClassName, open, onOpenChange }: DrawerResultMenuProps) {
+   const triggerRef = useRef<HTMLButtonElement>(null);
+   const canOpenInWindow = useCanOpenInWindow(summary.type);
+   const handleOpenInWindow = () => openDrawerItemWindow(summary.id, summary.name, triggerRef.current?.closest('[data-drawer-row]') ?? null);
 
    return (
       <AnchoredTagPickerMenu
-         entityId={drawerItemId}
+         entityId={summary.id}
          open={open}
          onOpenChange={onOpenChange}
          trigger={
-            <Button variant="ghost" size="icon" className={`h-6 w-6 shrink-0 cursor-pointer ${DRAWER_MENU_TRIGGER_CLASS} ${triggerClassName ?? ''}`}>
+            <Button ref={triggerRef} variant="ghost" size="icon" className={`h-6 w-6 shrink-0 cursor-pointer ${DRAWER_MENU_TRIGGER_CLASS} ${triggerClassName ?? ''}`}>
                <MoreHorizontal className="h-4 w-4" />
             </Button>
          }
       >
          {(openTags) => (
-            <>
-               <DropdownMenuItem onClick={onJumpTo} className="cursor-pointer">
-                  <CornerUpRight className="mr-2 h-4 w-4" />
-                  <span>{t('Drawer.search.jumpTo')}</span>
-               </DropdownMenuItem>
-               <DropdownMenuItem onClick={onRename} className="cursor-pointer">
-                  <Pencil className="mr-2 h-4 w-4" />
-                  <span>{t('Drawer.Actions.rename')}</span>
-               </DropdownMenuItem>
-               <DropdownMenuItem onClick={onMove} className="cursor-pointer">
-                  <Move className="mr-2 h-4 w-4" />
-                  <span>{t('Common.move')}</span>
-               </DropdownMenuItem>
-               <DropdownMenuItem onClick={openTags} className="cursor-pointer">
-                  <Tag className="mr-2 h-4 w-4" />
-                  <span>{t('Drawer.Actions.tags')}</span>
-               </DropdownMenuItem>
-               <DropdownMenuItem onClick={onDelete} className="cursor-pointer bg-destructive text-destructive-foreground">
-                  <Trash2 className="mr-2 h-4 w-4 text-destructive-foreground" />
-                  <span>{t('Drawer.Actions.delete')}</span>
-               </DropdownMenuItem>
-            </>
+            <DrawerActionMenuItems
+               actions={drawerItemMenuActions(summary, { canOpenInWindow, withJumpTo: true, withExport: false })}
+               handlers={{
+                  OPEN_IN_WINDOW: handleOpenInWindow,
+                  JUMP_TO: onJumpTo,
+                  RENAME: onRename,
+                  MOVE: onMove,
+                  TAGS: openTags,
+                  DELETE: onDelete,
+               }}
+            />
          )}
       </AnchoredTagPickerMenu>
    );

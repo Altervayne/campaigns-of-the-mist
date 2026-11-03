@@ -13,7 +13,9 @@ import type { GeneralItemType } from '@/lib/types/drawer';
 /** A special action a drawer item type can declare. */
 export type DrawerItemCapability =
    /** Adds the item's content to the loaded character's sheet. */
-   | 'ADD_TO_CHARACTER';
+   | 'ADD_TO_CHARACTER'
+   /** Opens the item in a floating element window. */
+   | 'OPEN_IN_WINDOW';
 
 /**
  * The declared capabilities per type. Absent from this map means no special action at all - that
@@ -22,16 +24,24 @@ export type DrawerItemCapability =
  * `ADD_TO_CHARACTER` lists the cards and trackers the sheet's add path accepts. Types whose content the
  * sheet reaches only by drag (image cards, journals) are not listed, nor is the challenge card, which no
  * add path handles.
+ *
+ * `OPEN_IN_WINDOW` lists the types an element window can host: cards, trackers, image cards, challenge
+ * cards, journals and roll tables. Whole-aggregate items (sheets, boards, notes, PDFs, maps) and post-its
+ * are not listed.
  */
 const ITEM_CAPABILITIES: ReadonlyMap<GeneralItemType, readonly DrawerItemCapability[]> =
    new Map<GeneralItemType, readonly DrawerItemCapability[]>([
-      ['CHARACTER_CARD', ['ADD_TO_CHARACTER']],
-      ['CHARACTER_THEME', ['ADD_TO_CHARACTER']],
-      ['GROUP_THEME', ['ADD_TO_CHARACTER']],
-      ['LOADOUT_THEME', ['ADD_TO_CHARACTER']],
-      ['STATUS_TRACKER', ['ADD_TO_CHARACTER']],
-      ['STORY_TAG_TRACKER', ['ADD_TO_CHARACTER']],
-      ['STORY_THEME_TRACKER', ['ADD_TO_CHARACTER']],
+      ['CHARACTER_CARD', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
+      ['CHARACTER_THEME', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
+      ['GROUP_THEME', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
+      ['LOADOUT_THEME', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
+      ['STATUS_TRACKER', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
+      ['STORY_TAG_TRACKER', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
+      ['STORY_THEME_TRACKER', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
+      ['IMAGE_CARD', ['OPEN_IN_WINDOW']],
+      ['CHALLENGE_CARD', ['OPEN_IN_WINDOW']],
+      ['JOURNAL', ['OPEN_IN_WINDOW']],
+      ['ROLL_TABLE', ['OPEN_IN_WINDOW']],
    ]);
 
 const NO_CAPABILITIES: readonly DrawerItemCapability[] = [];

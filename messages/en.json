@@ -2944,6 +2944,14 @@
    "ElementWindow": {
       "moreActions": "More actions",
       "loading": "Loading...",
+      "makeWorkingCopy": "Make a working copy",
+      "viewMode": {
+         "sideBySide": "Show side by side",
+         "flip": "Show as a flip card"
+      },
+      "banner": {
+         "editingSaved": "Editing the saved item"
+      },
       "chip": {
          "live": "Live",
          "saved": "Saved",
@@ -2985,6 +2993,7 @@
       "edit": "Edit",
       "table": "Table",
       "move": "Move",
+      "openInWindow": "Open in window",
       "left": "Left",
       "right": "Right",
       "diceTray": "Dice Tray",

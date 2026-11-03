@@ -37,13 +37,13 @@ export interface DrawerSearchResultEntryProps {
    onMove: () => void;
 }
 
-/** The result menu (Jump-to / rename / move / delete), controlled so a right-click on the row drives it too. */
+/** The result menu, controlled so a right-click on the row drives it too. */
 function resultMenu(props: DrawerSearchResultEntryProps, open: boolean, onOpenChange: (open: boolean) => void): ReactNode {
    return (
       <DrawerResultMenu
          open={open}
          onOpenChange={onOpenChange}
-         drawerItemId={props.summary.id}
+         summary={props.summary}
          onJumpTo={props.onJumpTo}
          onRename={props.onRename}
          onMove={props.onMove}

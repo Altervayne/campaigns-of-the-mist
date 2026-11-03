@@ -6,22 +6,25 @@ import { useTranslation } from 'react-i18next';
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
 
 // -- Basic UI Imports --
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 
 // -- Icon Imports --
-import { MoreHorizontal, Pencil, Trash2, Move, Upload, Highlighter, Tag } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
-import { canExportPdfMarkup, exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
+import { exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
+import { drawerItemMenuActions } from '@/lib/drawer/drawerMenuActions';
+import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 
 // -- Hook Imports --
 import { useDrawerRowReveal } from '@/hooks/drawer/useDrawerRowReveal';
+import { useCanOpenInWindow } from '@/hooks/elementWindow/useCanOpenInWindow';
 
 // -- Component Imports --
 import { DrawerListRow, DrawerListRowFrame } from '@/components/molecules/drawer/DrawerListRow';
+import { DrawerActionMenuItems } from '@/components/molecules/drawer/DrawerActionMenuItems';
 import { AnchoredTagPickerMenu } from '@/components/molecules/tags/AnchoredTagPickerMenu';
 import { DrawerListTagRow } from '@/components/molecules/tags/DrawerListTagRow';
 import { DRAWER_MENU_TRIGGER_CLASS } from '@/components/molecules/drawer/drawerMenuTrigger';
@@ -45,6 +48,9 @@ export function DrawerCompactItemEntry({ item, parentFolderId, onRename, onDelet
       e.stopPropagation();
       exportDrawerItemMarkup(item, t);
    };
+
+   const canOpenInWindow = useCanOpenInWindow(item.type);
+   const handleOpenInWindow = () => openDrawerItemWindow(item.id, item.name, revealRef.current);
 
    return (
       <Sortable
@@ -70,16 +76,18 @@ export function DrawerCompactItemEntry({ item, parentFolderId, onRename, onDelet
                         }
                      >
                         {(openTags) => (
-                           <>
-                              <DropdownMenuItem onClick={onRename} className="cursor-pointer"><Pencil className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.rename')}</span></DropdownMenuItem>
-                              <DropdownMenuItem onClick={onMove} className="cursor-pointer"><Move className="mr-2 h-4 w-4" /><span>{t('Common.move')}</span></DropdownMenuItem>
-                              <DropdownMenuItem onClick={openTags} className="cursor-pointer"><Tag className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.tags')}</span></DropdownMenuItem>
-                              <DropdownMenuItem onClick={handleExport} className="cursor-pointer"><Upload className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.export')}</span></DropdownMenuItem>
-                              {canExportPdfMarkup(item) && (
-                                 <DropdownMenuItem onClick={handleExportMarkup} className="cursor-pointer"><Highlighter className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.exportAnnotations')}</span></DropdownMenuItem>
-                              )}
-                              <DropdownMenuItem onClick={onDelete} className="text-destructive cursor-pointer"><Trash2 className="mr-2 h-4 w-4" /><span>{t('Drawer.Actions.delete')}</span></DropdownMenuItem>
-                           </>
+                           <DrawerActionMenuItems
+                              actions={drawerItemMenuActions(item, { canOpenInWindow })}
+                              handlers={{
+                                 OPEN_IN_WINDOW: handleOpenInWindow,
+                                 RENAME: onRename,
+                                 MOVE: onMove,
+                                 TAGS: openTags,
+                                 EXPORT: handleExport,
+                                 EXPORT_ANNOTATIONS: handleExportMarkup,
+                                 DELETE: onDelete,
+                              }}
+                           />
                         )}
                      </AnchoredTagPickerMenu>
                   }

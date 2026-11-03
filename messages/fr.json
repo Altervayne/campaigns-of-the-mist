@@ -2944,6 +2944,14 @@
    "ElementWindow": {
       "moreActions": "[TO COMPLETE]",
       "loading": "[TO COMPLETE]",
+      "makeWorkingCopy": "[TO COMPLETE]",
+      "viewMode": {
+         "sideBySide": "[TO COMPLETE]",
+         "flip": "[TO COMPLETE]"
+      },
+      "banner": {
+         "editingSaved": "[TO COMPLETE]"
+      },
       "chip": {
          "live": "[TO COMPLETE]",
          "saved": "[TO COMPLETE]",
@@ -2985,6 +2993,7 @@
       "edit": "Modifier",
       "table": "Tableau",
       "move": "Déplacer",
+      "openInWindow": "[TO COMPLETE]",
       "left": "Gauche",
       "right": "Droite",
       "diceTray": "Plateau de Dés",
