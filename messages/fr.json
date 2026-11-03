@@ -2075,6 +2075,7 @@
          "note": "Note",
          "pdf": "PDF",
          "map": "[TO COMPLETE]",
+         "windows": "[TO COMPLETE]",
          "tools": "Outils",
          "chooseThemeType": "Choisissez un Type",
          "chooseThemebook": "Choisissez un Thème"
@@ -2170,6 +2171,9 @@
          "createJournal": "Créer : Journal",
          "createPortrait": "Créer : Portrait",
          "embedNote": "Intégrer : Note",
+         "openElementWindow": "[TO COMPLETE]",
+         "focusElementWindow": "[TO COMPLETE]",
+         "closeElementWindows": "[TO COMPLETE]",
          "setToolSelect": "Outil : Sélection",
          "setToolPen": "Outil : Stylo",
          "setToolLine": "Outil : Ligne",
@@ -2942,15 +2946,23 @@
       "drawerLongPress": "Astuce : appuyez longuement sur un élément pour le déplacer, ou touchez son bouton ⋯ pour plus d'options."
    },
    "ElementWindow": {
+      "portalHint": "[TO COMPLETE]",
       "moreActions": "[TO COMPLETE]",
       "loading": "[TO COMPLETE]",
       "makeWorkingCopy": "[TO COMPLETE]",
+      "saveCopy": "[TO COMPLETE]",
+      "empty": {
+         "journal": "[TO COMPLETE]",
+         "rollTable": "[TO COMPLETE]"
+      },
       "viewMode": {
          "sideBySide": "[TO COMPLETE]",
          "flip": "[TO COMPLETE]"
       },
       "banner": {
-         "editingSaved": "[TO COMPLETE]"
+         "editingSaved": "[TO COMPLETE]",
+         "sourceRemoved": "[TO COMPLETE]",
+         "readOnly": "[TO COMPLETE]"
       },
       "chip": {
          "live": "[TO COMPLETE]",

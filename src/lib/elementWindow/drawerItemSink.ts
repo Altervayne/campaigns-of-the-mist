@@ -31,9 +31,12 @@ export interface DrawerItemSink {
    /** Whether a queued write has not settled yet. */
    pending: () => boolean;
    isTombstoned: () => boolean;
+   /** The serialized content of the last write this sink executed, or null before any. */
+   lastWritten: () => string | null;
 }
 
-function serialize(value: unknown): string {
+/** The comparison form of a drawer item's content. */
+export function serializeDrawerContent(value: unknown): string {
    return JSON.stringify(value ?? null);
 }
 
@@ -50,6 +53,7 @@ export function createDrawerItemSink({ itemId, readStored, execute, onTombstone 
    let queued = 0;
    let version = 0;
    let tombstoned = false;
+   let lastWritten: string | null = null;
 
    const tombstone = () => {
       if (tombstoned) return;
@@ -65,9 +69,11 @@ export function createDrawerItemSink({ itemId, readStored, execute, onTombstone 
          return;
       }
       const content = stripWindowDisplayState(stored.type, next as DrawerItemContent, stored.content);
-      if (serialize(content) === serialize(stored.content)) return;
+      const serialized = serializeDrawerContent(content);
+      if (serialized === serializeDrawerContent(stored.content)) return;
       try {
          await execute(itemId, content);
+         lastWritten = serialized;
       } catch (error) {
          if (error instanceof DrawerNotFoundError) tombstone();
          else throw error;
@@ -91,5 +97,6 @@ export function createDrawerItemSink({ itemId, readStored, execute, onTombstone 
       version: () => version,
       pending: () => queued > 0,
       isTombstoned: () => tombstoned,
+      lastWritten: () => lastWritten,
    };
 }

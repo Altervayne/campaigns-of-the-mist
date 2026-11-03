@@ -23,7 +23,7 @@ export type ElementWindowRecord = 'live' | 'saved' | 'copy' | 'sourceRemoved';
 /** Window placement and stacking props forwarded to the floating-window adapter. */
 type WindowPassthrough = Pick<
    ComponentProps<typeof BoardFloatingWindow>,
-   'initialScreen' | 'width' | 'fixedSize' | 'minSize' | 'persistKey' | 'zIndex' | 'focusState' | 'flash' | 'escapeCloses' | 'onFocus' | 'onClose' | 'className'
+   'initialScreen' | 'width' | 'height' | 'fixedSize' | 'minSize' | 'persistKey' | 'zIndex' | 'focusState' | 'flash' | 'escapeCloses' | 'onFocus' | 'onClose' | 'className'
 >;
 
 /** What the host decides for every window, whatever its body: placement, stacking, focus, identity and close. */
@@ -115,6 +115,8 @@ export function ElementWindowFrame({
             </>
          }
          bodyFooter={footer}
+         // A filled body grows the mat to the scroll area's height, so a short document still spans the window.
+         scrollContentClassName={fillBody ? 'flex flex-col' : undefined}
          className={cn(
             '@container',
             // Row 1 is a 32px bar with tighter padding than the package default.
@@ -122,7 +124,7 @@ export function ElementWindowFrame({
             className,
          )}
       >
-         <div className={cn('flex min-h-full justify-center bg-muted/40 px-[11px] py-2', loading ? 'items-center' : fillBody ? 'items-stretch' : 'items-start')}>
+         <div className={cn('flex min-h-full justify-center bg-muted/40 px-[11px] py-2', fillBody && 'flex-1', loading ? 'items-center' : fillBody ? 'items-stretch' : 'items-start')}>
             {loading ? <ElementWindowLoading /> : children}
          </div>
       </BoardFloatingWindow>

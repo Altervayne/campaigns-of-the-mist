@@ -24,6 +24,7 @@ import { computeEntryLabels, computeRangeStarts, normalizeRollTableContent, rang
 // -- Type Imports --
 import type { BoardItem, BoardItemContent, RollTableBoardContent } from '@/lib/types/board';
 import type { RollTableDisplay, RollTableEntry } from '@/lib/rolltable/types';
+import type { MentionSegment } from '@/lib/challenge/parseMentions';
 
 /*
  * A roll table board item: a header (title + a display-mode toggle when selected) over a list of weighted
@@ -58,6 +59,8 @@ interface RollTableItemProps {
    /** Direct, non-undoable write, used to cache a settled roll. */
    onCacheLastKnown: (id: string, content: BoardItemContent) => void;
    onRequestSelect: () => void;
+   /** Overrides the tapped-mention handler of the result; the board leaves it undefined and mints beside the table. */
+   onMentionClick?: (segment: MentionSegment) => void;
 }
 
 function entriesMatch(a: RollTableEntry[], b: RollTableEntry[]): boolean {
@@ -65,7 +68,7 @@ function entriesMatch(a: RollTableEntry[], b: RollTableEntry[]): boolean {
    return a.every((entry, index) => entry.id === b[index].id && entry.weight === b[index].weight && entry.text === b[index].text);
 }
 
-export function RollTableItem({ item, content, isSelected, isEditing, onContentChange, onCacheLastKnown, onRequestSelect }: RollTableItemProps) {
+export function RollTableItem({ item, content, isSelected, isEditing, onContentChange, onCacheLastKnown, onRequestSelect, onMentionClick }: RollTableItemProps) {
    const { t } = useTranslation();
 
    // Default the display mode without rewriting saved data; the field persists once a commit spreads it.
@@ -236,7 +239,7 @@ export function RollTableItem({ item, content, isSelected, isEditing, onContentC
 
          {/* Rolling uses the committed content via the shared hook, so it stays correct regardless of the
              edit draft. */}
-         <RollTableFooter item={item} content={normalized} liveText={liveText} isRolling={isRolling} onRoll={roll} />
+         <RollTableFooter item={item} content={normalized} liveText={liveText} isRolling={isRolling} onRoll={roll} onMentionClick={onMentionClick} />
       </div>
    );
 }

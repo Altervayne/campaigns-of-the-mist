@@ -1,4 +1,5 @@
 // -- React Imports --
+import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -94,6 +95,7 @@ export function BoardFloatingWindow({
    clipRect,
    bounds = 'surface',
    width,
+   height,
    fixedSize,
    minSize,
    title,
@@ -101,6 +103,7 @@ export function BoardFloatingWindow({
    headerActions,
    bodyHeader,
    bodyFooter,
+   scrollContentClassName,
    className,
    focusState,
    flash,
@@ -117,6 +120,8 @@ export function BoardFloatingWindow({
    /** What the seed clamps against: the surface `clipRect` (default) or the whole viewport. */
    bounds?: 'surface' | 'viewport';
    width: number;
+   /** First-open height when nothing is remembered. Defaults to `DEFAULT_WINDOW_HEIGHT`. */
+   height?: number;
    /** Locks the window to this size, following later changes: no user resize and no remembered size (`persistKey` is ignored). */
    fixedSize?: { width: number; height: number };
    /** Overrides the shared resize floor, for consumers smaller than the default. */
@@ -130,6 +135,8 @@ export function BoardFloatingWindow({
    bodyHeader?: ReactNode;
    /** Rendered below the scrolling body. */
    bodyFooter?: ReactNode;
+   /** Classes for the scroller's content box, which is at least the body's height. */
+   scrollContentClassName?: string;
    /** Extra class on the window root. */
    className?: string;
    /** Front / back emphasis for stacked windows. Unset keeps the neutral look. */
@@ -168,8 +175,14 @@ export function BoardFloatingWindow({
    // mount by the package - later store writes re-render but the package keeps its live size.
    const initialSize = fixedSize ?? {
       width: clampDimension(storedSize?.width, minWidth, WINDOW_MAX_WIDTH, width),
-      height: clampDimension(storedSize?.height, minHeight, WINDOW_MAX_HEIGHT, DEFAULT_WINDOW_HEIGHT),
+      height: clampDimension(storedSize?.height, minHeight, WINDOW_MAX_HEIGHT, height ?? DEFAULT_WINDOW_HEIGHT),
    };
+
+   // The package seeds its size once, so a window that turns from fixed to resizable (or back) remounts the
+   // package window to take its new initial size. The remount keeps the seed position and skips the pop-in.
+   const sizeMode = fixedSize ? 'fixed' : 'free';
+   const [mountedMode, setMountedMode] = useState({ mode: sizeMode, switched: false });
+   if (mountedMode.mode !== sizeMode) setMountedMode({ mode: sizeMode, switched: true });
 
    // Seed the top-left from the anchor, pre-clamped so the sized window sits fully inside the bounds.
    const seedBounds = bounds === 'surface' && clipRect
@@ -187,6 +200,8 @@ export function BoardFloatingWindow({
          onClick={(event) => event.stopPropagation()}
       >
          <PopAWindow
+            key={sizeMode}
+            animateIn={!mountedMode.switched}
             title={title}
             icon={leading}
             initialPosition={initialPosition}
@@ -217,7 +232,7 @@ export function BoardFloatingWindow({
             onClose={onClose}
          >
             {bodyHeader}
-            <Scroller className="min-h-0 flex-1">{children}</Scroller>
+            <Scroller className="min-h-0 flex-1" viewportClassName={scrollContentClassName}>{children}</Scroller>
             {bodyFooter}
          </PopAWindow>
       </div>

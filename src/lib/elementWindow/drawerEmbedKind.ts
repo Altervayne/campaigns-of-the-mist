@@ -17,6 +17,11 @@ export function drawerEmbedSlot(type: GeneralItemType): EmbedSlot | null {
    return null;
 }
 
+/** Whether a drawer item type has a window body: a card or tracker, a journal, or a roll table. */
+export function hasDrawerWindowBody(type: GeneralItemType): boolean {
+   return drawerEmbedSlot(type) !== null || type === 'JOURNAL' || type === 'ROLL_TABLE';
+}
+
 function themeSlug(card: Card): string {
    return ((card.details as { themeType?: string }).themeType ?? '').toLowerCase().replace(/\s+/g, '-');
 }

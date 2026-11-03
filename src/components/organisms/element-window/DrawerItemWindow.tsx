@@ -6,31 +6,30 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 
 // -- Icon Imports --
-import { Copy, FileText, Pencil } from 'lucide-react';
+import { FileText } from 'lucide-react';
 
 // -- Component Imports --
-import { Button } from '@/components/ui/button';
-import { DrawerEmbedWindowBody } from './bodies/DrawerEmbedWindowBody';
-import { ElementWindowBanner } from './ElementWindowBanner';
-import { ElementWindowFooter } from './ElementWindowFooter';
+import { DrawerItemWindowBody } from './bodies/DrawerItemWindowBody';
+import { DrawerItemWindowBanner } from './DrawerItemWindowBanner';
+import { DrawerItemWindowFooter } from './DrawerItemWindowFooter';
 import { ElementWindowFrame } from './ElementWindowFrame';
 import type { ElementWindowShellProps } from './ElementWindowFrame';
 
 // -- Hook Imports --
+import { useDrawerItemSink } from '@/hooks/elementWindow/useDrawerItemSink';
 import { useDrawerItemWindowSource } from '@/hooks/elementWindow/useDrawerItemWindowSource';
+import { useUpdatedChip } from '@/hooks/elementWindow/useUpdatedChip';
+import { useWorkingCopy } from '@/hooks/elementWindow/useWorkingCopy';
 
 // -- Store Imports --
-import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 
 // -- Utils Imports --
-import { getItem } from '@/lib/drawer/drawerRepository';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 import { folderPathNames, getDrawerFolderTreeVersion, subscribeDrawerFolderTree } from '@/lib/drawer/drawerFolderTree';
-import { createDrawerItemSink } from '@/lib/elementWindow/drawerItemSink';
-import { cardHeaderTintClass, drawerEmbedSlot } from '@/lib/elementWindow/drawerEmbedKind';
-import { drawerEmbedFootprint, elementWindowOpeningSize, elementWindowSize } from '@/lib/elementWindow/elementWindowSize';
-import { readWindowCardDisplay } from '@/lib/elementWindow/windowDisplayState';
+import { cardHeaderTintClass, drawerEmbedSlot, hasDrawerWindowBody } from '@/lib/elementWindow/drawerEmbedKind';
+import { drawerItemWindowGeometry } from '@/lib/elementWindow/elementWindowSize';
+import { readWindowCardDisplay, stripWindowDisplayState } from '@/lib/elementWindow/windowDisplayState';
 import { revealDrawerItem } from '@/lib/portals/revealDrawerItem';
 import { getItemTypeIconComponent } from '@/lib/utils/drawer-icons';
 
@@ -60,18 +59,16 @@ function sameDisplay(a: WindowCardDisplay, b: WindowCardDisplay): boolean {
 
 /*
  * The window of a saved drawer item. It opens LOCKED and view-only; the padlock unlocks in-place editing of
- * the saved item, under the Editing banner. All writes go through one sink per window, and the window's
- * display state stays here. A missing row turns the window into a read-only tombstone. Cards and trackers
- * have a body; other item types show the frame alone.
+ * the saved item, under the Editing banner. All writes go through one sink per row, and the window's display
+ * state stays here. A row edited elsewhere while locked raises the Updated chip until the next press in the
+ * window. A missing row turns the window into a read-only tombstone that can only be copied or closed. Make
+ * a working copy re-addresses the window to the new row, unlocked; the window stays mounted, so it keeps its
+ * place on screen.
  */
 export function DrawerItemWindow({ windowKey, itemId, label, shell }: DrawerItemWindowProps) {
    const { t } = useTranslation();
-   const [sink] = useState(() => createDrawerItemSink({
-      itemId,
-      readStored: getItem,
-      execute: (id, content) => useDrawerStore.getState().actions.updateItem(id, content),
-   }));
-   const { status, item } = useDrawerItemWindowSource(itemId, sink);
+   const sink = useDrawerItemSink(itemId);
+   const { status, item, externalChange } = useDrawerItemWindowSource(itemId, sink);
 
    const [unlocked, setUnlocked] = useState(false);
    const [localDisplay, setLocalDisplay] = useState<WindowCardDisplay | null>(null);
@@ -100,19 +97,25 @@ export function DrawerItemWindow({ windowKey, itemId, label, shell }: DrawerItem
    const path = item ? folderPathNames(parentId) : [];
 
    const tombstoned = status === 'tombstoned';
-   const slot = item ? drawerEmbedSlot(item.type) : null;
+   const hasBody = item !== null && hasDrawerWindowBody(item.type);
    // Only a type with a body can be edited; the padlock does nothing for the others.
-   const editing = unlocked && status === 'live' && slot !== null;
+   const editing = unlocked && status === 'live' && hasBody;
+   // Right after a rebind the last row stays until the new one is read; no body renders meanwhile, so the
+   // old body's closing flushes reach the old row's sink.
+   const bound = item && item.id === itemId ? item : null;
+   const { updated, clear: clearUpdated } = useUpdatedChip(externalChange, !editing);
+   const makeCopy = useWorkingCopy(windowKey, () => setUnlocked(true));
+
    // The last value sent to the sink shows until a fresher row is read.
    const content = pending && pending.basis === item ? pending.content : item?.content;
    const display = localDisplay ?? readWindowCardDisplay(content);
-   const footprint = item && slot && content ? drawerEmbedFootprint(item.type, content, display) : null;
-
    const viewport = { width: window.innerWidth, height: window.innerHeight };
-   const size = footprint
-      ? elementWindowSize(footprint, { banner: editing, footer: true }, viewport)
-      : elementWindowOpeningSize({ kind: 'drawerItem', itemId }, viewport);
+   const geometry = drawerItemWindowGeometry(item?.type ?? null, content, display, { banner: editing || tombstoned, footer: true }, viewport);
 
+   const copy = () => {
+      if (!item || !content) return;
+      makeCopy({ content: stripWindowDisplayState(item.type, content, item.content), parentFolderId: parentId });
+   };
    const findInDrawer = () => {
       void revealDrawerItem(itemId, { onMissing: () => toast.error(t('Notifications.drawer.itemNotInDrawer')) });
    };
@@ -120,38 +123,40 @@ export function DrawerItemWindow({ windowKey, itemId, label, shell }: DrawerItem
    return (
       <ElementWindowFrame
          {...shell}
-         width={size.width}
-         fixedSize={size}
+         onFocus={() => {
+            clearUpdated();
+            shell.onFocus();
+         }}
+         width={geometry.size.width}
+         height={geometry.persistKey ? geometry.size.height : undefined}
+         fixedSize={geometry.persistKey ? undefined : geometry.size}
+         persistKey={geometry.persistKey}
+         fillBody={geometry.persistKey !== undefined}
          title={name ?? label}
          kindIcon={item ? getItemTypeIconComponent(item.type) : FileText}
-         cardClassName={slot === 'cards' && content ? cardHeaderTintClass(content as Card) : undefined}
+         cardClassName={item && content && drawerEmbedSlot(item.type) === 'cards' ? cardHeaderTintClass(content as Card) : undefined}
          record={tombstoned ? 'sourceRemoved' : 'saved'}
-         moreActions={<span ref={setActionsSlot} className="contents" />}
+         updated={updated && !tombstoned}
+         moreActions={tombstoned ? undefined : <span ref={setActionsSlot} className="contents" />}
          modeActive={editing}
-         onModeToggle={slot ? () => setUnlocked((value) => !value) : undefined}
+         onModeToggle={hasBody ? () => setUnlocked((value) => !value) : undefined}
          owner={{ kind: 'drawer', path }}
-         onFindInDrawer={findInDrawer}
+         onFindInDrawer={tombstoned ? undefined : findInDrawer}
          loading={status === 'loading'}
-         banner={editing && <ElementWindowBanner icon={Pencil} title={t('ElementWindow.banner.editingSaved')} />}
-         footer={(
-            <ElementWindowFooter>
-               <Button disabled>
-                  <Copy />
-                  {t('ElementWindow.makeWorkingCopy')}
-               </Button>
-            </ElementWindowFooter>
-         )}
+         banner={<DrawerItemWindowBanner tombstoned={tombstoned} editing={editing} />}
+         footer={<DrawerItemWindowFooter tombstoned={tombstoned} copyDisabled={!content} onCopy={copy} onClose={shell.onClose} />}
       >
-         {item && slot && content && footprint && (
-            <DrawerEmbedWindowBody
+         {bound && content && (
+            <DrawerItemWindowBody
+               // A re-addressed window starts a fresh body, so an edit session never spans two rows.
+               key={bound.id}
                windowKey={windowKey}
-               type={item.type}
-               slot={slot}
+               type={bound.type}
                content={content}
                editing={editing}
                display={display}
                onDisplayChange={onDisplayChange}
-               footprint={footprint}
+               footprint={geometry.footprint}
                sink={sink}
                onCommit={onCommit}
                actionsSlot={actionsSlot}

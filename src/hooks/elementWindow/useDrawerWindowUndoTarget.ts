@@ -19,14 +19,16 @@ async function afterPendingWrites(flush: () => void, sink: DrawerItemSink, step:
 }
 
 /**
- * Registers an unlocked drawer window as the undo target while it is mounted. Undo and redo walk the one
- * global drawer history, after the window's own pending edit has been committed, so the first undo reverts it.
+ * Registers an unlocked drawer window as the undo target while it is mounted and `enabled`. Undo and redo walk
+ * the one global drawer history, after the window's own pending edit has been committed, so the first undo
+ * reverts it.
  */
-export function useDrawerWindowUndoTarget(windowKey: string, sink: DrawerItemSink, flush: () => void): void {
+export function useDrawerWindowUndoTarget(windowKey: string, sink: DrawerItemSink, flush: () => void, enabled = true): void {
    const flushRef = useRef(flush);
    useEffect(() => { flushRef.current = flush; });
 
    useEffect(() => {
+      if (!enabled) return;
       const { registerUndoTarget } = useElementWindowStore.getState().actions;
       const run = (step: () => Promise<void>) => {
          afterPendingWrites(() => flushRef.current(), sink, step)
@@ -43,5 +45,5 @@ export function useDrawerWindowUndoTarget(windowKey: string, sink: DrawerItemSin
          }),
       });
       return () => registerUndoTarget(windowKey, null);
-   }, [windowKey, sink]);
+   }, [windowKey, sink, enabled]);
 }

@@ -12,6 +12,8 @@ import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 /**
  * Mounts the open element windows at the app shell. Below the hosting gate it draws nothing but keeps the
  * set, so widening the viewport brings the windows back. Each window's z-index follows its stack position.
+ * Windows are keyed by their open order, which is unique and survives a rebind to another address, so a
+ * re-addressed window stays mounted where the user left it.
  */
 export function ElementWindowHost() {
    const canHost = useCanHostElementWindows();
@@ -24,7 +26,7 @@ export function ElementWindowHost() {
    return (
       <>
          {windows.map((entry, index) => (
-            <ElementWindow key={entry.key} entry={entry} index={index} />
+            <ElementWindow key={entry.openedAt} entry={entry} index={index} />
          ))}
       </>
    );

@@ -1,6 +1,7 @@
 // -- Utils Imports --
 import { EMBEDDED_CARD_SIZE, EMBEDDED_TRACKER_SIZES, EXPANDED_CARD_SIZE } from '@/lib/board/embedDrawerItem';
 import { LEGACY_IMAGE_CARD_SIZE, clampCardHeight, clampCardWidth } from '@/lib/constants/imageCard';
+import { drawerEmbedSlot } from './drawerEmbedKind';
 
 // -- Type Imports --
 import type { ElementAddress } from './elementAddress';
@@ -58,6 +59,46 @@ export function elementWindowSize(content: WindowSize, rows: ElementWindowRows, 
 /** The size a window opens at, before its content is known: a card's, the most common element. */
 export function elementWindowOpeningSize(address: ElementAddress, viewport: WindowSize): WindowSize {
    return elementWindowSize(EMBEDDED_CARD_SIZE, { banner: false, footer: address.kind === 'drawerItem' }, viewport);
+}
+
+/** A journal window shows the journal at the sheet journal's footprint, which is a card's. */
+export const DRAWER_JOURNAL_FOOTPRINT: WindowSize = EMBEDDED_CARD_SIZE;
+
+/** First-open size of a roll table window; the user resizes it from there and the size is remembered. */
+export const ROLL_TABLE_WINDOW_SIZE: WindowSize = { width: 360, height: 480 };
+/** The remembered-size key shared by every roll table window. */
+export const ROLL_TABLE_WINDOW_PERSIST_KEY = 'element-roll-table';
+
+/** The geometry of a drawer item window. */
+export interface DrawerItemWindowGeometry {
+   /** The element's footprint, which the window wraps; null for a resizable document. */
+   footprint: WindowSize | null;
+   /** The window's fixed size, or its first-open size when resizable. */
+   size: WindowSize;
+   /** Remembered-size key; set only for a resizable window. */
+   persistKey?: string;
+}
+
+/**
+ * Sizes a drawer item window. Cards, trackers and journals get a fixed window around their footprint; a roll
+ * table gets a resizable one. Before the row is read (`type` null) the window takes the opening size.
+ */
+export function drawerItemWindowGeometry(
+   type: GeneralItemType | null,
+   content: DrawerItemContent | undefined,
+   display: WindowCardDisplay,
+   rows: ElementWindowRows,
+   viewport: WindowSize,
+): DrawerItemWindowGeometry {
+   if (type === 'ROLL_TABLE') {
+      return { footprint: null, size: ROLL_TABLE_WINDOW_SIZE, persistKey: ROLL_TABLE_WINDOW_PERSIST_KEY };
+   }
+   const footprint = type === 'JOURNAL'
+      ? DRAWER_JOURNAL_FOOTPRINT
+      : type && content && drawerEmbedSlot(type) ? drawerEmbedFootprint(type, content, display) : null;
+   // Nothing to wrap yet: the card-sized window every drawer window opens at.
+   if (!footprint) return { footprint: null, size: elementWindowSize(EMBEDDED_CARD_SIZE, rows, viewport) };
+   return { footprint, size: elementWindowSize(footprint, rows, viewport) };
 }
 
 /** The rendered footprint of a drawer card or tracker, given the window's display state for a card. */

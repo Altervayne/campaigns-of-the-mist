@@ -96,6 +96,42 @@ describe('closeWhere', () => {
    });
 });
 
+describe('rebind', () => {
+   it('re-addresses a window in place, keeping its slot, open order, active state and flash count', () => {
+      open(drawer('a'));
+      open(drawer('b'));
+      open(drawer('a'));
+      const before = state().windows.find((entry) => entry.key === 'drawerItem:a')!;
+      state().actions.registerUndoTarget('drawerItem:a', { canUndo: () => true, canRedo: () => false, undo: () => {}, redo: () => {} });
+
+      expect(state().actions.rebind('drawerItem:a', drawer('c'))).toBe('drawerItem:c');
+      expect(keys()).toEqual(['drawerItem:b', 'drawerItem:c']);
+      const after = state().windows[1];
+      expect(after.openedAt).toBe(before.openedAt);
+      expect(after.address).toEqual(drawer('c'));
+      expect(state().activeKey).toBe('drawerItem:c');
+      expect(state().undoTargets['drawerItem:a']).toBeUndefined();
+      expect(state().flashNonces['drawerItem:a']).toBeUndefined();
+      expect(state().flashNonces['drawerItem:c']).toBe(1);
+   });
+
+   it('focuses the window already showing the address and leaves the caller as it was', () => {
+      open(drawer('a'));
+      open(drawer('b'));
+      expect(state().actions.rebind('drawerItem:b', drawer('a'))).toBe('drawerItem:a');
+      expect(keys()).toEqual(['drawerItem:b', 'drawerItem:a']);
+      expect(state().activeKey).toBe('drawerItem:a');
+      expect(state().flashNonces['drawerItem:a']).toBe(1);
+   });
+
+   it('returns null for a window that is not open', () => {
+      open(drawer('a'));
+      const before = state().windows;
+      expect(state().actions.rebind('nope', drawer('c'))).toBeNull();
+      expect(state().windows).toBe(before);
+   });
+});
+
 describe('closeAll, focus, labels, undo targets', () => {
    it('closeAll empties the set and clears the active window', () => {
       open(drawer('a'));

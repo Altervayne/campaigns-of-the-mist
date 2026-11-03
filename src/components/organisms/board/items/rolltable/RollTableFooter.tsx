@@ -16,6 +16,7 @@ import { useBoardMentionMint } from '@/hooks/board/useBoardMentionMint';
 
 // -- Type Imports --
 import type { BoardItem, RollTableBoardContent } from '@/lib/types/board';
+import type { MentionSegment } from '@/lib/challenge/parseMentions';
 
 /*
  * The roll control and output for a table. The roll itself is owned by the shared roll hook in the item;
@@ -31,11 +32,14 @@ interface RollTableFooterProps {
    liveText: string | null;
    isRolling: boolean;
    onRoll: () => void;
+   /** Overrides the tapped-mention handler; the board leaves it undefined and mints beside the item. */
+   onMentionClick?: (segment: MentionSegment) => void;
 }
 
-export function RollTableFooter({ item, content, liveText, isRolling, onRoll }: RollTableFooterProps) {
+export function RollTableFooter({ item, content, liveText, isRolling, onRoll, onMentionClick }: RollTableFooterProps) {
    const { t } = useTranslation();
-   const handleMentionClick = useBoardMentionMint(item);
+   const boardMint = useBoardMentionMint(item);
+   const handleMentionClick = onMentionClick ?? boardMint;
    const stopDrag = (event: ReactPointerEvent) => event.stopPropagation();
    const isEmpty = content.entries.length === 0;
 

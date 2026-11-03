@@ -61,6 +61,13 @@ interface ElementWindowState {
       /** Marks the window holding focus (null when focus left every window). */
       setActive: (key: string | null) => void;
       setLabel: (key: string, label: string) => void;
+      /**
+       * Points the window `key` at another address, in place: it keeps its stack slot, open order and anchor,
+       * so it stays mounted where it is. When the address already has a window, that one is focused and flashed
+       * instead and `key` is left as it was. Returns the key now showing the address, or null when `key` is not
+       * open.
+       */
+      rebind: (key: string, address: ElementAddress) => string | null;
       /** Registers the window's undo handlers, or clears them with null. */
       registerUndoTarget: (key: string, target: UndoTarget | null) => void;
    };
@@ -156,6 +163,33 @@ export const useElementWindowStore = create<ElementWindowState>((set, get) => ({
             if (!target || target.label === label) return {};
             return { windows: state.windows.map((entry) => (entry === target ? { ...entry, label } : entry)) };
          }),
+
+      rebind: (key, address) => {
+         const state = get();
+         const target = state.windows.find((entry) => entry.key === key);
+         if (!target) return null;
+         const nextKey = addressKey(address);
+         if (nextKey === key) return key;
+         if (state.windows.some((entry) => entry.key === nextKey)) {
+            set({
+               windows: moveToFront(state.windows, nextKey),
+               activeKey: nextKey,
+               flashNonces: { ...state.flashNonces, [nextKey]: (state.flashNonces[nextKey] ?? 0) + 1 },
+            });
+            return nextKey;
+         }
+         // The window re-registers its undo handlers under the new key once it re-renders. Its flash nonce
+         // moves along, so the next reopen still counts up from the value the mounted window has seen.
+         const { windows, flashNonces, undoTargets } = closedPatch(state, state.windows, [target]);
+         if (state.flashNonces[key] !== undefined) flashNonces[nextKey] = state.flashNonces[key];
+         set({
+            windows: windows.map((entry) => (entry === target ? { ...entry, key: nextKey, address } : entry)),
+            flashNonces,
+            undoTargets,
+            activeKey: state.activeKey === key ? nextKey : state.activeKey,
+         });
+         return nextKey;
+      },
 
       registerUndoTarget: (key, target) =>
          set((state) => {
