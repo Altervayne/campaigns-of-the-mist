@@ -17,8 +17,8 @@ export type MobileDrawerSnapPoint = 'closed' | 'half' | 'full';
  * A one-shot request the palette hands the active board (which owns the drop point, the selection, and the
  * ephemeral pointer tool): mint a challenge of a game (`createChallenge:<game>`) or a board-native element at the view center, switch the active
  * tool (`setTool:<tool>`), pick a brush (`setBrush:<brush>`, which also switches to the pen), save the
- * selected copy card/tracker back to the drawer / as a new drawer item, or embed a saved note as a live
- * reference tile. The canvas consumes it against its own state and clears it. The `create:<kind>` members
+ * selected copy card/tracker back to the drawer / as a new drawer item, open the selected copy in a window, or
+ * embed a saved note as a live reference tile. The canvas consumes it against its own state and clears it. The `create:<kind>` members
  * mirror the toolbar/radial's `CreatableKind` set (explicit per-kind, not a free-form parameter), so a
  * palette create can't drift from the registry; `setGrid:<type>` swaps the background grid and
  * `setTexture:<texture|none>` swaps the surface texture (keeping any fill);
@@ -38,6 +38,7 @@ export type BoardAction =
    | `setBrush:${BrushKind}`
    | 'saveItemToDrawer'
    | 'saveItemToDrawerAs'
+   | 'openSelectionInWindow'
    | `create:${CreatableKind}`
    | `setGrid:${BoardGridType}`
    | `setTexture:${'none' | BoardTexture}`

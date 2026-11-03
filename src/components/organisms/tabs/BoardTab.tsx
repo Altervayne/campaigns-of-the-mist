@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
@@ -12,6 +12,9 @@ import { CloseTabDialog } from '@/components/organisms/dialogs/CloseTabDialog';
 // -- Store Imports --
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
+
+// -- Hook Imports --
+import { useOwnerWindowClose } from '@/hooks/elementWindow/useOwnerWindowClose';
 
 // -- Constants --
 import { BOARD_VISUAL } from '@/lib/constants/gameVisuals';
@@ -29,25 +32,25 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  *
  * Closing deletes the working board record, but a drawer-saved copy survives and reopens
  * - so closing is non-destructive once saved. A CLEAN board closes silently; a DIRTY one
- * shows the unsaved-changes warning first.
+ * shows the unsaved-changes warning first. The board's element windows close before that check,
+ * so their buffered edits count.
  *
  * @param props.tab - The tab descriptor (its `id` is the board id keying the board store).
  * @param props.isActive - Whether this tab is the active one (drives the highlight).
  */
 export function BoardTab({ tab, isActive }: { tab: OpenTab; isActive: boolean }) {
    const { t } = useTranslation();
-   const { setActiveTab, closeTab } = useTabManagerActions();
+   const { setActiveTab } = useTabManagerActions();
 
    const instance = useMemo(() => getOrCreateBoardInstance(tab.id), [tab.id]);
    const name = useStore(instance, (state) => state.name);
-   const hasUnsavedChanges = useStore(instance, (state) => state.hasUnsavedChanges);
    const label = name && name.trim().length > 0 ? name : t('Tabs.untitledBoard');
 
-   const [isCloseDialogOpen, setIsCloseDialogOpen] = useState(false);
-   const handleRequestClose = () => {
-      if (hasUnsavedChanges) setIsCloseDialogOpen(true);
-      else closeTab(tab.id);
-   };
+   const { requestClose, dialog } = useOwnerWindowClose({
+      tabId: tab.id,
+      readDirty: () => instance.getState().hasUnsavedChanges,
+      readOwner: () => ({ kind: 'board', name: instance.getState().name }),
+   });
 
    const BoardIcon = BOARD_VISUAL.Icon;
    const icon = (
@@ -67,14 +70,9 @@ export function BoardTab({ tab, isActive }: { tab: OpenTab; isActive: boolean })
             leadingIcon={icon}
             isActive={isActive}
             onActivate={() => setActiveTab(tab.id)}
-            onRequestClose={handleRequestClose}
+            onRequestClose={requestClose}
          />
-         <CloseTabDialog
-            isOpen={isCloseDialogOpen}
-            onOpenChange={setIsCloseDialogOpen}
-            name={label}
-            onConfirm={() => closeTab(tab.id)}
-         />
+         <CloseTabDialog {...dialog} name={label} />
       </>
    );
 }

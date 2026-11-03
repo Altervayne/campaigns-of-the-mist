@@ -17,9 +17,10 @@ export interface WindowOwnerName {
    name: string | undefined;
 }
 
+/** The owner as a sentence object ("Kael's sheet", "the board Docks"); the window's own owner row uses "Board: Docks". */
 function ownerLabel({ kind, name }: WindowOwnerName): string {
    const shown = name && name.trim().length > 0 ? name : i18n.t(kind === 'sheet' ? 'Tabs.untitled' : 'Tabs.untitledBoard');
-   return i18n.t(kind === 'sheet' ? 'ElementWindow.owner.sheet' : 'ElementWindow.owner.board', { name: shown });
+   return i18n.t(kind === 'sheet' ? 'ElementWindow.owner.sheet' : 'ElementWindow.toast.ownerBoard', { name: shown });
 }
 
 function toastWithReopen(message: string, onReopen: () => void): void {

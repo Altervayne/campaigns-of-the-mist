@@ -40,8 +40,11 @@ import type { Character } from '@/lib/types/character';
 export async function forkBoardToDrawerItem(newItemId: string): Promise<Board | null> {
    const store = getActiveBoardStore();
    if (!store) return null;
-   const { boardId, name, viewport, grid, items, nextLayerSeq } = store.getState();
+   const boardId = store.getState().boardId;
    if (!boardId) return null;
+   // Element windows flush their buffered edits on unmount, so they close before the fork reads the board.
+   flushSync(() => closeOwnedElementWindows(boardId, 'board'));
+   const { name, viewport, grid, items, nextLayerSeq } = store.getState();
 
    // Re-id the WHOLE aggregate (fresh board id + item ids, with connection/zone/portal targets remapped
    // through the same id map), then bind it to the new drawer item. Built from live store state so an

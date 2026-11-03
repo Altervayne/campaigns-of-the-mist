@@ -30,6 +30,7 @@ import { useBoardTransform } from '@/hooks/board/useBoardTransform';
 import { useStrokeStyleEditing } from '@/hooks/board/useStrokeStyleEditing';
 import { useBoardCreation } from '@/hooks/board/useBoardCreation';
 import { useBoardRadial } from '@/hooks/board/useBoardRadial';
+import { useOpenSelectionInWindow } from '@/hooks/board/useOpenSelectionInWindow';
 import { useBoardLayers } from '@/hooks/board/useBoardLayers';
 
 // -- Component Imports --
@@ -556,6 +557,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
    }, [store, actions]);
 
    const { clearBoardAction } = useAppGeneralStateActions();
+   const openSelectionInWindow = useOpenSelectionInWindow(store);
 
    // The command palette has no cursor point to drop at and doesn't know the selection, so it requests
    // actions through this one-shot store signal instead; the active board consumes it against its own
@@ -577,6 +579,7 @@ export function BoardCanvas({ store }: { store: BoardStore }) {
       else if (pendingBoardAction.startsWith('setBrush:')) { if (activeTool === 'select' || activeTool === 'eraser') chooseDrawTool('freehand'); setPenBrush(pendingBoardAction.slice('setBrush:'.length) as BrushKind); }
       else if (pendingBoardAction === 'saveItemToDrawer') saveSelectedItemToDrawer(false);
       else if (pendingBoardAction === 'saveItemToDrawerAs') saveSelectedItemToDrawer(true);
+      else if (pendingBoardAction === 'openSelectionInWindow') openSelectionInWindow();
       else if (pendingBoardAction.startsWith('setGrid:')) void actions.setGrid({ ...grid, type: pendingBoardAction.slice('setGrid:'.length) as BoardGridType });
       else if (pendingBoardAction.startsWith('setTexture:')) {
          const value = pendingBoardAction.slice('setTexture:'.length);

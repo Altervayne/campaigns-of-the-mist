@@ -13,6 +13,7 @@ import { BoardNoteItem } from './BoardNoteItem';
 import { BoardPortalItem } from './BoardPortalItem';
 import { BoardTextItem } from './BoardTextItem';
 import { BoardDrawingItem } from './BoardDrawingItem';
+import { BoardItemWindowButton } from './BoardItemWindowButton';
 
 // -- Type Imports --
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -61,7 +62,17 @@ interface BoardItemBodyProps {
    onCachePortalName: (itemId: string, name: string) => void;
 }
 
-export function BoardItemBody({ item, isSelected, isEditing, toolbarSlot, sideSlot, memberCount, onContentChange, onResize, onCacheLastKnown, onAdoptSource, onDelete, onRequestSelect, onPressStart, onRequestEditPortal, onRequestRelinkPortal, onCachePortalName }: BoardItemBodyProps) {
+/** The per-kind body, plus the Open in window action every window-capable copy adds to its toolbar slot. */
+export function BoardItemBody(props: BoardItemBodyProps) {
+   return (
+      <>
+         <BoardItemKindBody {...props} />
+         <BoardItemWindowButton item={props.item} isSelected={props.isSelected} toolbarSlot={props.toolbarSlot} />
+      </>
+   );
+}
+
+function BoardItemKindBody({ item, isSelected, isEditing, toolbarSlot, sideSlot, memberCount, onContentChange, onResize, onCacheLastKnown, onAdoptSource, onDelete, onRequestSelect, onPressStart, onRequestEditPortal, onRequestRelinkPortal, onCachePortalName }: BoardItemBodyProps) {
    const { content } = item;
 
    switch (content.kind) {

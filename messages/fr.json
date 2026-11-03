@@ -2173,6 +2173,7 @@
          "embedNote": "Intégrer : Note",
          "openElementWindow": "[TO COMPLETE]",
          "popOutCard": "[TO COMPLETE]",
+         "openSelectionInWindow": "[TO COMPLETE]",
          "focusElementWindow": "[TO COMPLETE]",
          "closeElementWindows": "[TO COMPLETE]",
          "setToolSelect": "Outil : Sélection",
@@ -2988,6 +2989,7 @@
          "capClosed": "[TO COMPLETE]",
          "ownerClosed_one": "[TO COMPLETE]",
          "ownerClosed_other": "[TO COMPLETE]",
+         "ownerBoard": "[TO COMPLETE]",
          "reopen": "[TO COMPLETE]"
       }
    },

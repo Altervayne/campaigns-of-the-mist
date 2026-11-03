@@ -2173,6 +2173,7 @@
          "embedNote": "Embed: Note",
          "openElementWindow": "Open element in window",
          "popOutCard": "Pop out card",
+         "openSelectionInWindow": "Open selection in window",
          "focusElementWindow": "Focus window",
          "closeElementWindows": "Close all windows",
          "setToolSelect": "Tool: Select",
@@ -2988,6 +2989,7 @@
          "capClosed": "Closed {{closed}} to open {{opened}}",
          "ownerClosed_one": "Closed 1 window of {{owner}}",
          "ownerClosed_other": "Closed {{count}} windows of {{owner}}",
+         "ownerBoard": "the board {{name}}",
          "reopen": "Reopen"
       }
    },
