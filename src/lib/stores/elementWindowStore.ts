@@ -18,12 +18,20 @@ import type { UndoTarget } from '@/lib/elementWindow/elementWindowUndo';
 /** Viewport rect of the element a window opens beside. */
 export type ElementWindowAnchor = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>;
 
+/** Where and how a window re-bound to another kind of record starts, since that swaps its body for a new one. */
+export interface ElementWindowHandoff {
+   /** The window's on-screen rect at rebind; the new body seeds its position from it and keeps its size until it loads. */
+   rect: { x: number; y: number; width: number; height: number } | null;
+   unlocked: boolean;
+}
+
 export interface ElementWindowEntry {
    key: string;
    address: ElementAddress;
    label: string;
    anchor: ElementWindowAnchor | null;
    openedAt: number;
+   handoff?: ElementWindowHandoff;
 }
 
 export interface OpenElementWindowOptions {
@@ -65,9 +73,9 @@ interface ElementWindowState {
        * Points the window `key` at another address, in place: it keeps its stack slot, open order and anchor,
        * so it stays mounted where it is. When the address already has a window, that one is focused and flashed
        * instead and `key` is left as it was. Returns the key now showing the address, or null when `key` is not
-       * open.
+       * open. `handoff` is kept on the entry for a body that mounts fresh at the new address.
        */
-      rebind: (key: string, address: ElementAddress) => string | null;
+      rebind: (key: string, address: ElementAddress, handoff?: ElementWindowHandoff) => string | null;
       /** Registers the window's undo handlers, or clears them with null. */
       registerUndoTarget: (key: string, target: UndoTarget | null) => void;
    };
@@ -164,7 +172,7 @@ export const useElementWindowStore = create<ElementWindowState>((set, get) => ({
             return { windows: state.windows.map((entry) => (entry === target ? { ...entry, label } : entry)) };
          }),
 
-      rebind: (key, address) => {
+      rebind: (key, address, handoff) => {
          const state = get();
          const target = state.windows.find((entry) => entry.key === key);
          if (!target) return null;
@@ -183,7 +191,7 @@ export const useElementWindowStore = create<ElementWindowState>((set, get) => ({
          const { windows, flashNonces, undoTargets } = closedPatch(state, state.windows, [target]);
          if (state.flashNonces[key] !== undefined) flashNonces[nextKey] = state.flashNonces[key];
          set({
-            windows: windows.map((entry) => (entry === target ? { ...entry, key: nextKey, address } : entry)),
+            windows: windows.map((entry) => (entry === target ? { ...entry, key: nextKey, address, handoff } : entry)),
             flashNonces,
             undoTargets,
             activeKey: state.activeKey === key ? nextKey : state.activeKey,

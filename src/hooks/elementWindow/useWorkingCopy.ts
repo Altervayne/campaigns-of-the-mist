@@ -14,6 +14,7 @@ import { saveBoardItemAsToDrawer } from '@/lib/board/boardItemSaveBack';
 import { subscribeDrawerItemChanges } from '@/lib/drawer/drawerItemChangeBus';
 import { getFolder, getItem } from '@/lib/drawer/drawerRepository';
 import { addressKey } from '@/lib/elementWindow/elementAddress';
+import { elementWindowRect } from '@/lib/elementWindow/elementWindowDom';
 import { revealDrawerItem } from '@/lib/portals/revealDrawerItem';
 
 // -- Type Imports --
@@ -61,7 +62,8 @@ export function useWorkingCopy(windowKey: string, onBound: () => void): (source:
             const { windows, actions } = useElementWindowStore.getState();
             // A copy already open in another window is focused there; this window keeps its source.
             const openElsewhere = windows.some((entry) => entry.key === addressKey(address));
-            if (actions.rebind(windowKeyRef.current, address) === null) return;
+            const handoff = { rect: elementWindowRect(windowKeyRef.current), unlocked: true };
+            if (actions.rebind(windowKeyRef.current, address, handoff) === null) return;
             if (!openElsewhere) onBoundRef.current();
             void revealDrawerItem(presetId, { onMissing: () => {} });
          });

@@ -56,7 +56,7 @@ let itemId: string;
 function HostedWindow() {
    const entry = useElementWindowStore((state) => state.windows[0]);
    if (!entry || entry.address.kind !== 'drawerItem') return null;
-   return <DrawerItemWindow windowKey={entry.key} itemId={entry.address.itemId} label={entry.label} shell={shell} />;
+   return <DrawerItemWindow windowKey={entry.key} itemId={entry.address.itemId} label={entry.label} handoff={entry.handoff ?? null} shell={shell} />;
 }
 
 const unlockButton = () => screen.queryByRole('button', { name: 'ElementWindow.mode.unlock' });
@@ -100,6 +100,13 @@ describe('DrawerItemWindow', () => {
       await drawerCommandEngine.undo();
       expect(((await repository.getItem(itemId))?.content as StatusTracker).name).toBe('bleeding');
       expect(drawerCommandEngine.canUndo()).toBe(false);
+   });
+
+   it('opens unlocked when it mounts from a handoff', async () => {
+      render(<DrawerItemWindow windowKey={`drawerItem:${itemId}`} itemId={itemId} label="Bleeding" handoff={{ rect: null, unlocked: true }} shell={shell} />);
+      await screen.findByDisplayValue('bleeding');
+      expect(screen.getByText('ElementWindow.banner.editingSaved')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'ElementWindow.mode.lock' })).toBeTruthy();
    });
 
    it('raises Updated on a locked window edited elsewhere, until the next press in it', async () => {

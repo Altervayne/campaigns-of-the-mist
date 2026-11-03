@@ -115,6 +115,14 @@ describe('rebind', () => {
       expect(state().flashNonces['drawerItem:c']).toBe(1);
    });
 
+   it('keeps the handoff on the re-addressed entry', () => {
+      open(drawer('a'));
+      const handoff = { rect: { x: 40, y: 60, width: 274, height: 173 }, unlocked: true };
+      state().actions.rebind('drawerItem:a', drawer('c'), handoff);
+      expect(state().windows[0].handoff).toEqual(handoff);
+      expect(state().windows[0].key).toBe('drawerItem:c');
+   });
+
    it('focuses the window already showing the address and leaves the caller as it was', () => {
       open(drawer('a'));
       open(drawer('b'));

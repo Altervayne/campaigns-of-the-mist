@@ -36,7 +36,8 @@ export function ElementWindow({ entry, index }: { entry: ElementWindowEntry; ind
    });
 
    const shell: ElementWindowShellProps = {
-      initialScreen: opening.screen,
+      // A body that mounts fresh after a rebind starts where the window was, not where it first opened.
+      initialScreen: entry.handoff?.rect ?? opening.screen,
       className: elementWindowClassFor(entry.key),
       focusState: isActive ? 'front' : 'back',
       flash,

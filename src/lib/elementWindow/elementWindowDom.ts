@@ -42,6 +42,14 @@ export function openElementWindowOrigins(): Array<{ x: number; y: number }> {
    });
 }
 
+/** Screen rect of the window `key`, or null when it is not mounted. */
+export function elementWindowRect(key: string): { x: number; y: number; width: number; height: number } | null {
+   const root = document.querySelector(`.${KEY_CLASS_PREFIX}${encodeKey(key)}`);
+   if (!root) return null;
+   const rect = root.getBoundingClientRect();
+   return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+}
+
 /** Whether the event target sits inside an element window's DOM. */
 export function isElementWindowTarget(target: EventTarget | null): boolean {
    return windowRootOf(target) !== null;

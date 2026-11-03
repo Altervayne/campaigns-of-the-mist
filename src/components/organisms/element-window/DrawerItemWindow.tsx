@@ -35,6 +35,7 @@ import { getItemTypeIconComponent } from '@/lib/utils/drawer-icons';
 
 // -- Type Imports --
 import type { DrawerItemRecord } from '@/lib/drawer/drawerRecords';
+import type { ElementWindowHandoff } from '@/lib/stores/elementWindowStore';
 import type { WindowCardDisplay } from '@/lib/elementWindow/windowDisplayState';
 import type { Card } from '@/lib/types/character';
 import type { DrawerItemContent } from '@/lib/types/drawer';
@@ -44,6 +45,8 @@ interface DrawerItemWindowProps {
    itemId: string;
    /** The name the window was opened with, shown until the row loads. */
    label: string;
+   /** Set when the window was re-bound here from another kind of record: it opens unlocked, at that size. */
+   handoff: ElementWindowHandoff | null;
    shell: ElementWindowShellProps;
 }
 
@@ -65,12 +68,12 @@ function sameDisplay(a: WindowCardDisplay, b: WindowCardDisplay): boolean {
  * a working copy re-addresses the window to the new row, unlocked; the window stays mounted, so it keeps its
  * place on screen.
  */
-export function DrawerItemWindow({ windowKey, itemId, label, shell }: DrawerItemWindowProps) {
+export function DrawerItemWindow({ windowKey, itemId, label, handoff, shell }: DrawerItemWindowProps) {
    const { t } = useTranslation();
    const sink = useDrawerItemSink(itemId);
    const { status, item, externalChange } = useDrawerItemWindowSource(itemId, sink);
 
-   const [unlocked, setUnlocked] = useState(false);
+   const [unlocked, setUnlocked] = useState(handoff?.unlocked ?? false);
    const [localDisplay, setLocalDisplay] = useState<WindowCardDisplay | null>(null);
    const [pending, setPending] = useState<PendingContent | null>(null);
    const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
@@ -110,7 +113,11 @@ export function DrawerItemWindow({ windowKey, itemId, label, shell }: DrawerItem
    const content = pending && pending.basis === item ? pending.content : item?.content;
    const display = localDisplay ?? readWindowCardDisplay(content);
    const viewport = { width: window.innerWidth, height: window.innerHeight };
-   const geometry = drawerItemWindowGeometry(item?.type ?? null, content, display, { banner: editing || tombstoned, footer: true }, viewport);
+   // Until the row loads, a handed-off window keeps its size, so its seeded position is clamped against the
+   // window it was rather than a card-sized one.
+   const geometry = !item && handoff?.rect
+      ? { footprint: null, size: { width: handoff.rect.width, height: handoff.rect.height } }
+      : drawerItemWindowGeometry(item?.type ?? null, content, display, { banner: editing || tombstoned, footer: true }, viewport);
 
    const copy = () => {
       if (!item || !content) return;
