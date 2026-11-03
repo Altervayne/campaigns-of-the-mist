@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
@@ -16,6 +16,9 @@ import { CloseTabDialog } from '@/components/organisms/dialogs/CloseTabDialog';
 import { getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
+// -- Hook Imports --
+import { useOwnerWindowClose } from '@/hooks/elementWindow/useOwnerWindowClose';
+
 // -- Constants --
 import { getGameVisual } from '@/lib/constants/gameVisuals';
 
@@ -26,26 +29,26 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  * A character tab. Its label and game crest are live-bound to that character's OWN
  * store instance (not the active one), so a rename in the sheet updates the tab
  * immediately and a background tab shows its own name. Closing deletes the working
- * record, so a dirty tab confirms first; a clean tab closes silently.
+ * record, so a dirty tab confirms first; a clean tab closes silently. The character's
+ * element windows close before the dirty check, so their buffered edits count.
  *
  * @param props.tab - The tab descriptor (its `id` keys the character store instance).
  * @param props.isActive - Whether this tab is the active one (drives the highlight).
  */
 export function CharacterTab({ tab, isActive }: { tab: OpenTab; isActive: boolean }) {
    const { t } = useTranslation();
-   const { setActiveTab, closeTab } = useTabManagerActions();
+   const { setActiveTab } = useTabManagerActions();
 
    const instance = useMemo(() => getOrCreateInstance(tab.id), [tab.id]);
    const name = useStore(instance, (state) => state.character?.name);
    const game = useStore(instance, (state) => state.character?.game);
-   const hasUnsavedChanges = useStore(instance, (state) => state.hasUnsavedChanges);
    const label = name && name.trim().length > 0 ? name : t('Tabs.untitled');
 
-   const [isCloseDialogOpen, setIsCloseDialogOpen] = useState(false);
-   const handleRequestClose = () => {
-      if (hasUnsavedChanges) setIsCloseDialogOpen(true);
-      else closeTab(tab.id);
-   };
+   const { requestClose, dialog } = useOwnerWindowClose({
+      tabId: tab.id,
+      readDirty: () => instance.getState().hasUnsavedChanges,
+      readOwner: () => ({ kind: 'sheet', name: instance.getState().character?.name }),
+   });
 
    // Left game crest: a centered, rounded, gradient-filled square with a white icon
    // and a subtle inner ring (a neutral placeholder when the game is unavailable).
@@ -71,14 +74,9 @@ export function CharacterTab({ tab, isActive }: { tab: OpenTab; isActive: boolea
             leadingIcon={crest}
             isActive={isActive}
             onActivate={() => setActiveTab(tab.id)}
-            onRequestClose={handleRequestClose}
+            onRequestClose={requestClose}
          />
-         <CloseTabDialog
-            isOpen={isCloseDialogOpen}
-            onOpenChange={setIsCloseDialogOpen}
-            name={label}
-            onConfirm={() => closeTab(tab.id)}
-         />
+         <CloseTabDialog {...dialog} name={label} />
       </>
    );
 }

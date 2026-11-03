@@ -1,3 +1,6 @@
+// -- React Imports --
+import { flushSync } from 'react-dom';
+
 // -- Registry Imports --
 import { getActiveBoardStore } from '@/lib/board/boardStoreRegistry';
 import { getActiveNoteStore } from '@/lib/notes/noteStoreRegistry';
@@ -14,7 +17,7 @@ import { importNote } from '@/lib/notes/noteRepository';
 import { saveCharacter } from '@/lib/character/characterRepository';
 
 // -- Store Imports --
-import { useTabManagerStore } from '@/lib/character/tabManagerStore';
+import { closeOwnedElementWindows, useTabManagerStore } from '@/lib/character/tabManagerStore';
 
 // -- Type Imports --
 import type { Board, Note } from '@/lib/types/board';
@@ -69,6 +72,10 @@ export async function forkNoteToDrawerItem(newItemId: string): Promise<Note | nu
 export async function forkCharacterToDrawerItem(newItemId: string): Promise<Character | null> {
    const store = getActiveCharacterStore();
    if (!store) return null;
+   const ownerId = store.getState().character?.id;
+   if (!ownerId) return null;
+   // Element windows flush their buffered edits on unmount, so they close before the fork reads the character.
+   flushSync(() => closeOwnedElementWindows(ownerId, 'character'));
    const character = store.getState().character;
    if (!character) return null;
 

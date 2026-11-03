@@ -23,7 +23,7 @@ import { attachPersistenceHandle, detachPersistenceHandle, discardPersistenceHan
 import { deleteCharacter, getCharacter } from './characterRepository';
 import { readWorkspace, writeWorkspace } from './workspaceSession';
 import { getEffectiveDeviceType } from '@/hooks/useDeviceType';
-import { disposeBoardInstance, getOrCreateBoardInstance, setActiveBoardInstance } from '@/lib/board/boardStoreRegistry';
+import { disposeBoardInstance, getOrCreateBoardInstance, peekBoardInstance, setActiveBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { createBoard, deleteBoard, loadBoard } from '@/lib/board/boardRepository';
 import { refreezeDrawerlessNoteReferences } from '@/lib/board/refreezeNoteReferences';
 import { disposeNoteInstance, getNoteInstanceIds, getOrCreateNoteInstance, peekNoteInstance, setActiveNoteInstance } from '@/lib/notes/noteStoreRegistry';
@@ -35,6 +35,8 @@ import { createMap, getMap } from '@/lib/maps/mapRepository';
 import { deleteMapSubtree } from '@/lib/maps/mapCascade';
 import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
 import { reconcileMapItemOnPark, reloadDrawerIfOpen } from '@/lib/maps/mapDrawerItem';
+import { ownedBy, useElementWindowStore } from '@/lib/stores/elementWindowStore';
+import { notifyOwnerWindowsClosed } from '@/lib/elementWindow/elementWindowToasts';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -440,6 +442,20 @@ function dropTabAndReactivate(id: string): void {
 }
 
 /**
+ * Closes the element windows owned by character or board `id` and reports them in one toast, with no Reopen
+ * since the owner is going away. Each window flushes its buffered edits on unmount. Called plainly before the
+ * owner is disposed, the windows unmount on the next render, when the owner is gone from its registry, so the
+ * flush finds no instance and drops. Wrapped in `flushSync` while the owner is alive, the flush lands first.
+ */
+export function closeOwnedElementWindows(id: string, type: TabType): void {
+   if (type !== 'character' && type !== 'board') return;
+   const closed = useElementWindowStore.getState().actions.closeWhere(ownedBy(id));
+   if (closed.length === 0) return;
+   if (type === 'board') notifyOwnerWindowsClosed(closed.length, { kind: 'board', name: peekBoardInstance(id)?.getState().name });
+   else notifyOwnerWindowsClosed(closed.length, { kind: 'sheet', name: peekInstance(id)?.getState().character?.name });
+}
+
+/**
  * Points both registries at the menu and nulls `activeTabId`, KEEPING `openTabs` and
  * every live instance. Shared by the desktop `deactivate` action and (after disposing
  * the live character) the mobile return-to-menu.
@@ -758,6 +774,9 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          const closing = openTabs.find((tab) => tab.id === id);
          if (!closing) return;
 
+         // Paths without a pre-check (the palette) arrive with the owner's windows still open.
+         closeOwnedElementWindows(id, closing.type);
+
          // Closing is "for good": dispose the instance and delete the working record so
          // the store stays in sync with the open tabs. A drawer-saved copy survives and
          // reopens (boards: board-8); an unsaved one is gone. (Desktop only; mobile keeps it.)
@@ -953,6 +972,9 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // Point the registries at the new instance before disposing the old, so the active pointer is
          // never momentarily dangling (and disposing the old can't clear the freshly-set new pointer).
          if (wasActive) activatePointersForTab({ id: newId, type: kind });
+
+         // Windows address the old id and the fork re-minted every element id, so they close for good.
+         closeOwnedElementWindows(oldId, kind);
 
          // Tear down the OLD instance WITHOUT flushing. A character's handle is discarded (drop the pending
          // debounce, never write back to the old id / original drawer item); boards/notes just dispose.
