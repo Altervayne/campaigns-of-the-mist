@@ -1,27 +1,21 @@
 // -- React Imports --
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-// -- Icon Imports --
-import { Maximize2, Minimize2, PencilRuler, RefreshCw } from 'lucide-react';
-
-// -- Utils Imports --
-import { cn } from '@/lib/utils';
 
 // -- Component Imports --
 import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
-import { ViewModeIcon } from '@/components/molecules/ToolbarHandle';
-import { ChallengeCardEditor } from '@/components/organisms/dialogs/ChallengeCardEditor';
 import { EmbeddedItem, EmbeddedFallback } from './EmbeddedItem';
 import { InteractiveEmbed } from './InteractiveEmbed';
+import { CardEditDialogButton } from './card-actions/CardEditDialogButton';
+import { CardExpandButton } from './card-actions/CardExpandButton';
+import { CardFlipButton } from './card-actions/CardFlipButton';
+import { CardViewModeButton } from './card-actions/CardViewModeButton';
 
-// -- Store and Hook Imports --
-import { useCharacterActions } from '@/lib/stores/characterStore';
+// -- Hook Imports --
 import { useBoardMentionMint } from '@/hooks/board/useBoardMentionMint';
 
 // -- Type Imports --
 import type { BoardItem, BoardItemContent, CardBoardContent } from '@/lib/types/board';
-import type { Card as CardData, CardViewMode } from '@/lib/types/character';
+import type { Card as CardData } from '@/lib/types/character';
 import type { MentionSegment } from '@/lib/challenge/parseMentions';
 
 /*
@@ -109,98 +103,6 @@ function InteractiveCard({ card, isEditing, onMentionClick }: { card: CardData; 
    // every other card ignores them.
    // eslint-disable-next-line react-hooks/static-components
    return <Component card={card} isBoardEmbed isEditing={isEditing} isExpanded={card.expanded === true} onMentionClick={onMentionClick} />;
-}
-
-/**
- * Opens the full {@link ChallengeCardEditor} dialog for a board challenge card - the same editor the sheet
- * uses, a third edit affordance beside the inline-edit pencil and the Expand toggle. It renders inside the
- * embed's host-store provider (via the toolbar-extras slot), so its `updateCardTitle` / `updateCardDetails`
- * commits land on the per-embed store and sync back to the copy's `content.data`, exactly like inline edits.
- */
-function CardEditDialogButton({ card }: { card: CardData }) {
-   const { t } = useTranslation();
-   const [isOpen, setIsOpen] = useState(false);
-   return (
-      <>
-         <button
-            type="button"
-            title={t('BoardView.editChallengeCard')}
-            aria-label={t('BoardView.editChallengeCard')}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => setIsOpen(true)}
-            className="flex cursor-pointer items-center justify-center rounded p-1 text-popover-foreground hover:bg-muted"
-         >
-            <PencilRuler className="h-4 w-4" />
-         </button>
-         <ChallengeCardEditor isOpen={isOpen} onOpenChange={setIsOpen} card={isOpen ? card : null} modal />
-      </>
-   );
-}
-
-/** Toggles the embed's card between flip and side-by-side via the host store; persists into `content.data`. */
-function CardViewModeButton({ cardId, viewMode }: { cardId: string; viewMode?: CardViewMode | null }) {
-   const { t } = useTranslation();
-   const { updateCardViewMode } = useCharacterActions();
-   // The board is 2-state only (no global); an unset mode reads and toggles as flip.
-   const current: CardViewMode = viewMode === 'SIDE_BY_SIDE' ? 'SIDE_BY_SIDE' : 'FLIP';
-   const next: CardViewMode = current === 'FLIP' ? 'SIDE_BY_SIDE' : 'FLIP';
-   const label = current === 'SIDE_BY_SIDE' ? t('Tooltips.ViewMode.SideBySide') : t('Tooltips.ViewMode.Flipping');
-   return (
-      <button
-         type="button"
-         title={label}
-         aria-label={label}
-         onPointerDown={(event) => event.stopPropagation()}
-         onClick={() => updateCardViewMode(cardId, next)}
-         className="flex cursor-pointer items-center justify-center rounded p-1 text-popover-foreground hover:bg-muted"
-      >
-         <ViewModeIcon mode={current} />
-      </button>
-   );
-}
-
-/**
- * Toggles the challenge card's board display mode between Card and Expanded via the host store; the new
- * `expanded` flag syncs into `content.data` and persists (survives reload / export). Maximize2 expands,
- * Minimize2 collapses - mirroring how the flip / view-mode controls toggle a card's presentation.
- */
-function CardExpandButton({ cardId, isExpanded }: { cardId: string; isExpanded: boolean }) {
-   const { t } = useTranslation();
-   const { setCardExpanded } = useCharacterActions();
-   const label = isExpanded ? t('BoardView.collapseEmbed') : t('BoardView.expandEmbed');
-   return (
-      <button
-         type="button"
-         title={label}
-         aria-label={label}
-         onPointerDown={(event) => event.stopPropagation()}
-         onClick={() => setCardExpanded(cardId, !isExpanded)}
-         className={cn(
-            'flex cursor-pointer items-center justify-center rounded p-1',
-            isExpanded ? 'bg-muted text-primary' : 'text-popover-foreground hover:bg-muted',
-         )}
-      >
-         {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-      </button>
-   );
-}
-
-/** Flips the embed's card via the host store; the new `isFlipped` syncs into `content.data` and persists. */
-function CardFlipButton({ cardId }: { cardId: string }) {
-   const { t } = useTranslation();
-   const { flipCard } = useCharacterActions();
-   return (
-      <button
-         type="button"
-         title={t('BoardView.flipEmbed')}
-         aria-label={t('BoardView.flipEmbed')}
-         onPointerDown={(event) => event.stopPropagation()}
-         onClick={() => flipCard(cardId)}
-         className="flex cursor-pointer items-center justify-center rounded p-1 text-popover-foreground hover:bg-muted"
-      >
-         <RefreshCw className="h-4 w-4" />
-      </button>
-   );
 }
 
 /** Resolves and renders a card (reference live content) as its real component, read-only. */

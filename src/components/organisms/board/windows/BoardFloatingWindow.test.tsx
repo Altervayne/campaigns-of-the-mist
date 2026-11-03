@@ -8,12 +8,13 @@ import { cleanup, render } from '@testing-library/react';
 import type { CSSProperties, ReactNode } from 'react';
 
 /*
- * The adapter's variant props reach the package as expected: a fixed-size window ignores a remembered size and
- * pins min = max, and board windows default to z 40.
+ * The adapter's variant props reach the package as expected: a fixed-size window ignores a remembered size,
+ * pins min = max and follows its size prop, and board windows default to z 40.
  */
 
 interface CapturedProps {
    initialSize: { width: number; height: number };
+   size?: { width: number; height: number };
    minSize: { width: number; height: number };
    maxSize: { width: number; height: number };
    className: string;
@@ -74,6 +75,18 @@ describe('BoardFloatingWindow', () => {
       expect(captured().maxSize).toEqual(fixedSize);
       expect(captured().onGeometryCommit).toBeUndefined();
       expect(captured().className).toContain('cotm-window-fixed');
+   });
+
+   it('drives a fixed-size window from the prop, so a new size reaches the package', () => {
+      const { rerender } = render(<BoardFloatingWindow {...base} fixedSize={{ width: 274, height: 660 }}>body</BoardFloatingWindow>);
+      expect(captured().size).toEqual({ width: 274, height: 660 });
+      rerender(<BoardFloatingWindow {...base} fixedSize={{ width: 528, height: 660 }}>body</BoardFloatingWindow>);
+      expect(captured().size).toEqual({ width: 528, height: 660 });
+   });
+
+   it('leaves a resizable window uncontrolled', () => {
+      render(<BoardFloatingWindow {...base}>body</BoardFloatingWindow>);
+      expect(captured().size).toBeUndefined();
    });
 
    it('applies a minSize override to the resize floor', () => {

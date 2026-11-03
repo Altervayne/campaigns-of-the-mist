@@ -57,7 +57,7 @@ export const BOARD_WINDOW_Z = 40;
  *  - Size memory: when `persistKey` is set, the last committed size is loaded as the initial size and saved on
  *    resize-commit. Position is never persisted - a window re-anchors to its element on each open. Stored sizes
  *    are clamped to the current bounds on load, so a bad or stale entry can never place an unusable window.
- *    A `fixedSize` window skips memory and locks min = max to its size.
+ *    A `fixedSize` window skips memory, locks min = max to its size, and drives the package's size from the prop.
  *  - Pointer bubbling: the package portals to <body>, so React synthetic events still bubble up the React tree
  *    to the board's deselect / pan handlers. The wrapper below stops the pointer + click synthetics (and the
  *    package stops the context menu), so interacting with a window never deselects or pans behind it.
@@ -117,7 +117,7 @@ export function BoardFloatingWindow({
    /** What the seed clamps against: the surface `clipRect` (default) or the whole viewport. */
    bounds?: 'surface' | 'viewport';
    width: number;
-   /** Locks the window to this size: no resize and no remembered size (`persistKey` is ignored). */
+   /** Locks the window to this size, following later changes: no user resize and no remembered size (`persistKey` is ignored). */
    fixedSize?: { width: number; height: number };
    /** Overrides the shared resize floor, for consumers smaller than the default. */
    minSize?: { width: number; height: number };
@@ -191,6 +191,8 @@ export function BoardFloatingWindow({
             icon={leading}
             initialPosition={initialPosition}
             initialSize={initialSize}
+            // A fixed window is sized by its owner, so it follows the prop when the content's size changes.
+            size={fixedSize}
             minSize={fixedSize ?? { width: minWidth, height: minHeight }}
             maxSize={fixedSize ?? { width: WINDOW_MAX_WIDTH, height: WINDOW_MAX_HEIGHT }}
             margin={BOARD_WINDOW_MARGIN}

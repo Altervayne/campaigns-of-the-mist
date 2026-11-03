@@ -23,8 +23,13 @@ export type ElementWindowRecord = 'live' | 'saved' | 'copy' | 'sourceRemoved';
 /** Window placement and stacking props forwarded to the floating-window adapter. */
 type WindowPassthrough = Pick<
    ComponentProps<typeof BoardFloatingWindow>,
-   'initialScreen' | 'width' | 'fixedSize' | 'minSize' | 'persistKey' | 'zIndex' | 'focusState' | 'flash' | 'escapeCloses' | 'onFocus' | 'onClose'
+   'initialScreen' | 'width' | 'fixedSize' | 'minSize' | 'persistKey' | 'zIndex' | 'focusState' | 'flash' | 'escapeCloses' | 'onFocus' | 'onClose' | 'className'
 >;
+
+/** What the host decides for every window, whatever its body: placement, stacking, focus, identity and close. */
+export type ElementWindowShellProps = Required<
+   Pick<WindowPassthrough, 'initialScreen' | 'zIndex' | 'focusState' | 'escapeCloses' | 'onFocus' | 'onClose' | 'className'>
+> & Pick<WindowPassthrough, 'flash'>;
 
 interface ElementWindowFrameProps extends WindowPassthrough {
    title: string;
@@ -82,6 +87,7 @@ export function ElementWindowFrame({
    footer,
    fillBody = false,
    escapeCloses = false,
+   className,
    children,
    ...windowProps
 }: ElementWindowFrameProps) {
@@ -113,6 +119,7 @@ export function ElementWindowFrame({
             '@container',
             // Row 1 is a 32px bar with tighter padding than the package default.
             '[&_.paw-window-titlebar]:h-8 [&_.paw-window-titlebar]:gap-1.5 [&_.paw-window-titlebar]:py-0 [&_.paw-window-titlebar]:pr-[5px] [&_.paw-window-titlebar]:pl-2',
+            className,
          )}
       >
          <div className={cn('flex min-h-full justify-center bg-muted/40 px-[11px] py-2', loading ? 'items-center' : fillBody ? 'items-stretch' : 'items-start')}>

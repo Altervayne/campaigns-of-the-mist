@@ -11,17 +11,16 @@ import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 // -- Utils Imports --
 import { elementWindowClassFor, openElementWindowOrigins } from '@/lib/elementWindow/elementWindowDom';
 import { ELEMENT_WINDOW_Z_BASE, placeElementWindow } from '@/lib/elementWindow/elementWindowPlacement';
+import { elementWindowOpeningSize } from '@/lib/elementWindow/elementWindowSize';
 
 // -- Type Imports --
+import type { ElementWindowShellProps } from '@/components/organisms/element-window/ElementWindowFrame';
 import type { ElementWindowEntry } from '@/lib/stores/elementWindowStore';
-
-/** Size of a window whose kind has no body of its own. */
-const DEFAULT_WINDOW_SIZE = { width: 320, height: 420 } as const;
 
 /**
  * One element window: positions itself once from its anchor and the windows already open, then mirrors the
- * store's focus, flash and close state onto the shared floating-window adapter. Escape is routed by the host,
- * not the package.
+ * store's focus, flash and close state onto the body resolved for its address, which renders the frame. Escape
+ * is routed by the host, not the package. A kind with no body yet gets a bare window, so it can still close.
  */
 export function ElementWindow({ entry, index }: { entry: ElementWindowEntry; index: number }) {
    const isActive = useElementWindowStore((state) => state.activeKey === entry.key);
@@ -30,29 +29,26 @@ export function ElementWindow({ entry, index }: { entry: ElementWindowEntry; ind
    const close = useElementWindowStore((state) => state.actions.close);
 
    // Seeded at mount only, before this window is in the DOM: it then follows the user's drag.
-   const [initialScreen] = useState(() =>
-      placeElementWindow(entry.anchor, DEFAULT_WINDOW_SIZE, openElementWindowOrigins(), {
-         width: window.innerWidth,
-         height: window.innerHeight,
-      }),
-   );
+   const [opening] = useState(() => {
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const size = elementWindowOpeningSize(entry.address, viewport);
+      return { size, screen: placeElementWindow(entry.anchor, size, openElementWindowOrigins(), viewport) };
+   });
 
-   return (
-      <BoardFloatingWindow
-         initialScreen={initialScreen}
-         bounds="viewport"
-         width={DEFAULT_WINDOW_SIZE.width}
-         fixedSize={DEFAULT_WINDOW_SIZE}
-         title={entry.label}
-         className={elementWindowClassFor(entry.key)}
-         focusState={isActive ? 'front' : 'back'}
-         flash={flash}
-         escapeCloses={false}
-         zIndex={ELEMENT_WINDOW_Z_BASE + index}
-         onFocus={() => focus(entry.key)}
-         onClose={() => close(entry.key)}
-      >
-         {resolveElementWindowBody(entry)}
+   const shell: ElementWindowShellProps = {
+      initialScreen: opening.screen,
+      className: elementWindowClassFor(entry.key),
+      focusState: isActive ? 'front' : 'back',
+      flash,
+      escapeCloses: false,
+      zIndex: ELEMENT_WINDOW_Z_BASE + index,
+      onFocus: () => focus(entry.key),
+      onClose: () => close(entry.key),
+   };
+
+   return resolveElementWindowBody(entry, shell) ?? (
+      <BoardFloatingWindow {...shell} bounds="viewport" width={opening.size.width} fixedSize={opening.size} title={entry.label}>
+         {null}
       </BoardFloatingWindow>
    );
 }
