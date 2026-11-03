@@ -2172,6 +2172,7 @@
          "createPortrait": "Créer : Portrait",
          "embedNote": "Intégrer : Note",
          "openElementWindow": "[TO COMPLETE]",
+         "popOutCard": "[TO COMPLETE]",
          "focusElementWindow": "[TO COMPLETE]",
          "closeElementWindows": "[TO COMPLETE]",
          "setToolSelect": "Outil : Sélection",
@@ -2947,6 +2948,7 @@
    },
    "ElementWindow": {
       "portalHint": "[TO COMPLETE]",
+      "popOut": "[TO COMPLETE]",
       "moreActions": "[TO COMPLETE]",
       "loading": "[TO COMPLETE]",
       "makeWorkingCopy": "[TO COMPLETE]",
@@ -2984,6 +2986,8 @@
       },
       "toast": {
          "capClosed": "[TO COMPLETE]",
+         "ownerClosed_one": "[TO COMPLETE]",
+         "ownerClosed_other": "[TO COMPLETE]",
          "reopen": "[TO COMPLETE]"
       }
    },

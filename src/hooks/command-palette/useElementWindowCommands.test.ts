@@ -13,8 +13,8 @@ import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 import { useTutorialStore } from '@/lib/tutorial/tutorialStore';
 
 /*
- * The Windows group gates: Open whenever windows can host and no tutorial runs, Focus from two windows,
- * Close all from one. Below the hosting gate none show.
+ * The Windows group gates: Open and Pop out card whenever windows can host and no tutorial runs (Pop out card
+ * scoped to a character tab), Focus from two windows, Close all from one. Below the hosting gate none show.
  */
 
 const ids = () => renderHook(() => useElementWindowCommands()).result.current.map((command) => command.id);
@@ -31,15 +31,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('useElementWindowCommands', () => {
-   it('offers only Open when no window is open', () => {
-      expect(ids()).toEqual(['openElementWindow']);
+   it('offers only Open and Pop out card when no window is open', () => {
+      expect(ids()).toEqual(['openElementWindow', 'popOutCard']);
+   });
+
+   it('scopes Pop out card to a character tab', () => {
+      const commands = renderHook(() => useElementWindowCommands()).result.current;
+      expect(commands.find((command) => command.id === 'popOutCard')?.scope).toBe('character');
    });
 
    it('adds Close all at one window and Focus at two', () => {
       act(() => { openWindow('a'); });
-      expect(ids()).toEqual(['openElementWindow', 'closeElementWindows']);
+      expect(ids()).toEqual(['openElementWindow', 'popOutCard', 'closeElementWindows']);
       act(() => { openWindow('b'); });
-      expect(ids()).toEqual(['openElementWindow', 'focusElementWindow', 'closeElementWindows']);
+      expect(ids()).toEqual(['openElementWindow', 'popOutCard', 'focusElementWindow', 'closeElementWindows']);
    });
 
    it('shows nothing below the hosting gate', () => {
@@ -48,7 +53,7 @@ describe('useElementWindowCommands', () => {
       expect(ids()).toEqual([]);
    });
 
-   it('drops Open while a tutorial runs', () => {
+   it('drops Open and Pop out card while a tutorial runs', () => {
       useTutorialStore.setState({ activeTutorialId: 'some-tutorial' });
       expect(ids()).toEqual([]);
    });
@@ -60,9 +65,9 @@ describe('useElementWindowCommands', () => {
       expect(useElementWindowStore.getState().windows).toHaveLength(0);
    });
 
-   it('routes Open and Focus to their picker pages', () => {
+   it('routes Open, Pop out card and Focus to their picker pages', () => {
       act(() => { openWindow('a'); openWindow('b'); });
       const commands = renderHook(() => useElementWindowCommands()).result.current;
-      expect(commands.map((command) => command.pageId)).toEqual(['openElementWindow', 'focusElementWindow', undefined]);
+      expect(commands.map((command) => command.pageId)).toEqual(['openElementWindow', 'popOutCard', 'focusElementWindow', undefined]);
    });
 });

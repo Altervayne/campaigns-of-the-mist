@@ -2,9 +2,12 @@
 import { EMBEDDED_CARD_SIZE, EMBEDDED_TRACKER_SIZES, EXPANDED_CARD_SIZE } from '@/lib/board/embedDrawerItem';
 import { LEGACY_IMAGE_CARD_SIZE, clampCardHeight, clampCardWidth } from '@/lib/constants/imageCard';
 import { drawerEmbedSlot } from './drawerEmbedKind';
+import { isLiveJournal, liveElementItemType } from './liveElement';
+import { readWindowCardDisplay } from './windowDisplayState';
 
 // -- Type Imports --
 import type { ElementAddress } from './elementAddress';
+import type { LiveElement } from './liveElement';
 import type { WindowCardDisplay } from './windowDisplayState';
 import type { Card, ImageCardDetails } from '@/lib/types/character';
 import type { DrawerItemContent, GeneralItemType } from '@/lib/types/drawer';
@@ -99,6 +102,12 @@ export function drawerItemWindowGeometry(
    // Nothing to wrap yet: the card-sized window every drawer window opens at.
    if (!footprint) return { footprint: null, size: elementWindowSize(EMBEDDED_CARD_SIZE, rows, viewport) };
    return { footprint, size: elementWindowSize(footprint, rows, viewport) };
+}
+
+/** The footprint of a live sheet element: a card at its own display state, a tracker, or a journal. */
+export function liveElementFootprint(element: LiveElement): WindowSize {
+   if (isLiveJournal(element)) return DRAWER_JOURNAL_FOOTPRINT;
+   return drawerEmbedFootprint(liveElementItemType(element), element, readWindowCardDisplay(element));
 }
 
 /** The rendered footprint of a drawer card or tracker, given the window's display state for a card. */

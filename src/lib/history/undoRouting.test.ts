@@ -62,6 +62,8 @@ vi.mock('@/lib/character/characterStoreRegistry', () => ({
 import { canRedoActiveContext, canUndoActiveContext, redoActiveContext, undoActiveContext } from './undoRouting';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
+import { createCharacterStore } from '@/lib/stores/characterStore';
+import { characterUndoTarget } from '@/lib/elementWindow/characterUndoTarget';
 
 const WINDOW_KEY = 'drawerItem:a';
 
@@ -131,6 +133,24 @@ describe('undo routing with an active element window', () => {
       expect(mocks.calls).toEqual([]);
       expect(canUndoActiveContext()).toBe(false);
       expect(canRedoActiveContext()).toBe(false);
+   });
+
+   it('reverts the owner of a live window, not the active character', () => {
+      armEverything();
+      const owner = createCharacterStore();
+      owner.getState().actions.createCharacter('LEGENDS');
+      owner.getState().actions.addStatus('bleeding');
+      const { open, registerUndoTarget } = useElementWindowStore.getState().actions;
+      const { key } = open({ kind: 'characterTracker', characterId: 'owner', slot: 'statuses', trackerId: 't1' }, { label: 'bleeding' });
+      registerUndoTarget(key, characterUndoTarget(() => owner));
+
+      expect(canUndoActiveContext()).toBe(true);
+      undoActiveContext();
+      expect(owner.getState().character!.trackers.statuses).toHaveLength(0);
+      expect(canUndoActiveContext()).toBe(false);
+      redoActiveContext();
+      expect(owner.getState().character!.trackers.statuses).toHaveLength(1);
+      expect(mocks.calls).toEqual([]);
    });
 
    it('hands back to the normal routing once focus leaves every window', () => {

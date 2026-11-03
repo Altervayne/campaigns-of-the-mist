@@ -22,6 +22,7 @@ import { Sortable, DragLayoutWrapper } from '@/components/dnd';
 import { StatusTrackerCard } from '@/components/organisms/trackers/StatusTracker';
 import { StoryTagTrackerCard } from '@/components/organisms/trackers/StoryTagTracker';
 import { StoryThemeTrackerCard } from '@/components/organisms/trackers/StoryThemeTracker';
+import { ElementPopOutScope } from '@/components/molecules/cards/ElementPopOutScope';
 
 // -- Type Imports --
 import type { Character, Tracker } from '@/lib/types/character';
@@ -97,13 +98,15 @@ export function TrackersSection({
                      >
                         {({ dragAttributes, dragListeners, isBeingDragged }) => (
                            <DragLayoutWrapper isBeingDragged={isBeingDragged} disableLayout={scale !== 1}>
-                              <StatusTrackerCard
-                                 tracker={tracker}
-                                 isEditing={isEditing}
-                                 dragAttributes={dragAttributes}
-                                 dragListeners={dragListeners}
-                                 onExport={() => onExport(tracker)}
-                              />
+                              <ElementPopOutScope address={{ kind: 'characterTracker', characterId: character.id, slot: 'statuses', trackerId: tracker.id }} element={tracker}>
+                                 <StatusTrackerCard
+                                    tracker={tracker}
+                                    isEditing={isEditing}
+                                    dragAttributes={dragAttributes}
+                                    dragListeners={dragListeners}
+                                    onExport={() => onExport(tracker)}
+                                 />
+                              </ElementPopOutScope>
                            </DragLayoutWrapper>
                         )}
                      </Sortable>
@@ -137,13 +140,15 @@ export function TrackersSection({
                      >
                         {({ dragAttributes, dragListeners, isBeingDragged }) => (
                            <DragLayoutWrapper isBeingDragged={isBeingDragged} disableLayout={scale !== 1}>
-                              <StoryTagTrackerCard
-                                 tracker={tracker}
-                                 isEditing={isEditing}
-                                 dragAttributes={dragAttributes}
-                                 dragListeners={dragListeners}
-                                 onExport={() => onExport(tracker)}
-                              />
+                              <ElementPopOutScope address={{ kind: 'characterTracker', characterId: character.id, slot: 'storyTags', trackerId: tracker.id }} element={tracker}>
+                                 <StoryTagTrackerCard
+                                    tracker={tracker}
+                                    isEditing={isEditing}
+                                    dragAttributes={dragAttributes}
+                                    dragListeners={dragListeners}
+                                    onExport={() => onExport(tracker)}
+                                 />
+                              </ElementPopOutScope>
                            </DragLayoutWrapper>
                         )}
                      </Sortable>
@@ -187,13 +192,15 @@ export function TrackersSection({
                      >
                         {({ dragAttributes, dragListeners, isBeingDragged }) => (
                            <DragLayoutWrapper isBeingDragged={isBeingDragged} disableLayout={scale !== 1}>
-                              <StoryThemeTrackerCard
-                                 tracker={tracker}
-                                 isEditing={isEditing}
-                                 dragAttributes={dragAttributes}
-                                 dragListeners={dragListeners}
-                                 onExport={() => onExport(tracker)}
-                              />
+                              <ElementPopOutScope address={{ kind: 'characterTracker', characterId: character.id, slot: 'storyThemes', trackerId: tracker.id }} element={tracker}>
+                                 <StoryThemeTrackerCard
+                                    tracker={tracker}
+                                    isEditing={isEditing}
+                                    dragAttributes={dragAttributes}
+                                    dragListeners={dragListeners}
+                                    onExport={() => onExport(tracker)}
+                                 />
+                              </ElementPopOutScope>
                            </DragLayoutWrapper>
                         )}
                      </Sortable>

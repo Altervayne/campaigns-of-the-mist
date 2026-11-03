@@ -12,6 +12,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 // -- Icon Imports --
 import { Trash2, GripVertical, RefreshCw, Edit2, Upload, Globe, FlipHorizontal, BookOpen, GripHorizontal, BookPlus, BookMinus, ThumbsDown, ThumbsUp } from 'lucide-react';
 
+// -- Component Imports --
+import { ToolbarPopOutButton } from '@/components/molecules/ToolbarPopOutButton';
+
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
@@ -91,6 +94,9 @@ const variants: sideVariants = {
  */
 export const TOOLBAR_ACTION_BUTTON_CLASS = "h-7 w-7 coarse:h-11 coarse:w-11 cursor-pointer border border-card-border bg-card-paper-bg text-card-paper-fg dark:bg-card-paper-bg";
 
+/** The Pop out tooltip opens toward the element, on the side opposite the handle. */
+const POP_OUT_TOOLTIP_SIDE = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' } as const;
+
 export const ViewModeIcon = ({ mode }: { mode: CardViewMode | null | undefined }) => {
    if (mode === 'SIDE_BY_SIDE') return <BookOpen className="h-4 w-4 coarse:h-5 coarse:w-5" />;
    if (mode === 'FLIP') return <FlipHorizontal className="h-4 w-4 coarse:h-5 coarse:w-5" />;
@@ -121,6 +127,7 @@ export function ToolbarHandle({ isEditing, isHovered, cardTheme, onDelete,
                animate="animate"
                exit="exit"
                transition={{ duration: 0.2, ease: "easeInOut" }}
+               data-toolbar-handle=""
                className={cn(
                   "z-0",
                   "absolute flex items-center justify-center",
@@ -154,6 +161,8 @@ export function ToolbarHandle({ isEditing, isHovered, cardTheme, onDelete,
                         <RefreshCw className="h-4 w-4 coarse:h-5 coarse:w-5" />
                      </Button>
                   )}
+
+                  <ToolbarPopOutButton className={TOOLBAR_ACTION_BUTTON_CLASS} tooltipSide={POP_OUT_TOOLTIP_SIDE[side]} />
 
                   { isEditing && onEditCard && (
                      <Button 

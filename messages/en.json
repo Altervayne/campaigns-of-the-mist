@@ -2172,6 +2172,7 @@
          "createPortrait": "Create: Portrait",
          "embedNote": "Embed: Note",
          "openElementWindow": "Open element in window",
+         "popOutCard": "Pop out card",
          "focusElementWindow": "Focus window",
          "closeElementWindows": "Close all windows",
          "setToolSelect": "Tool: Select",
@@ -2947,6 +2948,7 @@
    },
    "ElementWindow": {
       "portalHint": "Open in window (Alt-click: Find in drawer)",
+      "popOut": "Pop out",
       "moreActions": "More actions",
       "loading": "Loading...",
       "makeWorkingCopy": "Make a working copy",
@@ -2984,6 +2986,8 @@
       },
       "toast": {
          "capClosed": "Closed {{closed}} to open {{opened}}",
+         "ownerClosed_one": "Closed 1 window of {{owner}}",
+         "ownerClosed_other": "Closed {{count}} windows of {{owner}}",
          "reopen": "Reopen"
       }
    },

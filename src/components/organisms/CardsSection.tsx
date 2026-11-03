@@ -13,6 +13,7 @@ import { Sortable, DragLayoutWrapper } from '@/components/dnd';
 import { CardRenderer } from '@/components/organisms/cards/CardRenderer';
 import { SheetAddMenu } from '@/components/organisms/cards/SheetAddMenu';
 import { SheetJournalCard } from '@/components/organisms/cards/SheetJournalCard';
+import { ElementPopOutScope } from '@/components/molecules/cards/ElementPopOutScope';
 
 // -- Sheet layout manifest --
 import { resolveSheetLayout } from '@/lib/character/sheetLayout';
@@ -99,14 +100,16 @@ export function CardsSection({
                      >
                         {({ dragAttributes, dragListeners, isBeingDragged }) => (
                            <DragLayoutWrapper isBeingDragged={isBeingDragged} disableLayout={scale !== 1}>
-                              <CardRenderer
-                                 card={card}
-                                 isEditing={isEditing}
-                                 dragAttributes={dragAttributes}
-                                 dragListeners={dragListeners}
-                                 onEditCard={() => onEditCard(card)}
-                                 onExport={() => onExport(card)}
-                              />
+                              <ElementPopOutScope address={{ kind: 'characterCard', characterId: character.id, cardId: card.id }} element={card}>
+                                 <CardRenderer
+                                    card={card}
+                                    isEditing={isEditing}
+                                    dragAttributes={dragAttributes}
+                                    dragListeners={dragListeners}
+                                    onEditCard={() => onEditCard(card)}
+                                    onExport={() => onExport(card)}
+                                 />
+                              </ElementPopOutScope>
                            </DragLayoutWrapper>
                         )}
                      </Sortable>
@@ -123,13 +126,15 @@ export function CardsSection({
                   >
                      {({ dragAttributes, dragListeners, isBeingDragged }) => (
                         <DragLayoutWrapper isBeingDragged={isBeingDragged} disableLayout={scale !== 1}>
-                           <SheetJournalCard
-                              journal={journal}
-                              isEditing={isEditing}
-                              onExport={() => onExport(journal)}
-                              dragAttributes={dragAttributes}
-                              dragListeners={dragListeners}
-                           />
+                           <ElementPopOutScope address={{ kind: 'characterJournal', characterId: character.id, journalId: journal.id }} element={journal}>
+                              <SheetJournalCard
+                                 journal={journal}
+                                 isEditing={isEditing}
+                                 onExport={() => onExport(journal)}
+                                 dragAttributes={dragAttributes}
+                                 dragListeners={dragListeners}
+                              />
+                           </ElementPopOutScope>
                         </DragLayoutWrapper>
                      )}
                   </Sortable>

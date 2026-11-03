@@ -21,6 +21,7 @@ import { useActiveNoteInstance } from '@/lib/notes/ActiveNoteStoreContext';
 import { useTutorialStore } from '@/lib/tutorial/tutorialStore';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
+import { openElementWindow } from '@/lib/elementWindow/openElementWindow';
 import { useCommandPaletteNavigation } from '@/hooks/command-palette/useCommandPaletteNavigation';
 import { useCommandPaletteWizard } from '@/hooks/command-palette/useCommandPaletteWizard';
 
@@ -29,6 +30,7 @@ import { commandVariants } from './constants';
 import { RootPage } from './pages/RootPage';
 import { OpenElementWindow_PickPage } from './pages/OpenElementWindow_PickPage';
 import { FocusElementWindow_PickPage } from './pages/FocusElementWindow_PickPage';
+import { PopOutCard_PickPage } from './pages/PopOutCard_PickPage';
 import { RenameCharacterPage, SetThemePalettePage, NewCharacter_GamePage, RollDicePage, EmbedNote_PickPage, JumpToSection_PickPage, StartTutorial_PickPage } from './pages/SimplePages';
 import {
    CreateCard_TypePage,
@@ -254,6 +256,12 @@ export function CommandPalette({ commands }: CommandPaletteProps) {
                      {activePage === 'openElementWindow' && (
                         <OpenElementWindow_PickPage onSelect={(item) => {
                            openDrawerItemWindow(item.id, item.name, null);
+                           setCommandPaletteOpen(false);
+                        }} />
+                     )}
+                     {activePage === 'popOutCard' && (
+                        <PopOutCard_PickPage onSelect={(address, label) => {
+                           openElementWindow(address, { label, anchor: null });
                            setCommandPaletteOpen(false);
                         }} />
                      )}
