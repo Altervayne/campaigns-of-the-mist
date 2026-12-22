@@ -8,6 +8,8 @@ import { getPdf, importPdf } from '@/lib/pdf/pdfRepository';
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
 import { openNoteReference } from '@/lib/notes/openNoteReference';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
+import { peekInstance } from '@/lib/character/characterStoreRegistry';
+import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
 
 // -- Type Imports --
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
@@ -85,7 +87,7 @@ export async function openEntityTab(entity: 'note' | 'board' | 'character' | 'pd
       const drawerItemId = (await getBoardItemIdMap()).get(id);
       const item = drawerItemId ? await getItem(drawerItemId) : undefined;
       if (!item) return deps.onMissing();
-      await importBoard(item.content as Board);
+      await importBoard({ ...(item.content as Board), drawerItemId: item.id });
       await deps.actions.openBoardTab(id);
       deps.onNavigated?.();
       return;
@@ -114,7 +116,10 @@ export async function openEntityTab(entity: 'note' | 'board' | 'character' | 'pd
    // character: working row first (open/recently-open), else the drawer copy (saved-but-closed).
    const record = await getCharacter(id);
    if (record) {
+      const hasUnsavedChanges = await deriveUnsavedFlag({ kind: 'character', data: record.character }, record.drawerItemId);
       deps.actions.openCharacterTab(record.character, record.drawerItemId ?? undefined);
+      // A linked character opens clean, but its working row may hold edits its drawer item does not.
+      if (hasUnsavedChanges) peekInstance(id)?.getState().actions.setHasUnsavedChanges(true);
       deps.onNavigated?.();
       return;
    }

@@ -12,6 +12,9 @@ export const BOARD_SCHEMA_VERSION = 1;
 /** The grid a new board gets, and the fallback for boards saved before grids existed. */
 export const DEFAULT_BOARD_GRID: BoardGrid = { type: 'dots' };
 
+/** Default name for a freshly created board, until the board UI lets the user rename it. */
+export const DEFAULT_BOARD_NAME = 'New Board';
+
 /**
  * One row per board in the `boards` store. The board's items are NOT embedded - they
  * are flat rows in `boardItems` keyed by `boardId` (normalized like the drawer, so a

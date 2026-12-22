@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => {
       folderScopes: [[]] as { id: string }[][],
       generalState: { isDrawerExpanded: false, isDrawerReceded: false },
       activeBoardStore: null as unknown,
+      openTabs: [] as { id: string }[],
       boardStore: {
          getState: () => ({ viewport: { x: 0, y: 0, zoom: 1 }, items: {}, actions: { addItem: boardAddItem } }),
       },
@@ -88,7 +89,7 @@ vi.mock('@/lib/stores/drawerStore', () => ({
 }));
 vi.mock('@/lib/character/tabManagerStore', () => ({
    useTabManagerActions: () => mocks.tabActions,
-   useTabManagerStore: { getState: () => ({ openTabs: [], activeTabId: null }) },
+   useTabManagerStore: { getState: () => ({ openTabs: mocks.openTabs, activeTabId: null }) },
 }));
 vi.mock('@/lib/stores/appSettingsStore', () => ({ useAppSettingsActions: () => mocks.settingsActions }));
 vi.mock('@/lib/stores/appGeneralStateStore', () => ({
@@ -114,6 +115,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('@/components/molecules/drag-morph/useDragMorph', () => ({ useDragMorph: () => mocks.morph }));
 vi.mock('@/hooks/character-sheet/buildDragIdentity', () => ({ buildDragIdentity: () => null }));
 
+import { importBoard } from '@/lib/board/boardRepository';
 import { useCharacterSheetDnD } from '../useCharacterSheetDnD';
 
 type Data = Record<string, unknown>;
@@ -165,6 +167,7 @@ beforeEach(() => {
    mocks.folderScopes = [[]];
    mocks.generalState = { isDrawerExpanded: false, isDrawerReceded: false };
    mocks.activeBoardStore = null;
+   mocks.openTabs = [];
 });
 afterEach(() => {
    cleanup();
@@ -172,6 +175,42 @@ afterEach(() => {
 });
 
 describe('handleDragEnd pre-guard routes', () => {
+   it.each(['main-character-drop-zone', 'tab-strip-drop-zone'])('links a board opened through %s to the item it came from', (zone) => {
+      // An imported board still carries the link of the item it was exported from.
+      const item = drawerItem('i1', 'FULL_BOARD', 'NEUTRAL', { id: 'b9', drawerItemId: 'stale' });
+      const dnd = mountDnD();
+
+      dnd.start('i1', itemDrag(item));
+      dnd.end('i1', itemDrag(item), { id: zone });
+
+      expect(importBoard).toHaveBeenCalledWith({ id: 'b9', drawerItemId: 'i1' });
+   });
+
+   describe.each(['FULL_BOARD', 'NOTE'])('with the tab of a dropped %s already open', (type) => {
+      const item = drawerItem('i1', type, 'NEUTRAL', { id: 'open1' });
+      beforeEach(() => { mocks.openTabs = [{ id: 'open1' }]; });
+
+      it.each(['main-character-drop-zone', 'tab-strip-drop-zone'])('only focuses it through %s, keeping its unsaved edits', (zone) => {
+         const dnd = mountDnD();
+
+         dnd.start('i1', itemDrag(item));
+         dnd.end('i1', itemDrag(item), { id: zone });
+
+         expect(mocks.ledger).toEqual(['setActiveTab']);
+      });
+
+      it('only focuses it in the generous lane, keeping its unsaved edits', () => {
+         mountRect('data-tab-strip', { left: 0, top: 0, right: 800, bottom: 40 });
+         const dnd = mountDnD();
+
+         dnd.start('i1', itemDrag(item));
+         dnd.move(100, 30);
+         dnd.end('i1', itemDrag(item), null);
+
+         expect(mocks.ledger).toEqual(['setActiveTab']);
+      });
+   });
+
    it('opens a tab for a character released in the generous lane, with no drawer write', () => {
       mountRect('data-tab-strip', { left: 0, top: 0, right: 800, bottom: 40 });
       const item = drawerItem('i1', 'FULL_CHARACTER_SHEET', 'LEGENDS', { id: 'c9', game: 'LEGENDS' });

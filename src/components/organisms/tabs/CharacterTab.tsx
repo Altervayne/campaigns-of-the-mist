@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
@@ -14,7 +14,7 @@ import { CloseTabDialog } from '@/components/organisms/dialogs/CloseTabDialog';
 
 // -- Store Imports --
 import { getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
-import { useTabManagerActions } from '@/lib/character/tabManagerStore';
+import { useTabManagerActions, useTabManagerStore } from '@/lib/character/tabManagerStore';
 
 // -- Constants --
 import { getGameVisual } from '@/lib/constants/gameVisuals';
@@ -33,19 +33,14 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  */
 export function CharacterTab({ tab, isActive }: { tab: OpenTab; isActive: boolean }) {
    const { t } = useTranslation();
-   const { setActiveTab, closeTab } = useTabManagerActions();
+   const { setActiveTab, closeTab, requestCloseTab, cancelCloseTab } = useTabManagerActions();
 
    const instance = useMemo(() => getOrCreateInstance(tab.id), [tab.id]);
    const name = useStore(instance, (state) => state.character?.name);
    const game = useStore(instance, (state) => state.character?.game);
-   const hasUnsavedChanges = useStore(instance, (state) => state.hasUnsavedChanges);
    const label = name && name.trim().length > 0 ? name : t('Tabs.untitled');
 
-   const [isCloseDialogOpen, setIsCloseDialogOpen] = useState(false);
-   const handleRequestClose = () => {
-      if (hasUnsavedChanges) setIsCloseDialogOpen(true);
-      else closeTab(tab.id);
-   };
+   const isCloseDialogOpen = useTabManagerStore((state) => state.pendingCloseTabId === tab.id);
 
    // Left game crest: a centered, rounded, gradient-filled square with a white icon
    // and a subtle inner ring (a neutral placeholder when the game is unavailable).
@@ -71,11 +66,11 @@ export function CharacterTab({ tab, isActive }: { tab: OpenTab; isActive: boolea
             leadingIcon={crest}
             isActive={isActive}
             onActivate={() => setActiveTab(tab.id)}
-            onRequestClose={handleRequestClose}
+            onRequestClose={() => { void requestCloseTab(tab.id); }}
          />
          <CloseTabDialog
             isOpen={isCloseDialogOpen}
-            onOpenChange={setIsCloseDialogOpen}
+            onOpenChange={(open) => { if (!open) cancelCloseTab(); }}
             name={label}
             onConfirm={() => closeTab(tab.id)}
          />

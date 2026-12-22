@@ -28,6 +28,7 @@ import { normalizeAngle } from '@/lib/board/boardRotation';
 import { byZThenId, flattenBoardOrder, repairBoardZ } from '@/lib/board/boardTree';
 import { appendStrokeToDrawing, mergeDrawings, recomputeDrawingBoxRotated, recomputeDrawingBoxWithoutMany } from '@/lib/board/drawingBox';
 import { zoneContaining } from '@/lib/board/zoneMembership';
+import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
 
 // -- Store Imports --
 import { useAppGeneralStateStore } from './appGeneralStateStore';
@@ -403,9 +404,9 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                   // Persisted directly (no command, no dirty), like the passive size/viewport caches, so
                   // memory and repo agree and a later resync reads the same dense z.
                   const { items, changed } = repairBoardZ(loaded);
-                  // Opened from its records: it matches its saved copy (if any), so it
-                  // starts clean. The first mutation dirties it.
-                  set({ boardId, name: board.name, viewport: board.viewport, grid: board.grid ?? { ...DEFAULT_BOARD_GRID }, background: board.background, drawerItemId: board.drawerItemId ?? null, hasUnsavedChanges: false, items, nextLayerSeq: seedNextLayerSeq(board.nextLayerSeq, items), isLoading: false, error: null });
+                  // The flag is not stored, so a board reopened after a reload is compared with its saved copy.
+                  const hasUnsavedChanges = await deriveUnsavedFlag({ kind: 'board', data: board }, board.drawerItemId);
+                  set({ boardId, name: board.name, viewport: board.viewport, grid: board.grid ?? { ...DEFAULT_BOARD_GRID }, background: board.background, drawerItemId: board.drawerItemId ?? null, hasUnsavedChanges, items, nextLayerSeq: seedNextLayerSeq(board.nextLayerSeq, items), isLoading: false, error: null });
                   if (changed.length > 0) {
                      void Promise.all(changed.map((change) => updateItem(change.id, { z: change.z }))).catch((error) => console.error('Board z repair persist failed:', error));
                   }

@@ -4,6 +4,7 @@ import { create } from 'zustand';
 // -- Notes Data Layer Imports --
 import { getNote, linkNoteToDrawerItem, patchNote, saveNoteToLinkedDrawerItem } from '@/lib/notes/noteRepository';
 import { recordToNote } from '@/lib/notes/noteRecords';
+import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
 
 // -- Utility Imports --
 import { createDebouncer } from '@/lib/utils/createDebouncer';
@@ -179,9 +180,10 @@ export function createNoteStore(options: { saveDebounceMs?: number } = {}) {
                      set({ ...initialState, error: `Note not found: ${noteId}` });
                      return;
                   }
-                  // Opened from its record: it matches its saved copy (if any), so it starts
-                  // clean. The first edit dirties it.
-                  set({ noteId, note: recordToNote(record), drawerItemId: record.drawerItemId ?? null, hasUnsavedChanges: false, isLoading: false, error: null });
+                  // The flag is not stored, so a note reopened after a reload is compared with its saved copy.
+                  const note = recordToNote(record);
+                  const hasUnsavedChanges = await deriveUnsavedFlag({ kind: 'note', data: note }, record.drawerItemId);
+                  set({ noteId, note, drawerItemId: record.drawerItemId ?? null, hasUnsavedChanges, isLoading: false, error: null });
                } catch (error) {
                   set({ isLoading: false, error: toErrorMessage(error) });
                }

@@ -25,11 +25,14 @@ import { readWorkspace, writeWorkspace } from './workspaceSession';
 import { getEffectiveDeviceType } from '@/hooks/useDeviceType';
 import { disposeBoardInstance, getOrCreateBoardInstance, setActiveBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { createBoard, deleteBoard, loadBoard } from '@/lib/board/boardRepository';
+import { DEFAULT_BOARD_NAME } from '@/lib/board/boardRecords';
 import { refreezeDrawerlessNoteReferences } from '@/lib/board/refreezeNoteReferences';
 import { disposeNoteInstance, getNoteInstanceIds, getOrCreateNoteInstance, peekNoteInstance, setActiveNoteInstance } from '@/lib/notes/noteStoreRegistry';
 import { createNote, deleteNote, getNote } from '@/lib/notes/noteRepository';
 import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { deletePdf, getPdf } from '@/lib/pdf/pdfRepository';
+import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
+import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -81,9 +84,6 @@ import type { JourneyEntry, JourneySlice } from './journey';
 /** The kind of a tab. Boards, notes, and pdfs are desktop-only. */
 export type TabType = 'character' | 'board' | 'note' | 'pdf';
 
-/** Default name for a freshly created board, until the board UI lets the user rename it. */
-const DEFAULT_BOARD_NAME = 'New Board';
-
 /** A tab in the workspace, in tab order. */
 export interface OpenTab {
    /** The id keying the tab's store instance: a character id, or (for a board) its `boards` row id. */
@@ -109,6 +109,8 @@ interface TabManagerState {
    openTabs: OpenTab[];
    /** The active tab's id, or `null` when at the menu (the menu fallback instance is active). */
    activeTabId: string | null;
+   /** The desktop tab whose close awaits the unsaved-changes confirm, or `null`. Session-only. */
+   pendingCloseTabId: string | null;
    /**
     * The portal trail: an EPHEMERAL, in-memory back-stack of portal navigations. Session-only - NEVER written to
     * `workspaceSession` (which persists only `{openTabs, activeId}`), so it dies on reload with no migration
@@ -133,7 +135,11 @@ interface TabManagerState {
       openPdfTab: (pdfId: string) => Promise<void>;
       /** Closes tab `id` (dispose + delete its record) and activates a neighbour, or the menu when none remain. */
       closeTab: (id: string) => void;
-      /** Convenience: closes the currently active tab. */
+      /** Closes tab `id` when it holds no unsaved work, else opens its unsaved-changes confirm. */
+      requestCloseTab: (id: string) => Promise<void>;
+      /** Dismisses the unsaved-changes confirm, keeping the tab open. */
+      cancelCloseTab: () => void;
+      /** Convenience: requests the close of the currently active tab. */
       closeActiveTab: () => void;
       /** Activates an already-open tab by id WITHOUT disposing the previously active one (keep-alive). */
       setActiveTab: (id: string) => void;
@@ -203,6 +209,11 @@ interface TabManagerState {
        * user wanted must complete BEFORE this runs.
        */
       mobileCloseSheet: () => void;
+      /**
+       * Refreshes every character and note tab's denormalized dirty flag. A background tab's flag is only
+       * captured on activation and eviction, so the switcher calls this before it reads them.
+       */
+      refreshMobileDirtyFlags: () => Promise<void>;
    };
 }
 
@@ -375,7 +386,8 @@ function deactivateToMenu(): void {
  *
  * Evict != Close. Evict flushes, disposes the live instance, and drops it from the recency memory, but
  * KEEPS the durable record AND the `openTabs` entry (the tab goes "cold" and rehydrates on next visit via
- * the same path a boot-dormant tab uses). Only undo history and the in-memory dirty flag evaporate - never data.
+ * the same path a boot-dormant tab uses). Only undo history evaporates - never data, and the dirty flag is
+ * derived again on rehydrate.
  */
 
 /** Resident instance budget (summed tab weight). Notes weigh 2; boards will weigh more once mobile hosts them. */
@@ -552,6 +564,7 @@ export function __resetMobileKeepAliveForTest(): void {
 export const useTabManagerStore = create<TabManagerState>(() => ({
    openTabs: [],
    activeTabId: null,
+   pendingCloseTabId: null,
    journey: EMPTY_JOURNEY,
    actions: {
       // ==================
@@ -629,8 +642,18 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          appendAndActivatePdf(pdfId);
          await instance.getState().actions.hydrate(pdfId);
       },
+      requestCloseTab: async (id) => {
+         const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === id);
+         if (!tab) return;
+         if (await hasUnsavedWork(tab)) useTabManagerStore.setState({ pendingCloseTabId: id });
+         else useTabManagerStore.getState().actions.closeTab(id);
+      },
+      cancelCloseTab: () => {
+         useTabManagerStore.setState({ pendingCloseTabId: null });
+      },
       closeTab: (id) => {
-         const { openTabs, activeTabId } = useTabManagerStore.getState();
+         const { openTabs, activeTabId, pendingCloseTabId } = useTabManagerStore.getState();
+         if (pendingCloseTabId === id) useTabManagerStore.setState({ pendingCloseTabId: null });
          const index = openTabs.findIndex((tab) => tab.id === id);
          if (index === -1) return;
          const closing = openTabs[index];
@@ -708,7 +731,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
       },
       closeActiveTab: () => {
          const { activeTabId } = useTabManagerStore.getState();
-         if (activeTabId !== null) useTabManagerStore.getState().actions.closeTab(activeTabId);
+         if (activeTabId !== null) void useTabManagerStore.getState().actions.requestCloseTab(activeTabId);
       },
       setActiveTab: (id) => {
          const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === id);
@@ -798,13 +821,19 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // and autosave - the old id, re-opening the very conflation the fork closes). A fresh hydrate
          // starts both stacks empty, which is the safe branch point for a "save an independent copy".
          await hydrateTabFromStorage({ id: newId, type: kind });
+         // The fork is a save: the desktop files its drawer item after this, so the hydrate cannot see it yet.
+         if (kind === 'board') getOrCreateBoardInstance(newId).getState().actions.setHasUnsavedChanges(false);
+         else if (kind === 'note') getOrCreateNoteInstance(newId).getState().actions.setHasUnsavedChanges(false);
+         else getOrCreateInstance(newId).getState().actions.setHasUnsavedChanges(false);
 
          const wasActive = useTabManagerStore.getState().activeTabId === oldId;
          useTabManagerStore.setState((state) => ({
-            openTabs: state.openTabs.map((tab) => (tab.id === oldId ? { id: newId, type: kind, zoom: tab.zoom } : tab)),
+            openTabs: state.openTabs.map((tab) => (tab.id === oldId ? { ...tab, id: newId } : tab)),
             activeTabId: wasActive ? newId : state.activeTabId,
             journey: rekeyJourneyEntity(state.journey, oldId, newId),
          }));
+         // The fork takes the old tab's recency, so eviction still protects it as active or previous.
+         mobileLruOrder = mobileLruOrder.map((id) => (id === oldId ? newId : id));
          // Point the registries at the new instance before disposing the old, so the active pointer is
          // never momentarily dangling (and disposing the old can't clear the freshly-set new pointer).
          if (wasActive) activatePointersForTab({ id: newId, type: kind });
@@ -1017,6 +1046,14 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          const { activeTabId } = useTabManagerStore.getState();
          if (activeTabId !== null) void useTabManagerStore.getState().actions.mobileCloseTab(activeTabId);
       },
+      refreshMobileDirtyFlags: async () => {
+         const tabs = useTabManagerStore.getState().openTabs.filter((tab) => tab.type === 'character' || tab.type === 'note');
+         const flags = new Map(await Promise.all(tabs.map(async (tab) => [tab.id, await hasUnsavedWork(tab)] as const)));
+         useTabManagerStore.setState((state) => ({
+            openTabs: state.openTabs.map((tab) => (flags.has(tab.id) ? { ...tab, dirty: flags.get(tab.id) } : tab)),
+         }));
+         persistWorkspace();
+      },
    },
 }));
 
@@ -1057,17 +1094,21 @@ function resolveTabName(tab: OpenTab): string {
 /**
  * Creates the instance for stored character `id`, attaches its handle, and hydrates
  * it from IndexedDB under the handle's guard (so the just-restored state is not
- * written straight back). Does NOT touch tab state or the active pointer, the boot
- * loop manages ordering and activation. Returns `false` when no record exists.
+ * written straight back), with its unsaved flag derived from its drawer item. Does NOT
+ * touch tab state or the active pointer, the boot loop manages ordering and activation.
+ * Returns `false` when no record exists.
  */
 async function hydrateInstanceFromStorage(id: string): Promise<boolean> {
    const record = await getCharacter(id);
    if (!record) return false;
 
    const harmonized = harmonizeData(record.character, 'FULL_CHARACTER_SHEET');
+   const hasUnsavedChanges = await deriveUnsavedFlag({ kind: 'character', data: harmonized }, record.drawerItemId);
    const instance = getOrCreateInstance(id);
    const handle = attachPersistenceHandle(id, instance);
    handle.hydrate(harmonized, record.drawerItemId ?? undefined);
+   // `loadCharacter` reads the link alone; the stored row may hold edits its drawer item does not.
+   instance.getState().actions.setHasUnsavedChanges(hasUnsavedChanges);
    return true;
 }
 

@@ -1,6 +1,6 @@
 // -- React Imports --
 import type { CSSProperties } from 'react';
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
@@ -54,7 +54,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 	const activeTabId = useTabManagerStore((state) => state.activeTabId);
 	const activeCharacterName = useCharacterStore((state) => state.character?.name);
 	const activeDirty = useCharacterStore((state) => state.hasUnsavedChanges);
-	const { mobileSetActiveTab, mobileCloseTab } = useTabManagerActions();
+	const { mobileSetActiveTab, mobileCloseTab, refreshMobileDirtyFlags } = useTabManagerActions();
 
 	// The active note's live dirtiness lives in its own store (its keystrokes outrun the denormalized flag).
 	// Null when the active tab is not a note. Subscribed via the maybe-null active-note instance.
@@ -90,6 +90,17 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 			if (tab.type === 'note') return activeNoteDirty ?? (tab.dirty ?? true);
 		}
 		return tab.dirty ?? true;
+	};
+
+	// A background tab's flag goes stale once its edits outrun it, so opening the panel refreshes them all.
+	useEffect(() => {
+		if (isOpen) void refreshMobileDirtyFlags();
+	}, [isOpen, refreshMobileDirtyFlags]);
+
+	// Refreshed again here so the confirm never describes unsaved work as saved.
+	const handleRequestClose = async (tab: OpenTab) => {
+		await refreshMobileDirtyFlags();
+		setPendingClose(useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === tab.id) ?? null);
 	};
 
 	const handleSelect = (id: string) => {
@@ -151,7 +162,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 								title={rowTitle(tab, tab.id === activeTabId, activeCharacterName, tab.type === 'note' ? t('Common.untitledNote') : t('Tabs.untitled'))}
 								isDirty={isTabDirty(tab)}
 								onSelect={() => handleSelect(tab.id)}
-								onRequestClose={tab.type === 'character' || tab.type === 'note' ? () => setPendingClose(tab) : undefined}
+								onRequestClose={tab.type === 'character' || tab.type === 'note' ? () => { void handleRequestClose(tab); } : undefined}
 							/>
 						))}
 					</div>
