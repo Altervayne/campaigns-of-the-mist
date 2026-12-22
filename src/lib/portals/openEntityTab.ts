@@ -46,7 +46,6 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
    }
 
    const kind = resolveWorkspaceKind(entity);
-   if (!kind) return;
 
    // An open tab is focused without a lookup, so its edits are never re-imported over.
    let stored: StoredCopy | null = null;

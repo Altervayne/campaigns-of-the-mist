@@ -6,6 +6,9 @@ import type { WindowOwnerName } from '@/lib/elementWindow/elementWindowToasts';
  * What the tab system needs from a kind of tab. Each kind has one descriptor, listed in `registry.ts`, and the
  * tab store calls it instead of branching on the type. A descriptor never imports the tab store at runtime:
  * the store imports the registry, so that would be a cycle.
+ *
+ * Most kinds keep one instance per open tab. A kind may instead share one store that holds the active tab only:
+ * `activate` then does the loading, and a background tab has no instance.
  */
 
 /** The display fields a tab keeps while its document is not loaded. An omitted field keeps its last value. */
@@ -29,30 +32,41 @@ export interface WorkspaceKind {
    // -- Opening --
    /** Writes a new empty row and returns its id. Absent when creating needs input, or the kind is only imported. */
    create?: () => Promise<string>;
-   /** Loads `id` for a tab about to open. `show` adds the tab: before a slow load, after a fast one. */
-   open: (id: string, show: () => void) => Promise<void>;
+   /**
+    * Loads `id` for a tab about to open. `show` adds the tab: before a slow load, after a fast one. It takes the
+    * label of a kind whose background tabs have no instance to read it from.
+    */
+   open: (id: string, show: (label?: TabLabel) => void) => Promise<void>;
    /** Finds a closed item by id, working row first, then drawer copy. `null` when neither exists. */
    findStored: (id: string) => Promise<StoredCopy | null>;
 
    // -- Live instance --
-   /** Loads `id` from its row. Returns `false`, creating no instance, when the row is missing. */
+   /**
+    * Loads `id` from its row. Returns `false`, creating no instance, when the row is missing. A shared store only
+    * checks the row.
+    */
    hydrate: (id: string) => Promise<boolean>;
-   /** Loads `id` into its existing instance, which stays when the row is missing. */
+   /** Loads `id` into its existing instance, which stays when the row is missing. Does nothing for a shared store. */
    load: (id: string) => Promise<void>;
-   /** Creates the empty instance for `id` when there is none. */
+   /** Creates the empty instance for `id` when there is none. Does nothing for a shared store. */
    ensureInstance: (id: string) => void;
    /** Whether the instance for `id` holds its document, or is already loading it. */
    isLoaded: (id: string) => boolean;
    /** The ids of every live instance. */
    instanceIds: () => string[];
-   /** Points the kind at `id`, or at nothing with `null`. The caller clears the other kinds. */
+   /**
+    * Points the kind at `id`, or at nothing with `null`. The caller clears the other kinds. Going
+    * from one id to another takes a single call, never `null` in between.
+    */
    activate: (id: string | null) => void;
 
    // -- Reading --
-   /** The tab's live name, `''` when unknown. */
+   /** The tab's live name, or its stored title when only the active tab is loaded. `''` when unknown. */
    readName: (tab: OpenTab) => string;
    /** The live display fields, or `null` while the document is not loaded. */
    tabLabel: (id: string) => TabLabel | null;
+   /** Reports a tab's label each time its live name changes, for a tab strip that reads the stored title. */
+   watchLabel?: (onChange: (id: string, label: TabLabel) => void) => () => void;
    /** Whether closing `id` would lose work. */
    isDirty: (id: string) => Promise<boolean>;
    /**
@@ -70,9 +84,9 @@ export interface WorkspaceKind {
    dispose: (id: string) => void;
    /**
     * Closes `id` for good: the instance is gone when the call returns, and the promise resolves once the stored
-    * side has settled. Never rejects.
+    * side has settled. Never rejects. A row its drawer item references stays.
     */
    close: (id: string) => Promise<void>;
-   /** Drops the instance and its row, saving nothing. For a row another copy replaces. */
+   /** Drops the instance and its row, which another copy replaces. A row its drawer item references stays. */
    discard: (id: string) => Promise<void>;
 }

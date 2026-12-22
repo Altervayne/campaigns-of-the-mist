@@ -14,17 +14,25 @@ import { importBoard, loadBoard } from '@/lib/board/boardRepository';
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { getCharacter, saveCharacter } from '@/lib/character/characterRepository';
 import { SINGLE_ACTIVE_INSTANCE_ID, getActiveCharacterStore, getMenuFallbackInstance, getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
+import { createPoi } from '@/lib/maps/mapPinRepository';
+import { createRegionWithChild } from '@/lib/maps/mapRegionRepository';
+import * as mapCascade from '@/lib/maps/mapCascade';
+import { getMap, putMapNode, setMapScale } from '@/lib/maps/mapRepository';
 import { getNote, importNote } from '@/lib/notes/noteRepository';
 import { getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
 import * as pdfRepository from '@/lib/pdf/pdfRepository';
 import { getOrCreatePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
+import { useMapStore } from '@/lib/stores/mapStore';
+import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { getWorkspaceKind, listWorkspaceKinds, resolveWorkspaceKind } from './registry';
 
 // -- Type Imports --
 import type { OpenTab, TabType, useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { Board, Note } from '@/lib/types/board';
 import type { Character } from '@/lib/types/character';
+import type { MapReferenceContent } from '@/lib/types/drawer';
+import type { MapNode } from '@/lib/types/map';
 import type { PdfDocument } from '@/lib/types/pdf';
 import type { PdfInk } from '@/lib/types/pdfAnnotation';
 
@@ -39,9 +47,11 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** How the suite reaches one kind's stored side. */
 interface KindFixture {
    /** The table holding the working row. */
-   table: 'notes' | 'boards' | 'characters' | 'pdfDocs';
+   table: 'notes' | 'boards' | 'characters' | 'pdfDocs' | 'maps';
    /** Writes the working row, matching its drawer item when `linked`. */
    seed: (linked: boolean) => Promise<void>;
+   /** Loads the seeded item, for a kind whose `hydrate` only checks its row. */
+   load?: () => Promise<void>;
    /** Edits the live document, arming its autosave. */
    edit: (text: string) => void;
    /** The edited text as stored, or `undefined` when the row is gone. */
@@ -54,6 +64,8 @@ interface KindFixture {
    openArgs: unknown[];
    /** Whether reopening writes the row itself, instead of the tab action's autosave. */
    restoresRow: boolean;
+   /** Whether the drawer item points at the rows instead of copying them, so a saved item keeps its row. */
+   drawerReferences: boolean;
    /** Whether the kind can hold work its drawer copy does not. */
    canBeUnsaved: boolean;
 }
@@ -64,7 +76,7 @@ const board: Board = {
 };
 const boardActions = () => getOrCreateBoardInstance(ID).getState().actions;
 
-const fileItem = (type: 'NOTE' | 'FULL_BOARD' | 'FULL_CHARACTER_SHEET' | 'PDF', content: Note | Board | Character | PdfDocument) =>
+const fileItem = (type: 'NOTE' | 'FULL_BOARD' | 'FULL_CHARACTER_SHEET' | 'PDF' | 'MAP', content: Note | Board | Character | PdfDocument | MapReferenceContent) =>
    drawerDatabase.items.put({
       id: ITEM_ID, parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'NEUTRAL', type, name: 'Saved', createdAt: 0, updatedAt: 0, content,
    });
@@ -79,7 +91,16 @@ const ink = (color: string): PdfInk => ({ id: 'ink-1', kind: 'ink', page: 1, col
 const inkColor = (doc: Pick<PdfDocument, 'annotations'> | undefined) => doc?.annotations?.['ink-1']?.color;
 const pdf: PdfDocument = { id: ID, title: 'Seeded', assetHash: 'hash', coverAssetHash: null, pageCount: 4, annotations: { 'ink-1': ink('Seeded') } };
 
-const FIXTURES: Partial<Record<TabType, KindFixture>> = {
+const map: MapNode = { id: ID, name: 'Seeded', parentMapId: null, order: 0, imageAssetHash: null, dims: null, viewport: null, createdAt: 1, updatedAt: 1 };
+const mapState = () => useMapStore.getState();
+const mapActions = () => mapState().actions;
+/** Points the map store at `id` and waits for its node. */
+const showMap = async (id: string) => {
+   getWorkspaceKind('map')!.activate(id);
+   await vi.waitFor(() => expect(mapState()).toMatchObject({ activeMapId: id, status: 'ready' }));
+};
+
+const FIXTURES: Record<TabType, KindFixture> = {
    note: {
       table: 'notes',
       seed: async (linked) => {
@@ -92,6 +113,7 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       openAction: 'openNoteTab',
       openArgs: [ID],
       restoresRow: true,
+      drawerReferences: false,
       canBeUnsaved: true,
    },
    board: {
@@ -111,6 +133,7 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       openAction: 'openBoardTab',
       openArgs: [ID],
       restoresRow: true,
+      drawerReferences: false,
       canBeUnsaved: true,
    },
    character: {
@@ -126,6 +149,7 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       openAction: 'openCharacterTab',
       openArgs: [expect.objectContaining({ id: ID, name: 'Seeded' }), ITEM_ID],
       restoresRow: false,
+      drawerReferences: false,
       canBeUnsaved: true,
    },
    pdf: {
@@ -140,12 +164,33 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       openAction: 'openPdfTab',
       openArgs: [ID],
       restoresRow: true,
+      drawerReferences: false,
+      canBeUnsaved: false,
+   },
+   map: {
+      table: 'maps',
+      seed: async (linked) => {
+         if (linked) await fileItem('MAP', { rootMapId: ID });
+         await putMapNode(map);
+      },
+      load: () => showMap(ID),
+      // The rename writes at once and the camera arms the only timer.
+      edit: (text) => {
+         void mapActions().rename(text);
+         mapActions().saveViewport(ID, { x: text.length, y: 0, zoom: 1 });
+      },
+      readStored: async () => (await getMap(ID))?.name,
+      name: 'Seeded',
+      openAction: 'openMapTab',
+      openArgs: [ID],
+      restoresRow: true,
+      drawerReferences: true,
       canBeUnsaved: false,
    },
 };
 
 const clearTables = () =>
-   Promise.all([drawerDatabase.characters, drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.pdfDocs, drawerDatabase.items].map((table) => table.clear()));
+   Promise.all([drawerDatabase.characters, drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.pdfDocs, drawerDatabase.maps, drawerDatabase.mapRegions, drawerDatabase.mapPins, drawerDatabase.items].map((table) => table.clear()));
 
 beforeEach(clearTables);
 
@@ -158,29 +203,29 @@ afterEach(async () => {
    await clearTables();
 });
 
-it('has a fixture for every registered kind', () => {
-   expect(listWorkspaceKinds().filter((kind) => !FIXTURES[kind.type])).toEqual([]);
-});
-
 it('finds each kind by its type, and none for an unknown one', () => {
    for (const kind of listWorkspaceKinds()) expect(getWorkspaceKind(kind.type)).toBe(kind);
    expect(getWorkspaceKind('constructor' as TabType)).toBeUndefined();
 });
 
-it('handles an unknown type as a character, and leaves maps to their own branches', () => {
-   expect(resolveWorkspaceKind('container' as TabType)?.type).toBe('character');
-   expect(resolveWorkspaceKind('note')?.type).toBe('note');
-   expect(resolveWorkspaceKind('pdf')?.type).toBe('pdf');
-   expect(resolveWorkspaceKind('map')).toBeUndefined();
+it('handles an unknown type as a character', () => {
+   expect(resolveWorkspaceKind('container' as TabType)).toBe(getWorkspaceKind('character'));
+   for (const kind of listWorkspaceKinds()) expect(resolveWorkspaceKind(kind.type)).toBe(kind);
 });
 
 describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('the %s kind', (type, kind) => {
-   const fixture = FIXTURES[type]!;
+   const fixture = FIXTURES[type];
    const tab: OpenTab = { id: ID, type };
+   const load = async () => {
+      expect(await kind.hydrate(ID)).toBe(true);
+      await fixture.load?.();
+   };
+   /** Whether the row is still stored. */
+   const hasRow = async () => (await fixture.readStored()) !== undefined;
 
    it('resolves a flush only after the row is written', async () => {
       await fixture.seed(true);
-      await kind.hydrate(ID);
+      await load();
       fixture.edit('Flushed');
 
       const order: string[] = [];
@@ -204,7 +249,7 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
 
    it('writes a flush that is followed at once by a dispose', async () => {
       await fixture.seed(true);
-      await kind.hydrate(ID);
+      await load();
       fixture.edit('Evicted');
 
       const flushed = kind.flush(ID);
@@ -222,7 +267,7 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
 
    it.each([true, false])('leaves no late write that revives a closed row (saved: %s)', async (linked) => {
       await fixture.seed(linked);
-      await kind.hydrate(ID);
+      await load();
       fixture.edit('Flushed');
       void kind.flush(ID);
       fixture.edit('Armed');
@@ -230,21 +275,22 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
       const closed = kind.close(ID);
       expect(kind.instanceIds()).toEqual([]);
       await closed;
-      expect(await fixture.readStored()).toBeUndefined();
+      const kept = linked && fixture.drawerReferences;
+      expect(await hasRow()).toBe(kept);
 
       await wait(PAST_DEBOUNCE_MS);
-      expect(await fixture.readStored()).toBeUndefined();
+      expect(await hasRow()).toBe(kept);
    });
 
    it('leaves no late write that revives a discarded row', async () => {
       await fixture.seed(true);
-      await kind.hydrate(ID);
+      await load();
       fixture.edit('Armed');
 
       await kind.discard(ID);
       await wait(PAST_DEBOUNCE_MS);
       expect(kind.instanceIds()).toEqual([]);
-      expect(await fixture.readStored()).toBeUndefined();
+      expect(await hasRow()).toBe(fixture.drawerReferences);
    });
 
    it('answers isDirty as hasUnsavedWork does', async () => {
@@ -254,17 +300,17 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
       expect(await both()).toEqual([false, false]); // no row
       await fixture.seed(true);
       expect(await both()).toEqual([false, false]); // stored, not loaded
-      await kind.hydrate(ID);
+      await load();
       expect(await both()).toEqual([false, false]);
 
       fixture.edit('Edited');
       expect(await both()).toEqual([edited, edited]);
-      expect(kind.tabLabel(ID)?.dirty).toBe(edited);
+      expect(kind.tabLabel(ID)?.dirty ?? false).toBe(edited);
       await kind.flush(ID);
       kind.dispose(ID);
       expect(await both()).toEqual([edited, edited]); // stored edits, not loaded
 
-      await kind.hydrate(ID);
+      await load();
       kind.markSaved(ID);
       expect(await both()).toEqual([false, false]);
       await drawerDatabase.items.clear();
@@ -281,7 +327,7 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
 
    it('names a loaded item', async () => {
       await fixture.seed(true);
-      expect(await kind.hydrate(ID)).toBe(true);
+      await load();
       expect(kind.isLoaded(ID)).toBe(true);
       expect(kind.readName(tab)).toBe(fixture.name);
       expect(kind.tabLabel(ID)?.title).toBe(fixture.name);
@@ -294,10 +340,10 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
       await fixture.seed(true);
       expect(await kind.findStored(ID)).not.toBeNull();
 
-      await drawerDatabase[fixture.table].clear();
+      if (!fixture.drawerReferences) await drawerDatabase[fixture.table].clear();
       await (await kind.findStored(ID))!.reopen(actions);
       expect(open).toHaveBeenCalledWith(...fixture.openArgs);
-      expect((await fixture.readStored()) !== undefined).toBe(fixture.restoresRow);
+      expect(await hasRow()).toBe(fixture.restoresRow);
       expect(await kind.isDirty(ID)).toBe(false);
 
       await clearTables();
@@ -309,17 +355,17 @@ describe('a character', () => {
    const kind = getWorkspaceKind('character')!;
 
    it('keeps an edit still waiting on its autosave when the instance is dropped', async () => {
-      await FIXTURES.character!.seed(true);
+      await FIXTURES.character.seed(true);
       await kind.hydrate(ID);
-      FIXTURES.character!.edit('Pending');
+      FIXTURES.character.edit('Pending');
       kind.dispose(ID);
 
       expect(kind.instanceIds()).toEqual([]);
-      await vi.waitFor(async () => expect(await FIXTURES.character!.readStored()).toBe('Pending'));
+      await vi.waitFor(async () => expect(await FIXTURES.character.readStored()).toBe('Pending'));
    });
 
    it('does not write a restored character back', async () => {
-      await FIXTURES.character!.seed(true);
+      await FIXTURES.character.seed(true);
       const before = await getCharacter(ID);
       await kind.hydrate(ID);
       await wait(PAST_DEBOUNCE_MS);
@@ -327,7 +373,7 @@ describe('a character', () => {
    });
 
    it('parks on the menu instance, which is not one of its tabs', async () => {
-      await FIXTURES.character!.seed(true);
+      await FIXTURES.character.seed(true);
       await kind.hydrate(ID);
       kind.activate(ID);
       expect(getActiveCharacterStore()).toBe(getOrCreateInstance(ID));
@@ -345,7 +391,7 @@ describe('a pdf', () => {
 
    beforeEach(async () => {
       destroyPdf.mockClear();
-      await FIXTURES.pdf!.seed(true);
+      await FIXTURES.pdf.seed(true);
    });
 
    it('shows its tab before the document is loaded', async () => {
@@ -357,7 +403,7 @@ describe('a pdf', () => {
 
    it('resolves a flush once the drawer copy has the stroke', async () => {
       await kind.hydrate(ID);
-      FIXTURES.pdf!.edit('Stroke');
+      FIXTURES.pdf.edit('Stroke');
       await kind.flush(ID);
       expect(await drawerColor()).toBe('Stroke');
    });
@@ -367,7 +413,7 @@ describe('a pdf', () => {
       const autosave = pdfRepository.savePdfToLinkedDrawerItem({ ...pdf, annotations: { 'ink-1': ink('Autosave') } }, ITEM_ID);
       const settled = vi.fn();
       void autosave.then(settled);
-      FIXTURES.pdf!.edit('Latest');
+      FIXTURES.pdf.edit('Latest');
       await kind.flush(ID);
       expect(settled).toHaveBeenCalled();
       expect(await drawerColor()).toBe('Latest');
@@ -375,7 +421,7 @@ describe('a pdf', () => {
 
    it('closes with the last stroke on the drawer copy, and only then deletes the row', async () => {
       await kind.hydrate(ID);
-      FIXTURES.pdf!.edit('Stroke');
+      FIXTURES.pdf.edit('Stroke');
 
       const order: string[] = [];
       const onSaved = function (this: { onsuccess?: unknown }) { this.onsuccess = () => { order.push('saved'); }; };
@@ -399,7 +445,7 @@ describe('a pdf', () => {
 
    it('still deletes the row when the save on close fails', async () => {
       await kind.hydrate(ID);
-      FIXTURES.pdf!.edit('Lost');
+      FIXTURES.pdf.edit('Lost');
       const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
       vi.spyOn(pdfRepository, 'savePdfToLinkedDrawerItem').mockRejectedValueOnce(new Error('quota'));
 
@@ -411,7 +457,7 @@ describe('a pdf', () => {
 
    it('writes nothing when it is discarded', async () => {
       await kind.hydrate(ID);
-      FIXTURES.pdf!.edit('Dropped');
+      FIXTURES.pdf.edit('Dropped');
       await kind.discard(ID);
       await wait(PAST_DEBOUNCE_MS);
       expect(destroyPdf).toHaveBeenCalledOnce();
@@ -420,12 +466,160 @@ describe('a pdf', () => {
    });
 });
 
+describe('a map', () => {
+   const kind = getWorkspaceKind('map')!;
+   const OTHER = 'kind-2';
+   const actions = () => useTabManagerStore.getState().actions;
+   const saved = async (id: string) => (await getMap(id)) !== undefined;
+
+   /** Adds an owned area to `parentId` and returns it with its map. */
+   const addArea = (parentId: string) => createRegionWithChild(parentId, { kind: 'rect' }, { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 });
+   /** Descends the shown map into a new area and returns the area's map id. */
+   const descend = async () => {
+      const { region, child } = await addArea(ID);
+      mapActions().enterRegion(region);
+      await vi.waitFor(() => expect(mapState().map?.id).toBe(child.id));
+      return child.id;
+   };
+
+   beforeEach(async () => {
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) });
+      useTabManagerStore.setState({ openTabs: [], activeTabId: null });
+      await FIXTURES.map.seed(false);
+      await putMapNode({ ...map, id: OTHER, name: 'Other' });
+   });
+   afterEach(() => {
+      useTabManagerStore.setState({ openTabs: [], activeTabId: null });
+      vi.unstubAllGlobals();
+   });
+
+   it('goes from one map to another in one move, and comes back to the area left open', async () => {
+      await actions().openMapTab(ID);
+      await actions().openMapTab(OTHER);
+      actions().setActiveTab(ID);
+      await vi.waitFor(() => expect(mapState().status).toBe('ready'));
+      const area = await descend();
+
+      const pointed: (string | null)[] = [];
+      const stop = useMapStore.subscribe(({ activeMapId }, prev) => { if (activeMapId !== prev.activeMapId) pointed.push(activeMapId); });
+      actions().setActiveTab(OTHER);
+      actions().setActiveTab(ID);
+      stop();
+
+      expect(pointed).toEqual([OTHER, ID]);
+      await vi.waitFor(() => expect(mapState().map?.id).toBe(area));
+   });
+
+   it('keeps the place and the tool when the open map is activated again', async () => {
+      await actions().openMapTab(ID);
+      await vi.waitFor(() => expect(mapState().status).toBe('ready'));
+      await descend();
+      mapActions().setTool('region');
+
+      const before = mapState();
+      actions().setActiveTab(ID);
+      await actions().openMapTab(ID);
+      expect(mapState()).toBe(before);
+   });
+
+   it('names a tab after the area it shows, and keeps that name in the background', async () => {
+      await actions().openMapTab(ID);
+      await vi.waitFor(() => expect(mapState().status).toBe('ready'));
+      await descend();
+      const area = mapState().map!.name;
+      const tab = () => useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === ID)!;
+
+      expect(kind.tabLabel(ID)).toEqual({ title: area, game: undefined });
+      expect(kind.readName(tab())).toBe(area);
+      await actions().openMapTab(OTHER);
+      expect(kind.tabLabel(ID)).toBeNull();
+      expect(kind.readName(tab())).toBe(area);
+      expect(tab().title).toBe(area);
+   });
+
+   it('opens no tab for a map that is gone', async () => {
+      await actions().openMapTab('gone');
+      expect(useTabManagerStore.getState().openTabs).toEqual([]);
+   });
+
+   it('checks a row without loading it', async () => {
+      await showMap(OTHER);
+      expect(await kind.hydrate(ID)).toBe(true);
+      expect(kind.isLoaded(ID)).toBe(false);
+      await kind.load(ID);
+      expect(kind.instanceIds()).toEqual([OTHER]);
+   });
+
+   it('waits for an edit already being written, on the shown map or not', async () => {
+      const settled = vi.fn();
+      void setMapScale(ID, null).then(settled);
+      await kind.flush(OTHER);
+      expect(settled).toHaveBeenCalled();
+   });
+
+   it.each(['close', 'discard'] as const)('keeps the item and every row of a saved map on %s', async (end) => {
+      await fileItem('MAP', { rootMapId: ID });
+      const { region, child } = await addArea(ID);
+      const pin = await createPoi({ mapId: child.id, x: 1, y: 1, name: 'Tavern' });
+      await showMap(ID);
+
+      await kind[end](ID);
+      expect(await saved(ID)).toBe(true);
+      expect(await saved(child.id)).toBe(true);
+      expect(await drawerDatabase.mapRegions.get(region.id)).toBeDefined();
+      expect(await drawerDatabase.mapPins.get(pin.id)).toBeDefined();
+      expect((await drawerDatabase.items.get(ITEM_ID))?.content).toEqual({ rootMapId: ID });
+   });
+
+   it.each(['close', 'discard'] as const)('removes the whole tree of an unsaved map on %s, and no other', async (end) => {
+      const { child } = await addArea(ID);
+      const { child: deep } = await addArea(child.id);
+      await createPoi({ mapId: deep.id, x: 1, y: 1, name: 'Tavern' });
+      await showMap(ID);
+
+      await kind[end](ID);
+      expect(await drawerDatabase.maps.toCollection().primaryKeys()).toEqual([OTHER]);
+      expect(await drawerDatabase.mapRegions.count()).toBe(0);
+      expect(await drawerDatabase.mapPins.count()).toBe(0);
+   });
+
+   it('deletes nothing when the drawer cannot be read on close', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(drawerDatabase.items, 'where').mockImplementation(() => { throw new Error('closed'); });
+      const deleted = vi.spyOn(mapCascade, 'deleteMapSubtree');
+      await kind.close(ID);
+      expect(logged).toHaveBeenCalled();
+      expect(deleted).not.toHaveBeenCalled();
+      expect(await saved(ID)).toBe(true);
+   });
+
+   it('closes a background map without touching the active one', async () => {
+      await actions().openMapTab(ID);
+      await vi.waitFor(() => expect(mapState().status).toBe('ready'));
+      await descend();
+      await actions().openMapTab(OTHER);
+      await vi.waitFor(() => expect(mapState().status).toBe('ready'));
+
+      const before = mapState();
+      actions().closeTab(ID);
+      await vi.waitFor(async () => expect(await saved(ID)).toBe(false));
+      expect(mapState()).toBe(before);
+      expect(useTabManagerStore.getState()).toMatchObject({ activeTabId: OTHER, openTabs: [{ id: OTHER }] });
+
+      // A map opened again after its close starts at its root, not where it was left.
+      await FIXTURES.map.seed(false);
+      await showMap(ID);
+      expect(mapState().map?.id).toBe(ID);
+   });
+});
+
 describe('flushing a board', () => {
    const kind = getWorkspaceKind('board')!;
    const storedCamera = async () => (await drawerDatabase.boards.get(ID))?.viewport;
 
    beforeEach(async () => {
-      await FIXTURES.board!.seed(true);
+      await FIXTURES.board.seed(true);
       await kind.hydrate(ID);
    });
 
@@ -475,10 +669,10 @@ describe('closing a note a board shows', () => {
 
    it('keeps the latest content of a never-saved note on the tile', async () => {
       const kind = getWorkspaceKind('note')!;
-      await FIXTURES.note!.seed(false);
+      await FIXTURES.note.seed(false);
       await importBoard(host);
       await kind.hydrate(ID);
-      FIXTURES.note!.edit('Latest');
+      FIXTURES.note.edit('Latest');
 
       await kind.close(ID);
       const content = (await loadBoard('b1'))!.items[0].content;
@@ -488,7 +682,7 @@ describe('closing a note a board shows', () => {
 
    it('leaves the tile of a saved note linked', async () => {
       const kind = getWorkspaceKind('note')!;
-      await FIXTURES.note!.seed(true);
+      await FIXTURES.note.seed(true);
       await importBoard(host);
       await kind.hydrate(ID);
 
