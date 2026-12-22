@@ -11,6 +11,7 @@ import { getDrawerItemDisplayPath } from '@/lib/drawer/drawerItemPath';
 import { getActiveNoteStore } from '@/lib/notes/noteStoreRegistry';
 import { stampNoteReferencesDrawerSource } from '@/lib/board/refreezeNoteReferences';
 import { forkNoteToDrawerItem } from '@/lib/saveAs/forkToDrawer';
+import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 
 // -- Store Imports --
 import { useDrawerActions, useDrawerStore } from '@/lib/stores/drawerStore';
@@ -60,6 +61,13 @@ async function firstSaveNote(ctx: NoteSaveContext, noteId: string, newItemId: st
    await stampNoteReferencesDrawerSource(noteId, newItemId);
 }
 
+/** Reports a failed save. The note can already be linked to an item that was never added, so its flag is checked again. */
+async function handleSaveFailure(ctx: NoteSaveContext): Promise<void> {
+   toast.error(ctx.t('Notifications.drawer.actionFailed'));
+   const noteId = getActiveNoteStore()?.getState().noteId;
+   if (noteId) await hasUnsavedWork({ id: noteId, type: 'note' });
+}
+
 /**
  * Save the active note to its linked drawer item. Returns `{ needsName: true }` when the note is unlinked, so
  * the caller opens the name sheet (Save-As); a dangling link keeps the note's identity and links a fresh item.
@@ -86,7 +94,7 @@ export async function saveNote(ctx: NoteSaveContext): Promise<{ needsName: boole
          toast(ctx.t('Notifications.note.linkedItemMissing'));
       }
    } catch {
-      toast.error(ctx.t('Notifications.drawer.actionFailed'));
+      await handleSaveFailure(ctx);
    }
    return { needsName: false };
 }
@@ -113,7 +121,7 @@ export async function saveNoteAs(ctx: NoteSaveContext, name: string): Promise<vo
       const itemPath = await getDrawerItemDisplayPath(newItemId);
       toast.success(`${ctx.t('Notifications.note.saved')} ${itemPath}`);
    } catch {
-      toast.error(ctx.t('Notifications.drawer.actionFailed'));
+      await handleSaveFailure(ctx);
    }
 }
 

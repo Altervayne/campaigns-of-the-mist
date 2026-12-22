@@ -65,8 +65,12 @@ export async function forkNoteToDrawerItem(newItemId: string): Promise<Note | nu
    return forked;
 }
 
-/** Forks the active character to a fresh identity bound to `newItemId`, adopting it into the tab. Returns the fork, or `null` when no character is active. */
-export async function forkCharacterToDrawerItem(newItemId: string): Promise<Character | null> {
+/**
+ * Forks the active character to a fresh identity bound to `newItemId`, adopting it into the tab. Returns the fork, or
+ * `null` when no character is active. `fileItem` adds the drawer item before anything else changes, so a failure
+ * leaves the original untouched.
+ */
+export async function forkCharacterToDrawerItem(newItemId: string, fileItem?: (forked: Character) => Promise<unknown>): Promise<Character | null> {
    const store = getActiveCharacterStore();
    if (!store) return null;
    const character = store.getState().character;
@@ -77,6 +81,7 @@ export async function forkCharacterToDrawerItem(newItemId: string): Promise<Char
    // row under the new id BEFORE the tab re-key hydrates it back (characters have no `importCharacter`;
    // `saveCharacter` is the working-row write).
    const forked: Character = { ...reIdCharacterAggregate(character), drawerItemId: newItemId };
+   await fileItem?.(forked);
    await saveCharacter(forked);
    await useTabManagerStore.getState().actions.rekeyEntityTab('character', character.id, forked.id);
    return forked;

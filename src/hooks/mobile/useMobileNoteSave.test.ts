@@ -6,12 +6,16 @@ vi.mock('cuid', () => ({ default: () => 'NEW_ID' }));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock('@/lib/drawer/drawerItemPath', () => ({ getDrawerItemDisplayPath: vi.fn(async () => 'Path/To/Item') }));
 vi.mock('@/lib/board/refreezeNoteReferences', () => ({ stampNoteReferencesDrawerSource: vi.fn(async () => {}) }));
+vi.mock('@/lib/notes/noteStoreRegistry', () => ({ getActiveNoteStore: () => ({ getState: () => ({ noteId: 'note-1' }) }) }));
+vi.mock('@/lib/save/hasUnsavedWork', () => ({ hasUnsavedWork: vi.fn(async () => true) }));
 vi.mock('@/lib/saveAs/forkToDrawer', () => ({ forkNoteToDrawerItem: vi.fn(async () => ({ id: 'FORK' })) }));
 
 // -- Local Imports --
 import { saveNote, saveNoteAs } from './useMobileNoteSave';
 import { stampNoteReferencesDrawerSource } from '@/lib/board/refreezeNoteReferences';
 import { forkNoteToDrawerItem } from '@/lib/saveAs/forkToDrawer';
+import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
+import toast from 'react-hot-toast';
 
 // -- Type Imports --
 import type { TFunction } from 'i18next';
@@ -97,6 +101,17 @@ describe('saveNoteAs', () => {
       expect(addItem).toHaveBeenCalledWith('Chosen Name', 'NEUTRAL', 'NOTE', AGGREGATE, 'folder-1', 'NEW_ID');
       expect(stampNoteReferencesDrawerSource).toHaveBeenCalledWith('note-1', 'NEW_ID');
       expect(forkNoteToDrawerItem).not.toHaveBeenCalled();
+   });
+
+   it('claims no success and rechecks the unsaved flag when the item cannot be added', async () => {
+      const { store } = makeStore({ drawerItemId: null });
+      addItem.mockRejectedValueOnce(new Error('quota'));
+
+      await saveNoteAs({ store, addItem, currentFolderId: null, t }, 'Chosen Name');
+
+      expect(toast.error).toHaveBeenCalledOnce();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(hasUnsavedWork).toHaveBeenCalledWith({ id: 'note-1', type: 'note' });
    });
 
    it('forks a linked note to a fresh identity and adds it, leaving references on the original', async () => {

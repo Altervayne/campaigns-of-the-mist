@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 // -- Component Imports --
 import ToolbeltBottomSheet from '@/components/mobile/toolbelt/ToolbeltBottomSheet';
 import ToolbeltFAB from '@/components/mobile/toolbelt/ToolbeltFAB';
+import MobileSaveToDrawerSheet from '@/components/mobile/character-sheet/MobileSaveToDrawerSheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 // -- Hook Imports --
 import { useToolbeltActions } from '@/hooks/useToolbeltActions';
 import { useCharacterUpdateFromFile } from '@/hooks/useCharacterUpdateFromFile';
 import { useCloseSheet } from '@/hooks/useCloseSheet';
+import { useMobileCharacterSave } from '@/hooks/mobile/useMobileCharacterSave';
 
 // -- Type Imports --
 import type { ToolbeltMode, ToolbeltContext } from '@/lib/types/toolbelt';
@@ -46,11 +48,14 @@ export default function MobileToolbelt({
 	// toolbelt modes share one gate (mirrors the desktop update-in-place flow).
 	const { triggerImport, pendingUpdate, confirmUpdate, cancelUpdate } = useCharacterUpdateFromFile();
 
+	// Save, Save As, and Close Sheet's saves share one naming sheet: the desktop naming window is not mounted here.
+	const { save, openSaveAs, confirmName, isNameSheetOpen, closeNameSheet, nameSheetDefault } = useMobileCharacterSave();
+
 	// Close Sheet routes through a dirty/link-aware confirm here, so both toolbelt modes share the one gate.
-	const { pendingClose, variant: closeVariant, requestClose, cancelClose, close, saveAndClose, saveToDrawer } = useCloseSheet();
+	const { pendingClose, variant: closeVariant, requestClose, cancelClose, close, saveAndClose, saveToDrawer } = useCloseSheet(save);
 
 	// Build action lists based on context and active tab
-	const { itemActions, globalActions } = useToolbeltActions(context, activeTab, onSaveToDrawer, onEditCard, triggerImport, onEditPortrait, requestClose);
+	const { itemActions, globalActions } = useToolbeltActions(context, activeTab, onSaveToDrawer, onEditCard, triggerImport, onEditPortrait, () => { void requestClose(); }, () => { void save(); }, openSaveAs);
 
 	// Render appropriate UI based on mode. In side-panel mode the actions are now
 	// presented as a compact bottom sheet (it no longer covers the selected item).
@@ -73,6 +78,13 @@ export default function MobileToolbelt({
 					isMenuFABExpanded={isMenuFABExpanded}
 				/>
 			)}
+
+			<MobileSaveToDrawerSheet
+				isOpen={isNameSheetOpen}
+				onClose={closeNameSheet}
+				onConfirm={(name) => { void confirmName(name); }}
+				defaultName={nameSheetDefault}
+			/>
 
 			{/* Update-from-file confirm gate: the last step before the destructive replace-in-place. */}
 			<AlertDialog open={pendingUpdate !== null} onOpenChange={(open) => { if (!open) cancelUpdate(); }}>
