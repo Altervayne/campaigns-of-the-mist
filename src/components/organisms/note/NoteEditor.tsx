@@ -9,11 +9,15 @@ import { markdown } from '@codemirror/lang-markdown';
 import { Strikethrough, Table } from '@lezer/markdown';
 import { syntaxHighlighting } from '@codemirror/language';
 
+// -- Hook Imports --
+import { useBufferedEdit } from '@/hooks/useBufferedEdit';
+
 // -- Live-Preview Imports --
 import { paperHighlight, paperTheme } from './live/noteEditorTheme';
 import { liveInlineDecorations } from './live/liveDecorations';
 import { imageWidgetField, imageControllerFacet } from './live/imageWidgetField';
 import { tableWidgetField } from './live/tableWidgetField';
+import { commitFocusedTableCell } from './live/tableWidget';
 import { coverStateExtension, coverGutterVisual, initialCover, getNoteCover } from './live/coverGutter';
 import { titleStateExtension, initialTitle, getNoteTitle } from './live/titleField';
 import { listIndentKeymap } from './live/listKeymap';
@@ -219,6 +223,9 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
    // Cover is CM6 state now (seeded via the `initialCover` facet at view build, then owned by the field): a
    // cover edit originates in CM6 and flows OUT to the store via `onCoverChange`, so there is no store->CM6
    // cover reconcile (that would loop and, worse, log a redundant history entry). `cover` stays a seed-only prop.
+
+   // A table cell commits into the doc, which fills the caller's body buffer: it runs before that buffer commits.
+   useBufferedEdit(() => { if (viewRef.current) commitFocusedTableCell(viewRef.current); }, { leading: true });
 
    useImperativeHandle(ref, () => createNoteEditorHandle(viewRef), []);
 

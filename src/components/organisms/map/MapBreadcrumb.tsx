@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 // -- Icon Imports --
 import { ChevronRight, CornerLeftUp } from 'lucide-react';
 
+// -- Hook Imports --
+import { useBufferedEdit, useDraftEdited } from '@/hooks/useBufferedEdit';
+
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { MAP_FROST } from './mapChrome';
@@ -33,22 +36,28 @@ export function MapBreadcrumb() {
    const [editing, setEditing] = useState(false);
    const [draft, setDraft] = useState('');
 
-   if (trail.length === 0) return null; // no map active
-
    const currentIndex = trail.length - 1;
-   const current = trail[currentIndex];
+   const current = trail.at(-1);
+
+   const [edited, markEdited] = useDraftEdited(draft.trim(), current?.name ?? '');
+
+   const commitDraft = () => {
+      const name = draft.trim();
+      if (!edited || !current || !name || name === current.name) return;
+      void rename(name);
+      // Mirror the rename onto the tab denorm immediately, at any depth. The tab is keyed by its lineage
+      // root (== activeMapId) and its title tracks the displayed node, so a descended rename shows the
+      // current node's name. The store subscription mirrors this too, but the direct call is race-free.
+      const rootId = useMapStore.getState().activeMapId;
+      if (rootId) renameMapTab(rootId, name);
+   };
+   useBufferedEdit(() => { if (editing) commitDraft(); });
+
+   if (!current) return null; // no map active
 
    const startEdit = () => { setDraft(current.name); setEditing(true); };
    const commitEdit = () => {
-      const name = draft.trim();
-      if (name && name !== current.name) {
-         void rename(name);
-         // Mirror the rename onto the tab denorm immediately, at any depth. The tab is keyed by its lineage
-         // root (== activeMapId) and its title tracks the displayed node, so a descended rename shows the
-         // current node's name. The store subscription mirrors this too, but the direct call is race-free.
-         const rootId = useMapStore.getState().activeMapId;
-         if (rootId) renameMapTab(rootId, name);
-      }
+      commitDraft();
       setEditing(false);
    };
 
@@ -79,7 +88,7 @@ export function MapBreadcrumb() {
                         <input
                            autoFocus
                            value={draft}
-                           onChange={(event) => setDraft(event.target.value)}
+                           onChange={(event) => { setDraft(event.target.value); markEdited(); }}
                            onBlur={commitEdit}
                            onKeyDown={(event) => { if (event.key === 'Enter') commitEdit(); else if (event.key === 'Escape') setEditing(false); }}
                            aria-label={t('MapView.breadcrumb.rename')}

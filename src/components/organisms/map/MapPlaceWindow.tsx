@@ -15,6 +15,7 @@ import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
 // -- Hook Imports --
 import { useEntityTags } from '@/hooks/tags/useEntityTags';
 import { useAssetObjectUrl } from '@/hooks/useAssetObjectUrl';
+import { useBufferedEdit, useDraftEdited } from '@/hooks/useBufferedEdit';
 import { useImageUpload } from '@/hooks/useImageUpload';
 
 // -- Utils Imports --
@@ -108,6 +109,14 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
    const descriptionRef = useRef<HTMLTextAreaElement>(null);
    useScrollerAttach(descriptionRef);
 
+   // The buffers do not follow the store, so only a typed one commits: a name changed elsewhere is not reverted.
+   const [nameEdited, markNameEdited] = useDraftEdited(nameBuffer, name);
+   const [bodyEdited, markBodyEdited] = useDraftEdited(bodyBuffer, body ?? '');
+   const commitName = () => { if (nameEdited && nameBuffer !== name) onRename(nameBuffer); };
+   const commitBody = () => { if (bodyEdited && bodyBuffer !== (body ?? '')) onEditBody(bodyBuffer); };
+   useBufferedEdit(commitName);
+   useBufferedEdit(commitBody);
+
    // A fresh-create window opens in edit; focus the name and select its default so the first keystroke replaces
    // it. The window shell opts out of the package's focus-on-open, so this explicit focus wins; a rAF lets it
    // land after the pop-in mounts the input.
@@ -180,8 +189,8 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                         <input
                            ref={nameInputRef}
                            value={nameBuffer}
-                           onChange={(event) => setNameBuffer(event.target.value)}
-                           onBlur={() => nameBuffer !== name && onRename(nameBuffer)}
+                           onChange={(event) => { setNameBuffer(event.target.value); markNameEdited(); }}
+                           onBlur={commitName}
                            placeholder={t('MapView.place.namePlaceholder')}
                            className={cn(FIELD, 'min-w-0 flex-1')}
                         />
@@ -194,8 +203,8 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                      <textarea
                         ref={descriptionRef}
                         value={bodyBuffer}
-                        onChange={(event) => setBodyBuffer(event.target.value)}
-                        onBlur={() => bodyBuffer !== (body ?? '') && onEditBody(bodyBuffer)}
+                        onChange={(event) => { setBodyBuffer(event.target.value); markBodyEdited(); }}
+                        onBlur={commitBody}
                         rows={4}
                         placeholder={t('MapView.place.descriptionPlaceholder')}
                         className={`${FIELD} resize-y`}

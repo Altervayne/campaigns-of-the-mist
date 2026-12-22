@@ -59,7 +59,7 @@ export const boardKind = {
    windowOwner: (id) => ({ kind: 'board', name: peekBoardInstance(id)?.getState().name }),
 
    markSaved: (id) => getOrCreateBoardInstance(id).getState().actions.setHasUnsavedChanges(false),
-   flush: (id) => peekBoardInstance(id)?.getState().actions.flush() ?? Promise.resolve(),
+   flush: (id) => peekBoardInstance(id)?.getState().actions.flush() ?? Promise.resolve(true),
    dispose: disposeBoardInstance,
    close: async (id) => {
       disposeBoardInstance(id);

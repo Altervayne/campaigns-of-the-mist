@@ -40,6 +40,21 @@ export function serializeDrawerContent(value: unknown): string {
    return JSON.stringify(value ?? null);
 }
 
+/** The writes under way across every sink, and the rows whose last write failed. A write replaces the whole row. */
+const underWay = new Set<Promise<void>>();
+const failedItemIds = new Set<string>();
+
+/** Waits for the queued writes of every sink, then returns the ids of the rows whose last write failed. */
+export async function settleDrawerItemWrites(): Promise<string[]> {
+   await Promise.allSettled([...underWay]);
+   return [...failedItemIds];
+}
+
+/** Forgets a failed write whose row is gone: there is nothing left to save. */
+export function forgetDrawerItemFailure(itemId: string): void {
+   failedItemIds.delete(itemId);
+}
+
 /*
  * The one writer behind a drawer-backed element window. The drawer command engine runs commands as they come,
  * so two overlapping update commands would both capture the same "previous" content and undo would skip a
@@ -85,12 +100,21 @@ export function createDrawerItemSink({ itemId, readStored, execute, onTombstone 
          if (tombstoned) return chain;
          version += 1;
          queued += 1;
-         chain = chain
-            .then(() => write(next))
-            .catch((error: unknown) => console.error('Element window write failed', error))
+         const settled: Promise<void> = chain
+            .then(async () => {
+               await write(next);
+               failedItemIds.delete(itemId);
+            })
+            .catch((error: unknown) => {
+               console.error('Element window write failed', error);
+               failedItemIds.add(itemId);
+            })
             .finally(() => {
                queued -= 1;
+               underWay.delete(settled);
             });
+         underWay.add(settled);
+         chain = settled;
          return chain;
       },
       idle: () => chain,

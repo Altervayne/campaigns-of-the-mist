@@ -6,6 +6,7 @@ import cuid from 'cuid';
 import { getBoard, linkBoardToDrawerItem, listItems, loadBoard, renameBoard as renameBoardRecord, saveBoard, saveBoardLayerSeq, saveBoardToLinkedDrawerItem, saveBoardViewport, updateItem } from '@/lib/board/boardRepository';
 import { DEFAULT_BOARD_GRID } from '@/lib/board/boardRecords';
 import { createBoardCommandEngine } from '@/lib/board/boardCommandEngine';
+import { BoardNotFoundError } from '@/lib/board/boardErrors';
 import {
    createAddItemCommand,
    createAppendStrokeCommand,
@@ -29,6 +30,7 @@ import { byZThenId, flattenBoardOrder, repairBoardZ } from '@/lib/board/boardTre
 import { appendStrokeToDrawing, mergeDrawings, recomputeDrawingBoxRotated, recomputeDrawingBoxWithoutMany } from '@/lib/board/drawingBox';
 import { zoneContaining } from '@/lib/board/zoneMembership';
 import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
+import { createWriteTracker } from '@/lib/save/writeTracker';
 
 // -- Utility Imports --
 import { createDebouncer } from '@/lib/utils/createDebouncer';
@@ -207,10 +209,10 @@ export interface BoardState {
       setViewport: (viewport: Viewport) => void;
       /**
        * Saves a camera still waiting on its debounce, then resolves once every write already started has settled:
-       * queued commands, undo and redo, and the direct writes. A failed write is reported where it was made,
-       * never thrown here.
+       * queued commands, undo and redo, and the direct writes. Resolves to `false` when one of them failed, or
+       * when an earlier one did and what it held was not stored since; hydrating again clears that. Never rejects.
        */
-      flush: () => Promise<void>;
+      flush: () => Promise<boolean>;
       /** Sets the background grid, persisting it immediately. Marks the board dirty; not undoable. */
       setGrid: (grid: BoardGrid) => Promise<void>;
       /** Live preview of the grid (a color drag): applies to the render without persisting or dirtying. Commit via setGrid. */
@@ -354,32 +356,28 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
          set({ items });
       };
 
-      /** Writes under way outside the command queue, so `flush` can wait for them. */
-      const inFlight = new Set<Promise<unknown>>();
-      const track = async <T>(write: Promise<T>): Promise<T> => {
-         inFlight.add(write);
-         try {
-            return await write;
-         } finally {
-            inFlight.delete(write);
-         }
-      };
+      /** The writes under way, and whether one was lost, for `flush`. */
+      const writes = createWriteTracker((error) => error instanceof BoardNotFoundError);
       /** Wraps an action that writes without a command, so each call is tracked. */
-      const tracked = <A extends unknown[], R>(action: (...args: A) => Promise<R>) => (...args: A): Promise<R> => track(action(...args));
+      const tracked = <A extends unknown[], R>(action: (...args: A) => Promise<R>, value?: string) => (...args: A): Promise<R> => writes.track(action(...args), value);
+      /** Wraps an action that copies the stored board elsewhere: `flush` waits for it, and its failure loses nothing here. */
+      const awaited = <A extends unknown[], R>(action: (...args: A) => Promise<R>) => (...args: A): Promise<R> => writes.wait(action(...args));
 
-      /** The camera waiting on the debounce, or `null` when the last one is saved. */
+      /** The camera waiting to be saved, or `null` when the last one is saved. */
       let unsavedViewport: Viewport | null = null;
 
       /**
        * Persists the camera onto the board record. Best-effort and decoupled from undo:
-       * the viewport is never a command, so a failed save never corrupts a stack.
+       * the viewport is never a command, so a failed save never corrupts a stack. It waits for the next
+       * save, unless the camera has moved since.
        */
       const saveViewport = (viewport: Viewport): Promise<void> => {
          unsavedViewport = null;
          const boardId = get().boardId;
          if (!boardId) return Promise.resolve();
-         return track(saveBoardViewport(boardId, viewport)).catch((error) => {
+         return writes.track(saveBoardViewport(boardId, viewport), 'viewport').catch((error) => {
             console.error('Board viewport save failed:', error);
+            if (get().boardId === boardId) unsavedViewport ??= viewport;
          });
       };
       const debouncedSaveViewport = createDebouncer<Viewport>(viewportSaveDebounceMs, (viewport) => void saveViewport(viewport));
@@ -410,7 +408,16 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
             if (!additive) await syncItemsFromRepo();
          });
          mutationTail = run.catch(() => {});
-         return run;
+         return writes.track(run);
+      };
+
+      /** Persists one item's passive cache, outside the undo stack. Records a failure instead of throwing. */
+      const saveItemCache = async (id: string, patch: Partial<Omit<BoardItemRecord, 'id' | 'boardId'>>, value?: string): Promise<void> => {
+         try {
+            await writes.track(updateItem(id, patch), value);
+         } catch (error) {
+            set({ error: toErrorMessage(error) });
+         }
       };
 
       /** Marks a real edit: routes Ctrl/Cmd+Z here AND flags the board dirty (so close warns). */
@@ -443,8 +450,9 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                   // The flag is not stored, so a board reopened after a reload is compared with its saved copy.
                   const hasUnsavedChanges = await deriveUnsavedFlag({ kind: 'board', data: board }, board.drawerItemId);
                   set({ boardId, name: board.name, viewport: board.viewport, grid: board.grid ?? { ...DEFAULT_BOARD_GRID }, background: board.background, drawerItemId: board.drawerItemId ?? null, hasUnsavedChanges, items, nextLayerSeq: seedNextLayerSeq(board.nextLayerSeq, items), isLoading: false, error: null });
+                  writes.reset();
                   if (changed.length > 0) {
-                     void track(Promise.all(changed.map((change) => updateItem(change.id, { z: change.z })))).catch((error) => console.error('Board z repair persist failed:', error));
+                     void writes.track(Promise.all(changed.map((change) => updateItem(change.id, { z: change.z })))).catch((error) => console.error('Board z repair persist failed:', error));
                   }
                } catch (error) {
                   set({ isLoading: false, error: toErrorMessage(error) });
@@ -463,7 +471,7 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                   const seq = get().nextLayerSeq;
                   toAdd = { ...item, content: { ...item.content, seq } };
                   set({ nextLayerSeq: seq + 1 });
-                  void track(saveBoardLayerSeq(boardId, seq + 1)).catch((error) => console.error('Board layer counter save failed:', error));
+                  void writes.track(saveBoardLayerSeq(boardId, seq + 1), 'layerSeq').catch((error) => console.error('Board layer counter save failed:', error));
                }
                const record: BoardItemRecord = { ...toAdd, boardId };
                set((state) => ({ items: { ...state.items, [toAdd.id]: toAdd } }));
@@ -700,7 +708,7 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                await runItemMutation(createRotateItemCommand(id, normalized));
             },
 
-            syncItemSize: tracked(async (id, size) => {
+            syncItemSize: async (id, size) => {
                // Passive, like the lastKnown / viewport caches: a measurement-driven size
                // follow must not enter the undo stack or flag the board dirty (or merely
                // opening a board could mark it changed). Persisted so it survives reload/export.
@@ -711,12 +719,8 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                if (size.height != null && size.height !== existing.height) patch.height = size.height;
                if (patch.width === undefined && patch.height === undefined) return;
                set((state) => ({ items: { ...state.items, [id]: { ...existing, ...patch } } }));
-               try {
-                  await updateItem(id, patch);
-               } catch (error) {
-                  set({ error: toErrorMessage(error) });
-               }
-            }),
+               await saveItemCache(id, patch);
+            },
 
             setItemZ: async (id, z) => {
                // Also covers bringToFront/sendToBack, which delegate here.
@@ -927,20 +931,16 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                await runItemMutation(createCompoundCommand(commands));
             },
 
-            cacheReferenceLastKnown: tracked(async (id, content) => {
+            cacheReferenceLastKnown: async (id, content) => {
                // NOT a command and NOT markBoardModified: a reference passively mirroring
                // its source must never pollute the board's undo stack or Ctrl+Z routing.
                const existing = get().items[id];
                if (!existing) return;
                set((state) => ({ items: { ...state.items, [id]: { ...existing, content } } }));
-               try {
-                  await updateItem(id, { content });
-               } catch (error) {
-                  set({ error: toErrorMessage(error) });
-               }
-            }),
+               await saveItemCache(id, { content }, `content:${id}`);
+            },
 
-            adoptItemDrawerSource: tracked(async (id, sourceDrawerItemId) => {
+            adoptItemDrawerSource: async (id, sourceDrawerItemId) => {
                // NOT a command and NOT markBoardModified: adopting a Save-As drawer id is
                // bookkeeping, not a user edit - it must never land on the undo stack (else Ctrl+Z
                // would unlink the twin it just created before undoing the real prior edit). Merges
@@ -949,14 +949,10 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                if (!existing) return;
                const content = { ...existing.content, sourceDrawerItemId } as BoardItemContent;
                set((state) => ({ items: { ...state.items, [id]: { ...existing, content } } }));
-               try {
-                  await updateItem(id, { content });
-               } catch (error) {
-                  set({ error: toErrorMessage(error) });
-               }
-            }),
+               await saveItemCache(id, { content }, `content:${id}`);
+            },
 
-            cachePortalLastKnown: tracked(async (id, name) => {
+            cachePortalLastKnown: async (id, name) => {
                // NOT a command and NOT markBoardModified: a passive liveness cache must never touch the
                // undo stack. Read live and patch ONLY `lastKnownName`, so a concurrent style/target edit
                // (spread over the live content) survives.
@@ -965,12 +961,8 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                if (existing.content.lastKnownName === name) return;
                const content = { ...existing.content, lastKnownName: name };
                set((state) => ({ items: { ...state.items, [id]: { ...existing, content } } }));
-               try {
-                  await updateItem(id, { content });
-               } catch (error) {
-                  set({ error: toErrorMessage(error) });
-               }
-            }),
+               await saveItemCache(id, { content }, `content:${id}`);
+            },
 
             deleteItem: async (id) => {
                markDirty();
@@ -992,7 +984,8 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
             flush: async () => {
                debouncedSaveViewport.cancel();
                if (unsavedViewport) void saveViewport(unsavedViewport);
-               await Promise.allSettled([mutationTail, ...inFlight]);
+               await writes.settled();
+               return writes.allStored();
             },
 
             setGrid: tracked(async (grid) => {
@@ -1004,7 +997,7 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                markDirty();
                const record = await getBoard(boardId);
                if (record) await saveBoard({ ...record, grid, viewport: get().viewport });
-            }),
+            }, 'grid'),
 
             previewGrid: (grid) => { set({ grid }); },
 
@@ -1017,7 +1010,7 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                markDirty();
                const record = await getBoard(boardId);
                if (record) await saveBoard({ ...record, background, viewport: get().viewport });
-            }),
+            }, 'background'),
 
             previewBackground: (background) => { set({ background }); },
 
@@ -1029,13 +1022,13 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                set({ name });
                markDirty();
                await renameBoardRecord(boardId, name);
-            }),
+            }, 'name'),
 
             setHasUnsavedChanges: (value) => {
                set({ hasUnsavedChanges: value });
             },
 
-            saveToDrawer: tracked(async () => {
+            saveToDrawer: awaited(async () => {
                const { boardId, viewport } = get();
                if (!boardId) return null;
                const result = await saveBoardToLinkedDrawerItem(boardId, viewport);
@@ -1043,7 +1036,7 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
                return result;
             }),
 
-            linkToDrawerItem: tracked(async (drawerItemId) => {
+            linkToDrawerItem: awaited(async (drawerItemId) => {
                const { boardId, viewport } = get();
                if (!boardId) return null;
                const aggregate = await linkBoardToDrawerItem(boardId, drawerItemId, viewport);

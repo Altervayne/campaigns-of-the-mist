@@ -82,7 +82,12 @@ export function RollTableItem({ item, content, isSelected, isEditing, onContentC
    const [synced, setSynced] = useState(content);
    if (content !== synced) {
       setSynced(content);
-      setDraft({ title: content.title, entries: content.entries });
+      // Only the part that changed is taken, so an edit of the other part in the draft survives.
+      const titleChanged = content.title !== synced.title;
+      const entriesChanged = !entriesMatch(content.entries, synced.entries);
+      if (titleChanged || entriesChanged) {
+         setDraft({ title: titleChanged ? content.title : draft.title, entries: entriesChanged ? content.entries : draft.entries });
+      }
    }
 
    // Commits read the latest draft / content from refs, so they stay correct from a blur, a structural

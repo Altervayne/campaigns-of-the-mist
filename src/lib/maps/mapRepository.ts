@@ -111,13 +111,15 @@ export async function updateViewport(id: string, viewport: Viewport): Promise<vo
 
 /**
  * Resolves once the map writes already handed to the database have settled, because a read waits for every
- * earlier write to the tables it covers. It never rejects.
+ * earlier write to the tables it covers. Never rejects: `false` means the read itself failed.
  */
-export async function waitForMapWrites(): Promise<void> {
+export async function waitForMapWrites(): Promise<boolean> {
    try {
       await db.transaction('r', [db.maps, db.mapRegions, db.mapPins], () => db.maps.count());
+      return true;
    } catch (error) {
       console.error('Waiting for map writes failed:', error);
+      return false;
    }
 }
 

@@ -100,9 +100,9 @@ export interface NoteState {
        * Immediately persists the current document onto its row AND disarms any pending debounce.
        * The Note tab surface calls this on unmount (a tab switch fires no blur), and eviction calls it
        * before disposing the instance, so the last keystroke lands and no stale timer can fire late.
-       * Resolves once the write has settled; a failed one is logged, never thrown.
+       * Resolves once the write has settled, to whether it landed; a failed one is logged, never thrown.
        */
-      flush: () => Promise<void>;
+      flush: () => Promise<boolean>;
       /**
        * Saves the note to its LINKED drawer item (if any), flushing the live document.
        * Marks the note clean on success. Returns the outcome, or `null` when no note is
@@ -277,10 +277,14 @@ export function createNoteStore(options: { saveDebounceMs?: number } = {}) {
                // snapshot that would fire late and clobber a fresher edit after a revisit.
                debouncedSave.cancel();
                const note = get().note;
-               if (!note) return;
-               await patchNote(note.id, { title: note.title, body: note.body, cover: note.cover }).catch((error) => {
+               if (!note) return true;
+               try {
+                  await patchNote(note.id, { title: note.title, body: note.body, cover: note.cover });
+                  return true;
+               } catch (error) {
                   console.error('Note flush failed:', error);
-               });
+                  return false;
+               }
             },
 
             saveToDrawer: async () => {

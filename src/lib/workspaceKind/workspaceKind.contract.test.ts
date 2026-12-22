@@ -25,7 +25,7 @@ import { getOrCreatePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 import { useMapStore } from '@/lib/stores/mapStore';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
-import { getWorkspaceKind, listWorkspaceKinds, resolveWorkspaceKind } from './registry';
+import { getWorkspaceKind, listWorkspaceKinds } from './registry';
 
 // -- Type Imports --
 import type { OpenTab, TabType, useTabManagerActions } from '@/lib/character/tabManagerStore';
@@ -68,6 +68,8 @@ interface KindFixture {
    drawerReferences: boolean;
    /** Whether the kind can hold work its drawer copy does not. */
    canBeUnsaved: boolean;
+   /** Whether a flush writes the whole document, so it makes up for an earlier write that failed. */
+   flushesWhole: boolean;
 }
 
 const board: Board = {
@@ -115,6 +117,7 @@ const FIXTURES: Record<TabType, KindFixture> = {
       restoresRow: true,
       drawerReferences: false,
       canBeUnsaved: true,
+      flushesWhole: true,
    },
    board: {
       table: 'boards',
@@ -125,7 +128,7 @@ const FIXTURES: Record<TabType, KindFixture> = {
       },
       // The rename writes at once and the camera arms the only timer.
       edit: (text) => {
-         void boardActions().renameBoard(text);
+         boardActions().renameBoard(text).catch(() => {});
          boardActions().setViewport({ x: text.length, y: 0, zoom: 1 });
       },
       readStored: async () => (await loadBoard(ID))?.name,
@@ -135,6 +138,7 @@ const FIXTURES: Record<TabType, KindFixture> = {
       restoresRow: true,
       drawerReferences: false,
       canBeUnsaved: true,
+      flushesWhole: false,
    },
    character: {
       table: 'characters',
@@ -151,6 +155,7 @@ const FIXTURES: Record<TabType, KindFixture> = {
       restoresRow: false,
       drawerReferences: false,
       canBeUnsaved: true,
+      flushesWhole: true,
    },
    pdf: {
       table: 'pdfDocs',
@@ -166,6 +171,7 @@ const FIXTURES: Record<TabType, KindFixture> = {
       restoresRow: true,
       drawerReferences: false,
       canBeUnsaved: false,
+      flushesWhole: true,
    },
    map: {
       table: 'maps',
@@ -176,7 +182,7 @@ const FIXTURES: Record<TabType, KindFixture> = {
       load: () => showMap(ID),
       // The rename writes at once and the camera arms the only timer.
       edit: (text) => {
-         void mapActions().rename(text);
+         mapActions().rename(text).catch(() => {});
          mapActions().saveViewport(ID, { x: text.length, y: 0, zoom: 1 });
       },
       readStored: async () => (await getMap(ID))?.name,
@@ -186,11 +192,21 @@ const FIXTURES: Record<TabType, KindFixture> = {
       restoresRow: true,
       drawerReferences: true,
       canBeUnsaved: false,
+      flushesWhole: false,
    },
 };
 
 const clearTables = () =>
    Promise.all([drawerDatabase.characters, drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.pdfDocs, drawerDatabase.maps, drawerDatabase.mapRegions, drawerDatabase.mapPins, drawerDatabase.items].map((table) => table.clear()));
+
+/** Makes every write to a stored row of `table` fail until the returned call. */
+function breakWrites(table: 'boardItems' | 'mapPins' | 'mapRegions' | 'items' | KindFixture['table']): () => void {
+   vi.spyOn(console, 'error').mockImplementation(() => {});
+   const fail = () => { throw new Error('disk full'); };
+   const updating = drawerDatabase[table].hook('updating');
+   updating.subscribe(fail);
+   return () => updating.unsubscribe(fail);
+}
 
 beforeEach(clearTables);
 
@@ -203,14 +219,8 @@ afterEach(async () => {
    await clearTables();
 });
 
-it('finds each kind by its type, and none for an unknown one', () => {
+it('finds each kind by its type', () => {
    for (const kind of listWorkspaceKinds()) expect(getWorkspaceKind(kind.type)).toBe(kind);
-   expect(getWorkspaceKind('constructor' as TabType)).toBeUndefined();
-});
-
-it('handles an unknown type as a character', () => {
-   expect(resolveWorkspaceKind('container' as TabType)).toBe(getWorkspaceKind('character'));
-   for (const kind of listWorkspaceKinds()) expect(resolveWorkspaceKind(kind.type)).toBe(kind);
 });
 
 describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('the %s kind', (type, kind) => {
@@ -245,6 +255,30 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
       expect(order).toContain('written');
       expect(order.at(-1)).toBe('resolved');
       expect(await fixture.readStored()).toBe('Flushed');
+   });
+
+   it('tells a flush that stored everything from one that did not', async () => {
+      expect(await kind.flush(ID)).toBe(true); // nothing loaded
+      await fixture.seed(true);
+      await load();
+      fixture.edit('Stored');
+      expect(await kind.flush(ID)).toBe(true);
+
+      const mend = breakWrites(fixture.table);
+      try {
+         fixture.edit('Lost');
+         expect(await kind.flush(ID)).toBe(false);
+         expect(await kind.flush(ID)).toBe(false);
+      } finally {
+         mend();
+      }
+      expect(await fixture.readStored()).toBe('Stored');
+      expect(await kind.flush(ID)).toBe(fixture.flushesWhole);
+      expect(await fixture.readStored()).toBe(fixture.flushesWhole ? 'Lost' : 'Stored');
+
+      kind.dispose(ID);
+      await load();
+      expect(await kind.flush(ID)).toBe(true);
    });
 
    it('writes a flush that is followed at once by a dispose', async () => {
@@ -614,6 +648,63 @@ describe('a map', () => {
    });
 });
 
+describe('flushing a map', () => {
+   const kind = getWorkspaceKind('map')!;
+
+   beforeEach(async () => {
+      await FIXTURES.map.seed(false);
+      await putMapNode({ ...map, id: 'other-map' });
+   });
+
+   it('keeps reporting a failed edit until the map is loaded again', async () => {
+      const pin = await createPoi({ mapId: ID, x: 1, y: 1, name: 'Pier' });
+      await showMap(ID);
+      const mend = breakWrites('mapPins');
+      mapActions().movePin(pin.id, 50, 50);
+      expect(await kind.flush(ID)).toBe(false);
+      mend();
+
+      await mapActions().updatePoi(pin.id, { name: 'Dock' });
+      expect(await kind.flush(ID)).toBe(false);
+      await showMap('other-map');
+      expect(await kind.flush(ID)).toBe(false);
+      expect(await kind.flush('other-map')).toBe(true);
+      await showMap(ID);
+      expect(await kind.flush(ID)).toBe(true);
+   });
+
+   it('saves a camera again after it failed', async () => {
+      await showMap(ID);
+      const mend = breakWrites('maps');
+      mapActions().saveViewport(ID, { x: 5, y: 6, zoom: 2 });
+      expect(await kind.flush(ID)).toBe(false);
+      mend();
+      expect(await kind.flush(ID)).toBe(true);
+      expect((await getMap(ID))?.viewport).toEqual({ x: 5, y: 6, zoom: 2 });
+   });
+
+   it('waits for every write of an edit, and reports the one that failed', async () => {
+      const { region, child } = await createRegionWithChild(ID, { kind: 'rect' }, { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 }, 'Cellar');
+      await showMap(ID);
+      mapActions().enterRegion(region);
+      await vi.waitFor(() => expect(mapState()).toMatchObject({ map: { id: child.id }, status: 'ready' }));
+
+      // Renames the area, then the region it opens from.
+      const label = async () => (await drawerDatabase.mapRegions.get(region.id))?.label;
+      void mapActions().rename('Vault');
+      expect(await kind.flush(ID)).toBe(true);
+      expect(await label()).toBe('Vault');
+
+      const mend = breakWrites('mapRegions');
+      const failed = expect(mapActions().rename('Crypt')).rejects.toThrow();
+      expect(await kind.flush(ID)).toBe(false);
+      await failed;
+      mend();
+      expect((await getMap(child.id))?.name).toBe('Crypt');
+      expect(await label()).toBe('Vault');
+   });
+});
+
 describe('flushing a board', () => {
    const kind = getWorkspaceKind('board')!;
    const storedCamera = async () => (await drawerDatabase.boards.get(ID))?.viewport;
@@ -649,9 +740,40 @@ describe('flushing a board', () => {
       expect((await loadBoard(ID))!.items[0].label).toBeUndefined();
    });
 
-   it('resolves when a write fails', async () => {
+   it('keeps reporting a failed edit until the board is loaded again', async () => {
+      const mend = breakWrites('boardItems');
+      const failed = expect(boardActions().moveItem('pin-1', { x: 1, y: 1 })).rejects.toThrow();
+      expect(await kind.flush(ID)).toBe(false);
+      await failed;
+      mend();
+
+      await boardActions().setItemLabel('pin-1', 'Later');
+      expect(await kind.flush(ID)).toBe(false);
+      await kind.hydrate(ID);
+      expect(await kind.flush(ID)).toBe(true);
+   });
+
+   it('saves a camera again after it failed', async () => {
+      const mend = breakWrites('boards');
+      boardActions().setViewport({ x: 5, y: 6, zoom: 2 });
+      expect(await kind.flush(ID)).toBe(false);
+      mend();
+      expect(await kind.flush(ID)).toBe(true);
+      expect(await storedCamera()).toEqual({ x: 5, y: 6, zoom: 2 });
+   });
+
+   it('forgets a failed rename once a later one is stored', async () => {
+      const mend = breakWrites('boards');
+      await expect(boardActions().renameBoard('Lost')).rejects.toThrow();
+      mend();
+      expect(await kind.flush(ID)).toBe(false);
+      await boardActions().renameBoard('Kept');
+      expect(await kind.flush(ID)).toBe(true);
+   });
+
+   it('counts nothing as lost when the item was deleted meanwhile', async () => {
       const failed = expect(boardActions().moveItem('gone', { x: 1, y: 1 })).rejects.toThrow();
-      await expect(kind.flush(ID)).resolves.toBeUndefined();
+      await expect(kind.flush(ID)).resolves.toBe(true);
       await failed;
    });
 

@@ -2,7 +2,7 @@
 import { useMapStore } from '@/lib/stores/mapStore';
 
 // -- Repository Imports --
-import { createMap, getMap, waitForMapWrites } from '@/lib/maps/mapRepository';
+import { createMap, getMap } from '@/lib/maps/mapRepository';
 import { deleteMapSubtree } from '@/lib/maps/mapCascade';
 import { reconcileMapItemOnPark, reloadDrawerIfOpen } from '@/lib/maps/mapDrawerItem';
 import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
@@ -65,10 +65,7 @@ export const mapKind = {
    isDirty: (id) => hasUnsavedWork({ id, type: 'map' }),
 
    markSaved: () => {},
-   flush: (id) => {
-      if (isResident(id)) mapState().actions.flushViewport();
-      return waitForMapWrites();
-   },
+   flush: (id) => mapState().actions.flush(id),
    dispose,
    close: async (id) => {
       dispose(id);

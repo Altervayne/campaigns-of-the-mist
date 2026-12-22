@@ -10,6 +10,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Input } from '@/components/ui/input';
 import { ColorPickerPopover } from '@/components/molecules/color/ColorPickerPopover';
 
+// -- Hook Imports --
+import { useBufferedEdit } from '@/hooks/useBufferedEdit';
+
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { CONNECTION_PALETTE } from '@/lib/board/boardConnections';
@@ -46,7 +49,7 @@ export function ConnectionLabelPopover({ style, onChange, onColorPreview }: {
    const [colorOpen, setColorOpen] = useState(false);
 
    // The commit reads from refs so it is correct from any close path and unaffected by stale closures.
-   // `null` = nothing was typed (the popover never opened), so a text flush is a no-op; without this an
+   // `null` = nothing was typed since it opened or last committed, so a text flush is a no-op; without this an
    // unmount right after mount (StrictMode, a remount) would commit an empty string and wipe the label.
    const pendingRef = useRef<string | null>(null);
    const styleRef = useRef(style);
@@ -73,12 +76,12 @@ export function ConnectionLabelPopover({ style, onChange, onColorPreview }: {
    const applyRef = useRef(applyLabel);
    useEffect(() => { applyRef.current = applyLabel; });
    useEffect(() => () => { applyRef.current(); }, []);
+   useBufferedEdit(() => applyLabel());
 
    const openWith = (next: boolean) => {
       if (next) {
-         const seed = styleRef.current.label ?? '';
-         setValue(seed);
-         pendingRef.current = seed;
+         setValue(styleRef.current.label ?? '');
+         pendingRef.current = null;
       } else {
          applyLabel();
       }

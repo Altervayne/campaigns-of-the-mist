@@ -60,7 +60,7 @@ export const noteKind = {
    isDirty: (id) => hasUnsavedWork({ id, type: 'note' }),
 
    markSaved: (id) => getOrCreateNoteInstance(id).getState().actions.setHasUnsavedChanges(false),
-   flush: (id) => peekNoteInstance(id)?.getState().actions.flush() ?? Promise.resolve(),
+   flush: (id) => peekNoteInstance(id)?.getState().actions.flush() ?? Promise.resolve(true),
    dispose: disposeNoteInstance,
    close: async (id) => {
       // The editor flushes on unmount, so the live note holds the latest content.

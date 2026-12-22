@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import cuid from 'cuid';
 
 // -- Map Data Layer Imports --
-import { getMap, renameMap, setMapChromeScale, setMapImage, setMapScale, setMapTilesetStatus, setMapViewLocked, updateAssembly, updateViewport } from '@/lib/maps/mapRepository';
+import { getMap, renameMap, setMapChromeScale, setMapImage, setMapScale, setMapTilesetStatus, setMapViewLocked, updateAssembly, updateViewport, waitForMapWrites } from '@/lib/maps/mapRepository';
 import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
@@ -32,9 +32,13 @@ import { createCommandEngine, type Command, type CommandEngine } from '@/lib/his
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 import { useTagsStore } from '@/lib/stores/tagsStore';
 
+// -- Utils Imports --
+import { createWriteTracker } from '@/lib/save/writeTracker';
+
 // -- Type Imports --
 import type { AssemblyImage, MapDims, MapMeasurement, MapNode, MapPath, MapPathHandle, MapPin, MapPoi, MapQuickPin, MapRegion, MapRegionBounds, MapScale, MapTileset, QuickPinType, RegionShape, RegionTransform } from '@/lib/types/map';
 import type { Viewport } from '@/lib/types/board';
+import type { WriteTracker } from '@/lib/save/writeTracker';
 
 /*
  * The React-facing view of the active map TAB, fronting the Dexie map repositories. A module-level
@@ -435,6 +439,13 @@ export interface MapStoreState {
       saveViewport: (mapId: string, viewport: Viewport) => void;
       /** Immediately persists any pending viewport save (called on surface unmount and on park). */
       flushViewport: () => void;
+      /**
+       * Persists the pending camera when the tab of `rootId` is active, then resolves once every edit made under
+       * that tab has settled. An edit of several writes counts as one. Resolves to `false` when one failed, or
+       * when an earlier one did since the tab was last loaded. Never rejects. Image imports, map linking and tile
+       * generation are not waited for.
+       */
+      flush: (rootId: string) => Promise<boolean>;
       /** Publishes the surface's live zoom for the toolbar readout. */
       setLiveZoom: (zoom: number) => void;
       /** Requests a fit-to-view on the resident surface (from the toolbar's Fit control). */
@@ -533,7 +544,18 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    let navRunId = 0;
    let transitionCounter = 0;
 
-   /** Persists the pending viewport now (best-effort), clearing the pending slot and timer. */
+   // The edits under way and the failures of each tab, keyed by tab-root id. Kept past a switch away, so an edit
+   // still settling then is not missed; reset when the tab loads again.
+   const writesByTab: Record<string, WriteTracker> = {};
+   const tabWrites = (rootId: string): WriteTracker => (writesByTab[rootId] ??= createWriteTracker());
+   const activeWrites = (): WriteTracker => tabWrites(get().activeMapId ?? '');
+   /** Wraps an action that writes outside a command, or before one, so each call counts as one edit. */
+   const tracked = <A extends unknown[], R>(action: (...args: A) => Promise<R>) => (...args: A): Promise<R> => activeWrites().track(action(...args));
+
+   /**
+    * Persists the pending viewport now (best-effort), clearing the timer. A camera that fails to save goes back in
+    * the slot for the next flush, unless a newer one is there.
+    */
    const flushPendingViewport = (): void => {
       if (viewportTimer) {
          clearTimeout(viewportTimer);
@@ -542,8 +564,9 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
       const pending = pendingViewport;
       pendingViewport = null;
       if (pending) {
-         void updateViewport(pending.mapId, pending.viewport).catch((error) => {
+         void activeWrites().track(updateViewport(pending.mapId, pending.viewport), `viewport:${pending.mapId}`).catch((error) => {
             console.error('Map viewport save failed:', error);
+            pendingViewport ??= pending;
          });
       }
    };
@@ -852,11 +875,13 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
    const runMapMutation = (command: Command, opts: { resync?: () => Promise<void>; additive?: boolean } = {}): Promise<void> => {
       const engine = mapActiveEngine;
       if (!engine) return Promise.resolve();
+      const writes = activeWrites();
       const run = mutationTail.then(async () => {
          try {
             await engine.execute(command);
          } catch (error) {
             console.error('Map command failed:', error);
+            writes.fail();
             await resyncDisplayedNode();
             return;
          }
@@ -865,7 +890,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          if (!opts.additive && opts.resync) await opts.resync();
       });
       mutationTail = run.catch(() => {});
-      return run;
+      return writes.track(run);
    };
 
    /**
@@ -998,6 +1023,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             // never carries one map's stacks into another.
             clearMapEngines();
             const runId = ++navRunId;
+            if (id !== null) tabWrites(id).reset();
 
             if (id === null) {
                set({ activeMapId: null, nav: EMPTY_NAV, map: null, regions: [], brokenLinkRegionIds: [], extractableRegionIds: [], regionOpRequest: null, pins: [], selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, openPlaces: [], selectedAssemblyIds: [], legend: [], dimmedLegendKeys: [], hiddenTagIds: [], legendVisibilityMode: 'dim', armedLegendKey: null, viewLocked: false, status: 'idle', tool: 'select', transition: null, importing: false, tiling: null });
@@ -1054,6 +1080,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             legendCache = {};
             loadedLineageRoot = null;
             clearMapEngines();
+            tabWrites(rootId).reset();
             const runId = ++navRunId;
             setActiveEngine(engineForNode(rootId));
             set({
@@ -1182,7 +1209,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          setRegionKind: (regionKind) => set({ regionKind }),
          setRegularSides: (sides) => set({ regularSides: clampRegularSides(sides) }),
          setMeasureKind: (measureKind) => set({ measureKind }),
-         createRegionShape: async (shape, transform) => {
+         createRegionShape: tracked(async (shape, transform) => {
             const parentId = get().nav.currentNodeId;
             if (!parentId) return;
             // A fresh region adopts the toolbar's armed colour (when set).
@@ -1192,13 +1219,13 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             // leaves it selected (and the selection toolbar available). Other open windows stay open.
             if (get().nav.currentNodeId === parentId) set((state) => ({ regions: [...state.regions, region], tool: 'select', openPlaces: addOrFocus(state.openPlaces, { kind: 'region', id: region.id }), selectedRegionId: region.id, selectedPinId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }));
             await runMapMutation(createAddRegionCommand(region, child), { additive: true });
-         },
+         }),
          createRegion: async (bounds) => {
             // A drawn bbox becomes a box-carried shape: center -> origin, size -> scaleX/scaleY, rotation 0.
             const { shape, transform } = regionShapeFromBounds(get().regionKind, bounds, get().regularSides);
             await get().actions.createRegionShape(shape, transform);
          },
-         deleteRegion: async (regionId) => {
+         deleteRegion: tracked(async (regionId) => {
             const target = get().regions.find((entry) => entry.id === regionId);
             // Snapshot the subtree ONCE up front: it seeds the command's undo capture and sizes the undo toast.
             const snapshot = await snapshotRegionSubtree(regionId);
@@ -1214,8 +1241,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                const nested = snapshot.regions.length + snapshot.pins.length;
                notifyRegionDeleted(target?.label ?? '', nested, () => void get().actions.undo());
             }
-         },
-         updateRegionDetail: async (id, patch) => {
+         }),
+         updateRegionDetail: tracked(async (id, patch) => {
             const region = get().regions.find((entry) => entry.id === id);
             if (!region) return;
             // Capture the OLD value of exactly the patched keys, so undo restores just those.
@@ -1240,7 +1267,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }
             set((state) => ({ regions: state.regions.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)) }));
             await runMapMutation(createRegionRowCommand(id, before, patch, { childRename }), { additive: true });
-         },
+         }),
          previewRegionTextureScale: (id, scale) => {
             // In-memory only: the map re-skins live as the slider drags; the release persists once via a command.
             if (!regionTexturePreviewBefore || regionTexturePreviewBefore.id !== id) {
@@ -1340,7 +1367,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
          },
          requestRegionOp: (op, regionId) => set({ regionOpRequest: { op, regionId }, selectedRegionId: regionId }),
          clearRegionOp: () => set({ regionOpRequest: null }),
-         extractRegion: async (regionId, name, parentFolderId) => {
+         extractRegion: tracked(async (regionId, name, parentFolderId) => {
             const region = get().regions.find((entry) => entry.id === regionId);
             if (!region || region.target.kind !== 'owned') return null;
             const childId = region.target.childMapId;
@@ -1355,25 +1382,25 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             await resyncDisplayedNode();
             return {
                newRootId,
-               undo: async () => {
+               undo: tracked(async () => {
                   await undo();
                   if (renamed && originalName !== undefined) await renameMap(childId, originalName);
                   await resyncDisplayedNode();
-               },
+               }),
             };
-         },
+         }),
          linkRegion: async (regionId, targetMapId, confirmReap) => {
             if (!get().regions.some((entry) => entry.id === regionId)) return null;
             const { reapedNonEmpty, undo } = await linkMapToRegion(regionId, targetMapId, { confirmReap });
             await resyncDisplayedNode();
-            return { reapedNonEmpty, undo: async () => { await undo(); await resyncDisplayedNode(); } };
+            return { reapedNonEmpty, undo: tracked(async () => { await undo(); await resyncDisplayedNode(); }) };
          },
-         convertRegionLink: async (regionId) => {
+         convertRegionLink: tracked(async (regionId) => {
             if (!get().regions.some((entry) => entry.id === regionId)) return;
             await convertLinkToOwned(regionId);
             await resyncDisplayedNode();
-         },
-         placePoi: async (x, y) => {
+         }),
+         placePoi: tracked(async (x, y) => {
             const mapId = get().nav.currentNodeId;
             if (!mapId) return;
             // A fresh POI adopts the toolbar's armed colour (when set).
@@ -1383,7 +1410,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                get().actions.openPoi(poi.id); // opens (or focuses) its window and selects it
             }
             await runMapMutation(createAddPinCommand(poi), { additive: true });
-         },
+         }),
          movePin: (id, x, y) => {
             // Optimistic in-memory move; one coalesced undo step per drag (the engine merges the per-frame burst).
             const pin = get().pins.find((entry) => entry.id === id);
@@ -1417,7 +1444,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }));
             await runMapMutation(createDeletePinCommand(pin), { additive: true });
          },
-         promoteQuickPin: async (id) => {
+         promoteQuickPin: tracked(async (id) => {
             const pin = get().pins.find((entry): entry is MapQuickPin => entry.id === id && entry.kind === 'quick');
             if (!pin) return;
             // Snapshot the legend type's look (icon + colour) so the POI stays recognizable; it then stands alone,
@@ -1430,7 +1457,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                get().actions.openPoi(poi.id);
             }
             await runMapMutation(createPromotePinCommand(pin, poi), { additive: true });
-         },
+         }),
          selectPin: (id) => set({ selectedPinId: id, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),
          selectRegion: (id) => set({ selectedRegionId: id, selectedPinId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null }),
          selectPath: (id) => set({ selectedPathId: id, selectedPinId: null, selectedRegionId: null, selectedMeasurementId: null, activeVertex: null }),
@@ -1596,7 +1623,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             await runMapMutation(createNodeFieldCommand(nodeId, 'measurements', before, after), { additive: true });
          },
          toggleMeasurementsVisible: () => set((state) => ({ measurementsVisible: !state.measurementsVisible })),
-         toggleChromeScale: async () => {
+         toggleChromeScale: tracked(async () => {
             const id = get().nav.currentNodeId;
             const node = get().map;
             if (!id || !node) return;
@@ -1604,8 +1631,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             await setMapChromeScale(id, next);
             if (get().nav.currentNodeId === id) set((state) => (state.map ? { map: { ...state.map, chromeScalesWithZoom: next } } : {}));
             bumpRevision();
-         },
-         setMapMode: async (mode) => {
+         }),
+         setMapMode: tracked(async (mode) => {
             const rootId = displayedRootId(get().nav);
             if (!rootId) return;
             const next = mode === 'view';
@@ -1616,7 +1643,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             // Locking to View forces the select tool and drops authoring-only ephemerals; a reading selection stays.
             set(next ? { viewLocked: true, tool: 'select', activeVertex: null, selectedAssemblyIds: [], snapIndicator: null } : { viewLocked: false });
             bumpRevision();
-         },
+         }),
          toggleMapMode: () => { void get().actions.setMapMode(get().viewLocked ? 'edit' : 'view'); },
          setSnapIndicator: (value) => set((state) => (state.snapIndicator === value ? {} : { snapIndicator: value })),
          openPoi: (id) => {
@@ -1682,14 +1709,14 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }
          },
          armLegendKey: (key) => set({ armedLegendKey: key }),
-         stampQuickPin: async (x, y) => {
+         stampQuickPin: tracked(async (x, y) => {
             const mapId = get().nav.currentNodeId;
             const legendKey = get().armedLegendKey;
             if (!mapId || !legendKey) return;
             const pin = await createQuickPin({ mapId, legendKey, x, y });
             if (get().nav.currentNodeId === mapId) set((state) => ({ pins: [...state.pins, pin] }));
             await runMapMutation(createAddPinCommand(pin), { additive: true });
-         },
+         }),
          toggleLegendDim: (key) =>
             set((state) => ({
                dimmedLegendKeys: state.dimmedLegendKeys.includes(key)
@@ -1725,7 +1752,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                set({ importing: false });
             }
          },
-         enterAssemble: async () => {
+         enterAssemble: tracked(async () => {
             const node = get().map;
             if (!node) return;
             // Seed the assembly with the baked image as its base layer the first time in, so Assemble reads
@@ -1737,7 +1764,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             }
             set({ tool: 'assemble', selectedPinId: null, selectedRegionId: null, selectedPathId: null, selectedMeasurementId: null, activeVertex: null, selectedAssemblyIds: [], openPlaces: [] });
             bumpRevision();
-         },
+         }),
          addAssemblyImage: async (file) => {
             const id = get().nav.currentNodeId;
             if (!id) return;
@@ -1835,15 +1862,17 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                set({ importing: false });
             }
          },
-         setScale: async (nodeId, scale) => {
+         setScale: tracked(async (nodeId, scale) => {
             // Direct persist, then mirror onto the in-memory node if it is still the displayed one. Never undoable.
             await setMapScale(nodeId, scale);
             set((state) => (state.map && state.map.id === nodeId ? { map: { ...state.map, scale: scale ?? undefined } } : {}));
             bumpRevision();
-         },
-         rename: async (name) => {
+         }),
+         rename: tracked(async (name) => {
             const id = get().nav.currentNodeId;
             if (!id) return;
+            let itemRename: Promise<void> | undefined;
+            const writes = activeWrites();
             await renameMap(id, name);
             const node = get().map;
             // A child node's name IS its parent region's label; sync the region so entering it again shows this name.
@@ -1852,7 +1881,7 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                if (region) await updateRegion(region.id, { label: name });
             } else if (node && node.parentMapId == null) {
                // A root's name is its own drawer item's name: sync the denormalized `MAP` item (db.maps is the source).
-               void syncMapItemName(id, name).catch((error) => {
+               itemRename = writes.track(syncMapItemName(id, name)).catch((error) => {
                   console.error('Failed to sync map drawer item name:', error);
                });
             }
@@ -1863,7 +1892,8 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
                }));
             }
             bumpRevision();
-         },
+            await itemRename;
+         }),
          saveViewport: (mapId, viewport) => {
             viewportCache[mapId] = viewport; // immediate in-session cache, no render
             pendingViewport = { mapId, viewport };
@@ -1871,22 +1901,30 @@ export const useMapStore = create<MapStoreState>()((set, get) => {
             viewportTimer = setTimeout(flushPendingViewport, VIEWPORT_SAVE_DEBOUNCE_MS);
          },
          flushViewport: () => flushPendingViewport(),
+         flush: async (rootId) => {
+            if (get().activeMapId === rootId) flushPendingViewport();
+            const writes = tabWrites(rootId);
+            await writes.settled();
+            // Covers what reaches the database without passing through this store's edits.
+            const settled = await waitForMapWrites();
+            return settled && writes.allStored();
+         },
          setLiveZoom: (zoom) => { if (get().liveZoom !== zoom) set({ liveZoom: zoom }); },
          requestFit: () => set((state) => ({ fitNonce: state.fitNonce + 1 })),
          requestResetZoom: () => set((state) => ({ resetZoomNonce: state.resetZoomNonce + 1 })),
          centerOn: (x, y) => set((state) => ({ centerNonce: state.centerNonce + 1, centerTarget: { x, y } })),
-         undo: async () => {
+         undo: tracked(async () => {
             // Gate on a fully loaded node: nav swaps the stack synchronously but `loadNode` is async, so a
             // keypress mid-load must not revert against rows that have not landed.
             if (get().status !== 'ready' || !mapActiveEngine) return;
             await mapActiveEngine.undo();
             await resyncDisplayedNode();
-         },
-         redo: async () => {
+         }),
+         redo: tracked(async () => {
             if (get().status !== 'ready' || !mapActiveEngine) return;
             await mapActiveEngine.redo();
             await resyncDisplayedNode();
-         },
+         }),
       },
    };
 });

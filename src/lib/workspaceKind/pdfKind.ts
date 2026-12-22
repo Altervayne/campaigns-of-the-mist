@@ -16,7 +16,7 @@ async function hydrate(id: string): Promise<boolean> {
    return true;
 }
 
-/** PDFs: only annotations change, and they autosave to the row and the drawer copy, so a pdf is never unsaved. */
+/** PDFs: only annotations change, and they autosave to the row and the drawer copy, so a pdf is unsaved only when that fails. */
 export const pdfKind = {
    type: 'pdf',
    supportedOnMobile: false,
@@ -58,7 +58,7 @@ export const pdfKind = {
    isDirty: (id) => hasUnsavedWork({ id, type: 'pdf' }),
 
    markSaved: () => {},
-   flush: (id) => peekPdfInstance(id)?.getState().actions.flush() ?? Promise.resolve(),
+   flush: (id) => peekPdfInstance(id)?.getState().actions.flush() ?? Promise.resolve(true),
    dispose: disposePdfInstance,
    close: async (id) => {
       // The drawer copy is the durable source, so pending annotations reach it before the row goes. The flush

@@ -34,6 +34,15 @@ import type { TableModel, ColumnAlign } from '@/lib/notes/noteFormat';
 
 const CSS_ALIGN: Record<ColumnAlign, string> = { none: 'left', left: 'left', center: 'center', right: 'right' };
 
+/** How each mounted cell commits its text. */
+const cellCommits = new WeakMap<Element, () => void>();
+
+/** Commits the cell being typed in, if it is one of `view`'s. The grid is rebuilt, so the caret leaves the cell. */
+export function commitFocusedTableCell(view: EditorView): void {
+   const focused = document.activeElement;
+   if (focused && view.dom.contains(focused)) cellCommits.get(focused)?.();
+}
+
 /** The bag of table actions a menu invokes; each is pre-bound to a target cell (right-clicked on desktop,
  *  the caret's cell on mobile). Move ops apply to the target's row/column; the caret follows the moved cell. */
 export interface TableActions {
@@ -374,6 +383,7 @@ export class NoteTableWidget extends WidgetType {
             if (!document.activeElement?.classList.contains('cm-note-table-cell')) this.controller.onCaretCell?.(null);
          });
       };
+      cellCommits.set(cell, () => this.commitCell(view, cell, row, col));
       cell.onkeydown = (e) => this.onCellKey(view, e, cell, row, col, model);
       cell.oncontextmenu = (e) => this.onContextMenu(view, e, row, col);
       return cell;

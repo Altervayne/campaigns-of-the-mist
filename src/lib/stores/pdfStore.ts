@@ -266,9 +266,10 @@ export interface PdfState {
       /**
        * Immediately persists the current annotations onto the row + drawer copy AND disarms any pending
        * debounce. The reader calls this on unmount (a tab switch fires no blur), and the close path calls it
-       * before reaping the row, so the last stroke lands and no stale timer can fire late. Awaitable.
+       * before reaping the row, so the last stroke lands and no stale timer can fire late. Resolves once the
+       * writes have settled, to whether they landed; a failed one is logged, never thrown.
        */
-      flush: () => Promise<void>;
+      flush: () => Promise<boolean>;
       /** Flushes then plain-saves the linked drawer copy. Reports whether a linked item was updated. */
       saveToDrawer: () => Promise<SavePdfToDrawerResult>;
       /** Links an unlinked working pdf to a fresh drawer item id (flushing first) and returns its aggregate to seed the copy. */
@@ -568,13 +569,15 @@ export function createPdfStore(options: { saveDebounceMs?: number } = {}) {
                debouncedSave.cancel();
                debouncedSaveLastPage.cancel();
                const { doc, drawerItemId, pdfId, currentPage } = get();
-               if (!doc) return;
+               if (!doc) return true;
                try {
                   // Land the final reading position too - the page debounce may not have fired before close.
                   if (pdfId) await savePdfLastPage(pdfId, currentPage, drawerItemId);
                   await savePdfToLinkedDrawerItem(doc, drawerItemId);
+                  return true;
                } catch (error) {
                   console.error('Pdf flush failed:', error);
+                  return false;
                }
             },
 

@@ -112,9 +112,9 @@ export interface PersistenceHandle {
    hydrate(character: Character, drawerItemId?: string): void;
    /**
     * Writes the current character immediately, cancelling any pending debounce. Call before detach. Resolves
-    * once the write has settled; a failed one is logged, never thrown.
+    * once the write has settled, to whether it landed; a failed one is logged, never thrown.
     */
-   flush(): Promise<void>;
+   flush(): Promise<boolean>;
    /** Cancels the pending debounce and unsubscribes. Does not save, call {@link PersistenceHandle.flush} first. */
    detach(): void;
 }
@@ -167,10 +167,13 @@ export function attachPersistenceHandle(characterId: string, instance: Character
       async flush() {
          debouncedSave.cancel();
          const character = instance.getState().character;
-         if (character) {
-            await saveCharacter(character).catch((error) => {
-               console.error('Character flush save to IndexedDB failed:', error);
-            });
+         if (!character) return true;
+         try {
+            await saveCharacter(character);
+            return true;
+         } catch (error) {
+            console.error('Character flush save to IndexedDB failed:', error);
+            return false;
          }
       },
       detach() {
@@ -183,9 +186,12 @@ export function attachPersistenceHandle(characterId: string, instance: Character
    return handle;
 }
 
-/** Saves the character of `characterId` now, resolving once the write has settled. A no-op without a handle. */
-export function flushPersistenceHandle(characterId: string): Promise<void> {
-   return handles.get(characterId)?.flush() ?? Promise.resolve();
+/**
+ * Saves the character of `characterId` now, resolving to whether it is stored once the write has settled. A no-op
+ * without a handle.
+ */
+export function flushPersistenceHandle(characterId: string): Promise<boolean> {
+   return handles.get(characterId)?.flush() ?? Promise.resolve(true);
 }
 
 /**

@@ -144,7 +144,7 @@ describe('pdf store annotations', () => {
 
    it('flush resolves without writing when no doc is loaded', async () => {
       const useStore = createPdfStore({ saveDebounceMs: 5 });
-      await expect(useStore.getState().actions.flush()).resolves.toBeUndefined();
+      await expect(useStore.getState().actions.flush()).resolves.toBe(true);
    });
 });
 

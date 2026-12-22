@@ -78,8 +78,13 @@ export interface WorkspaceKind {
    // -- Saving and teardown --
    /** Clears the unsaved flag of `id`. */
    markSaved: (id: string) => void;
-   /** Writes pending edits now. Reads them before returning, and resolves once every write under way has settled. */
-   flush: (id: string) => Promise<void>;
+   /**
+    * Writes pending edits now. Reads them before returning, and resolves once every write under way has settled:
+    * to `true` when everything of `id` is stored, or nothing is loaded, and to `false` when a write failed. A kind
+    * that saves piece by piece also answers `false` for an earlier failure whose content it cannot write again,
+    * until the document is loaded again. Never rejects.
+    */
+   flush: (id: string) => Promise<boolean>;
    /** Drops the live instance and keeps the row. Call `flush` first: a kind may drop what is still pending. */
    dispose: (id: string) => void;
    /**
