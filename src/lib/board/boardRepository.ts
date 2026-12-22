@@ -169,6 +169,17 @@ export function saveBoardViewport(id: string, viewport: Viewport): Promise<void>
    });
 }
 
+/**
+ * Persists a board's grid and/or background, refreshing `updatedAt`. Writes only the given fields and never
+ * creates a row, so a save that races a close is a no-op.
+ */
+export function saveBoardAppearance(id: string, patch: Partial<Pick<BoardRecord, 'grid' | 'background'>>): Promise<void> {
+   if (demoBoardBackend.ownsBoard(id)) return demoBoardBackend.saveBoardAppearance(id, patch);
+   return runWriteTransaction([db.boards], async () => {
+      await db.boards.update(id, { ...patch, updatedAt: Date.now() });
+   });
+}
+
 /** Renames a board, refreshing `updatedAt`. Throws {@link BoardNotFoundError} if absent. */
 export function renameBoard(id: string, name: string): Promise<void> {
    if (demoBoardBackend.ownsBoard(id)) return demoBoardBackend.renameBoard(id, name);
@@ -197,11 +208,11 @@ export function deleteBoard(id: string): Promise<void> {
 //  Items
 // ==================
 
-/** Inserts or replaces a single board item. */
+/** Inserts or replaces a single board item. A no-op when its board is gone, so a write that races a close leaves no orphan. */
 export function addItem(record: BoardItemRecord): Promise<void> {
    if (demoBoardBackend.ownsBoard(record.boardId)) return demoBoardBackend.putItem(record);
-   return runWriteTransaction([db.boardItems], async () => {
-      await db.boardItems.put(record);
+   return runWriteTransaction([db.boards, db.boardItems], async () => {
+      if (await db.boards.get(record.boardId)) await db.boardItems.put(record);
    });
 }
 

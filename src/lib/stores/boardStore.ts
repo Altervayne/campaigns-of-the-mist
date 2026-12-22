@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import cuid from 'cuid';
 
 // -- Board Data Layer Imports --
-import { getBoard, linkBoardToDrawerItem, listItems, loadBoard, renameBoard as renameBoardRecord, saveBoard, saveBoardLayerSeq, saveBoardToLinkedDrawerItem, saveBoardViewport, updateItem } from '@/lib/board/boardRepository';
+import { linkBoardToDrawerItem, listItems, loadBoard, renameBoard as renameBoardRecord, saveBoardAppearance, saveBoardLayerSeq, saveBoardToLinkedDrawerItem, saveBoardViewport, updateItem } from '@/lib/board/boardRepository';
 import { DEFAULT_BOARD_GRID } from '@/lib/board/boardRecords';
 import { createBoardCommandEngine } from '@/lib/board/boardCommandEngine';
 import { BoardNotFoundError } from '@/lib/board/boardErrors';
@@ -991,12 +991,10 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
             setGrid: tracked(async (grid) => {
                const boardId = get().boardId;
                if (!boardId) return;
-               // A discrete choice: apply, persist immediately (with the live camera, so an
-               // in-flight viewport debounce isn't clobbered), and dirty the board. Not undoable.
+               // A discrete choice: apply, persist immediately, and dirty the board. Not undoable.
                set({ grid });
                markDirty();
-               const record = await getBoard(boardId);
-               if (record) await saveBoard({ ...record, grid, viewport: get().viewport });
+               await saveBoardAppearance(boardId, { grid });
             }, 'grid'),
 
             previewGrid: (grid) => { set({ grid }); },
@@ -1004,12 +1002,10 @@ export function createBoardStore(options: { viewportSaveDebounceMs?: number } = 
             setBackground: tracked(async (background) => {
                const boardId = get().boardId;
                if (!boardId) return;
-               // Same discipline as setGrid: apply, persist immediately (with the live camera so an
-               // in-flight viewport debounce isn't clobbered), and dirty the board. Not undoable.
+               // Same discipline as setGrid: apply, persist immediately, and dirty the board. Not undoable.
                set({ background });
                markDirty();
-               const record = await getBoard(boardId);
-               if (record) await saveBoard({ ...record, background, viewport: get().viewport });
+               await saveBoardAppearance(boardId, { background });
             }, 'background'),
 
             previewBackground: (background) => { set({ background }); },

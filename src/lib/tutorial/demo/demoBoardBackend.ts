@@ -170,6 +170,12 @@ export async function saveBoardViewport(id: string, viewport: Viewport): Promise
    if (aggregate) aggregate.record = { ...aggregate.record, viewport, updatedAt: Date.now() };
 }
 
+/** {@link import('@/lib/board/boardRepository').saveBoardAppearance} for a demo board. Idempotent on an absent id. */
+export async function saveBoardAppearance(id: string, patch: Partial<Pick<BoardRecord, 'grid' | 'background'>>): Promise<void> {
+   const aggregate = boards.get(id);
+   if (aggregate) aggregate.record = { ...aggregate.record, ...structuredClone(patch), updatedAt: Date.now() };
+}
+
 /** {@link import('@/lib/board/boardRepository').renameBoard} for a demo board. */
 export async function renameBoard(id: string, name: string): Promise<void> {
    const aggregate = boards.get(id);
