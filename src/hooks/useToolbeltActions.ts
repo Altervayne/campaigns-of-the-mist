@@ -30,23 +30,18 @@ import {
 
 // -- Other Library Imports --
 import toast from 'react-hot-toast';
-import cuid from 'cuid';
 
 // -- Store Imports --
 import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
 import { getActiveCharacterStore } from '@/lib/character/characterStoreRegistry';
-import { useDrawerActions, useDrawerStore } from '@/lib/stores/drawerStore';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 import { useAppSettingsActions } from '@/lib/stores/appSettingsStore';
 
 // -- Hook Imports --
 import useCharacterTemporalStore from '@/hooks/useCharacterTemporalStore';
-import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 
 // -- Utils Imports --
 import { exportToFile, exportCharacterSheet } from '@/lib/utils/export-import';
-import { getDrawerItemDisplayPath } from '@/lib/drawer/drawerItemPath';
-import { saveCharacterToLinkedDrawerItem } from '@/lib/character/characterRepository';
 
 // -- Type Imports --
 import type { ToolbeltActions, ToolbeltAction, ToolbeltContext } from '@/lib/types/toolbelt';
@@ -58,10 +53,9 @@ import type { CardViewMode, Card, Tracker } from '@/lib/types/character';
  * Hook to build action lists for the Toolbelt based on the current context.
  * Returns both item-specific actions (the selected card/tracker) and global ones.
  */
-export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'trackers' | 'cards', onSaveToDrawer?: (item: Card | Tracker) => void, onEditCard?: (card: Card) => void, onImportUpdate?: () => void, onEditPortrait?: () => void, onCloseSheet?: () => void): ToolbeltActions {
+export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'trackers' | 'cards', onSaveToDrawer?: (item: Card | Tracker) => void, onEditCard?: (card: Card) => void, onImportUpdate?: () => void, onEditPortrait?: () => void, onCloseSheet?: () => void, onSaveCharacter?: () => void, onSaveCharacterAs?: () => void): ToolbeltActions {
 	const { t } = useTranslation();
 	const {
-		loadCharacter,
 		flipCard,
 		deleteCard,
 		removeJournal,
@@ -77,16 +71,12 @@ export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'tracke
       addStoryTheme
 	} = useCharacterActions();
 
-	const { setCardDialogOpen, setDrawerOpen } = useAppGeneralStateStore((state) => state.actions);
+	const { setCardDialogOpen } = useAppGeneralStateStore((state) => state.actions);
 
 	const { setDiceTrayOpen } = useAppSettingsActions();
 
-	const { initiateItemDrop, reloadCurrentFolder } = useDrawerActions();
-
 	// Workspace actions gate on a loaded character; read it reactively so the group appears/hides in step.
 	const character = useCharacterStore((state) => state.character);
-	// Save As reuses the shared desktop path, so mobile can't drift from it.
-	const { saveCharacterAsToDrawer } = useSaveToDrawer();
 
 	const { undo, redo, pastStates, futureStates } = useCharacterTemporalStore(
 		(state) => state,
@@ -147,53 +137,7 @@ export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'tracke
 			label: t('Toolbelt.saveCharacter'),
 			icon: Save,
 			group: 'workspace',
-			onClick: () => {
-				const character = getActiveCharacterStore()?.getState().character;
-				if (!character) return;
-
-				// "Save As": create a new drawer item and link it to the character.
-				// Also the fallback when an existing link is dangling (item deleted).
-				const saveAsNewDrawerItem = () => {
-					const newItemId = cuid();
-					const characterWithDrawerId = { ...character, drawerItemId: newItemId };
-					loadCharacter(character, newItemId);
-					setDrawerOpen(true);
-					const drawerCurrentFolderId = useDrawerStore.getState().currentFolderId;
-					initiateItemDrop({
-						game: character.game,
-						type: 'FULL_CHARACTER_SHEET',
-						content: characterWithDrawerId,
-						defaultName: character.name,
-						presetId: newItemId,
-						parentFolderId: drawerCurrentFolderId ?? undefined,
-					});
-				};
-
-				if (character.drawerItemId) {
-					const savedItemId = character.drawerItemId;
-					void (async () => {
-						try {
-							// Atomic cross-store save: working record + the
-							// linked drawer item, in one transaction.
-							const { linkedItemUpdated } = await saveCharacterToLinkedDrawerItem(character);
-							if (linkedItemUpdated) {
-								await reloadCurrentFolder();
-								const itemPath = await getDrawerItemDisplayPath(savedItemId);
-								toast.success(`${t('Notifications.character.saved')} ${itemPath}`);
-							} else {
-								// The linked drawer item was deleted: don't silently
-								// no-op the user's save, and fall back to Save As + notify.
-								saveAsNewDrawerItem();
-								toast(t('Notifications.character.linkedItemMissing'));
-							}
-						} catch {
-							toast.error(t('Notifications.drawer.actionFailed'));
-						}
-					})();
-				} else {
-					saveAsNewDrawerItem();
-				}
-			},
+			onClick: () => onSaveCharacter?.(),
 			show: !!character
 		});
 
@@ -203,7 +147,7 @@ export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'tracke
 			label: t('Toolbelt.saveCharacterAs'),
 			icon: SaveAll,
 			group: 'workspace',
-			onClick: () => { void saveCharacterAsToDrawer(); },
+			onClick: () => onSaveCharacterAs?.(),
 			show: !!character
 		});
 
@@ -578,7 +522,6 @@ export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'tracke
 		canRedo,
 		undo,
 		redo,
-		loadCharacter,
 		flipCard,
 		deleteCard,
 		removeJournal,
@@ -594,15 +537,13 @@ export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'tracke
 		addStoryTheme,
 		setCardDialogOpen,
 		setDiceTrayOpen,
-		initiateItemDrop,
-		reloadCurrentFolder,
-		setDrawerOpen,
 		character,
-		saveCharacterAsToDrawer,
 		onSaveToDrawer,
 		onEditCard,
 		onImportUpdate,
 		onEditPortrait,
 		onCloseSheet,
+		onSaveCharacter,
+		onSaveCharacterAs,
 	]);
 }

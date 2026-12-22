@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import { ThemeModeManager } from '@/components/providers/ThemeModeManager';
 import { ThemeClassManager } from '@/components/providers/ThemeClassManager';
 import { CardPaletteClassManager } from '@/components/providers/CardPaletteClassManager';
+import { NewerVersionGate } from '@/components/providers/NewerVersionGate';
 import { AppStartManagerProvider } from '@/components/providers/AppStartManager';
 import { ActiveCharacterStoreProvider } from '@/lib/character/ActiveCharacterStoreProvider';
 import { ActiveBoardStoreProvider } from '@/lib/board/ActiveBoardStoreProvider';
@@ -62,6 +63,8 @@ export default function App() {
         {/* Injects the active per-game card palettes into their own managed <style>; independent of the
             chrome theme class above. */}
         <CardPaletteClassManager>
+        {/* Below the theme managers, which read no database, and above everything that does. */}
+        <NewerVersionGate>
         {/* Resolution layer for the active character store. Hoisted above
             AppStartManagerProvider because that provider boots the active character
             and hosts the TutorialRunner, both of which consume the store; this
@@ -87,6 +90,7 @@ export default function App() {
             </ActiveNoteStoreProvider>
           </ActiveBoardStoreProvider>
         </ActiveCharacterStoreProvider>
+        </NewerVersionGate>
         </CardPaletteClassManager>
       </ThemeClassManager>
     </ThemeModeManager>

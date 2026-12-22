@@ -7,23 +7,21 @@ import { insertionIndexForBoundary } from '@/lib/utils/dragFeedback';
 // -- Store Imports --
 import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { getChildFolders, whenFolderTreeSettled } from '@/lib/drawer/drawerFolderTree';
-import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { getActiveBoardStore } from '@/lib/board/boardStoreRegistry';
 
 // -- Board Imports --
 import { boardDropPlacement } from '@/lib/board/boardDropPlacement';
 import { embeddedSpecForDrawerItem } from '@/lib/board/embedDrawerItem';
-import { importBoard } from '@/lib/board/boardRepository';
-import { importNote } from '@/lib/notes/noteRepository';
-import { importPdf } from '@/lib/pdf/pdfRepository';
+
+// -- Utils Imports --
+import { openDrawerItemTab } from '@/hooks/character-sheet/dnd/openDrawerItemTab';
 
 // -- Type Imports --
 import type { DragEndEvent } from '@dnd-kit/core';
 import type { DragEndDeps, DragEndSnapshot, DragEndTarget } from '@/hooks/character-sheet/dnd/dragEndDeps';
-import type { Board, Journal, Note } from '@/lib/types/board';
+import type { Journal } from '@/lib/types/board';
 import type { Character, Card as CardData, Tracker } from '@/lib/types/character';
 import type { DrawerItem } from '@/lib/types/drawer';
-import type { PdfDocument } from '@/lib/types/pdf';
 
 /*
  * The two drawer-sourced routes: the geometry-resolved in-drawer move, which runs BEFORE the `!over`
@@ -171,37 +169,7 @@ export function routeDrawerDrag(
          openCharacterTab(characterData, draggedItem.id);
          setContextualGame(characterData.game);
          contractIfExpanded();
-      } else if (draggedItem?.type === 'FULL_BOARD') {
-         // A board dropped on the workspace opens like a character: focus its tab if already
-         // open (don't re-import, so live unsaved edits aren't clobbered), else materialize the
-         // drawer copy into the working tables and open it by id.
-         const boardData = draggedItem.content as Board;
-         if (useTabManagerStore.getState().openTabs.some((tab) => tab.id === boardData.id)) {
-            setActiveTab(boardData.id);
-         } else {
-            void importBoard(boardData).then(() => openBoardTab(boardData.id));
-         }
-         contractIfExpanded();
-      } else if (draggedItem?.type === 'NOTE') {
-         // A note opens like a board: focus its tab if already open (don't re-import, so live
-         // unsaved edits aren't clobbered), else materialize the drawer copy into the working
-         // note table (linked to the drawer item) and open it by id.
-         const noteData = draggedItem.content as Note;
-         if (useTabManagerStore.getState().openTabs.some((tab) => tab.id === noteData.id)) {
-            setActiveTab(noteData.id);
-         } else {
-            void importNote(noteData, draggedItem.id).then(() => openNoteTab(noteData.id));
-         }
-         contractIfExpanded();
-      } else if (draggedItem?.type === 'PDF') {
-         // A pdf opens like a note: focus its tab if already open, else materialize the drawer copy
-         // into the working pdf table (linked to the drawer item) and open its read-only reader by id.
-         const pdfData = draggedItem.content as PdfDocument;
-         if (useTabManagerStore.getState().openTabs.some((tab) => tab.id === pdfData.id)) {
-            setActiveTab(pdfData.id);
-         } else {
-            void importPdf(pdfData, draggedItem.id).then(() => openPdfTab(pdfData.id));
-         }
+      } else if (openDrawerItemTab(draggedItem, { setActiveTab, openBoardTab, openNoteTab, openPdfTab })) {
          contractIfExpanded();
       } else if (draggedItem?.type === 'MAP') {
          // A MAP item is a REFERENCE (`content = { rootMapId }`), so it opens DIRECTLY by its root id - no
@@ -223,24 +191,7 @@ export function routeDrawerDrag(
          openCharacterTab(characterData, draggedItem.id); // append-or-focus
          setContextualGame(characterData.game);
          contractIfExpanded();
-      } else if (draggedItem?.type === 'FULL_BOARD') {
-         // The drawer copy is the source of truth on open: materialize it into the
-         // working tables, then focus-or-open its tab (by board id) so an already-open
-         // board's live state is never clobbered.
-         const boardData = draggedItem.content as Board;
-         void importBoard(boardData).then(() => openBoardTab(boardData.id));
-         contractIfExpanded();
-      } else if (draggedItem?.type === 'NOTE') {
-         // Same as a board: materialize the drawer copy into the working note table (linked to
-         // the drawer item), then focus-or-open its tab (by note id).
-         const noteData = draggedItem.content as Note;
-         void importNote(noteData, draggedItem.id).then(() => openNoteTab(noteData.id));
-         contractIfExpanded();
-      } else if (draggedItem?.type === 'PDF') {
-         // Same as a note: materialize the drawer copy into the working pdf table (linked to the
-         // drawer item), then focus-or-open its read-only reader tab (by pdf id).
-         const pdfData = draggedItem.content as PdfDocument;
-         void importPdf(pdfData, draggedItem.id).then(() => openPdfTab(pdfData.id));
+      } else if (openDrawerItemTab(draggedItem, { setActiveTab, openBoardTab, openNoteTab, openPdfTab })) {
          contractIfExpanded();
       } else if (draggedItem?.type === 'MAP') {
          // A MAP item is a REFERENCE, so it opens DIRECTLY by its root id - no import step (see SCENARIO 1.1).

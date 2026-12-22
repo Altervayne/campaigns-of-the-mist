@@ -10,6 +10,7 @@ import {
    parsePdfMarkupFile,
    reIdAnnotations,
 } from './pdfMarkupTransfer';
+import { IncompatibleFileError } from '@/lib/utils/importCompatibility';
 
 // -- Type Imports --
 import type { PdfMarkupFile } from './pdfMarkupTransfer';
@@ -87,6 +88,11 @@ describe('exportPdfMarkup / parsePdfMarkupFile', () => {
 
    it('rejects a file with the wrong fileType', () => {
       expect(() => parsePdfMarkupFile(JSON.stringify({ fileType: 'NOTE', sourcePageCount: 1, annotations: {} }))).toThrow();
+   });
+
+   it('rejects a file from a newer version', () => {
+      const file = { fileType: 'PDF_MARKUP', version: '99.0.0', sourceTitle: 'x', sourcePageCount: 1, annotations: {} };
+      expect(() => parsePdfMarkupFile(JSON.stringify(file))).toThrow(IncompatibleFileError);
    });
 
    it('rejects a file missing its annotations map', () => {

@@ -31,6 +31,7 @@ import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { restrictToParentElement, restrictToVerticalAxis } from '@/lib/utils/dndModifiers';
 import { ACCEPT_MASK_IMAGE, ACCEPT_STENCIL_IMPORT } from '@/lib/utils/fileAccept';
 import { exportStencil, importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { MaskHasNoTransparencyError } from '@/lib/assets/normalizeMaskUpload';
 
 // -- Store / Hook Imports --
@@ -151,7 +152,7 @@ export function StencilLibraryManager() {
          if (newId) { setQuery(''); setHighlightId(newId); }
       } catch (error) {
          console.error('Stencil import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       importFormRef.current?.reset();
    };

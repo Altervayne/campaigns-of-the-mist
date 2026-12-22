@@ -2,7 +2,7 @@
 
 // -- Library Imports --
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DndContext } from '@dnd-kit/core';
 
 // -- Type Imports --
@@ -38,6 +38,8 @@ import { disposeBoardInstance, getBoardInstanceIds, peekBoardInstance, setActive
 import { EMBEDDED_CARD_SIZE } from '@/lib/board/embedDrawerItem';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
+import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
+import { importBoard, loadBoard } from '@/lib/board/boardRepository';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 import { emptyChallengeDetails } from '@/lib/utils/character';
 
@@ -106,20 +108,32 @@ function typeInWindow() {
    fireEvent.change(screen.getByPlaceholderText('Common.whatThePlayersSee'), { target: { value: 'Bound to the reeds.' } });
 }
 
-const clickClose = () => fireEvent.click(screen.getByLabelText('Tabs.closeTab'));
 const isOpen = () => useTabManagerStore.getState().openTabs.some((tab) => tab.id === boardId);
+
+/** Clicks close and waits for the check to settle: the tab closes or its warning opens. */
+async function clickClose(): Promise<void> {
+   fireEvent.click(screen.getByLabelText('Tabs.closeTab'));
+   await waitFor(() => expect(!isOpen() || screen.queryByRole('alertdialog') !== null).toBe(true));
+}
 
 beforeEach(async () => {
    mocks.notify.mockClear();
    await drawerDatabase.boards.clear();
    await drawerDatabase.boardItems.clear();
-   useTabManagerStore.setState({ openTabs: [], activeTabId: null });
+   await drawerDatabase.items.clear();
+   useTabManagerStore.setState({ openTabs: [], activeTabId: null, pendingCloseTabId: null });
    useElementWindowStore.setState({ windows: [], activeKey: null, flashNonces: {}, undoTargets: {} });
    await useTabManagerStore.getState().actions.createBoardTab();
    boardId = useTabManagerStore.getState().activeTabId!;
    const board = peekBoardInstance(boardId)!;
    await board.getState().actions.addItem(cardItem());
-   // Reloading leaves the board clean with the card on it.
+   // Reloading a board that matches its drawer item leaves it clean with the card on it.
+   const saved = { ...(await loadBoard(boardId))!, drawerItemId: 'drawer-b' };
+   await drawerDatabase.items.put({
+      id: 'drawer-b', parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'NEUTRAL', type: 'FULL_BOARD', name: 'New Board',
+      createdAt: 0, updatedAt: 0, content: saved,
+   });
+   await importBoard(saved);
    await board.getState().actions.hydrate(boardId);
 });
 
@@ -141,13 +155,13 @@ function renderWorkspace() {
 }
 
 describe('BoardTab close with an element window', () => {
-   it('flushes a pending window edit before the dirty check, so a clean board asks first', () => {
+   it('flushes a pending window edit before the dirty check, so a clean board asks first', async () => {
       renderWorkspace();
       openCardWindow();
       typeInWindow();
       expect(peekBoardInstance(boardId)!.getState().hasUnsavedChanges).toBe(false);
 
-      clickClose();
+      await clickClose();
 
       expect(flavor()).toBe('Bound to the reeds.');
       expect(peekBoardInstance(boardId)!.getState().hasUnsavedChanges).toBe(true);
@@ -157,11 +171,11 @@ describe('BoardTab close with an element window', () => {
       expect(mocks.notify).not.toHaveBeenCalled();
    });
 
-   it('cancel keeps the board with its windows closed, and Reopen restores them', () => {
+   it('cancel keeps the board with its windows closed, and Reopen restores them', async () => {
       renderWorkspace();
       openCardWindow();
       typeInWindow();
-      clickClose();
+      await clickClose();
 
       fireEvent.click(screen.getByText('Common.cancel'));
 
@@ -174,22 +188,22 @@ describe('BoardTab close with an element window', () => {
       expect(keys()).toEqual([`boardItem:${boardId}:card1`]);
    });
 
-   it('closes a clean board at once and reports its windows', () => {
+   it('closes a clean board at once and reports its windows', async () => {
       renderWorkspace();
       openCardWindow();
 
-      clickClose();
+      await clickClose();
 
       expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(isOpen()).toBe(false);
       expect(mocks.notify.mock.calls).toEqual([[1, { kind: 'board', name: 'New Board' }]]);
    });
 
-   it('confirm closes the tab and reports the windows once', () => {
+   it('confirm closes the tab and reports the windows once', async () => {
       renderWorkspace();
       openCardWindow();
       typeInWindow();
-      clickClose();
+      await clickClose();
 
       fireEvent.click(screen.getByText('Tabs.closeTabDialog.closeWithoutSaving'));
 

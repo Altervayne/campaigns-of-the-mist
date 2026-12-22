@@ -3,7 +3,7 @@
 // -- Library Imports --
 import { useCallback } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DndContext } from '@dnd-kit/core';
 
 /*
@@ -29,6 +29,8 @@ import { disposeInstance, getCharacterInstanceIds, peekInstance } from '@/lib/ch
 import { detachPersistenceHandle } from '@/lib/character/characterPersistence';
 import { getCharacter } from '@/lib/character/characterRepository';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
+import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
+import { takeClosedWindows } from '@/lib/elementWindow/ownerWindowClose';
 import { ownerIdOf } from '@/lib/elementWindow/elementAddress';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 
@@ -88,21 +90,34 @@ function typeInWindow(characterId: string, cardId: string, value: string) {
    fireEvent.change(screen.getByLabelText(`characterCard:${characterId}:${cardId}`), { target: { value } });
 }
 
-const clickClose = () => fireEvent.click(screen.getByLabelText('Tabs.closeTab'));
 const isOpen = (id: string) => useTabManagerStore.getState().openTabs.some((tab) => tab.id === id);
+
+/** Closes through `request` and waits for the check to settle: the tab closes or its warning opens. */
+async function closeAndSettle(request: () => void): Promise<void> {
+   request();
+   await waitFor(() => expect(!isOpen('A') || screen.queryByRole('alertdialog') !== null).toBe(true));
+}
+const clickClose = () => closeAndSettle(() => fireEvent.click(screen.getByLabelText('Tabs.closeTab')));
+const closeFromPalette = () => closeAndSettle(() => act(() => useTabManagerStore.getState().actions.closeActiveTab()));
 
 beforeEach(async () => {
    flushes = [];
    mocks.notify.mockClear();
    await drawerDatabase.characters.clear();
-   useTabManagerStore.setState({ openTabs: [], activeTabId: null });
+   await drawerDatabase.items.clear();
+   useTabManagerStore.setState({ openTabs: [], activeTabId: null, pendingCloseTabId: null });
    useElementWindowStore.setState({ windows: [], activeKey: null, flashNonces: {}, undoTargets: {} });
    // Opened from the drawer, so it starts clean.
+   await drawerDatabase.items.put({
+      id: 'drawer-a', parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'LEGENDS', type: 'FULL_CHARACTER_SHEET', name: 'Kael',
+      createdAt: 0, updatedAt: 0, content: character('A', 'Kael'),
+   });
    useTabManagerStore.getState().actions.openCharacterTab(character('A', 'Kael'), 'drawer-a');
 });
 
 afterEach(async () => {
    cleanup();
+   takeClosedWindows('A');
    getCharacterInstanceIds().forEach((id) => {
       detachPersistenceHandle(id);
       disposeInstance(id);
@@ -111,8 +126,8 @@ afterEach(async () => {
    await new Promise((resolve) => setTimeout(resolve, 0));
 });
 
-describe('useOwnerWindowClose', () => {
-   it('flushes a pending window edit before the dirty check, so a clean character asks first', () => {
+describe('CharacterTab close with element windows', () => {
+   it('flushes a pending window edit before the dirty check, so a clean character asks first', async () => {
       renderWorkspace();
       act(() => {
          useElementWindowStore.getState().actions.open({ kind: 'drawerItem', itemId: 'd1' }, { label: 'Drawer item' });
@@ -121,7 +136,7 @@ describe('useOwnerWindowClose', () => {
       typeInWindow('A', 'c1', 'Kael the Bold');
       expect(peekInstance('A')!.getState().hasUnsavedChanges).toBe(false);
 
-      clickClose();
+      await clickClose();
 
       const owner = peekInstance('A')!.getState();
       expect(owner.character?.name).toBe('Kael the Bold');
@@ -132,12 +147,12 @@ describe('useOwnerWindowClose', () => {
       expect(mocks.notify).not.toHaveBeenCalled();
    });
 
-   it('confirm disposes the owner after its windows flushed, with a plain toast', () => {
+   it('confirm disposes the owner after its windows flushed, with a plain toast', async () => {
       renderWorkspace();
       openWindow('A', 'c1');
       openWindow('A', 'c2');
       typeInWindow('A', 'c1', 'Kael the Bold');
-      clickClose();
+      await clickClose();
 
       fireEvent.click(screen.getByText('Tabs.closeTabDialog.closeWithoutSaving'));
 
@@ -148,12 +163,12 @@ describe('useOwnerWindowClose', () => {
       expect(mocks.notify.mock.calls[0]).toEqual([2, { kind: 'sheet', name: 'Kael the Bold' }]);
    });
 
-   it('cancel keeps the tab with its windows closed, and Reopen restores them', () => {
+   it('cancel keeps the tab with its windows closed, and Reopen restores them', async () => {
       renderWorkspace();
       openWindow('A', 'c1');
       openWindow('A', 'c2');
       typeInWindow('A', 'c2', 'Kael the Bold');
-      clickClose();
+      await clickClose();
 
       fireEvent.click(screen.getByText('Common.cancel'));
 
@@ -168,11 +183,11 @@ describe('useOwnerWindowClose', () => {
       expect(keys()).toEqual(['characterCard:A:c1', 'characterCard:A:c2']);
    });
 
-   it('closes a clean character at once and reports its windows', () => {
+   it('closes a clean character at once and reports its windows', async () => {
       renderWorkspace();
       openWindow('A', 'c1');
 
-      clickClose();
+      await clickClose();
 
       expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(isOpen('A')).toBe(false);
@@ -180,18 +195,18 @@ describe('useOwnerWindowClose', () => {
       expect(mocks.notify.mock.calls[0]).toEqual([1, { kind: 'sheet', name: 'Kael' }]);
    });
 
-   it('closes without a toast when the character owns no window', () => {
+   it('closes without a toast when the character owns no window', async () => {
       renderWorkspace();
-      clickClose();
+      await clickClose();
       expect(isOpen('A')).toBe(false);
       expect(mocks.notify).not.toHaveBeenCalled();
    });
 
-   it('drops a Reopen made after the tab was closed', () => {
+   it('drops a Reopen made after the tab was closed', async () => {
       renderWorkspace();
       openWindow('A', 'c1');
       typeInWindow('A', 'c1', 'Kael the Bold');
-      clickClose();
+      await clickClose();
       fireEvent.click(screen.getByText('Common.cancel'));
       const reopen = mocks.notify.mock.calls[0][2] as () => void;
 
@@ -201,12 +216,27 @@ describe('useOwnerWindowClose', () => {
       expect(keys()).toEqual([]);
    });
 
-   it('a window flushing after the palette closed its owner writes nothing and revives nothing', async () => {
+   it('counts a pending window edit when closed from the palette, and reports its windows once', async () => {
       renderWorkspace();
       openWindow('A', 'c1');
       typeInWindow('A', 'c1', 'Kael the Bold');
 
-      act(() => useTabManagerStore.getState().actions.closeActiveTab());
+      await closeFromPalette();
+
+      expect(flushes).toEqual([{ value: 'Kael the Bold', ownerAlive: true }]);
+      expect(isOpen('A')).toBe(true);
+
+      fireEvent.click(screen.getByText('Tabs.closeTabDialog.closeWithoutSaving'));
+      expect(isOpen('A')).toBe(false);
+      expect(mocks.notify.mock.calls).toEqual([[1, { kind: 'sheet', name: 'Kael the Bold' }]]);
+   });
+
+   it('a window flushing after its owner closed writes nothing and revives nothing', async () => {
+      renderWorkspace();
+      openWindow('A', 'c1');
+      typeInWindow('A', 'c1', 'Kael the Bold');
+
+      act(() => useTabManagerStore.getState().actions.closeTab('A'));
 
       expect(flushes).toEqual([{ value: 'Kael the Bold', ownerAlive: false }]);
       expect(peekInstance('A')).toBeUndefined();

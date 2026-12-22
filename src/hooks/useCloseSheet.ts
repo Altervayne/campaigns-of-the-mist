@@ -5,11 +5,8 @@ import { useState } from 'react';
 import { useCharacterStore } from '@/lib/stores/characterStore';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
-// -- Hook Imports --
-import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
-
 // -- Utils Imports --
-import { saveCharacterToLinkedDrawerItem } from '@/lib/character/characterRepository';
+import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 
 /** Which confirm the sheet shows, chosen by the character's dirty + linked state. */
 export type CloseSheetVariant = 'clean' | 'dirty-linked' | 'dirty-unlinked';
@@ -21,15 +18,15 @@ export type CloseSheetVariant = 'clean' | 'dirty-linked' | 'dirty-unlinked';
  * never closes over unsaved work silently:
  *  - clean            -> a light confirm; the working record already matches the drawer copy, nothing is lost.
  *  - dirty + linked   -> Save & Close (save the linked copy, THEN close) or Close Without Saving.
- *  - dirty + unlinked -> a never-saved character; Save to Drawer opens the naming flow and does NOT close
- *                        (that save can't be awaited to completion), or Close Without Saving loses it.
- * Only `close` / `saveAndClose` reach the store teardown, and only after any save has resolved.
+ *  - dirty + unlinked -> a never-saved character; Save to Drawer asks for a name, saves, and keeps the sheet
+ *                        open, or Close Without Saving loses it.
+ * Only `close` / `saveAndClose` reach the store teardown, and only after any save has resolved. `saveCharacter`
+ * is the sheet's shared save, which runs its callback once the character is really saved.
  */
-export function useCloseSheet() {
+export function useCloseSheet(saveCharacter: (onSaved?: () => void) => Promise<void>) {
 	const { mobileCloseSheet } = useTabManagerActions();
 	const character = useCharacterStore((state) => state.character);
 	const hasUnsavedChanges = useCharacterStore((state) => state.hasUnsavedChanges);
-	const { saveCharacterAsToDrawer } = useSaveToDrawer();
 	const [pendingClose, setPendingClose] = useState(false);
 
 	const variant: CloseSheetVariant = !hasUnsavedChanges
@@ -38,7 +35,11 @@ export function useCloseSheet() {
 			? 'dirty-linked'
 			: 'dirty-unlinked';
 
-	const requestClose = () => setPendingClose(true);
+	const requestClose = async () => {
+		// Raises the unsaved flag when the linked drawer item is gone, so the confirm never claims a save.
+		if (character) await hasUnsavedWork({ id: character.id, type: 'character' });
+		setPendingClose(true);
+	};
 	const cancelClose = () => setPendingClose(false);
 
 	// Discard-and-prune: the clean confirm and both "Close Without Saving" buttons. Drops the working row
@@ -48,25 +49,17 @@ export function useCloseSheet() {
 		mobileCloseSheet();
 	};
 
-	// Dirty + linked: persist the linked drawer copy FIRST, await it, THEN tear down - the working row is
-	// never dropped before its save lands. A dangling link (copy deleted) can't be saved this way, so fall
-	// back to the naming flow and keep the sheet open rather than close over the unsaved edits.
+	// Dirty + linked: the teardown waits for the save, so the working row is never dropped before it lands. A
+	// deleted drawer copy asks for a name first; cancelling or failing keeps the sheet open.
 	const saveAndClose = async () => {
-		if (!character) return;
-		const { linkedItemUpdated } = await saveCharacterToLinkedDrawerItem(character);
 		setPendingClose(false);
-		if (!linkedItemUpdated) {
-			void saveCharacterAsToDrawer();
-			return;
-		}
-		mobileCloseSheet();
+		await saveCharacter(mobileCloseSheet);
 	};
 
-	// Dirty + unlinked: a never-saved character. Open the naming flow (which can't be awaited to
-	// completion) and leave the sheet live; once named and linked, a later close takes the linked path.
+	// Dirty + unlinked: names and saves the character, and leaves the sheet live.
 	const saveToDrawer = () => {
 		setPendingClose(false);
-		void saveCharacterAsToDrawer();
+		void saveCharacter();
 	};
 
 	return { pendingClose, variant, requestClose, cancelClose, close, saveAndClose, saveToDrawer };

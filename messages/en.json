@@ -5,6 +5,15 @@
       "dismiss": "Dismiss",
       "offlineReady": "Ready to work offline."
    },
+   "NewerVersion": {
+      "upgradedElsewhereTitle": "A newer version is open in another tab",
+      "upgradedElsewhereBody": "This tab runs an older version and has stopped so it cannot overwrite your data. Reload it to carry on with the newer version.",
+      "newerInstalledTitle": "This version of the app is too old",
+      "newerInstalledBody": "Your data was last used with a newer version, so this one has left it untouched. Reload to update the app.",
+      "comesBack": "If this screen comes back, connect to the internet and reload again.",
+      "reload": "Reload",
+      "reloading": "Reloading..."
+   },
    "Loading": {
       "boot": "Loading your workspace...",
       "note": "Loading note...",
@@ -930,6 +939,8 @@
          "importFailedNoCharacter": "Cannot import component: No character loaded. Please create a character first.",
          "importFailedWrongGame": "Cannot import component: Game system mismatch. This component is for a different game system.",
          "importFailedWrongGameChallenge": "This challenge is for a different game.",
+         "importFailedUnknownType": "Nothing was imported. The file contains something this version of the app does not know. Update the app, then try again.",
+         "importFailedNewerVersion": "Nothing was imported. The file was made with a newer version of the app. Update the app, then try again.",
          "exportSuccess": "File exported.",
          "exportError": "Export failed.",
          "invalidExportType": "This object cannot be exported.",
@@ -940,6 +951,7 @@
          "exported": "Backup downloaded.",
          "exportFailed": "Backup export failed. Please try again.",
          "invalidFile": "That is not a valid backup file.",
+         "newerVersion": "This backup was made with a newer version of the app. Your data was not changed. Update the app, then try again.",
          "restoreFailed": "Restore failed. Your data was not changed."
       },
       "character": {

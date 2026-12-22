@@ -10,6 +10,7 @@ import { useFileDrop } from '@/hooks/useFileDrop';
 
 // -- Utils Imports --
 import { importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { harmonizeData } from '@/lib/harmonization';
 import { reIdCharacterAggregate } from '@/lib/character/reIdCharacterAggregate';
 import { importBoard } from '@/lib/board/boardRepository';
@@ -140,7 +141,7 @@ export function useCharacterSheetFileImport() {
 
       } catch (error) {
          console.error("Failed to import file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
    }, [character, openCharacterTab, openBoardTab, addImportedCard, addImportedTracker, setContextualGame, reloadCurrentFolder, importTheme, tNotifications]);
 

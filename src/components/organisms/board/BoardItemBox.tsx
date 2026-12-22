@@ -14,6 +14,7 @@ import { imageBoxShadowCss } from '@/lib/board/imageStyle';
 import { COLLAPSED_BAR_WIDTH, zoneCollapsedBarHeight, zoneTitleBarHeight } from '@/lib/board/zoneHeader';
 import { EXPANDED_CARD_SIZE } from '@/lib/board/embedDrawerItem';
 import { isExpandedCardItem } from '@/lib/board/expandedCardItem';
+import { isFitBoth, isFitContent, isFitWidth, isMinHeight, measuresContent } from '@/lib/board/measuredKinds';
 
 // -- Component Imports --
 import { BoardItemBody } from './items/BoardItemBody';
@@ -23,7 +24,7 @@ import { BoardItemToolbar } from './BoardItemToolbar';
 import { useBoardItemRotate } from '@/hooks/board/useBoardItemRotate';
 
 // -- Type Imports --
-import type { BoardItem, BoardItemContent, BoardItemKind } from '@/lib/types/board';
+import type { BoardItem, BoardItemContent } from '@/lib/types/board';
 import type { ResizePatch } from '@/lib/board/boardCommands';
 import type { DistanceBadge, GuideSegment, Rect as SnapRect } from '@/lib/board/boardSnapping';
 
@@ -54,41 +55,6 @@ const RING_SCREEN_PX = 2;
  */
 const PIN_MIN = 16;
 const PIN_MAX = 96;
-
-/**
- * Kinds whose content height is the MINIMUM height (no internal scroll): the box measures its
- * content as a floor - it can be dragged taller (2D resize) but never shorter than the content,
- * and auto-grows when the content exceeds the current height. (Reusable by future form-like kinds.)
- */
-const MIN_HEIGHT_KINDS = new Set<BoardItemKind>(['dice-tray', 'roll-table']);
-const isMinHeight = (kind: BoardItemKind): boolean => MIN_HEIGHT_KINDS.has(kind);
-
-/**
- * Kinds whose height FITS their content exactly - it grows AND shrinks to hug the measured content
- * (no manual resize; these are bare embeds). The character element tracks its theme rows so removing
- * a card shortens it, unlike the grow-only min-height floor.
- */
-const FIT_CONTENT_KINDS = new Set<BoardItemKind>(['character']);
-const isFitContent = (kind: BoardItemKind): boolean => FIT_CONTENT_KINDS.has(kind);
-
-/**
- * Kinds whose WIDTH fits their content exactly - grows AND shrinks to hug the measured width (no
- * manual resize). A board card has no width grip; its width is purely content-driven (one face in
- * flip, two side by side), so it width-fits while its height stays static (the card is a fixed h-150).
- */
-const FIT_WIDTH_KINDS = new Set<BoardItemKind>(['card']);
-const isFitWidth = (kind: BoardItemKind): boolean => FIT_WIDTH_KINDS.has(kind);
-
-/**
- * Kinds whose box fits its content on BOTH axes - it grows AND shrinks to hug the measured text (no
- * manual resize). A bare text element auto-hugs as you type; scoped to text for now (drawing/portals may
- * share it later - don't generalize prematurely).
- */
-const FIT_BOTH_KINDS = new Set<BoardItemKind>(['text']);
-const isFitBoth = (kind: BoardItemKind): boolean => FIT_BOTH_KINDS.has(kind);
-
-/** Any of these behaviours measures content into the box; only the synced axis + rule differ. */
-const measuresContent = (kind: BoardItemKind): boolean => isMinHeight(kind) || isFitContent(kind) || isFitWidth(kind) || isFitBoth(kind);
 
 interface BoardItemBoxProps {
    item: BoardItem;

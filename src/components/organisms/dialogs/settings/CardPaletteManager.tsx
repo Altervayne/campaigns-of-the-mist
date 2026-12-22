@@ -27,6 +27,7 @@ import { DRAWER_MENU_TRIGGER_CLASS } from '@/components/molecules/drawer/drawerM
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { restrictToParentElement, restrictToVerticalAxis } from '@/lib/utils/dndModifiers';
 import { exportCardPalette, importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { ACCEPT_CARD_PALETTE_IMPORT } from '@/lib/utils/fileAccept';
 
 // -- Theme Imports --
@@ -165,7 +166,7 @@ export function CardPaletteManager({ game, onEnterEditor, guardedSwitch = (proce
          guardedSwitch(() => importPalette(imported));
       } catch (error) {
          console.error('Card palette import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       importFormRef.current?.reset();
    };

@@ -11,6 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 // -- Utils Imports --
 import { exportActiveNote } from '@/lib/notes/noteExport';
 import { importNoteFromFile, parseNoteUpdateFile, applyNoteUpdate } from '@/lib/notes/noteImport';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { ACCEPT_NOTE_IMPORT } from '@/lib/utils/fileAccept';
 import { getActiveNoteStore } from '@/lib/notes/noteStoreRegistry';
 
@@ -53,7 +54,7 @@ export function useMobileNoteFileActions() {
             toast.success(t(result.wasMarkdown ? 'Notifications.note.importedMarkdown' : 'Notifications.note.imported'));
          } catch (error) {
             console.error('Failed to import note file:', error);
-            toast.error(t('Notifications.general.importFailed'));
+            toast.error(t(importErrorKey(error)));
          }
       };
       input.click();
@@ -74,7 +75,7 @@ export function useMobileNoteFileActions() {
             setPendingUpdate(pending);
          } catch (error) {
             console.error('Failed to read note file:', error);
-            toast.error(t('Notifications.general.importFailed'));
+            toast.error(t(importErrorKey(error)));
          }
       };
       input.click();

@@ -127,7 +127,7 @@ describe('hydrate', () => {
 
 describe('drawer save (dirty flag + link)', () => {
    it('starts clean, dirties on a mutation, and a drawer save clears it again', async () => {
-      const board = await repository.createBoard('Dirty');
+      const board = await repository.createBoard('New Board');
       const store = createBoardStore();
       await store.getState().actions.hydrate(board.id);
       expect(store.getState().hasUnsavedChanges).toBe(false);
@@ -442,6 +442,12 @@ describe('scope-relative z', () => {
          makeRecord('m2', board.id, 90, { zoneId: 'Z' }),
       ]);
       const store = createBoardStore();
+      // The drawer copy still holds the z the repair rewrites.
+      const saved = (await repository.loadBoard(board.id))!;
+      await drawerDatabase.items.put({
+         id: 'z-item', parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'NEUTRAL', type: 'FULL_BOARD', name: 'Board', createdAt: 0, updatedAt: 0, content: saved,
+      });
+      await repository.importBoard({ ...saved, drawerItemId: 'z-item' });
       await store.getState().actions.hydrate(board.id);
 
       // Root scope { free(2), Z(5) } -> free:0, Z:1 ; zone scope { m1(40), m2(90) } -> m1:0, m2:1.
@@ -581,6 +587,7 @@ describe('reorderItem', () => {
       await repository.bulkPutItems([makeRecord('a', board.id, 0), makeRecord('b', board.id, 1)]);
       const store = createBoardStore();
       await store.getState().actions.hydrate(board.id);
+      store.getState().actions.setHasUnsavedChanges(false);
 
       // a is already at the back of root; dropping it there writes nothing.
       await store.getState().actions.reorderItem('a', null, 0);
@@ -701,6 +708,7 @@ describe('mergeDrawings', () => {
       ]);
       const store = createBoardStore();
       await store.getState().actions.hydrate(board.id);
+      store.getState().actions.setHasUnsavedChanges(false);
 
       // A non-drawing in the set: nothing merges, nothing dirties, no undo entry.
       await store.getState().actions.mergeDrawings(['d1', 'note']);
@@ -890,7 +898,7 @@ describe('per-instance isolation', () => {
 
 describe('grid + rename (immediate persist, dirty, not undoable)', () => {
    it('setGrid updates state, persists to the record, dirties the board, and stays off the undo stack', async () => {
-      const board = await repository.createBoard('Board');
+      const board = await repository.createBoard('New Board');
       const store = createBoardStore();
       await store.getState().actions.hydrate(board.id);
       expect(store.getState().grid).toEqual({ type: 'dots' }); // the default

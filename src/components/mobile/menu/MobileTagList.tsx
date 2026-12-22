@@ -19,6 +19,7 @@ import { MergeTagDialog } from '@/components/organisms/dialogs/settings/tags/Mer
 
 // -- Utils Imports --
 import { exportTag, exportTagLibrary, importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { ACCEPT_TAG_IMPORT } from '@/lib/utils/fileAccept';
 
 // -- Store / Hook Imports --
@@ -94,7 +95,7 @@ export function MobileTagList({ onOpenEditor }: { onOpenEditor: (id: string) => 
          await importTag(imported);
       } catch (error) {
          console.error('Tag import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       importFormRef.current?.reset();
    };
@@ -117,7 +118,7 @@ export function MobileTagList({ onOpenEditor }: { onOpenEditor: (id: string) => 
          await importTagLibrary(imported);
       } catch (error) {
          console.error('Tag library import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       libraryImportFormRef.current?.reset();
    };

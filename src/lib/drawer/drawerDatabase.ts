@@ -2,6 +2,7 @@
 import { Dexie, type EntityTable } from 'dexie';
 
 // -- Local Imports --
+import { DatabaseVersionGuard } from './databaseVersionGuard';
 import { installDrawerItemChangeHooks } from './drawerItemChangeHooks';
 
 // -- Type Imports --
@@ -115,8 +116,8 @@ export class DrawerDatabase extends Dexie {
    /** One row per pin (POI / quick-pin), keyed by `id`, indexed on `mapId` (version(14)). */
    mapPins!: EntityTable<MapPin, 'id'>;
 
-   constructor() {
-      super('CharactersOfTheMistDrawerDatabase');
+   constructor(versionGuard = new DatabaseVersionGuard()) {
+      super('CharactersOfTheMistDrawerDatabase', { indexedDB: versionGuard.indexedDB });
 
       this.version(1).stores({
          folders: 'id, parentFolderId, [parentFolderId+order]',
@@ -241,6 +242,8 @@ export class DrawerDatabase extends Dexie {
       this.version(14).stores({
          mapPins: 'id, mapId',
       });
+
+      versionGuard.attach(this);
    }
 }
 

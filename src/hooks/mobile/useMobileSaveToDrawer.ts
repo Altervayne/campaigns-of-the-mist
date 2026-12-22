@@ -25,7 +25,7 @@ import type { Card, Tracker } from '@/lib/types/character';
  * stays in the component for now), keeping this hook free of presentation logic.
  * `handleConfirmSaveToDrawer(name)` maps the item to its storable type/game,
  * deep-copies it (resetting any flipped state), dispatches the add-to-drawer store
- * action, and toasts success.
+ * action, and toasts the outcome.
  *
  * @returns The open flag and its setter (for the sheet's close), the default name,
  *   the `openSaveToDrawer` opener, and the `handleConfirmSaveToDrawer` confirm handler.
@@ -44,15 +44,19 @@ export function useMobileSaveToDrawer() {
 		setIsSaveToDrawerOpen(true);
 	};
 
-	const handleConfirmSaveToDrawer = (name: string) => {
+	const handleConfirmSaveToDrawer = async (name: string) => {
 		if (!saveToDrawerItem) return;
 		const storableInfo = mapItemToStorableInfo(saveToDrawerItem);
 		if (!storableInfo) return;
 		const [type, game] = storableInfo;
 		const contentCopy = JSON.parse(JSON.stringify(saveToDrawerItem));
 		if ('isFlipped' in contentCopy) contentCopy.isFlipped = false;
-		addDrawerItem(name, game, type, contentCopy);
-		toast.success(t('Notifications.drawer.itemCreated'));
+		try {
+			await addDrawerItem(name, game, type, contentCopy);
+			toast.success(t('Notifications.drawer.itemCreated'));
+		} catch {
+			toast.error(t('Notifications.drawer.actionFailed'));
+		}
 	};
 
 	return { isSaveToDrawerOpen, setIsSaveToDrawerOpen, saveToDrawerDefaultName, openSaveToDrawer, handleConfirmSaveToDrawer };

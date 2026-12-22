@@ -1,5 +1,4 @@
 // -- React Imports --
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
@@ -8,11 +7,7 @@ import { CloseTabDialog } from '@/components/organisms/dialogs/CloseTabDialog';
 
 // -- Store Imports --
 import { useMapStore } from '@/lib/stores/mapStore';
-import { useTabManagerActions } from '@/lib/character/tabManagerStore';
-
-// -- Data Layer Imports --
-import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
-import { shouldWarnOnTransientMapClose } from '@/lib/maps/mapDrawerItem';
+import { useTabManagerActions, useTabManagerStore } from '@/lib/character/tabManagerStore';
 
 // -- Constants --
 import { MAP_VISUAL } from '@/lib/constants/gameVisuals';
@@ -36,27 +31,13 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  */
 export function MapTab({ tab, isActive }: { tab: OpenTab; isActive: boolean }) {
    const { t } = useTranslation();
-   const { setActiveTab, closeTab } = useTabManagerActions();
+   const { setActiveTab, closeTab, requestCloseTab, cancelCloseTab } = useTabManagerActions();
    const liveName = useMapStore((state) => (state.activeMapId === tab.id ? state.map?.name : undefined));
 
    const name = liveName ?? tab.title;
    const label = name && name.trim().length > 0 ? name : t('Tabs.untitledMap');
 
-   const [isCloseDialogOpen, setIsCloseDialogOpen] = useState(false);
-   const handleRequestClose = async () => {
-      // Saved maps park silently (nothing to lose). Background tabs aren't in the singleton, so query the DB
-      // rather than a reactive flag.
-      const itemId = (await getMapItemIdMap()).get(tab.id);
-      if (itemId) {
-         closeTab(tab.id);
-         return;
-      }
-      // Only the active map can be importing, so a background tab is never mid-import.
-      const state = useMapStore.getState();
-      const importing = state.activeMapId === tab.id && state.importing;
-      if (await shouldWarnOnTransientMapClose(tab.id, importing)) setIsCloseDialogOpen(true);
-      else closeTab(tab.id);
-   };
+   const isCloseDialogOpen = useTabManagerStore((state) => state.pendingCloseTabId === tab.id);
 
    const MapIcon = MAP_VISUAL.Icon;
    const icon = (
@@ -76,11 +57,11 @@ export function MapTab({ tab, isActive }: { tab: OpenTab; isActive: boolean }) {
             leadingIcon={icon}
             isActive={isActive}
             onActivate={() => setActiveTab(tab.id)}
-            onRequestClose={() => void handleRequestClose()}
+            onRequestClose={() => { void requestCloseTab(tab.id); }}
          />
          <CloseTabDialog
             isOpen={isCloseDialogOpen}
-            onOpenChange={setIsCloseDialogOpen}
+            onOpenChange={(open) => { if (!open) cancelCloseTab(); }}
             name={label}
             onConfirm={() => closeTab(tab.id)}
          />

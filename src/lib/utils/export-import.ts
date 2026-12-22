@@ -9,6 +9,7 @@ import type { PdfDocument } from '@/lib/types/pdf';
 import type { FullMap } from '@/lib/types/map';
 import type { TagDisplayMode, TaggableEntityType } from '@/lib/tags/tagRecords';
 import { APP_VERSION } from '../config';
+import { assertCompatibleFile } from './importCompatibility';
 import { getAsset, storeAsset } from '@/lib/assets/assetRepository';
 import { getMapAsset, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { getPdfBlob } from '@/lib/pdf/pdfAssetRepository';
@@ -852,7 +853,8 @@ export function isExportedTagLibrary(file: ExportFile): boolean {
 /**
  * Imports a .cotm file and parses it into an ExportFile structure.
  * Returns a promise that resolves with the parsed data, or rejects if the file is invalid.
- * Validates the file format to make sure it's actually a CotM export.
+ * Validates the file format to make sure it's actually a CotM export, and rejects with an
+ * `IncompatibleFileError` when it holds a type this version does not know or comes from a newer one.
  *
  * Side effect: any embedded `assets` are re-stored (dedup-aware) BEFORE the promise
  * resolves, so every import path resolves its asset references locally. An asset-free
@@ -874,6 +876,9 @@ export function importFromFile(file: File): Promise<ExportFile> {
             if (!parsedData.fileType || !parsedData.content) {
                throw new Error('Invalid file format: Missing required properties.');
             }
+
+            // Checked before the embedded assets are stored, so a refused file writes nothing.
+            assertCompatibleFile(parsedData);
 
             const file = parsedData as ExportFile;
             if (file.assets) await rehydrateEmbeddedAssets(file.assets);

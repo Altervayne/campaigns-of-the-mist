@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 // -- Local Imports --
 import { harmonizeData } from './harmonization';
 import { transformLegacyCharacter } from './utils/migration';
+import { assertCompatibleFile } from './utils/importCompatibility';
 
 // -- Type Imports --
 import type { Character } from './types/character';
@@ -86,6 +87,7 @@ describe.skipIf(!HAS_CORPUS)('real corpus round-trip (local-only)', () => {
          }
 
          expect(parsed.fileType).toBeTruthy();
+         expect(() => assertCompatibleFile(parsed)).not.toThrow();
          const fileType = parsed.fileType as GeneralItemType;
          const harmonized = harmonizeData(parsed.content, fileType) as Record<string, unknown>;
          expect(harmonized).toBeTruthy();

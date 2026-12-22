@@ -26,6 +26,7 @@ import { MergeTagDialog } from './MergeTagDialog';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { restrictToParentElement, restrictToVerticalAxis } from '@/lib/utils/dndModifiers';
 import { exportTag, exportTagLibrary, importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { ACCEPT_TAG_IMPORT } from '@/lib/utils/fileAccept';
 
 // -- Store / Hook Imports --
@@ -125,7 +126,7 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
          if (newId) setHighlightId(newId);
       } catch (error) {
          console.error('Tag import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       importFormRef.current?.reset();
    };
@@ -148,7 +149,7 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
          await importTagLibrary(imported);
       } catch (error) {
          console.error('Tag library import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       libraryImportFormRef.current?.reset();
    };

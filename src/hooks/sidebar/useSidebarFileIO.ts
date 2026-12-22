@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 
 // -- Utils Imports --
 import { exportCharacterSheet, exportPdfBytes, exportToFile, generateExportFilename, importFromFile, readFileAsText } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { exportPdfMarkup } from '@/lib/pdf/pdfMarkupTransfer';
 import { hasAnnotations } from '@/lib/pdf/annotations';
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
@@ -154,7 +155,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error('Failed to import workspace file:', error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
 
       workspaceFormRef.current?.reset();
@@ -178,7 +179,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error("Failed to import character file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
 
       characterFormRef.current?.reset();
@@ -235,7 +236,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error("Failed to import board file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
 
       boardFormRef.current?.reset();
@@ -269,7 +270,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error("Failed to import map file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
       mapFormRef.current?.reset();
    };
@@ -336,7 +337,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error("Failed to import note file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
 
       noteFormRef.current?.reset();
@@ -369,7 +370,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error("Failed to import component file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
 
       componentFormRef.current?.reset();
@@ -399,7 +400,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error("Failed to read character file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
       characterUpdateFormRef.current?.reset();
    };
@@ -417,7 +418,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error("Failed to read board file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
       boardUpdateFormRef.current?.reset();
    };
@@ -447,7 +448,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          }
       } catch (error) {
          console.error("Failed to read note file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
       noteUpdateFormRef.current?.reset();
    };
@@ -496,7 +497,7 @@ export function useSidebarFileIO({ onImportNoteMarkdownFile }: UseSidebarFileIOA
          toast.success(tNotifications('Notifications.board.updated'));
       } catch (error) {
          console.error("Failed to update board from file:", error);
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
       }
       setPendingBoardUpdate(null);
    };

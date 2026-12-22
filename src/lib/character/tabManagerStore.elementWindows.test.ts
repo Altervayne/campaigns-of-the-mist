@@ -16,6 +16,7 @@ vi.mock('@/lib/elementWindow/elementWindowToasts', () => ({
 }));
 
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
+import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 import { useTabManagerStore } from './tabManagerStore';
 import { disposeInstance, getCharacterInstanceIds, peekInstance } from './characterStoreRegistry';
 import { detachPersistenceHandle } from './characterPersistence';
@@ -51,9 +52,10 @@ beforeEach(async () => {
    installLocalStorageShim();
    mocks.notify.mockReset();
    await drawerDatabase.characters.clear();
+   await drawerDatabase.items.clear();
    await drawerDatabase.boards.clear();
    await drawerDatabase.boardItems.clear();
-   useTabManagerStore.setState({ openTabs: [], activeTabId: null });
+   useTabManagerStore.setState({ openTabs: [], activeTabId: null, pendingCloseTabId: null });
    useElementWindowStore.setState({ windows: [], activeKey: null, flashNonces: {}, undoTargets: {} });
 });
 
@@ -84,12 +86,17 @@ describe('closeTab closes the owner element windows', () => {
       expect(mocks.notify.mock.calls).toEqual([[2, { kind: 'sheet', name: 'Kael' }]]);
    });
 
-   it('covers the palette close of the active tab', () => {
+   it('covers the palette close of the active tab', async () => {
+      await drawerDatabase.items.put({
+         id: 'drawer-a', parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'LEGENDS', type: 'FULL_CHARACTER_SHEET', name: 'Kael',
+         createdAt: 0, updatedAt: 0, content: character('A', 'Kael'),
+      });
       const actions = useTabManagerStore.getState().actions;
       actions.openCharacterTab(character('A', 'Kael'), 'drawer-a');
       open({ kind: 'characterCard', characterId: 'A', cardId: 'c1' });
 
       actions.closeActiveTab();
+      await vi.waitFor(() => expect(useTabManagerStore.getState().openTabs).toEqual([]));
 
       expect(keys()).toEqual([]);
       expect(mocks.notify.mock.calls).toEqual([[1, { kind: 'sheet', name: 'Kael' }]]);

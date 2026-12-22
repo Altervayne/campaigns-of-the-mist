@@ -154,7 +154,8 @@ describe('BoardCopyWindowBody', () => {
 
    it('holds the last buffered edit on the board as soon as the window unmounts', () => {
       const { unmount } = render(<Harness itemId={CARD_ID} editing />);
-      expect(owner.getState().hasUnsavedChanges).toBe(false);
+      // A board that was never saved loads as unsaved.
+      owner.getState().actions.setHasUnsavedChanges(false);
 
       fireEvent.change(screen.getByPlaceholderText('Common.whatThePlayersSee'), { target: { value: 'Bound to the reeds.' } });
       unmount();

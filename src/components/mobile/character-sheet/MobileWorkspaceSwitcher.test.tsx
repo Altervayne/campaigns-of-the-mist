@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react';
  */
 
 const mocks = vi.hoisted(() => ({
+   refreshMobileDirtyFlags: vi.fn(() => Promise.resolve()),
    openTabs: [] as Array<{ id: string; type: string; title?: string; game?: string; dirty?: boolean }>,
    activeTabId: null as string | null,
    activeName: undefined as string | undefined,
@@ -33,7 +34,7 @@ vi.mock('@/lib/character/tabManagerStore', () => {
    useTabManagerStore.getState = readState;
    return {
       useTabManagerStore,
-      useTabManagerActions: () => ({ mobileSetActiveTab: mocks.mobileSetActiveTab, mobileCloseTab: mocks.mobileCloseTab }),
+      useTabManagerActions: () => ({ mobileSetActiveTab: mocks.mobileSetActiveTab, mobileCloseTab: mocks.mobileCloseTab, refreshMobileDirtyFlags: mocks.refreshMobileDirtyFlags }),
    };
 });
 
@@ -79,7 +80,7 @@ describe('MobileWorkspaceSwitcher', () => {
       expect(onSwitched).toHaveBeenCalledTimes(1);
    });
 
-   it('closes a note row through a delete-worded confirm', () => {
+   it('closes a note row through a delete-worded confirm, once the flags are refreshed', async () => {
       mocks.openTabs = [
          { id: 'c1', type: 'character', title: 'Alice', game: 'LEGENDS' },
          { id: 'n1', type: 'note', title: 'My Note', dirty: true },
@@ -87,14 +88,15 @@ describe('MobileWorkspaceSwitcher', () => {
       mocks.activeTabId = 'c1';
       mocks.activeName = 'Alice';
 
-      const { getByText, queryByText } = render(<MobileWorkspaceSwitcher isOpen onClose={() => {}} onSwitched={() => {}} />);
+      const { getByText, findByText, queryByText } = render(<MobileWorkspaceSwitcher isOpen onClose={() => {}} onSwitched={() => {}} />);
 
       // The note row carries a close control (character-only before); the character close body must not show.
       const noteRow = getByText('My Note').closest('button')!.parentElement!;
       fireEvent.click(within(noteRow).getByLabelText('Common.close'));
 
       // Note-specific, deletion-honest confirm (not the character's "unsaved changes" / "reopen from drawer").
-      expect(getByText('Workspace.closeNoteConfirmTitle')).not.toBeNull();
+      expect(await findByText('Workspace.closeNoteConfirmTitle')).not.toBeNull();
+      expect(mocks.refreshMobileDirtyFlags).toHaveBeenCalled();
       expect(getByText('Workspace.closeNoteConfirmDirtyBody')).not.toBeNull();
       expect(queryByText('Workspace.closeConfirmDirtyBody')).toBeNull();
 

@@ -11,10 +11,7 @@ import { CloseTabDialog } from '@/components/organisms/dialogs/CloseTabDialog';
 
 // -- Store Imports --
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
-import { useTabManagerActions } from '@/lib/character/tabManagerStore';
-
-// -- Hook Imports --
-import { useOwnerWindowClose } from '@/hooks/elementWindow/useOwnerWindowClose';
+import { useTabManagerActions, useTabManagerStore } from '@/lib/character/tabManagerStore';
 
 // -- Constants --
 import { BOARD_VISUAL } from '@/lib/constants/gameVisuals';
@@ -40,17 +37,13 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  */
 export function BoardTab({ tab, isActive }: { tab: OpenTab; isActive: boolean }) {
    const { t } = useTranslation();
-   const { setActiveTab } = useTabManagerActions();
+   const { setActiveTab, closeTab, requestCloseTab, cancelCloseTab } = useTabManagerActions();
 
    const instance = useMemo(() => getOrCreateBoardInstance(tab.id), [tab.id]);
    const name = useStore(instance, (state) => state.name);
    const label = name && name.trim().length > 0 ? name : t('Tabs.untitledBoard');
 
-   const { requestClose, dialog } = useOwnerWindowClose({
-      tabId: tab.id,
-      readDirty: () => instance.getState().hasUnsavedChanges,
-      readOwner: () => ({ kind: 'board', name: instance.getState().name }),
-   });
+   const isCloseDialogOpen = useTabManagerStore((state) => state.pendingCloseTabId === tab.id);
 
    const BoardIcon = BOARD_VISUAL.Icon;
    const icon = (
@@ -70,9 +63,14 @@ export function BoardTab({ tab, isActive }: { tab: OpenTab; isActive: boolean })
             leadingIcon={icon}
             isActive={isActive}
             onActivate={() => setActiveTab(tab.id)}
-            onRequestClose={requestClose}
+            onRequestClose={() => { void requestCloseTab(tab.id); }}
          />
-         <CloseTabDialog {...dialog} name={label} />
+         <CloseTabDialog
+            isOpen={isCloseDialogOpen}
+            onOpenChange={(open) => { if (!open) cancelCloseTab(); }}
+            name={label}
+            onConfirm={() => closeTab(tab.id)}
+         />
       </>
    );
 }

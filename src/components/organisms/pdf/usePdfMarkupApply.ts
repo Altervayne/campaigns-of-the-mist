@@ -10,6 +10,7 @@ import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 
 // -- Utils Imports --
 import { readFileAsText } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { applyMarkup, maxAnnotationPage, parsePdfMarkupFile } from '@/lib/pdf/pdfMarkupTransfer';
 
 // -- Type Imports --
@@ -56,8 +57,8 @@ export function usePdfMarkupApply(store: PdfStore) {
          let parsed: PdfMarkupFile;
          try {
             parsed = parsePdfMarkupFile(await readFileAsText(file));
-         } catch {
-            toast.error(t('Notifications.pdf.markupInvalid'));
+         } catch (error) {
+            toast.error(t(importErrorKey(error, 'Notifications.pdf.markupInvalid')));
             return;
          }
 

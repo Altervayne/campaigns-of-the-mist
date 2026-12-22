@@ -16,7 +16,7 @@ import type { ToolbeltContext } from '@/lib/types/toolbelt';
  */
 
 const generalState = {
-   actions: { setCardDialogOpen: vi.fn(), setDrawerOpen: vi.fn() },
+   actions: { setCardDialogOpen: vi.fn() },
 };
 const characterState = { character: null as unknown };
 
@@ -30,16 +30,11 @@ vi.mock('@/lib/stores/characterStore', () => ({
    useCharacterActions: () => new Proxy({}, { get: () => vi.fn() }),
 }));
 vi.mock('@/lib/character/characterStoreRegistry', () => ({ getActiveCharacterStore: () => null }));
-vi.mock('@/lib/stores/drawerStore', () => ({
-   useDrawerActions: () => ({ initiateItemDrop: vi.fn(), reloadCurrentFolder: vi.fn() }),
-   useDrawerStore: { getState: () => ({ currentFolderId: null }) },
-}));
 vi.mock('@/lib/stores/appSettingsStore', () => ({ useAppSettingsActions: () => ({ setDiceTrayOpen: vi.fn() }) }));
 vi.mock('@/lib/character/tabManagerStore', () => ({ useTabManagerActions: () => ({ mobileReturnToMenu: vi.fn() }) }));
 vi.mock('@/hooks/useCharacterTemporalStore', () => ({
    default: (selector: (state: object) => unknown) => selector({ undo: vi.fn(), redo: vi.fn(), pastStates: [], futureStates: [] }),
 }));
-vi.mock('@/hooks/useSaveToDrawer', () => ({ useSaveToDrawer: () => ({ saveCharacterAsToDrawer: vi.fn() }) }));
 
 import { useToolbeltActions } from './useToolbeltActions';
 

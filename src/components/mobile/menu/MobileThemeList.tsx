@@ -26,6 +26,7 @@ import { Check, MoreHorizontal, Palette, Copy, Plus, Pencil, Trash2, Upload, Dow
 import { cn } from '@/lib/utils';
 import { PRESET_LABELS, PRESET_THEMES, customThemeClass, customThemeIdFromClass, resolveThemeTokens } from '@/lib/theme/themeTokens';
 import { exportCustomTheme, importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { ACCEPT_THEME_IMPORT } from '@/lib/utils/fileAccept';
 import { useThemeImport } from '@/lib/theme/useThemeImport';
 import { useCreateCustomTheme } from '@/lib/theme/useCreateCustomTheme';
@@ -128,7 +129,7 @@ export function MobileThemeList({ onOpenEditor }: MobileThemeListProps) {
          importTheme(imported);
       } catch (error) {
          console.error('Theme import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       importFormRef.current?.reset();
    };

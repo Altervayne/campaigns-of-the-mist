@@ -16,6 +16,7 @@ import { Plus, Import } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { harmonizeData } from '@/lib/harmonization';
 import { ACCEPT_ENTITY_IMPORT } from '@/lib/utils/fileAccept';
 
@@ -82,7 +83,7 @@ export function MobileWorkspaceChooser({ onCreated, header, footerStyle }: Mobil
 				onCreated?.();
 			} catch (error) {
 				console.error('Failed to import character file:', error);
-				toast.error(t('Notifications.general.importFailed'));
+				toast.error(t(importErrorKey(error)));
 			}
 		};
 		input.click();
