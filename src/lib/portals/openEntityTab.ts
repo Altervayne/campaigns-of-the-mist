@@ -1,6 +1,5 @@
 // -- Repository Imports --
-import { getBoardItemIdMap, getCharacterItemIdMap, getPdfItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
-import { loadBoard, importBoard } from '@/lib/board/boardRepository';
+import { getCharacterItemIdMap, getPdfItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
 import { getCharacter } from '@/lib/character/characterRepository';
 import { getPdf, importPdf } from '@/lib/pdf/pdfRepository';
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
@@ -13,7 +12,6 @@ import { getWorkspaceKind } from '@/lib/workspaceKind/registry';
 // -- Type Imports --
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { LinkEntity } from './linkTarget';
-import type { Board } from '@/lib/types/board';
 import type { Character } from '@/lib/types/character';
 import type { PdfDocument } from '@/lib/types/pdf';
 
@@ -42,7 +40,7 @@ const isTabOpen = (id: string): boolean => useTabManagerStore.getState().openTab
 
 /**
  * Opens (or focuses) the tab for entity `id`. A registered kind focuses its open tab or reopens its stored
- * copy; a board hydrates itself once its record is confirmed; a character resolves its aggregate then opens
+ * copy; a character resolves its aggregate then opens
  * with its drawer link; a pdf focuses-or-imports then jumps to `page` when one is given; a map opens the
  * tree's root tab then jumps to node `id` and reveals `pin`. A dead target on any branch calls `onMissing` and
  * no-ops. `page` is honored only by the pdf branch, `pin` only by the map branch (a bare link just opens the
@@ -63,30 +61,13 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
          if (!stored) return deps.onMissing();
          // The tab can open while the copy is looked up.
          if (!isTabOpen(id)) {
-            void stored.reopen(deps.actions);
+            const opening = stored.reopen(deps.actions);
+            if (kind.linkTrail === 'afterOpen') await opening;
             deps.onNavigated?.();
             return;
          }
       }
       deps.actions.setActiveTab(id);
-      deps.onNavigated?.();
-      return;
-   }
-
-   if (entity === 'board') {
-      // Working row present (open, or previously opened): `openBoardTab` focuses-or-hydrates by id.
-      if (await loadBoard(id)) {
-         await deps.actions.openBoardTab(id);
-         deps.onNavigated?.();
-         return;
-      }
-      // Saved-but-closed: the durable copy lives as the FULL_BOARD drawer item; import it into the working
-      // table (like the drawer's own open path), then open it.
-      const drawerItemId = (await getBoardItemIdMap()).get(id);
-      const item = drawerItemId ? await getItem(drawerItemId) : undefined;
-      if (!item) return deps.onMissing();
-      await importBoard({ ...(item.content as Board), drawerItemId: item.id });
-      await deps.actions.openBoardTab(id);
       deps.onNavigated?.();
       return;
    }

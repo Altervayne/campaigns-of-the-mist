@@ -23,6 +23,8 @@ export interface WorkspaceKind {
    readonly supportedOnMobile: boolean;
    /** Share of the phone's resident budget one live instance takes. */
    readonly mobileWeight: number;
+   /** When following a link to a closed item records the jump on the portal trail. */
+   readonly linkTrail: 'beforeOpen' | 'afterOpen';
 
    // -- Opening --
    /** Writes a new empty row and returns its id. Absent when creating needs input, or the kind is only imported. */
@@ -53,13 +55,13 @@ export interface WorkspaceKind {
    tabLabel: (id: string) => TabLabel | null;
    /** Whether closing `id` would lose work. */
    isDirty: (id: string) => Promise<boolean>;
-   /** The name shown when the windows `id` owns close. Absent when the kind owns no element windows. */
+   /** The owner named in the toast when the element windows of `id` close; call it before `dispose`. Absent when the kind owns no element windows. */
    windowOwner?: (id: string) => WindowOwnerName;
 
    // -- Saving and teardown --
    /** Clears the unsaved flag of `id`. */
    markSaved: (id: string) => void;
-   /** Writes pending edits now. Reads them before returning, and resolves once the write has settled. */
+   /** Writes pending edits now. Reads them before returning, and resolves once every write under way has settled. */
    flush: (id: string) => Promise<void>;
    /** Drops the live instance and keeps the row. Does not flush. */
    dispose: (id: string) => void;

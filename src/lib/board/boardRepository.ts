@@ -161,6 +161,14 @@ export function saveBoardLayerSeq(id: string, nextLayerSeq: number): Promise<voi
    });
 }
 
+/** Persists a board's camera, refreshing `updatedAt`. Never creates a row, so a save that races a close is a no-op. */
+export function saveBoardViewport(id: string, viewport: Viewport): Promise<void> {
+   if (demoBoardBackend.ownsBoard(id)) return demoBoardBackend.saveBoardViewport(id, viewport);
+   return runWriteTransaction([db.boards], async () => {
+      await db.boards.update(id, { viewport, updatedAt: Date.now() });
+   });
+}
+
 /** Renames a board, refreshing `updatedAt`. Throws {@link BoardNotFoundError} if absent. */
 export function renameBoard(id: string, name: string): Promise<void> {
    if (demoBoardBackend.ownsBoard(id)) return demoBoardBackend.renameBoard(id, name);

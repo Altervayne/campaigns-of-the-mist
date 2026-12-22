@@ -1,0 +1,77 @@
+// -- Store Registry Imports --
+import { disposeBoardInstance, getBoardInstanceIds, getOrCreateBoardInstance, peekBoardInstance, setActiveBoardInstance } from '@/lib/board/boardStoreRegistry';
+
+// -- Repository Imports --
+import { createBoard, deleteBoard, importBoard, loadBoard } from '@/lib/board/boardRepository';
+import { DEFAULT_BOARD_NAME } from '@/lib/board/boardRecords';
+import { getBoardItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
+import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
+
+// -- Type Imports --
+import type { Board } from '@/lib/types/board';
+import type { WorkspaceKind } from './workspaceKind';
+
+const load = (id: string): Promise<void> => getOrCreateBoardInstance(id).getState().actions.hydrate(id);
+
+/** Boards: item edits write through commands as they are made, and only the camera waits on a timer. */
+export const boardKind = {
+   type: 'board',
+   supportedOnMobile: false,
+   mobileWeight: 1,
+   linkTrail: 'afterOpen',
+
+   create: async () => (await createBoard(DEFAULT_BOARD_NAME)).id,
+   open: async (id, show) => {
+      await load(id);
+      show();
+   },
+   findStored: async (id) => {
+      if (await loadBoard(id)) return { reopen: (actions) => actions.openBoardTab(id) };
+
+      const drawerItemId = (await getBoardItemIdMap()).get(id);
+      const item = drawerItemId ? await getItem(drawerItemId) : undefined;
+      if (!item) return null;
+      return {
+         reopen: async (actions) => {
+            await importBoard({ ...(item.content as Board), drawerItemId: item.id });
+            await actions.openBoardTab(id);
+         },
+      };
+   },
+
+   hydrate: async (id) => {
+      if (!(await loadBoard(id))) return false;
+      await load(id);
+      return true;
+   },
+   load,
+   ensureInstance: (id) => void getOrCreateBoardInstance(id),
+   isLoaded: (id) => (peekBoardInstance(id)?.getState().boardId ?? null) !== null,
+   instanceIds: getBoardInstanceIds,
+   activate: setActiveBoardInstance,
+
+   readName: ({ id }) => peekBoardInstance(id)?.getState().name ?? '',
+   tabLabel: (id) => {
+      const state = peekBoardInstance(id)?.getState();
+      return state?.boardId ? { title: state.name, game: undefined, dirty: state.hasUnsavedChanges } : null;
+   },
+   isDirty: (id) => hasUnsavedWork({ id, type: 'board' }),
+   windowOwner: (id) => ({ kind: 'board', name: peekBoardInstance(id)?.getState().name }),
+
+   markSaved: (id) => getOrCreateBoardInstance(id).getState().actions.setHasUnsavedChanges(false),
+   flush: (id) => peekBoardInstance(id)?.getState().actions.flush() ?? Promise.resolve(),
+   dispose: disposeBoardInstance,
+   close: async (id) => {
+      disposeBoardInstance(id);
+      try {
+         // Issued before the call returns, so reopening the board at once writes after this delete.
+         await deleteBoard(id);
+      } catch (error) {
+         console.error('Failed to delete closed board record:', error);
+      }
+   },
+   discard: (id) => {
+      disposeBoardInstance(id);
+      return deleteBoard(id);
+   },
+} satisfies WorkspaceKind;

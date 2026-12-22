@@ -164,6 +164,12 @@ export async function saveBoardLayerSeq(id: string, nextLayerSeq: number): Promi
    if (aggregate) aggregate.record = { ...aggregate.record, nextLayerSeq, updatedAt: Date.now() };
 }
 
+/** {@link import('@/lib/board/boardRepository').saveBoardViewport} for a demo board. Idempotent on an absent id. */
+export async function saveBoardViewport(id: string, viewport: Viewport): Promise<void> {
+   const aggregate = boards.get(id);
+   if (aggregate) aggregate.record = { ...aggregate.record, viewport, updatedAt: Date.now() };
+}
+
 /** {@link import('@/lib/board/boardRepository').renameBoard} for a demo board. */
 export async function renameBoard(id: string, name: string): Promise<void> {
    const aggregate = boards.get(id);

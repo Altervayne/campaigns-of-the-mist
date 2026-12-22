@@ -1,4 +1,5 @@
 // -- Local Imports --
+import { boardKind } from './boardKind';
 import { noteKind } from './noteKind';
 
 // -- Type Imports --
@@ -7,6 +8,7 @@ import type { WorkspaceKind } from './workspaceKind';
 
 /** Every kind that has a descriptor, by tab type. */
 export const WORKSPACE_KINDS = {
+   board: boardKind,
    note: noteKind,
 } satisfies Partial<Record<TabType, WorkspaceKind>>;
 

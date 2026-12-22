@@ -25,6 +25,7 @@ export const noteKind = {
    supportedOnMobile: true,
    // Heavier than a character: cover and inline images.
    mobileWeight: 2,
+   linkTrail: 'beforeOpen',
 
    create: async () => (await createNote()).id,
    open: async (id, show) => {

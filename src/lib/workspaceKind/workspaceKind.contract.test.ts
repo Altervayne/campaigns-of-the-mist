@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 import { importBoard, loadBoard } from '@/lib/board/boardRepository';
+import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { getNote, importNote } from '@/lib/notes/noteRepository';
 import { getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
@@ -25,7 +26,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** How the suite reaches one kind's stored side. */
 interface KindFixture {
    /** The table holding the working row. */
-   table: 'notes';
+   table: 'notes' | 'boards';
    /** Writes the working row, matching its drawer item when `linked`. */
    seed: (linked: boolean) => Promise<void>;
    /** Edits the live document, arming its autosave. */
@@ -38,23 +39,46 @@ interface KindFixture {
    openAction: keyof ReturnType<typeof useTabManagerActions>;
 }
 
+const board: Board = {
+   id: ID, name: 'Seeded', viewport: { x: 0, y: 0, zoom: 1 }, drawerItemId: null, nextLayerSeq: 1,
+   items: [{ id: 'pin-1', kind: 'pin', x: 0, y: 0, width: 10, height: 10, z: 0, content: { kind: 'pin', color: '#ffffff' } }],
+};
+const boardActions = () => getOrCreateBoardInstance(ID).getState().actions;
+
+const fileItem = (type: 'NOTE' | 'FULL_BOARD', content: Note | Board) =>
+   drawerDatabase.items.put({
+      id: ITEM_ID, parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'NEUTRAL', type, name: 'Saved', createdAt: 0, updatedAt: 0, content,
+   });
+
 const note: Note = { id: ID, title: 'Seeded', body: 'Body' };
 
 const FIXTURES: Partial<Record<TabType, KindFixture>> = {
    note: {
       table: 'notes',
       seed: async (linked) => {
-         if (linked) {
-            await drawerDatabase.items.put({
-               id: ITEM_ID, parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'NEUTRAL', type: 'NOTE', name: 'Saved', createdAt: 0, updatedAt: 0, content: note,
-            });
-         }
+         if (linked) await fileItem('NOTE', note);
          await importNote(note, linked ? ITEM_ID : null);
       },
       edit: (text) => getOrCreateNoteInstance(ID).getState().actions.updateBody(text),
       readStored: async () => (await getNote(ID))?.body,
       name: 'Seeded',
       openAction: 'openNoteTab',
+   },
+   board: {
+      table: 'boards',
+      seed: async (linked) => {
+         const saved = { ...board, drawerItemId: linked ? ITEM_ID : null };
+         if (linked) await fileItem('FULL_BOARD', saved);
+         await importBoard(saved);
+      },
+      // The rename writes at once and the camera arms the only timer.
+      edit: (text) => {
+         void boardActions().renameBoard(text);
+         boardActions().setViewport({ x: text.length, y: 0, zoom: 1 });
+      },
+      readStored: async () => (await loadBoard(ID))?.name,
+      name: 'Seeded',
+      openAction: 'openBoardTab',
    },
 };
 
@@ -99,11 +123,13 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
       try {
          await kind.flush(ID);
          order.push('resolved');
+         await wait(20);
       } finally {
          updating.unsubscribe(onUpdate);
       }
 
-      expect(order).toEqual(['written', 'resolved']);
+      expect(order).toContain('written');
+      expect(order.at(-1)).toBe('resolved');
       expect(await fixture.readStored()).toBe('Flushed');
    });
 
@@ -209,8 +235,55 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
    });
 });
 
+describe('flushing a board', () => {
+   const kind = getWorkspaceKind('board')!;
+   const storedCamera = async () => (await drawerDatabase.boards.get(ID))?.viewport;
+
+   beforeEach(async () => {
+      await FIXTURES.board!.seed(true);
+      await kind.hydrate(ID);
+   });
+
+   it('saves a camera still waiting on its timer, once', async () => {
+      boardActions().setViewport({ x: 5, y: 6, zoom: 2 });
+      await kind.flush(ID);
+      expect(await storedCamera()).toEqual({ x: 5, y: 6, zoom: 2 });
+
+      const { updatedAt } = (await drawerDatabase.boards.get(ID))!;
+      await wait(PAST_DEBOUNCE_MS);
+      expect((await drawerDatabase.boards.get(ID))!.updatedAt).toBe(updatedAt);
+   });
+
+   it('waits for queued commands, an undo, and a direct write', async () => {
+      const settled: string[] = [];
+      const start = (name: string, write: Promise<unknown>) => void write.then(() => settled.push(name));
+      start('move', boardActions().moveItem('pin-1', { x: 40, y: 0 }));
+      start('label', boardActions().setItemLabel('pin-1', 'Labelled'));
+      start('grid', boardActions().setGrid({ ...getOrCreateBoardInstance(ID).getState().grid }));
+      await kind.flush(ID);
+      await Promise.resolve();
+      expect(settled.sort()).toEqual(['grid', 'label', 'move']);
+      expect((await loadBoard(ID))!.items[0]).toMatchObject({ x: 40, label: 'Labelled' });
+
+      void boardActions().undo();
+      await kind.flush(ID);
+      expect((await loadBoard(ID))!.items[0].label).toBeUndefined();
+   });
+
+   it('resolves when a write fails', async () => {
+      const failed = expect(boardActions().moveItem('gone', { x: 1, y: 1 })).rejects.toThrow();
+      await expect(kind.flush(ID)).resolves.toBeUndefined();
+      await failed;
+   });
+
+   it('deletes the items of a closed board with its row', async () => {
+      await kind.close(ID);
+      expect(await drawerDatabase.boardItems.where('boardId').equals(ID).count()).toBe(0);
+   });
+});
+
 describe('closing a note a board shows', () => {
-   const board: Board = {
+   const host: Board = {
       id: 'b1', name: 'Board', viewport: { x: 0, y: 0, zoom: 1 }, drawerItemId: null, nextLayerSeq: 1,
       items: [{ id: 't1', kind: 'note', x: 0, y: 0, width: 10, height: 10, z: 0, content: { kind: 'note', mode: 'reference', noteId: ID } }],
    };
@@ -218,7 +291,7 @@ describe('closing a note a board shows', () => {
    it('keeps the latest content of a never-saved note on the tile', async () => {
       const kind = getWorkspaceKind('note')!;
       await FIXTURES.note!.seed(false);
-      await importBoard(board);
+      await importBoard(host);
       await kind.hydrate(ID);
       FIXTURES.note!.edit('Latest');
 
@@ -231,7 +304,7 @@ describe('closing a note a board shows', () => {
    it('leaves the tile of a saved note linked', async () => {
       const kind = getWorkspaceKind('note')!;
       await FIXTURES.note!.seed(true);
-      await importBoard(board);
+      await importBoard(host);
       await kind.hydrate(ID);
 
       await kind.close(ID);
