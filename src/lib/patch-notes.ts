@@ -9,7 +9,7 @@ export const patchNotes: PatchNote[] = [
    {
       version: '2.5.1',
       content: `
-This is a small release that only fixes bugs, but they're important ones: some of them could make you lose work. Thank you to everyone who reported them !
+This is just a small bugfix patch, thanks to everyone for the bug reports !
 
 ### 🔧 Changes
 * When a newer version of the app is open in another tab, older tabs now stop and ask you to reload, so they can't overwrite your data.
