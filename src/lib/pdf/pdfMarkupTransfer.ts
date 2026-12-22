@@ -3,6 +3,7 @@ import cuid from 'cuid';
 
 // -- Utils Imports --
 import { triggerBlobDownload } from '@/lib/utils/export-import';
+import { IncompatibleFileError, isFromNewerVersion } from '@/lib/utils/importCompatibility';
 import { APP_VERSION } from '@/lib/config';
 
 // -- Type Imports --
@@ -54,10 +55,11 @@ export function isPdfMarkupFile(parsed: unknown): parsed is PdfMarkupFile {
       && !!file.annotations && typeof file.annotations === 'object';
 }
 
-/** Parses a picked file's text into a markup file, throwing on malformed JSON or the wrong shape. */
+/** Parses a picked file's text into a markup file, throwing on malformed JSON, the wrong shape or a newer version's file. */
 export function parsePdfMarkupFile(text: string): PdfMarkupFile {
    const parsed: unknown = JSON.parse(text);
    if (!isPdfMarkupFile(parsed)) throw new Error('Not a PDF markup file.');
+   if (isFromNewerVersion(parsed.version)) throw new IncompatibleFileError('newer-version');
    return parsed;
 }
 

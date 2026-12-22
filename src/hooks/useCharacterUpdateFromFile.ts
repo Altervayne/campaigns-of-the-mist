@@ -11,6 +11,7 @@ import { getActiveCharacterStore } from '@/lib/character/characterStoreRegistry'
 
 // -- Utils Imports --
 import { importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { harmonizeData } from '@/lib/harmonization';
 import { ACCEPT_ENTITY_IMPORT } from '@/lib/utils/fileAccept';
 
@@ -45,7 +46,7 @@ export function useCharacterUpdateFromFile() {
 				}
 			} catch (error) {
 				console.error('Failed to read character file:', error);
-				toast.error(t('Notifications.general.importFailed'));
+				toast.error(t(importErrorKey(error)));
 			}
 		};
 		input.click();

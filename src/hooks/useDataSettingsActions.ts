@@ -22,7 +22,7 @@ import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
 import { getLegacyBlobRemovalState } from '@/lib/drawer/runDrawerMigration';
 import { getCharacterLegacyBlobRemovalState } from '@/lib/character/runCharacterMigration';
 import { useLegacyBlobRemovable } from '@/hooks/useLegacyBlobRemovable';
-import { exportFullBackup, parseFullBackup, applyFullBackup, type FullBackupFile } from '@/lib/backup/fullBackup';
+import { exportFullBackup, parseFullBackup, applyFullBackup, NewerBackupError, type FullBackupFile } from '@/lib/backup/fullBackup';
 import { readFileAsText } from '@/lib/utils/export-import';
 
 /*
@@ -82,8 +82,8 @@ export function useDataSettingsActions() {
          const backup = parseFullBackup(await readFileAsText(file));
          setPendingBackup(backup);
          setIsRestoreBackupDialogOpen(true);
-      } catch {
-         toast.error(t('Notifications.backup.invalidFile'));
+      } catch (error) {
+         toast.error(error instanceof NewerBackupError ? t('Notifications.backup.newerVersion') : t('Notifications.backup.invalidFile'));
       }
    };
 

@@ -1,6 +1,9 @@
 // -- Library Imports --
 import { Dexie, type EntityTable } from 'dexie';
 
+// -- Local Imports --
+import { DatabaseVersionGuard } from './databaseVersionGuard';
+
 // -- Type Imports --
 import type { DrawerFolderRecord, DrawerItemRecord, DrawerMetaRecord } from './drawerRecords';
 import type { CharacterRecord } from '@/lib/character/characterRecords';
@@ -74,8 +77,8 @@ export class DrawerDatabase extends Dexie {
    /** One row per working PDF, the whole aggregate stored inline (version(8)). */
    pdfDocs!: EntityTable<PdfRecord, 'id'>;
 
-   constructor() {
-      super('CharactersOfTheMistDrawerDatabase');
+   constructor(versionGuard = new DatabaseVersionGuard()) {
+      super('CharactersOfTheMistDrawerDatabase', { indexedDB: versionGuard.indexedDB });
 
       this.version(1).stores({
          folders: 'id, parentFolderId, [parentFolderId+order]',
@@ -148,6 +151,8 @@ export class DrawerDatabase extends Dexie {
          pdfAssets: 'hash, createdAt',
          pdfDocs: 'id, updatedAt',
       });
+
+      versionGuard.attach(this);
    }
 }
 

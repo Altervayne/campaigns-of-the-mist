@@ -35,6 +35,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@/lib/utils/dnd
 import { DRAWER_MENU_TRIGGER_CLASS } from '@/components/molecules/drawer/drawerMenuTrigger';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { exportCustomTheme, importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { ACCEPT_THEME_IMPORT } from '@/lib/utils/fileAccept';
 import { useThemeImport } from '@/lib/theme/useThemeImport';
 import { useThemeSwitchGuard } from '@/components/organisms/dialogs/themeSwitchGuard';
@@ -152,7 +153,7 @@ export function ThemeManager({ onEnterEditor }: { onEnterEditor?: () => void } =
          guardedSwitch(() => importTheme(imported));
       } catch (error) {
          console.error('Theme import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       importFormRef.current?.reset();
    };

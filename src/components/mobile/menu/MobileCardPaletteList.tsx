@@ -20,6 +20,7 @@ import { Check, MoreHorizontal, Palette, Copy, Plus, Pencil, Trash2, Upload, Dow
 // -- Utils and Store Imports --
 import { cn } from '@/lib/utils';
 import { exportCardPalette, importFromFile } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { ACCEPT_CARD_PALETTE_IMPORT } from '@/lib/utils/fileAccept';
 import { CARD_TYPES_BY_GAME } from '@/lib/theme/cardPalettes';
 import { defaultCardTypesForGame } from '@/lib/theme/cardPaletteProbe';
@@ -145,7 +146,7 @@ export function MobileCardPaletteList({ game, onOpenEditor }: { game: CardPalett
          importPalette(imported);
       } catch (error) {
          console.error('Card palette import failed:', error);
-         toast.error(t('Notifications.general.importFailed'));
+         toast.error(t(importErrorKey(error)));
       }
       importFormRef.current?.reset();
    };

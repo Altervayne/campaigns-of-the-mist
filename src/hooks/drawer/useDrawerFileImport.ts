@@ -10,6 +10,7 @@ import { useFileDrop } from '@/hooks/useFileDrop';
 
 // -- Utils Imports --
 import { deriveDrawerFolderName, exportDrawer, importFromFile, readFileAsText } from '@/lib/utils/export-import';
+import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { harmonizeData } from '@/lib/harmonization';
 import { noteFromMarkdown } from '@/lib/notes/noteMarkdownFile';
 import { ACCEPT_DRAWER_IMPORT } from '@/lib/utils/fileAccept';
@@ -122,7 +123,7 @@ export function useDrawerFileImport(currentFolderId: string | null) {
          }
 
       } catch (error) {
-         toast.error(tNotifications('Notifications.general.importFailed'));
+         toast.error(tNotifications(importErrorKey(error)));
          console.error("Failed to import file:", error);
       }
    }, [currentFolderId, addImportedFolder, addImportedItem, importDrawerAsFolder, tNotifications]);

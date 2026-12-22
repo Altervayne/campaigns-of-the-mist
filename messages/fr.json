@@ -5,6 +5,15 @@
       "dismiss": "Passer",
       "offlineReady": "Le mode hors-ligne est prêt."
    },
+   "NewerVersion": {
+      "upgradedElsewhereTitle": "[TO COMPLETE]",
+      "upgradedElsewhereBody": "[TO COMPLETE]",
+      "newerInstalledTitle": "[TO COMPLETE]",
+      "newerInstalledBody": "[TO COMPLETE]",
+      "comesBack": "[TO COMPLETE]",
+      "reload": "[TO COMPLETE]",
+      "reloading": "[TO COMPLETE]"
+   },
    "Loading": {
       "boot": "Chargement de l'espace de travail...",
       "note": "Chargement de la note...",
@@ -630,6 +639,8 @@
          "importFailedNoCharacter": "Impossible d'importer le composant : Aucun personnage chargé. Veuillez créer un personnage d'abord.",
          "importFailedWrongGame": "Impossible d'importer le composant : Incompatibilité de système de jeu. Ce composant est pour un système de jeu différent.",
          "importFailedWrongGameChallenge": "Ce défi est pour un jeu différent.",
+         "importFailedUnknownType": "[TO COMPLETE]",
+         "importFailedNewerVersion": "[TO COMPLETE]",
          "exportSuccess": "Fichier exporté.",
          "exportError": "Échec de l'exportation.",
          "invalidExportType": "Cet objet ne peut pas être exporté.",
@@ -640,6 +651,7 @@
          "exported": "Sauvegarde téléchargée.",
          "exportFailed": "Export de la sauvegarde échoué. Veuillez essayer à nouveau.",
          "invalidFile": "Ce fichier n'est pas une sauvegarde valide.",
+         "newerVersion": "[TO COMPLETE]",
          "restoreFailed": "Restauration échouée. Vos données n'ont pas été modifiées."
       },
       "character": {

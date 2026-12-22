@@ -1,5 +1,6 @@
 // -- Library Imports --
 import { beforeEach, describe, expect, it } from 'vitest';
+import { inc, major, minor } from 'semver';
 
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
@@ -9,6 +10,7 @@ import {
    applyFullBackup,
    buildFullBackup,
    parseFullBackup,
+   NewerBackupError,
    BACKUP_LOCAL_STORAGE_KEYS,
    FULL_BACKUP_FILE_TYPE,
 } from './fullBackup';
@@ -108,6 +110,7 @@ describe('buildFullBackup', () => {
       expect(backup.fileType).toBe(FULL_BACKUP_FILE_TYPE);
       expect(backup.app).toBe('campaigns-of-the-mist');
       expect(backup.version).toBe(APP_VERSION);
+      expect(backup.databaseVersion).toBe(drawerDatabase.verno);
       expect(typeof backup.createdAt).toBe('string');
 
       // Every backed-up store present with a count equal to the live table count; meta excluded.
@@ -169,5 +172,27 @@ describe('full backup round-trip', () => {
       for (const key of BACKUP_LOCAL_STORAGE_KEYS) {
          expect(localStorage.getItem(key)).toBe(originalLocalStorage[key]);
       }
+   });
+});
+
+describe('a backup from a newer database', () => {
+   const parseWith = async (change: object) => parseFullBackup(JSON.stringify({ ...(await buildFullBackup()), ...change }));
+
+   it('is refused with the rows untouched', async () => {
+      await seedFixture();
+      const { indexeddb } = await buildFullBackup();
+
+      await expect(parseWith({ databaseVersion: drawerDatabase.verno + 1 })).rejects.toThrow(NewerBackupError);
+      await expect(parseWith({ databaseVersion: undefined, version: inc(APP_VERSION, 'minor') })).rejects.toThrow(NewerBackupError);
+      await expect(parseWith({ indexeddb: { ...indexeddb, containers: [] } })).rejects.toThrow(NewerBackupError);
+
+      expect((await buildFullBackup()).indexeddb).toEqual(indexeddb);
+   });
+
+   it('is not confused with an older backup, or a newer app on the same database', async () => {
+      await expect(parseWith({ databaseVersion: undefined, version: '2.0.0', indexeddb: { folders: [], items: [] } })).resolves.toBeTruthy();
+      await expect(parseWith({ databaseVersion: undefined })).resolves.toBeTruthy();
+      await expect(parseWith({ databaseVersion: undefined, version: `${major(APP_VERSION)}.${minor(APP_VERSION)}.99` })).resolves.toBeTruthy();
+      await expect(parseWith({ version: '99.0.0' })).resolves.toBeTruthy();
    });
 });

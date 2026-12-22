@@ -1,6 +1,7 @@
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { APP_VERSION } from '@/lib/config';
+import { isFromNewerVersion } from '@/lib/utils/importCompatibility';
 import { blobToBase64, downloadTextFile, rehydrateEmbeddedAssets, type EmbeddedAsset } from '@/lib/utils/export-import';
 import { WORKSPACE_KEY } from '@/lib/character/workspaceSession';
 import { APP_SETTINGS_STORAGE_KEY } from '@/lib/stores/appSettingsStore';
@@ -60,6 +61,8 @@ export interface FullBackupFile {
    fileType: typeof FULL_BACKUP_FILE_TYPE;
    app: 'campaigns-of-the-mist';
    version: string;
+   /** The database version the rows were read from. Absent from backups made before it was recorded. */
+   databaseVersion?: number;
    createdAt: string;
    indexeddb: Record<string, unknown[]>;
    localStorage: Record<string, string>;
@@ -105,6 +108,7 @@ export async function buildFullBackup(): Promise<FullBackupFile> {
       fileType: FULL_BACKUP_FILE_TYPE,
       app: 'campaigns-of-the-mist',
       version: APP_VERSION,
+      databaseVersion: drawerDatabase.verno,
       createdAt: new Date().toISOString(),
       indexeddb,
       localStorage: localStorageSnapshot,
@@ -119,13 +123,34 @@ export async function exportFullBackup(): Promise<void> {
    downloadTextFile(fileName, JSON.stringify(backup), 'application/json');
 }
 
-/** Parses backup text, throwing if it is not a valid full-backup envelope. */
+/** A valid backup whose rows come from a newer database than this version has. */
+export class NewerBackupError extends Error {
+   constructor() {
+      super('Backup was made by a newer version of Campaigns of the Mist.');
+      this.name = 'NewerBackupError';
+   }
+}
+
+/**
+ * Whether a backup comes from a newer database. Its recorded database version decides; without one, the app
+ * version does. A store this version does not have always counts, since restoring would drop its rows.
+ */
+function isNewerBackup(backup: FullBackupFile): boolean {
+   const knownTables = new Set(drawerDatabase.tables.map((table) => table.name));
+   if (Object.keys(backup.indexeddb).some((name) => !knownTables.has(name))) return true;
+   if (typeof backup.databaseVersion === 'number') return backup.databaseVersion > drawerDatabase.verno;
+   return isFromNewerVersion(backup.version);
+}
+
+/** Parses backup text, throwing if it is not a valid full-backup envelope or if it comes from a newer database. */
 export function parseFullBackup(text: string): FullBackupFile {
    const parsed = JSON.parse(text) as Partial<FullBackupFile>;
    if (parsed.fileType !== FULL_BACKUP_FILE_TYPE || !parsed.indexeddb || !parsed.localStorage) {
       throw new Error('Not a valid Campaigns of the Mist backup file.');
    }
-   return parsed as FullBackupFile;
+   const backup = parsed as FullBackupFile;
+   if (isNewerBackup(backup)) throw new NewerBackupError();
+   return backup;
 }
 
 /**
