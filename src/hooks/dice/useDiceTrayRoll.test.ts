@@ -27,8 +27,9 @@ afterEach(() => {
    vi.unstubAllGlobals();
 });
 
-/** Run the queued rAF callbacks at timestamp `now` (a large value settles every die at once). */
-const runFrame = (now: number) => {
+/** Runs the queued rAF callbacks `elapsed` ms from now, on the clock the roll starts from (a large value settles every die). */
+const runFrame = (elapsed: number) => {
+   const now = performance.now() + elapsed;
    const due = rafCallbacks;
    rafCallbacks = [];
    for (const cb of due) cb(now);

@@ -29,10 +29,16 @@ const liveTag = (id: string): TagRecord => ({ id } as TagRecord);
  * state (a fade), never a stamp delete. Stamps carry only a `legendKey`, so a delete must reap them tree-wide.
  */
 
-/** Lets the store's async loads (point -> loadNode/loadLegend) and fire-and-forget persists settle. */
+/**
+ * Lets the store's async loads (point -> loadNode/loadLegend) and fire-and-forget persists settle. Each round
+ * queues a transaction over every table, which runs only after the work already queued; the rounds cover an
+ * action that chains several reads and writes.
+ */
 async function settle(): Promise<void> {
-   await new Promise((resolve) => setTimeout(resolve, 0));
-   await new Promise((resolve) => setTimeout(resolve, 0));
+   for (let round = 0; round < 5; round += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await drawerDatabase.transaction('rw', drawerDatabase.tables, () => drawerDatabase.maps.count());
+   }
 }
 
 beforeEach(async () => {
@@ -215,9 +221,9 @@ describe('mapStore view/edit mode', () => {
       await useMapStore.getState().actions.setMapMode('view');
       await settle();
       useMapStore.getState().actions.toggleMapMode(); // -> edit
-      await settle();
 
-      expect(useMapStore.getState().viewLocked).toBe(false);
+      // The toggle does not return its write, so wait for the state it sets afterwards.
+      await vi.waitFor(() => expect(useMapStore.getState().viewLocked).toBe(false));
       expect((await getMap(root.id))?.viewLocked).toBe(false);
    });
 
