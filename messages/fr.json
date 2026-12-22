@@ -6,13 +6,13 @@
       "offlineReady": "Le mode hors-ligne est prêt."
    },
    "NewerVersion": {
-      "upgradedElsewhereTitle": "[TO COMPLETE]",
-      "upgradedElsewhereBody": "[TO COMPLETE]",
-      "newerInstalledTitle": "[TO COMPLETE]",
-      "newerInstalledBody": "[TO COMPLETE]",
-      "comesBack": "[TO COMPLETE]",
-      "reload": "[TO COMPLETE]",
-      "reloading": "[TO COMPLETE]"
+      "upgradedElsewhereTitle": "Une version plus récente est ouverte dans un autre onglet",
+      "upgradedElsewhereBody": "Cet onglet utilise une ancienne version et s'est arrêté pour ne pas écraser vos données. Actualisez-le pour continuer avec la nouvelle version.",
+      "newerInstalledTitle": "Cette version de l'application est trop ancienne",
+      "newerInstalledBody": "Vos données ont été utilisées avec une version plus récente, celle-ci n'y a donc pas touché. Actualisez la page pour mettre à jour l'application.",
+      "comesBack": "Si cet écran réapparaît, connectez-vous à internet et actualisez à nouveau.",
+      "reload": "Actualiser",
+      "reloading": "Actualisation..."
    },
    "Loading": {
       "boot": "Chargement de l'espace de travail...",
@@ -639,8 +639,8 @@
          "importFailedNoCharacter": "Impossible d'importer le composant : Aucun personnage chargé. Veuillez créer un personnage d'abord.",
          "importFailedWrongGame": "Impossible d'importer le composant : Incompatibilité de système de jeu. Ce composant est pour un système de jeu différent.",
          "importFailedWrongGameChallenge": "Ce défi est pour un jeu différent.",
-         "importFailedUnknownType": "[TO COMPLETE]",
-         "importFailedNewerVersion": "[TO COMPLETE]",
+         "importFailedUnknownType": "Rien n'a été importé. Le fichier contient un élément que cette version de l'application ne connaît pas. Mettez à jour l'application, puis réessayez.",
+         "importFailedNewerVersion": "Rien n'a été importé. Le fichier a été créé avec une version plus récente de l'application. Mettez à jour l'application, puis réessayez.",
          "exportSuccess": "Fichier exporté.",
          "exportError": "Échec de l'exportation.",
          "invalidExportType": "Cet objet ne peut pas être exporté.",
@@ -651,7 +651,7 @@
          "exported": "Sauvegarde téléchargée.",
          "exportFailed": "Export de la sauvegarde échoué. Veuillez essayer à nouveau.",
          "invalidFile": "Ce fichier n'est pas une sauvegarde valide.",
-         "newerVersion": "[TO COMPLETE]",
+         "newerVersion": "Cette sauvegarde a été créée avec une version plus récente de l'application. Vos données n'ont pas été modifiées. Mettez à jour l'application, puis réessayez.",
          "restoreFailed": "Restauration échouée. Vos données n'ont pas été modifiées."
       },
       "character": {

@@ -7,6 +7,23 @@ export interface PatchNote {
 
 export const patchNotes: PatchNote[] = [
    {
+      version: '2.5.1',
+      content: `
+This is a small release that only fixes bugs, but they're important ones: some of them could make you lose work. Thank you to everyone who reported them !
+
+### 🔧 Changes
+* When a newer version of the app is open in another tab, older tabs now stop and ask you to reload, so they can't overwrite your data.
+* Importing a file or a backup made with a newer version of the app now tells you so, and leaves your data untouched, instead of importing it halfway.
+
+### 🐛 Bugfixes
+* Fixed saving a character to the Drawer on mobile, which either did nothing or said the linked Drawer item was missing, and never saved anything. If one of your characters was stuck like this, just save it again.
+* Fixed "Save & Close" on mobile not saving a character whose Drawer copy was missing.
+* Fixed unsaved changes being forgotten after reloading the page. Closing the tab afterwards would discard them without asking.
+* Fixed closing a tab from the command palette discarding unsaved changes without asking.
+* Fixed dropping a Board or a Note from the Drawer onto the tab bar overwriting its unsaved changes when it was already open.
+`,
+   },
+   {
       version: '2.5.0',
       content: `
 This one has been in progress for a while, I've been trying to find the best way to integrate PDFs inside the app and shopped around for modules for a while. Redeveloping my own library would've been possibly, but would've taken way too long. I ultimately decided to use pdf.js, since it's clean, permissive, and pretty powerful. So now that it works, here it is !
