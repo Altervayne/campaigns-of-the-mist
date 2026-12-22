@@ -26,9 +26,6 @@ import { getEffectiveDeviceType } from '@/hooks/useDeviceType';
 import { disposeBoardInstance, getOrCreateBoardInstance, peekBoardInstance, setActiveBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { createBoard, deleteBoard, loadBoard } from '@/lib/board/boardRepository';
 import { DEFAULT_BOARD_NAME } from '@/lib/board/boardRecords';
-import { refreezeDrawerlessNoteReferences } from '@/lib/board/refreezeNoteReferences';
-import { disposeNoteInstance, getNoteInstanceIds, getOrCreateNoteInstance, peekNoteInstance, setActiveNoteInstance } from '@/lib/notes/noteStoreRegistry';
-import { createNote, deleteNote, getNote } from '@/lib/notes/noteRepository';
 import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { deletePdf, getPdf } from '@/lib/pdf/pdfRepository';
 import { useMapStore } from '@/lib/stores/mapStore';
@@ -41,6 +38,7 @@ import { notifyOwnerWindowsClosed } from '@/lib/elementWindow/elementWindowToast
 import { closeWindowsBeforeCheck, reopenWindows, takeClosedWindows } from '@/lib/elementWindow/ownerWindowClose';
 import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
+import { WORKSPACE_KINDS, getWorkspaceKind, listWorkspaceKinds } from '@/lib/workspaceKind/registry';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -59,6 +57,7 @@ import type { GameSystem } from '@/lib/types/drawer';
 import type { Workspace } from './workspaceSession';
 import type { JourneyEntry, JourneySlice } from './journey';
 import type { WindowOwnerName } from '@/lib/elementWindow/elementWindowToasts';
+import type { WorkspaceKind } from '@/lib/workspaceKind/workspaceKind';
 
 /*
  * TabManager: owns the open/create/close lifecycle of character tabs: instance
@@ -269,11 +268,16 @@ function pointActiveMap(id: string | null): void {
    useMapStore.getState().actions.point(id);
 }
 
+/** Points `active` at `id` and every other registered kind at nothing. */
+function pointRegisteredKinds(active: WorkspaceKind | null, id: string | null = null): void {
+   for (const kind of listWorkspaceKinds()) kind.activate(kind === active ? id : null);
+}
+
 /** Activates a character: point the character registry at it, clear the board, note, pdf, AND map pointers. Pointer-only. */
 function activateCharacterPointers(id: string): void {
    setActiveInstance(id);
    setActiveBoardInstance(null);
-   setActiveNoteInstance(null);
+   pointRegisteredKinds(null);
    setActivePdfInstance(null);
    pointActiveMap(null);
 }
@@ -286,20 +290,20 @@ function activateBoardPointers(id: string): void {
    getMenuFallbackInstance();
    setActiveInstance(SINGLE_ACTIVE_INSTANCE_ID);
    setActiveBoardInstance(id);
-   setActiveNoteInstance(null);
+   pointRegisteredKinds(null);
    setActivePdfInstance(null);
    pointActiveMap(null);
 }
 
 /**
- * Activates a note: park the character registry on the menu fallback (so no sheet shows),
- * clear the board + pdf + map pointers, and point the note registry at the note. Pointer-only.
+ * Activates a tab through its descriptor: park the character registry on the menu fallback (so no sheet shows),
+ * point its kind at it, and clear every other pointer. Pointer-only.
  */
-function activateNotePointers(id: string): void {
+function activateKindPointers(kind: WorkspaceKind, id: string): void {
    getMenuFallbackInstance();
    setActiveInstance(SINGLE_ACTIVE_INSTANCE_ID);
    setActiveBoardInstance(null);
-   setActiveNoteInstance(id);
+   pointRegisteredKinds(kind, id);
    setActivePdfInstance(null);
    pointActiveMap(null);
 }
@@ -312,7 +316,7 @@ function activatePdfPointers(id: string): void {
    getMenuFallbackInstance();
    setActiveInstance(SINGLE_ACTIVE_INSTANCE_ID);
    setActiveBoardInstance(null);
-   setActiveNoteInstance(null);
+   pointRegisteredKinds(null);
    setActivePdfInstance(id);
    pointActiveMap(null);
 }
@@ -325,7 +329,7 @@ function activateMapPointers(id: string): void {
    getMenuFallbackInstance();
    setActiveInstance(SINGLE_ACTIVE_INSTANCE_ID);
    setActiveBoardInstance(null);
-   setActiveNoteInstance(null);
+   pointRegisteredKinds(null);
    setActivePdfInstance(null);
    pointActiveMap(id);
 }
@@ -335,15 +339,16 @@ function activateMenuPointers(): void {
    getMenuFallbackInstance();
    setActiveInstance(SINGLE_ACTIVE_INSTANCE_ID);
    setActiveBoardInstance(null);
-   setActiveNoteInstance(null);
+   pointRegisteredKinds(null);
    setActivePdfInstance(null);
    pointActiveMap(null);
 }
 
 /** Applies the coordination rule for whichever kind `tab` is. Pointer-only. */
 function activatePointersForTab(tab: OpenTab): void {
-   if (tab.type === 'board') activateBoardPointers(tab.id);
-   else if (tab.type === 'note') activateNotePointers(tab.id);
+   const kind = getWorkspaceKind(tab.type);
+   if (kind) activateKindPointers(kind, tab.id);
+   else if (tab.type === 'board') activateBoardPointers(tab.id);
    else if (tab.type === 'pdf') activatePdfPointers(tab.id);
    else if (tab.type === 'map') activateMapPointers(tab.id);
    else activateCharacterPointers(tab.id);
@@ -387,13 +392,13 @@ function appendAndActivateBoard(id: string): void {
    persistWorkspace();
 }
 
-/** Note counterpart of {@link appendAndActivate}: appends/focuses a note tab and activates it. */
-function appendAndActivateNote(id: string): void {
-   activateNotePointers(id);
+/** Counterpart of {@link appendAndActivate} for a registered kind: appends/focuses its tab and activates it. */
+function appendAndActivateKind(kind: WorkspaceKind, id: string): void {
+   activateKindPointers(kind, id);
    useTabManagerStore.setState((state) => ({
       openTabs: state.openTabs.some((tab) => tab.id === id)
          ? state.openTabs
-         : [...state.openTabs, { id, type: 'note' }],
+         : [...state.openTabs, { id, type: kind.type }],
       activeTabId: id,
    }));
    persistWorkspace();
@@ -455,6 +460,11 @@ function dropTabAndReactivate(id: string): void {
       useTabManagerStore.setState({ openTabs: remaining, activeTabId: null });
    }
    persistWorkspace();
+}
+
+/** Whether closing `tab` would lose work. */
+function isTabDirty(tab: OpenTab): Promise<boolean> {
+   return getWorkspaceKind(tab.type)?.isDirty(tab.id) ?? hasUnsavedWork(tab);
 }
 
 /**
@@ -538,9 +548,9 @@ function dropLru(id: string): void {
    mobileLruOrder = mobileLruOrder.filter((existing) => existing !== id);
 }
 
-/** Resident weight of a tab: notes weigh 2 (heavier: cover + inline images), characters 1. */
+/** Resident weight of a tab: its kind's own, or 1 for a character. */
 function tabWeight(tab: OpenTab): number {
-   return tab.type === 'note' ? 2 : 1;
+   return getWorkspaceKind(tab.type)?.mobileWeight ?? 1;
 }
 
 /** The `OpenTab` for `id`, or a synthetic character stand-in when the tab is momentarily absent. */
@@ -550,7 +560,7 @@ function tabForId(id: string): OpenTab {
 
 /** Every live resident instance id across the mobile-hosted registries (board hosting is a later seam). */
 function residentInstanceIds(): string[] {
-   return [...getCharacterInstanceIds(), ...getNoteInstanceIds()];
+   return [...getCharacterInstanceIds(), ...listWorkspaceKinds().filter((kind) => kind.supportedOnMobile).flatMap((kind) => kind.instanceIds())];
 }
 
 /**
@@ -587,15 +597,17 @@ function selectMobileEvictionCandidates(): string[] {
 
 /**
  * Safe eviction of one resident tab: capture its last-known denorm BEFORE it goes cold, tear down its
- * live instance by kind (a note flushes its pending save then disposes; a character flushes and detaches
+ * live instance by kind (a registered kind flushes then disposes; a character flushes and detaches
  * its handle), drop it from recency, and persist. The durable record and the `openTabs` entry stay - only
  * the instance (with its undo history) is dropped.
  */
 function evictInstance(tab: OpenTab): void {
    refreshTabDenorm(tab.id);
-   if (tab.type === 'note') {
-      getOrCreateNoteInstance(tab.id).getState().actions.flush();
-      disposeNoteInstance(tab.id);
+   const kind = getWorkspaceKind(tab.type);
+   if (kind) {
+      // The flush reads the document before it returns, so the instance can go while the write lands.
+      void kind.flush(tab.id);
+      kind.dispose(tab.id);
    } else {
       detachPersistenceHandle(tab.id);
       disposeInstance(tab.id);
@@ -614,7 +626,7 @@ function runMobileEviction(): void {
 /**
  * Refreshes the denormalized display fields on tab `id` from its live instance. A cold tab (no
  * instance, or an instance with a null document) keeps its last-known denorm untouched. Type-aware:
- * a note takes its title from `note.title` and carries no game; a map takes its name from the singleton
+ * a registered kind supplies its own label; a map takes its name from the singleton
  * store only while it is the resident one and carries no game; a character takes name + game.
  */
 function refreshTabDenorm(id: string): void {
@@ -635,15 +647,12 @@ function refreshTabDenorm(id: string): void {
       return;
    }
 
-   if (tab.type === 'note') {
-      const state = peekNoteInstance(id)?.getState();
-      const note = state?.note;
-      if (!note) return;
-      const dirty = state!.hasUnsavedChanges;
+   const kind = getWorkspaceKind(tab.type);
+   if (kind) {
+      const label = kind.tabLabel(id);
+      if (!label) return;
       useTabManagerStore.setState((current) => ({
-         openTabs: current.openTabs.map((openTab) =>
-            openTab.id === id ? { ...openTab, title: note.title, game: undefined, dirty } : openTab,
-         ),
+         openTabs: current.openTabs.map((openTab) => (openTab.id === id ? { ...openTab, ...label } : openTab)),
       }));
       return;
    }
@@ -675,14 +684,11 @@ function mobileAppendCharacterTab(character: Character, drawerItemId?: string): 
    runMobileEviction();
 }
 
-/**
- * Mobile: append + activate an already-hydrated note tab, seed its recency + denorm, persist, and run
- * eviction. Shared by the create-new / open paths (the caller hydrates the instance first).
- */
-function mobileAppendNoteTab(noteId: string): void {
-   appendAndActivateNote(noteId);
-   touchLru(noteId);
-   refreshTabDenorm(noteId);
+/** Mobile: append + activate a registered kind's tab, seed its recency + denorm, persist, and run eviction. */
+function mobileAppendKindTab(kind: WorkspaceKind, id: string): void {
+   appendAndActivateKind(kind, id);
+   touchLru(id);
+   refreshTabDenorm(id);
    persistWorkspace();
    runMobileEviction();
 }
@@ -749,11 +755,9 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          appendAndActivateBoard(boardId);
       },
       createNoteTab: async () => {
-         // The note row must exist before we can key a tab/instance by its id.
-         const note = await createNote();
-         const instance = getOrCreateNoteInstance(note.id);
-         await instance.getState().actions.hydrate(note.id);
-         appendAndActivateNote(note.id);
+         const kind = WORKSPACE_KINDS.note;
+         const id = await kind.create();
+         await kind.open(id, () => appendAndActivateKind(kind, id));
       },
       openNoteTab: async (noteId) => {
          // Focus-or-add: an already-open note is focused, never re-hydrated (which would
@@ -762,9 +766,8 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             useTabManagerStore.getState().actions.setActiveTab(noteId);
             return;
          }
-         const instance = getOrCreateNoteInstance(noteId);
-         await instance.getState().actions.hydrate(noteId);
-         appendAndActivateNote(noteId);
+         const kind = WORKSPACE_KINDS.note;
+         await kind.open(noteId, () => appendAndActivateKind(kind, noteId));
       },
       openPdfTab: async (pdfId) => {
          // Focus-or-add: an already-open pdf is focused, never re-hydrated. A PDF is read-only, so
@@ -800,7 +803,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === id);
          if (!tab) return;
          if (ownsElementWindows(tab.type)) closeWindowsBeforeCheck(id);
-         if (await hasUnsavedWork(tab)) useTabManagerStore.setState({ pendingCloseTabId: id });
+         if (await isTabDirty(tab)) useTabManagerStore.setState({ pendingCloseTabId: id });
          else useTabManagerStore.getState().actions.closeTab(id);
       },
       cancelCloseTab: () => {
@@ -825,31 +828,14 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // Closing is "for good": dispose the instance and delete the working record so
          // the store stays in sync with the open tabs. A drawer-saved copy survives and
          // reopens (boards: board-8); an unsaved one is gone. (Desktop only; mobile keeps it.)
-         if (closing.type === 'board') {
+         const kind = getWorkspaceKind(closing.type);
+         if (kind) {
+            void kind.close(id);
+         } else if (closing.type === 'board') {
             disposeBoardInstance(id);
             void deleteBoard(id).catch((error) => {
                console.error('Failed to delete closed board record:', error);
             });
-         } else if (closing.type === 'note') {
-            // A DRAWER-BACKED note's drawer item is the durable source, so its working row just reaps and any
-            // board tile keeps resolving via the drawer item (a linked reference). A DRAWER-LESS (never-saved)
-            // note has no such fallback, so before reaping we RE-FREEZE every board tile referencing it into a
-            // self-contained copy carrying the note's latest content (the editor flushes on unmount, so the
-            // in-memory `note` holds it) - the tile becomes a static copy (re-adoptable), nothing drawer-less
-            // survives close, and the "linked" badge stays honest (shown only for a reachable source).
-            const state = getOrCreateNoteInstance(id).getState();
-            const drawerItemId = state.drawerItemId;
-            const latestNote = state.note;
-            disposeNoteInstance(id);
-            if (drawerItemId) {
-               void deleteNote(id).catch((error) => {
-                  console.error('Failed to delete closed note record:', error);
-               });
-            } else {
-               void (latestNote ? refreezeDrawerlessNoteReferences(id, latestNote) : Promise.resolve())
-                  .then(() => deleteNote(id))
-                  .catch((error) => { console.error('Failed to re-freeze/reap closed note record:', error); });
-            }
          } else if (closing.type === 'pdf') {
             // Flush pending annotations to the drawer copy BEFORE reaping the working row, else a stroke
             // drawn inside the save debounce window is lost. `flush` reads doc + drawerItemId synchronously
@@ -927,15 +913,14 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             return;
          }
 
-         if (tab.type === 'note') {
-            const instance = getOrCreateNoteInstance(id);
-            activateNotePointers(id); // keep-alive: previous active instance is left intact
+         const kind = getWorkspaceKind(tab.type);
+         if (kind) {
+            kind.ensureInstance(id);
+            activateKindPointers(kind, id); // keep-alive: previous active instance is left intact
             useTabManagerStore.setState({ activeTabId: id });
             persistWorkspace();
-            // Device-flip safety net: hydrate on demand if this note was never loaded.
-            if (instance.getState().noteId === null) {
-               void instance.getState().actions.hydrate(id);
-            }
+            // Device-flip safety net: load on demand if this tab was never loaded.
+            if (!kind.isLoaded(id)) void kind.load(id);
             return;
          }
 
@@ -1007,9 +992,10 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // and autosave - the old id, re-opening the very conflation the fork closes). A fresh hydrate
          // starts both stacks empty, which is the safe branch point for a "save an independent copy".
          await hydrateTabFromStorage({ id: newId, type: kind });
+         const registered = getWorkspaceKind(kind);
          // The fork is a save: the desktop files its drawer item after this, so the hydrate cannot see it yet.
-         if (kind === 'board') getOrCreateBoardInstance(newId).getState().actions.setHasUnsavedChanges(false);
-         else if (kind === 'note') getOrCreateNoteInstance(newId).getState().actions.setHasUnsavedChanges(false);
+         if (registered) registered.markSaved(newId);
+         else if (kind === 'board') getOrCreateBoardInstance(newId).getState().actions.setHasUnsavedChanges(false);
          else getOrCreateInstance(newId).getState().actions.setHasUnsavedChanges(false);
 
          const wasActive = useTabManagerStore.getState().activeTabId === oldId;
@@ -1027,20 +1013,20 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // Windows address the old id and the fork re-minted every element id, so they close for good.
          closeOwnedElementWindows(oldId, kind);
 
-         // Tear down the OLD instance WITHOUT flushing. A character's handle is discarded (drop the pending
-         // debounce, never write back to the old id / original drawer item); boards/notes just dispose.
-         if (kind === 'board') disposeBoardInstance(oldId);
-         else if (kind === 'note') disposeNoteInstance(oldId);
-         else {
+         // Tear down the OLD instance WITHOUT flushing, then reap its working rows. A character's handle is
+         // discarded (drop the pending debounce, never write back to the old id / original drawer item). The
+         // original is a durable drawer item, so a reopen re-materializes it from that saved copy (any pre-fork
+         // uncommitted edits stayed with the fork, by design).
+         if (registered) {
+            await registered.discard(oldId);
+         } else if (kind === 'board') {
+            disposeBoardInstance(oldId);
+            await deleteBoard(oldId);
+         } else {
             discardPersistenceHandle(oldId);
             disposeInstance(oldId);
+            await deleteCharacter(oldId);
          }
-
-         // Reap the old working rows: the original is a durable drawer item, so a reopen re-materializes it
-         // from that saved copy (any pre-fork uncommitted edits stayed with the fork, by design).
-         if (kind === 'board') await deleteBoard(oldId);
-         else if (kind === 'note') await deleteNote(oldId);
-         else await deleteCharacter(oldId);
 
          persistWorkspace();
       },
@@ -1085,22 +1071,23 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
 
          const token = ++mobileSwitchToken;
 
-         if (tab.type === 'note') {
-            // Note branch: mirrors the character hydrate-before-flip, keyed on the note's own cold check.
-            const instance = getOrCreateNoteInstance(id);
-            if (instance.getState().noteId === null) {
+         const kind = getWorkspaceKind(tab.type);
+         if (kind) {
+            // Mirrors the character hydrate-before-flip, keyed on the kind's own cold check.
+            kind.ensureInstance(id);
+            if (!kind.isLoaded(id)) {
                // Cold tab: hydrate from storage BEFORE flipping the pointer, so the surface never reads a
-               // null note. The flip and the pointer move happen only after this resolves.
-               const ok = await hydrateNoteInstanceFromStorage(id);
+               // null document. The flip and the pointer move happen only after this resolves.
+               const ok = await kind.hydrate(id);
                if (!ok) {
                   // Stale tab (record gone): drop the empty instance we just materialized so it never counts
                   // as a resident, and leave the tab entry for the UI to reconcile.
-                  disposeNoteInstance(id);
+                  kind.dispose(id);
                   return;
                }
                if (token !== mobileSwitchToken) return; // a newer switch won; leave this hydrated instance for eviction
             }
-            activateNotePointers(id);
+            activateKindPointers(kind, id);
             touchLru(id);
             useTabManagerStore.setState({ activeTabId: id });
             refreshTabDenorm(id);
@@ -1140,11 +1127,9 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          mobileAppendCharacterTab(character, drawerItemId);
       },
       mobileCreateNoteTab: async () => {
-         // The note row must exist before we can key a tab/instance by its id.
-         const note = await createNote();
-         const instance = getOrCreateNoteInstance(note.id);
-         await instance.getState().actions.hydrate(note.id);
-         mobileAppendNoteTab(note.id);
+         const kind = WORKSPACE_KINDS.note;
+         const id = await kind.create();
+         await kind.open(id, () => mobileAppendKindTab(kind, id));
       },
       mobileOpenNoteTab: async (noteId) => {
          const { openTabs, activeTabId } = useTabManagerStore.getState();
@@ -1154,9 +1139,8 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             await useTabManagerStore.getState().actions.mobileSetActiveTab(noteId);
             return;
          }
-         const instance = getOrCreateNoteInstance(noteId);
-         await instance.getState().actions.hydrate(noteId);
-         mobileAppendNoteTab(noteId);
+         const kind = WORKSPACE_KINDS.note;
+         await kind.open(noteId, () => mobileAppendKindTab(kind, noteId));
       },
       mobileCreateCharacterTab: (game) => {
          // Opens a brand-new character as a new resident tab (keep-alive; the previous tabs stay live within budget).
@@ -1183,23 +1167,10 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             [...openTabs.slice(index + 1), ...openTabs.slice(0, index).reverse()].find((tab) => tab.type !== 'board' && tab.type !== 'pdf' && tab.type !== 'map') ?? null;
 
          // Tear down the closing tab for good, by kind. Never flushes a character (no point saving what we
-         // delete). For a note, copy the desktop split: a DRAWER-BACKED note's row just reaps (the drawer item
-         // is the durable source); a DRAWER-LESS note first RE-FREEZES every board tile referencing it into a
-         // self-contained copy of its latest content, then reaps - so nothing drawer-less survives close.
-         if (closing.type === 'note') {
-            const state = getOrCreateNoteInstance(id).getState();
-            const drawerItemId = state.drawerItemId;
-            const latestNote = state.note;
-            disposeNoteInstance(id);
-            if (drawerItemId) {
-               void deleteNote(id).catch((error) => {
-                  console.error('Failed to delete closed note record:', error);
-               });
-            } else {
-               void (latestNote ? refreezeDrawerlessNoteReferences(id, latestNote) : Promise.resolve())
-                  .then(() => deleteNote(id))
-                  .catch((error) => { console.error('Failed to re-freeze/reap closed note record:', error); });
-            }
+         // delete).
+         const kind = getWorkspaceKind(closing.type);
+         if (kind) {
+            void kind.close(id);
          } else {
             discardPersistenceHandle(id);
             disposeInstance(id);
@@ -1236,8 +1207,8 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          if (activeTabId !== null) void useTabManagerStore.getState().actions.mobileCloseTab(activeTabId);
       },
       refreshMobileDirtyFlags: async () => {
-         const tabs = useTabManagerStore.getState().openTabs.filter((tab) => tab.type === 'character' || tab.type === 'note');
-         const flags = new Map(await Promise.all(tabs.map(async (tab) => [tab.id, await hasUnsavedWork(tab)] as const)));
+         const tabs = useTabManagerStore.getState().openTabs.filter((tab) => tab.type === 'character' || getWorkspaceKind(tab.type)?.supportedOnMobile);
+         const flags = new Map(await Promise.all(tabs.map(async (tab) => [tab.id, await isTabDirty(tab)] as const)));
          useTabManagerStore.setState((state) => ({
             openTabs: state.openTabs.map((tab) => (flags.has(tab.id) ? { ...tab, dirty: flags.get(tab.id) } : tab)),
          }));
@@ -1299,8 +1270,9 @@ export function getActiveTabJourneyEntry(): JourneyEntry | null {
 
 /** The live display name for a tab, read from its own registry instance ('' when unresolved). */
 function resolveTabName(tab: OpenTab): string {
+   const kind = getWorkspaceKind(tab.type);
+   if (kind) return kind.readName(tab);
    if (tab.type === 'board') return getOrCreateBoardInstance(tab.id).getState().name ?? '';
-   if (tab.type === 'note') return getOrCreateNoteInstance(tab.id).getState().note?.title ?? '';
    if (tab.type === 'pdf') return getOrCreatePdfInstance(tab.id).getState().doc?.title ?? '';
    // The map store holds only the active map; a cold tab falls back to its denormalized title.
    if (tab.type === 'map') {
@@ -1345,20 +1317,7 @@ async function hydrateBoardInstanceFromStorage(id: string): Promise<boolean> {
 }
 
 /**
- * Note counterpart of {@link hydrateBoardInstanceFromStorage}: creates the note instance
- * and loads it from IndexedDB. Notes have no persistence handle (the note store
- * debounce-saves onto its row). Returns `false` when no record exists, so boot prunes a
- * stale note tab.
- */
-async function hydrateNoteInstanceFromStorage(id: string): Promise<boolean> {
-   if (!(await getNote(id))) return false;
-   const instance = getOrCreateNoteInstance(id);
-   await instance.getState().actions.hydrate(id);
-   return true;
-}
-
-/**
- * Pdf counterpart of {@link hydrateNoteInstanceFromStorage}: creates the pdf instance and loads it
+ * Pdf counterpart of {@link hydrateBoardInstanceFromStorage}: creates the pdf instance and loads it
  * from IndexedDB (row + bytes + parse). A PDF is read-only, so there is no persistence handle.
  * Returns `false` when no working row exists, so boot prunes a stale pdf tab.
  */
@@ -1380,8 +1339,9 @@ async function hydrateMapInstanceFromStorage(id: string): Promise<boolean> {
 
 /** Hydrates `tab` from storage by kind. Returns `false` when its record is missing. */
 function hydrateTabFromStorage(tab: OpenTab): Promise<boolean> {
+   const kind = getWorkspaceKind(tab.type);
+   if (kind) return kind.hydrate(tab.id);
    if (tab.type === 'board') return hydrateBoardInstanceFromStorage(tab.id);
-   if (tab.type === 'note') return hydrateNoteInstanceFromStorage(tab.id);
    if (tab.type === 'pdf') return hydratePdfInstanceFromStorage(tab.id);
    if (tab.type === 'map') return hydrateMapInstanceFromStorage(tab.id);
    return hydrateInstanceFromStorage(tab.id);
@@ -1456,7 +1416,8 @@ async function bootMobile(workspace: Workspace): Promise<void> {
    // in `openTabs`, and one intended-active lands on the menu). A character or note intended-active
    // hydrates and activates via the shared per-kind dispatch.
    if (
-      (intendedActiveTab?.type === 'character' || intendedActiveTab?.type === 'note') &&
+      intendedActiveTab &&
+      (intendedActiveTab.type === 'character' || getWorkspaceKind(intendedActiveTab.type)?.supportedOnMobile) &&
       (await hydrateTabFromStorage(intendedActiveTab))
    ) {
       activeId = intendedActiveTab.id;

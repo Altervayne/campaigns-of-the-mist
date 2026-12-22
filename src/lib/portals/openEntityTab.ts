@@ -1,21 +1,19 @@
 // -- Repository Imports --
-import { getNote } from '@/lib/notes/noteRepository';
-import { recordToNote } from '@/lib/notes/noteRecords';
-import { getNoteItemIdMap, getBoardItemIdMap, getCharacterItemIdMap, getPdfItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
+import { getBoardItemIdMap, getCharacterItemIdMap, getPdfItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
 import { loadBoard, importBoard } from '@/lib/board/boardRepository';
 import { getCharacter } from '@/lib/character/characterRepository';
 import { getPdf, importPdf } from '@/lib/pdf/pdfRepository';
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
-import { openNoteReference } from '@/lib/notes/openNoteReference';
 import { openMapTarget } from '@/lib/maps/openMapTarget';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { peekInstance } from '@/lib/character/characterStoreRegistry';
 import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
+import { getWorkspaceKind } from '@/lib/workspaceKind/registry';
 
 // -- Type Imports --
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { LinkEntity } from './linkTarget';
-import type { Note, Board } from '@/lib/types/board';
+import type { Board } from '@/lib/types/board';
 import type { Character } from '@/lib/types/character';
 import type { PdfDocument } from '@/lib/types/pdf';
 
@@ -39,29 +37,16 @@ export interface OpenEntityDeps {
    onNavigated?: () => void;
 }
 
-/**
- * Resolves a note id to its aggregate + drawer source. Prefers the working row (an open or recently-open
- * note), else consults the drawer (a saved-then-closed note lives only as its `NOTE` drawer item). Returns
- * `null` when neither exists (a deleted target).
- */
-async function resolveNoteAggregate(noteId: string): Promise<{ note: Note; sourceDrawerItemId?: string } | null> {
-   const record = await getNote(noteId);
-   if (record) return { note: recordToNote(record), sourceDrawerItemId: record.drawerItemId ?? undefined };
-
-   const drawerItemId = (await getNoteItemIdMap()).get(noteId);
-   if (drawerItemId) {
-      const item = await getItem(drawerItemId);
-      if (item) return { note: item.content as Note, sourceDrawerItemId: drawerItemId };
-   }
-   return null;
-}
+/** Whether tab `id` is open. */
+const isTabOpen = (id: string): boolean => useTabManagerStore.getState().openTabs.some((tab) => tab.id === id);
 
 /**
- * Opens (or focuses) the tab for entity `id`. A note reuses the note tile's focus-or-import path; a board
- * hydrates itself once its record is confirmed; a character resolves its aggregate then opens with its drawer
- * link; a pdf focuses-or-imports then jumps to `page` when one is given; a map opens the tree's root tab then
- * jumps to node `id` and reveals `pin`. A dead target on any branch calls `onMissing` and no-ops. `page` is
- * honored only by the pdf branch, `pin` only by the map branch (a bare link just opens the target).
+ * Opens (or focuses) the tab for entity `id`. A registered kind focuses its open tab or reopens its stored
+ * copy; a board hydrates itself once its record is confirmed; a character resolves its aggregate then opens
+ * with its drawer link; a pdf focuses-or-imports then jumps to `page` when one is given; a map opens the
+ * tree's root tab then jumps to node `id` and reveals `pin`. A dead target on any branch calls `onMissing` and
+ * no-ops. `page` is honored only by the pdf branch, `pin` only by the map branch (a bare link just opens the
+ * target).
  */
 export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEntityDeps, page?: number, pin?: string): Promise<void> {
    if (entity === 'map') {
@@ -70,16 +55,20 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
       return;
    }
 
-   if (entity === 'note') {
-      // Already open: focus it (skips the resolve entirely).
-      if (useTabManagerStore.getState().openTabs.some((tab) => tab.id === id)) {
-         deps.actions.setActiveTab(id);
-         deps.onNavigated?.();
-         return;
+   const kind = getWorkspaceKind(entity);
+   if (kind) {
+      // Already open: focus it, so its unsaved edits are never re-imported over.
+      if (!isTabOpen(id)) {
+         const stored = await kind.findStored(id);
+         if (!stored) return deps.onMissing();
+         // The tab can open while the copy is looked up.
+         if (!isTabOpen(id)) {
+            void stored.reopen(deps.actions);
+            deps.onNavigated?.();
+            return;
+         }
       }
-      const resolved = await resolveNoteAggregate(id);
-      if (!resolved) return deps.onMissing();
-      openNoteReference(id, resolved.note, resolved.sourceDrawerItemId, deps.actions);
+      deps.actions.setActiveTab(id);
       deps.onNavigated?.();
       return;
    }
