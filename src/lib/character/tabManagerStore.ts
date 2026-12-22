@@ -12,8 +12,6 @@ import { buildNewCharacter } from '@/lib/stores/characterStore';
 import { finishBootHydration } from './characterPersistence';
 import { readWorkspace, writeWorkspace } from './workspaceSession';
 import { getEffectiveDeviceType } from '@/hooks/useDeviceType';
-import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
-import { deletePdf, getPdf } from '@/lib/pdf/pdfRepository';
 import { useMapStore } from '@/lib/stores/mapStore';
 import { createMap, getMap } from '@/lib/maps/mapRepository';
 import { deleteMapSubtree } from '@/lib/maps/mapCascade';
@@ -264,17 +262,6 @@ function pointRegisteredKinds(active: WorkspaceKind | null, id: string | null = 
 /** Activates a tab through its descriptor: point its kind at it and clear every other pointer. Pointer-only. */
 function activateKindPointers(kind: WorkspaceKind, id: string): void {
    pointRegisteredKinds(kind, id);
-   setActivePdfInstance(null);
-   pointActiveMap(null);
-}
-
-/**
- * Activates a pdf: park the character registry on the menu fallback (so no sheet shows),
- * clear the board + note + map pointers, and point the pdf registry at the pdf. Pointer-only.
- */
-function activatePdfPointers(id: string): void {
-   pointRegisteredKinds(null);
-   setActivePdfInstance(id);
    pointActiveMap(null);
 }
 
@@ -284,14 +271,12 @@ function activatePdfPointers(id: string): void {
  */
 function activateMapPointers(id: string): void {
    pointRegisteredKinds(null);
-   setActivePdfInstance(null);
    pointActiveMap(id);
 }
 
 /** Points every registry at the menu: character fallback, no board, no note, no pdf, no map. Pointer-only. */
 function activateMenuPointers(): void {
    pointRegisteredKinds(null);
-   setActivePdfInstance(null);
    pointActiveMap(null);
 }
 
@@ -299,7 +284,6 @@ function activateMenuPointers(): void {
 function activatePointersForTab(tab: OpenTab): void {
    const kind = resolveWorkspaceKind(tab.type);
    if (kind) activateKindPointers(kind, tab.id);
-   else if (tab.type === 'pdf') activatePdfPointers(tab.id);
    else activateMapPointers(tab.id);
 }
 
@@ -323,18 +307,6 @@ function appendAndActivateKind(kind: WorkspaceKind, id: string): void {
       openTabs: state.openTabs.some((tab) => tab.id === id)
          ? state.openTabs
          : [...state.openTabs, { id, type: kind.type }],
-      activeTabId: id,
-   }));
-   persistWorkspace();
-}
-
-/** Pdf counterpart of {@link appendAndActivateKind}: appends/focuses a pdf tab and activates it. */
-function appendAndActivatePdf(id: string): void {
-   activatePdfPointers(id);
-   useTabManagerStore.setState((state) => ({
-      openTabs: state.openTabs.some((tab) => tab.id === id)
-         ? state.openTabs
-         : [...state.openTabs, { id, type: 'pdf' }],
       activeTabId: id,
    }));
    persistWorkspace();
@@ -654,11 +626,8 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             useTabManagerStore.getState().actions.setActiveTab(pdfId);
             return;
          }
-         const instance = getOrCreatePdfInstance(pdfId);
-         // Show the tab (and the reader's loading state) BEFORE the slow parse, so opening a big rulebook
-         // reads as "loading" rather than a frozen drag. `hydrate` fills the surface in once ready.
-         appendAndActivatePdf(pdfId);
-         await instance.getState().actions.hydrate(pdfId);
+         const kind = WORKSPACE_KINDS.pdf;
+         await kind.open(pdfId, () => appendAndActivateKind(kind, pdfId));
       },
       createMapTab: async () => {
          // The map row must exist before we can key a tab by its id. A new map is TRANSIENT: only its
@@ -711,18 +680,6 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          if (kind) {
             void kind.close(id);
             dropLru(id); // keep the mobile recency memory honest
-         } else if (closing.type === 'pdf') {
-            // Flush pending annotations to the drawer copy BEFORE reaping the working row, else a stroke
-            // drawn inside the save debounce window is lost. `flush` reads doc + drawerItemId synchronously
-            // and returns the save promise; dispose then tears down the pdf.js document (the flush already
-            // captured the doc), and the reap waits for the flush to commit. The drawer copy is the durable
-            // source and survives; the blob in `pdfAssets` is left for the GC to reclaim if unreferenced.
-            const inst = peekPdfInstance(id);
-            const flushed = inst ? inst.getState().actions.flush() : Promise.resolve();
-            disposePdfInstance(id);
-            void Promise.resolve(flushed)
-               .then(() => deletePdf(id))
-               .catch((error) => { console.error('Failed to flush/reap closed pdf record:', error); });
          } else {
             // Clear the singleton if it holds this map, flushing its pending viewport; a background tab was
             // already flushed when parked on switch-away.
@@ -777,19 +734,6 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             // Device-flip safety net: load on demand if this tab was never loaded (e.g. a resize from mobile,
             // which hydrates only the active one). A reload otherwise reconciles it.
             if (!kind.isLoaded(id)) void kind.load(id);
-            return;
-         }
-
-         if (tab.type === 'pdf') {
-            const instance = getOrCreatePdfInstance(id);
-            activatePdfPointers(id); // keep-alive: previous active instance is left intact
-            useTabManagerStore.setState({ activeTabId: id });
-            persistWorkspace();
-            // Hydrate on demand if this pdf was never loaded (a boot-restored tab activated for the
-            // first time, or a device flip). `hydrate` is idempotent, so a re-activate is cheap.
-            if (instance.getState().pdfId === null) {
-               void hydratePdfInstanceFromStorage(id);
-            }
             return;
          }
 
@@ -1070,28 +1014,15 @@ export function getActiveTabJourneyEntry(): JourneyEntry | null {
 function resolveTabName(tab: OpenTab): string {
    const kind = resolveWorkspaceKind(tab.type);
    if (kind) return kind.readName(tab);
-   if (tab.type === 'pdf') return getOrCreatePdfInstance(tab.id).getState().doc?.title ?? '';
    // The map store holds only the active map; a cold tab falls back to its denormalized title.
    const store = useMapStore.getState();
    return (store.activeMapId === tab.id ? store.map?.name : tab.title) ?? '';
 }
 
 /**
- * Creates the pdf instance and loads it from IndexedDB (row + bytes + parse). A PDF is read-only, so there is
- * no persistence handle.
- * Returns `false` when no working row exists, so boot prunes a stale pdf tab.
- */
-async function hydratePdfInstanceFromStorage(id: string): Promise<boolean> {
-   if (!(await getPdf(id))) return false;
-   const instance = getOrCreatePdfInstance(id);
-   await instance.getState().actions.hydrate(id);
-   return true;
-}
-
-/**
- * Map counterpart of {@link hydratePdfInstanceFromStorage}: a pure existence check, so boot can prune a
- * stale map tab. It does NOT load the node - the singleton map store holds only ONE map and loads on
- * activation (`activateMapPointers`), so only the intended-active map tab pulls its data.
+ * A pure existence check, so boot can prune a stale map tab. It does NOT load the node - the singleton map
+ * store holds only ONE map and loads on activation (`activateMapPointers`), so only the intended-active map
+ * tab pulls its data.
  */
 async function hydrateMapInstanceFromStorage(id: string): Promise<boolean> {
    return (await getMap(id)) !== undefined;
@@ -1100,8 +1031,7 @@ async function hydrateMapInstanceFromStorage(id: string): Promise<boolean> {
 /** Hydrates `tab` from storage by kind. Returns `false` when its record is missing. */
 function hydrateTabFromStorage(tab: OpenTab): Promise<boolean> {
    const kind = resolveWorkspaceKind(tab.type);
-   if (kind) return kind.hydrate(tab.id);
-   return tab.type === 'pdf' ? hydratePdfInstanceFromStorage(tab.id) : hydrateMapInstanceFromStorage(tab.id);
+   return kind ? kind.hydrate(tab.id) : hydrateMapInstanceFromStorage(tab.id);
 }
 
 /**

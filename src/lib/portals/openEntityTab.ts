@@ -1,6 +1,4 @@
 // -- Repository Imports --
-import { getPdfItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
-import { getPdf, importPdf } from '@/lib/pdf/pdfRepository';
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
 import { openMapTarget } from '@/lib/maps/openMapTarget';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
@@ -8,8 +6,8 @@ import { resolveWorkspaceKind } from '@/lib/workspaceKind/registry';
 
 // -- Type Imports --
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
+import type { StoredCopy } from '@/lib/workspaceKind/workspaceKind';
 import type { LinkEntity } from './linkTarget';
-import type { PdfDocument } from '@/lib/types/pdf';
 
 /*
  * The Portals entity open-or-create-tab service: resolves an entity link's id to its aggregate and opens (or
@@ -36,9 +34,9 @@ const isTabOpen = (id: string): boolean => useTabManagerStore.getState().openTab
 
 /**
  * Opens (or focuses) the tab for entity `id`. A registered kind focuses its open tab or reopens its stored
- * copy; a pdf focuses-or-imports then jumps to `page` when one is given; a map opens the tree's root tab then
- * jumps to node `id` and reveals `pin`. A dead target on any branch calls `onMissing` and no-ops. `page` is
- * honored only by the pdf branch, `pin` only by the map branch (a bare link just opens the target).
+ * copy, and a pdf then jumps to `page` when one is given; a map opens the tree's root tab then jumps to node
+ * `id` and reveals `pin`. A dead target on any branch calls `onMissing` and no-ops. `page` is honored only by
+ * a pdf, `pin` only by the map branch (a bare link just opens the target).
  */
 export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEntityDeps, page?: number, pin?: string): Promise<void> {
    if (entity === 'map') {
@@ -48,41 +46,24 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
    }
 
    const kind = resolveWorkspaceKind(entity);
-   if (kind) {
-      // Already open: focus it, so its unsaved edits are never re-imported over.
-      if (!isTabOpen(id)) {
-         const stored = await kind.findStored(id);
-         if (!stored) return deps.onMissing();
-         // The tab can open while the copy is looked up.
-         if (!isTabOpen(id)) {
-            const opening = stored.reopen(deps.actions);
-            if (kind.linkTrail === 'afterOpen') await opening;
-            deps.onNavigated?.();
-            return;
-         }
-      }
-      deps.actions.setActiveTab(id);
-      deps.onNavigated?.();
-      return;
+   if (!kind) return;
+
+   // An open tab is focused without a lookup, so its edits are never re-imported over.
+   let stored: StoredCopy | null = null;
+   if (!isTabOpen(id)) {
+      stored = await kind.findStored(id);
+      if (!stored) return deps.onMissing();
    }
 
-   if (entity === 'pdf') {
-      // Working row present (open, or previously opened): `openPdfTab` focuses-or-hydrates by id.
-      if (await getPdf(id)) {
-         await deps.actions.openPdfTab(id);
-      } else {
-         // Saved-but-closed: the durable copy lives as the PDF drawer item; import it into the working table
-         // (like the drawer's own open path), then open it.
-         const drawerItemId = (await getPdfItemIdMap()).get(id);
-         const item = drawerItemId ? await getItem(drawerItemId) : undefined;
-         if (!item) return deps.onMissing();
-         await importPdf(item.content as PdfDocument, drawerItemId ?? null);
-         await deps.actions.openPdfTab(id);
-      }
-      // A page link jumps the now-active reader (works whether it just opened or was already open); a bare link
-      // leaves it at page 1.
-      if (page) getActivePdfStore()?.getState().actions.requestPage(page);
-      deps.onNavigated?.();
-      return;
+   // The tab can open while the copy is looked up.
+   if (stored && !isTabOpen(id)) {
+      const opening = stored.reopen(deps.actions);
+      if (kind.linkTrail === 'afterOpen') await opening;
+   } else {
+      deps.actions.setActiveTab(id);
    }
+
+   // A page link jumps the now-active reader; a bare link leaves it where it is.
+   if (entity === 'pdf' && page) getActivePdfStore()?.getState().actions.requestPage(page);
+   deps.onNavigated?.();
 }

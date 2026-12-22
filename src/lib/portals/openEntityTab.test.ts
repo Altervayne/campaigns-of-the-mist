@@ -8,15 +8,18 @@ import { importBoard, loadBoard } from '@/lib/board/boardRepository';
 import { saveCharacter } from '@/lib/character/characterRepository';
 import { disposeInstance, getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { getNote, importNote } from '@/lib/notes/noteRepository';
+import { getPdf, importPdf } from '@/lib/pdf/pdfRepository';
+import { disposePdfInstance, getPdfInstanceIds, peekPdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { openEntityTab } from './openEntityTab';
 
 // -- Type Imports --
 import type { Board } from '@/lib/types/board';
 import type { Character } from '@/lib/types/character';
+import type { PdfDocument } from '@/lib/types/pdf';
 import type { OpenEntityDeps } from './openEntityTab';
 
-/* Following a link to a note, a board, or a character: focus an open tab, reopen a closed item, report a dead one. */
+/* Following a link to a note, a board, a character, or a pdf: focus an open tab, reopen a closed item, report a dead one. */
 
 const makeDeps = () => {
    const calls: string[] = [];
@@ -37,7 +40,7 @@ const makeDeps = () => {
 };
 
 beforeEach(async () => {
-   await Promise.all([drawerDatabase.characters, drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.items].map((table) => table.clear()));
+   await Promise.all([drawerDatabase.characters, drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.pdfDocs, drawerDatabase.items].map((table) => table.clear()));
    useTabManagerStore.setState({ openTabs: [], activeTabId: null });
 });
 
@@ -161,6 +164,52 @@ describe('a link to a character', () => {
    it('reports a character that no longer exists', async () => {
       const { calls, deps } = makeDeps();
       await openEntityTab('character', 'gone', deps);
+      expect(deps.onMissing).toHaveBeenCalledOnce();
+      expect(calls).toEqual([]);
+   });
+});
+
+describe('a link to a pdf', () => {
+   // Without bytes the reader loads as a placeholder, which still takes page jumps.
+   const pdf: PdfDocument = { id: 'p1', title: 'Rules', assetHash: null, coverAssetHash: null, pageCount: 9 };
+   const reader = () => peekPdfInstance('p1')?.getState();
+   /** The real tab actions, with the page the reader is on when the jump is recorded. */
+   const follow = async (page?: number) => {
+      const seen: (number | undefined)[] = [];
+      const deps = { actions: useTabManagerStore.getState().actions, onMissing: vi.fn(), onNavigated: () => { seen.push(reader()?.currentPage); } };
+      await openEntityTab('pdf', 'p1', deps, page);
+      expect(deps.onMissing).not.toHaveBeenCalled();
+      expect(useTabManagerStore.getState().activeTabId).toBe('p1');
+      return seen;
+   };
+
+   afterEach(() => getPdfInstanceIds().forEach(disposePdfInstance));
+
+   it('jumps to the page of a pdf reopened from its row', async () => {
+      await importPdf(pdf, null);
+      expect(await follow(4)).toEqual([4]);
+   });
+
+   it('jumps to the page of a pdf already open, and leaves it there on a bare link', async () => {
+      await importPdf(pdf, null);
+      await follow();
+      expect(reader()?.jumpSeq).toBe(0);
+      useTabManagerStore.getState().actions.deactivate();
+      expect(await follow(6)).toEqual([6]);
+      expect(await follow()).toEqual([6]);
+   });
+
+   it('jumps to the page of a pdf imported from the drawer, keeping its link', async () => {
+      await drawerDatabase.items.put({
+         id: 'item-1', parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'NEUTRAL', type: 'PDF', name: 'Rules', createdAt: 0, updatedAt: 0, content: pdf,
+      });
+      expect(await follow(3)).toEqual([3]);
+      expect((await getPdf('p1'))?.drawerItemId).toBe('item-1');
+   });
+
+   it('reports a pdf that no longer exists', async () => {
+      const { calls, deps } = makeDeps();
+      await openEntityTab('pdf', 'gone', deps, 2);
       expect(deps.onMissing).toHaveBeenCalledOnce();
       expect(calls).toEqual([]);
    });

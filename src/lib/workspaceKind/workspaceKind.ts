@@ -41,7 +41,7 @@ export interface WorkspaceKind {
    load: (id: string) => Promise<void>;
    /** Creates the empty instance for `id` when there is none. */
    ensureInstance: (id: string) => void;
-   /** Whether the instance for `id` holds its document. */
+   /** Whether the instance for `id` holds its document, or is already loading it. */
    isLoaded: (id: string) => boolean;
    /** The ids of every live instance. */
    instanceIds: () => string[];

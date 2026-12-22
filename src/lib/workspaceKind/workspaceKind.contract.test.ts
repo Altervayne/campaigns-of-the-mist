@@ -1,6 +1,12 @@
 // -- Library Imports --
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const { destroyPdf } = vi.hoisted(() => ({ destroyPdf: vi.fn(async () => {}) }));
+vi.mock('@/lib/pdf/pdfAssetRepository', () => ({ getPdfBlob: vi.fn(async () => new Blob([new Uint8Array([37, 80, 68, 70])])) }));
+vi.mock('@/lib/pdf/pdfjsLoader', () => ({
+   loadPdfjs: vi.fn(async () => ({ getDocument: () => ({ promise: Promise.resolve({ numPages: 4 }), destroy: destroyPdf }) })),
+}));
+
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
@@ -10,6 +16,8 @@ import { getCharacter, saveCharacter } from '@/lib/character/characterRepository
 import { SINGLE_ACTIVE_INSTANCE_ID, getActiveCharacterStore, getMenuFallbackInstance, getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { getNote, importNote } from '@/lib/notes/noteRepository';
 import { getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
+import * as pdfRepository from '@/lib/pdf/pdfRepository';
+import { getOrCreatePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 import { getWorkspaceKind, listWorkspaceKinds, resolveWorkspaceKind } from './registry';
 
@@ -17,6 +25,8 @@ import { getWorkspaceKind, listWorkspaceKinds, resolveWorkspaceKind } from './re
 import type { OpenTab, TabType, useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { Board, Note } from '@/lib/types/board';
 import type { Character } from '@/lib/types/character';
+import type { PdfDocument } from '@/lib/types/pdf';
+import type { PdfInk } from '@/lib/types/pdfAnnotation';
 
 /* The promises every descriptor makes to the tab store, checked against the real tables. */
 
@@ -29,7 +39,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** How the suite reaches one kind's stored side. */
 interface KindFixture {
    /** The table holding the working row. */
-   table: 'notes' | 'boards' | 'characters';
+   table: 'notes' | 'boards' | 'characters' | 'pdfDocs';
    /** Writes the working row, matching its drawer item when `linked`. */
    seed: (linked: boolean) => Promise<void>;
    /** Edits the live document, arming its autosave. */
@@ -44,6 +54,8 @@ interface KindFixture {
    openArgs: unknown[];
    /** Whether reopening writes the row itself, instead of the tab action's autosave. */
    restoresRow: boolean;
+   /** Whether the kind can hold work its drawer copy does not. */
+   canBeUnsaved: boolean;
 }
 
 const board: Board = {
@@ -52,7 +64,7 @@ const board: Board = {
 };
 const boardActions = () => getOrCreateBoardInstance(ID).getState().actions;
 
-const fileItem = (type: 'NOTE' | 'FULL_BOARD' | 'FULL_CHARACTER_SHEET', content: Note | Board | Character) =>
+const fileItem = (type: 'NOTE' | 'FULL_BOARD' | 'FULL_CHARACTER_SHEET' | 'PDF', content: Note | Board | Character | PdfDocument) =>
    drawerDatabase.items.put({
       id: ITEM_ID, parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'NEUTRAL', type, name: 'Saved', createdAt: 0, updatedAt: 0, content,
    });
@@ -62,6 +74,10 @@ const note: Note = { id: ID, title: 'Seeded', body: 'Body' };
 const character: Character = {
    id: ID, name: 'Seeded', game: 'LEGENDS', cards: [], journals: [], sheetLayout: [], trackers: { statuses: [], storyTags: [], storyThemes: [] },
 };
+
+const ink = (color: string): PdfInk => ({ id: 'ink-1', kind: 'ink', page: 1, color, createdAt: 1, points: [0.1, 0.1], width: 0.01 });
+const inkColor = (doc: Pick<PdfDocument, 'annotations'> | undefined) => doc?.annotations?.['ink-1']?.color;
+const pdf: PdfDocument = { id: ID, title: 'Seeded', assetHash: 'hash', coverAssetHash: null, pageCount: 4, annotations: { 'ink-1': ink('Seeded') } };
 
 const FIXTURES: Partial<Record<TabType, KindFixture>> = {
    note: {
@@ -76,6 +92,7 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       openAction: 'openNoteTab',
       openArgs: [ID],
       restoresRow: true,
+      canBeUnsaved: true,
    },
    board: {
       table: 'boards',
@@ -94,6 +111,7 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       openAction: 'openBoardTab',
       openArgs: [ID],
       restoresRow: true,
+      canBeUnsaved: true,
    },
    character: {
       table: 'characters',
@@ -108,11 +126,26 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       openAction: 'openCharacterTab',
       openArgs: [expect.objectContaining({ id: ID, name: 'Seeded' }), ITEM_ID],
       restoresRow: false,
+      canBeUnsaved: true,
+   },
+   pdf: {
+      table: 'pdfDocs',
+      seed: async (linked) => {
+         if (linked) await fileItem('PDF', pdf);
+         await pdfRepository.importPdf(pdf, linked ? ITEM_ID : null);
+      },
+      edit: (text) => getOrCreatePdfInstance(ID).getState().actions.addAnnotation(ink(text)),
+      readStored: async () => inkColor(await pdfRepository.getPdf(ID)),
+      name: 'Seeded',
+      openAction: 'openPdfTab',
+      openArgs: [ID],
+      restoresRow: true,
+      canBeUnsaved: false,
    },
 };
 
 const clearTables = () =>
-   Promise.all([drawerDatabase.characters, drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.items].map((table) => table.clear()));
+   Promise.all([drawerDatabase.characters, drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.pdfDocs, drawerDatabase.items].map((table) => table.clear()));
 
 beforeEach(clearTables);
 
@@ -134,10 +167,10 @@ it('finds each kind by its type, and none for an unknown one', () => {
    expect(getWorkspaceKind('constructor' as TabType)).toBeUndefined();
 });
 
-it('handles an unknown type as a character, and leaves pdfs and maps to their own branches', () => {
+it('handles an unknown type as a character, and leaves maps to their own branches', () => {
    expect(resolveWorkspaceKind('container' as TabType)?.type).toBe('character');
    expect(resolveWorkspaceKind('note')?.type).toBe('note');
-   expect(resolveWorkspaceKind('pdf')).toBeUndefined();
+   expect(resolveWorkspaceKind('pdf')?.type).toBe('pdf');
    expect(resolveWorkspaceKind('map')).toBeUndefined();
 });
 
@@ -215,6 +248,7 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
    });
 
    it('answers isDirty as hasUnsavedWork does', async () => {
+      const edited = fixture.canBeUnsaved;
       const both = async () => [await kind.isDirty(ID), await hasUnsavedWork(tab)];
 
       expect(await both()).toEqual([false, false]); // no row
@@ -224,17 +258,17 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
       expect(await both()).toEqual([false, false]);
 
       fixture.edit('Edited');
-      expect(await both()).toEqual([true, true]);
-      expect(kind.tabLabel(ID)?.dirty).toBe(true);
+      expect(await both()).toEqual([edited, edited]);
+      expect(kind.tabLabel(ID)?.dirty).toBe(edited);
       await kind.flush(ID);
       kind.dispose(ID);
-      expect(await both()).toEqual([true, true]); // stored edits, not loaded
+      expect(await both()).toEqual([edited, edited]); // stored edits, not loaded
 
       await kind.hydrate(ID);
       kind.markSaved(ID);
       expect(await both()).toEqual([false, false]);
       await drawerDatabase.items.clear();
-      expect(await kind.isDirty(ID)).toBe(true); // its saved copy is gone
+      expect(await kind.isDirty(ID)).toBe(edited); // its saved copy is gone
    });
 
    it('reports a missing row without creating an instance', async () => {
@@ -302,6 +336,87 @@ describe('a character', () => {
       expect(getActiveCharacterStore()).toBe(getMenuFallbackInstance());
       expect(kind.instanceIds()).toEqual([ID]);
       expect(kind.instanceIds()).not.toContain(SINGLE_ACTIVE_INSTANCE_ID);
+   });
+});
+
+describe('a pdf', () => {
+   const kind = getWorkspaceKind('pdf')!;
+   const drawerColor = async () => inkColor((await drawerDatabase.items.get(ITEM_ID))?.content as PdfDocument);
+
+   beforeEach(async () => {
+      destroyPdf.mockClear();
+      await FIXTURES.pdf!.seed(true);
+   });
+
+   it('shows its tab before the document is loaded', async () => {
+      const show = vi.fn(() => expect(getOrCreatePdfInstance(ID).getState().doc).toBeNull());
+      await kind.open(ID, show);
+      expect(show).toHaveBeenCalledOnce();
+      expect(getOrCreatePdfInstance(ID).getState().status).toBe('ready');
+   });
+
+   it('resolves a flush once the drawer copy has the stroke', async () => {
+      await kind.hydrate(ID);
+      FIXTURES.pdf!.edit('Stroke');
+      await kind.flush(ID);
+      expect(await drawerColor()).toBe('Stroke');
+   });
+
+   it('waits for an autosave already under way', async () => {
+      await kind.hydrate(ID);
+      const autosave = pdfRepository.savePdfToLinkedDrawerItem({ ...pdf, annotations: { 'ink-1': ink('Autosave') } }, ITEM_ID);
+      const settled = vi.fn();
+      void autosave.then(settled);
+      FIXTURES.pdf!.edit('Latest');
+      await kind.flush(ID);
+      expect(settled).toHaveBeenCalled();
+      expect(await drawerColor()).toBe('Latest');
+   });
+
+   it('closes with the last stroke on the drawer copy, and only then deletes the row', async () => {
+      await kind.hydrate(ID);
+      FIXTURES.pdf!.edit('Stroke');
+
+      const order: string[] = [];
+      const onSaved = function (this: { onsuccess?: unknown }) { this.onsuccess = () => { order.push('saved'); }; };
+      const onDeleted = () => { order.push('deleted'); };
+      drawerDatabase.items.hook('updating').subscribe(onSaved);
+      drawerDatabase.pdfDocs.hook('deleting').subscribe(onDeleted);
+      try {
+         const closed = kind.close(ID);
+         expect(destroyPdf).toHaveBeenCalledOnce();
+         await closed;
+      } finally {
+         drawerDatabase.items.hook('updating').unsubscribe(onSaved);
+         drawerDatabase.pdfDocs.hook('deleting').unsubscribe(onDeleted);
+      }
+
+      expect(order).toContain('saved');
+      expect(order.indexOf('deleted')).toBe(order.length - 1);
+      expect(await drawerColor()).toBe('Stroke');
+      expect(await pdfRepository.getPdf(ID)).toBeUndefined();
+   });
+
+   it('still deletes the row when the save on close fails', async () => {
+      await kind.hydrate(ID);
+      FIXTURES.pdf!.edit('Lost');
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(pdfRepository, 'savePdfToLinkedDrawerItem').mockRejectedValueOnce(new Error('quota'));
+
+      await kind.close(ID);
+      expect(logged).toHaveBeenCalledWith('Pdf flush failed:', expect.any(Error));
+      expect(await pdfRepository.getPdf(ID)).toBeUndefined();
+      expect(await drawerColor()).toBe('Seeded');
+   });
+
+   it('writes nothing when it is discarded', async () => {
+      await kind.hydrate(ID);
+      FIXTURES.pdf!.edit('Dropped');
+      await kind.discard(ID);
+      await wait(PAST_DEBOUNCE_MS);
+      expect(destroyPdf).toHaveBeenCalledOnce();
+      expect(await drawerColor()).toBe('Seeded');
+      expect(await pdfRepository.getPdf(ID)).toBeUndefined();
    });
 });
 

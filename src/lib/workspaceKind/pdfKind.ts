@@ -1,0 +1,80 @@
+// -- Store Registry Imports --
+import { disposePdfInstance, getOrCreatePdfInstance, getPdfInstanceIds, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
+
+// -- Repository Imports --
+import { deletePdf, getPdf, importPdf } from '@/lib/pdf/pdfRepository';
+import { getItem, getPdfItemIdMap } from '@/lib/drawer/drawerRepository';
+import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
+
+// -- Type Imports --
+import type { PdfDocument } from '@/lib/types/pdf';
+import type { WorkspaceKind } from './workspaceKind';
+
+async function hydrate(id: string): Promise<boolean> {
+   if (!(await getPdf(id))) return false;
+   await getOrCreatePdfInstance(id).getState().actions.hydrate(id);
+   return true;
+}
+
+/** PDFs: only annotations change, and they autosave to the row and the drawer copy, so a pdf is never unsaved. */
+export const pdfKind = {
+   type: 'pdf',
+   supportedOnMobile: false,
+   mobileWeight: 1,
+   linkTrail: 'afterOpen',
+
+   open: async (id, show) => {
+      const instance = getOrCreatePdfInstance(id);
+      // Shown before the slow parse, so opening a big rulebook reads as loading rather than a frozen drag.
+      show();
+      await instance.getState().actions.hydrate(id);
+   },
+   findStored: async (id) => {
+      if (await getPdf(id)) return { reopen: (actions) => actions.openPdfTab(id) };
+
+      const drawerItemId = (await getPdfItemIdMap()).get(id);
+      const item = drawerItemId ? await getItem(drawerItemId) : undefined;
+      if (!item || !drawerItemId) return null;
+      return {
+         reopen: async (actions) => {
+            await importPdf(item.content as PdfDocument, drawerItemId);
+            await actions.openPdfTab(id);
+         },
+      };
+   },
+
+   hydrate,
+   load: async (id) => void (await hydrate(id)),
+   ensureInstance: (id) => void getOrCreatePdfInstance(id),
+   isLoaded: (id) => (peekPdfInstance(id)?.getState().pdfId ?? null) !== null,
+   instanceIds: getPdfInstanceIds,
+   activate: setActivePdfInstance,
+
+   readName: ({ id }) => peekPdfInstance(id)?.getState().doc?.title ?? '',
+   tabLabel: (id) => {
+      const doc = peekPdfInstance(id)?.getState().doc;
+      return doc ? { title: doc.title, game: undefined, dirty: false } : null;
+   },
+   isDirty: (id) => hasUnsavedWork({ id, type: 'pdf' }),
+
+   markSaved: () => {},
+   flush: (id) => peekPdfInstance(id)?.getState().actions.flush() ?? Promise.resolve(),
+   dispose: disposePdfInstance,
+   close: async (id) => {
+      // The drawer copy is the durable source, so pending annotations reach it before the row goes. The flush
+      // captures the document before it returns, which lets the dispose free the pdf.js worker at once. The
+      // bytes in `pdfAssets` are left for the asset sweep.
+      const flushed = peekPdfInstance(id)?.getState().actions.flush();
+      disposePdfInstance(id);
+      try {
+         await flushed;
+         await deletePdf(id);
+      } catch (error) {
+         console.error('Failed to flush/reap closed pdf record:', error);
+      }
+   },
+   discard: (id) => {
+      disposePdfInstance(id);
+      return deletePdf(id);
+   },
+} satisfies WorkspaceKind;
