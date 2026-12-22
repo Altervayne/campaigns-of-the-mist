@@ -10,10 +10,11 @@ import { FileClock, Highlighter } from 'lucide-react';
 
 // -- Component Imports --
 import { TabShell } from './TabShell';
+import { CloseTabDialog } from '@/components/organisms/dialogs/CloseTabDialog';
 
 // -- Store Imports --
 import { getOrCreatePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
-import { useTabManagerActions } from '@/lib/character/tabManagerStore';
+import { useTabManagerActions, useTabManagerStore } from '@/lib/character/tabManagerStore';
 
 // -- Utils Imports --
 import { hasAnnotations } from '@/lib/pdf/annotations';
@@ -33,21 +34,23 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  * the character registry - a pdf id would mint a junk character instance). It shows a document glyph
  * rather than a game crest.
  *
- * A PDF is read-only, so it is never dirty: closing disposes the reader and reaps the working row
- * WITHOUT a confirm, and the drawer copy survives to reopen. There is no unsaved-changes dialog.
+ * Annotations autosave onto the drawer copy, which survives a close, so closing is silent. The unsaved-changes
+ * warning shows only when they cannot be stored; cancelling it keeps the tab with them.
  *
  * @param props.tab - The tab descriptor (its `id` is the pdf id keying the pdf store).
  * @param props.isActive - Whether this tab is the active one (drives the highlight).
  */
 export function PdfTab({ tab, isActive }: { tab: OpenTab; isActive: boolean }) {
    const { t } = useTranslation();
-   const { setActiveTab, closeTab } = useTabManagerActions();
+   const { setActiveTab, closeTab, requestCloseTab, cancelCloseTab } = useTabManagerActions();
 
    const instance = useMemo(() => getOrCreatePdfInstance(tab.id), [tab.id]);
    const title = useStore(instance, (state) => state.doc?.title);
    const annotated = useStore(instance, (state) => hasAnnotations(state.doc));
    const needsFile = useStore(instance, (state) => isPlaceholderPdf(state.doc));
    const label = title && title.trim().length > 0 ? title : t('Tabs.untitledPdf');
+
+   const isCloseDialogOpen = useTabManagerStore((state) => state.pendingCloseTabId === tab.id);
 
    const PdfIcon = PDF_VISUAL.Icon;
    const icon = (
@@ -68,14 +71,22 @@ export function PdfTab({ tab, isActive }: { tab: OpenTab; isActive: boolean }) {
    ) : undefined;
 
    return (
-      <TabShell
-         tabId={tab.id}
-         label={label}
-         leadingIcon={icon}
-         trailing={trailing}
-         isActive={isActive}
-         onActivate={() => setActiveTab(tab.id)}
-         onRequestClose={() => closeTab(tab.id)}
-      />
+      <>
+         <TabShell
+            tabId={tab.id}
+            label={label}
+            leadingIcon={icon}
+            trailing={trailing}
+            isActive={isActive}
+            onActivate={() => setActiveTab(tab.id)}
+            onRequestClose={() => { void requestCloseTab(tab.id); }}
+         />
+         <CloseTabDialog
+            isOpen={isCloseDialogOpen}
+            onOpenChange={(open) => { if (!open) cancelCloseTab(); }}
+            name={label}
+            onConfirm={() => closeTab(tab.id)}
+         />
+      </>
    );
 }

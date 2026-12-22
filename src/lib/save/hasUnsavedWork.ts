@@ -2,6 +2,7 @@
 import { peekInstance } from '@/lib/character/characterStoreRegistry';
 import { peekBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { peekNoteInstance } from '@/lib/notes/noteStoreRegistry';
+import { peekPdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { useMapStore } from '@/lib/stores/mapStore';
 
 // -- Repository Imports --
@@ -60,11 +61,11 @@ async function readStoredFlag({ id, type }: Pick<OpenTab, 'id' | 'type'>): Promi
 /**
  * Whether closing `tab` would lose work: the check behind every close. A loaded tab answers from its live flag,
  * which is raised here when the drawer item it links to is gone. A pdf saves its annotations as they are made,
- * so it never asks. A failed read counts as unsaved, so the close asks instead of deleting.
+ * so it asks only when that fails. A failed read counts as unsaved, so the close asks instead of deleting.
  */
 export async function hasUnsavedWork(tab: Pick<OpenTab, 'id' | 'type'>): Promise<boolean> {
-   if (tab.type === 'pdf') return false;
    try {
+      if (tab.type === 'pdf') return await checkPdf(tab.id);
       return tab.type === 'map' ? await checkMap(tab.id) : await checkTab(tab);
    } catch (error) {
       console.error('Checking a tab for unsaved work failed:', error);
@@ -80,6 +81,12 @@ async function checkMap(id: string): Promise<boolean> {
    if ((await getMapItemIdMap()).has(id)) return false;
    const { activeMapId, importing } = useMapStore.getState();
    return shouldWarnOnTransientMapClose(id, activeMapId === id && importing);
+}
+
+/** Saves a loaded pdf again: closing drops its instance, so annotations that cannot be stored would go with it. */
+async function checkPdf(id: string): Promise<boolean> {
+   const stored = await peekPdfInstance(id)?.getState().actions.flush();
+   return stored === false;
 }
 
 /** Checks a loaded tab against its live flag and drawer link, and any other against its stored row. */
