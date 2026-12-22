@@ -10,10 +10,12 @@ import { getCharacter } from '@/lib/character/characterRepository';
 import { loadBoard } from '@/lib/board/boardRepository';
 import { getNote } from '@/lib/notes/noteRepository';
 import { recordToNote } from '@/lib/notes/noteRecords';
+import { getPdf } from '@/lib/pdf/pdfRepository';
 import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
 import { shouldWarnOnTransientMapClose } from '@/lib/maps/mapDrawerItem';
 
 // -- Local Imports --
+import { hasAnnotations } from '@/lib/pdf/annotations';
 import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
 import { deriveUnsavedFlag, drawerItemExists } from './deriveUnsavedFlag';
 
@@ -61,7 +63,7 @@ async function readStoredFlag({ id, type }: Pick<OpenTab, 'id' | 'type'>): Promi
 /**
  * Whether closing `tab` would lose work: the check behind every close. A loaded tab answers from its live flag,
  * which is raised here when the drawer item it links to is gone. A pdf saves its annotations as they are made,
- * so it asks only when that fails. A failed read counts as unsaved, so the close asks instead of deleting.
+ * so it asks only when that fails or no drawer item holds them. A failed read counts as unsaved, so the close asks instead of deleting.
  */
 export async function hasUnsavedWork(tab: Pick<OpenTab, 'id' | 'type'>): Promise<boolean> {
    try {
@@ -83,10 +85,16 @@ async function checkMap(id: string): Promise<boolean> {
    return shouldWarnOnTransientMapClose(id, activeMapId === id && importing);
 }
 
-/** Saves a loaded pdf again: closing drops its instance, so annotations that cannot be stored would go with it. */
+/**
+ * Saves a loaded pdf again: closing drops its instance, so annotations that cannot be stored would go with it.
+ * The row then holds the latest ones, loaded or not. It goes too, so they are lost without a drawer item.
+ */
 async function checkPdf(id: string): Promise<boolean> {
    const stored = await peekPdfInstance(id)?.getState().actions.flush();
-   return stored === false;
+   if (stored === false) return true;
+   const record = await getPdf(id);
+   if (!hasAnnotations(record)) return false;
+   return !record?.drawerItemId || !(await drawerItemExists(record.drawerItemId));
 }
 
 /** Checks a loaded tab against its live flag and drawer link, and any other against its stored row. */

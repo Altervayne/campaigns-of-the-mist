@@ -348,7 +348,7 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
       kind.markSaved(ID);
       expect(await both()).toEqual([false, false]);
       await drawerDatabase.items.clear();
-      expect(await kind.isDirty(ID)).toBe(edited); // its saved copy is gone
+      expect(await kind.isDirty(ID)).toBe(edited || type === 'pdf'); // its saved copy is gone, and a pdf holds annotations
    });
 
    it('reports a missing row without creating an instance', async () => {

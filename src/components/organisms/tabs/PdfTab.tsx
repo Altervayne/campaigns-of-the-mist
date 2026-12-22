@@ -35,7 +35,8 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  * rather than a game crest.
  *
  * Annotations autosave onto the drawer copy, which survives a close, so closing is silent. The unsaved-changes
- * warning shows only when they cannot be stored; cancelling it keeps the tab with them.
+ * warning shows only when they cannot be stored or the drawer copy is gone; cancelling it keeps the tab with them.
+ * Saving it then files the pdf again.
  *
  * @param props.tab - The tab descriptor (its `id` is the pdf id keying the pdf store).
  * @param props.isActive - Whether this tab is the active one (drives the highlight).

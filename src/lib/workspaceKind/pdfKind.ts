@@ -16,7 +16,10 @@ async function hydrate(id: string): Promise<boolean> {
    return true;
 }
 
-/** PDFs: only annotations change, and they autosave to the row and the drawer copy, so a pdf is unsaved only when that fails. */
+/**
+ * PDFs: only annotations change, and they autosave to the row and the drawer copy, so a pdf is unsaved only when
+ * that fails or the drawer copy is gone.
+ */
 export const pdfKind = {
    type: 'pdf',
    supportedOnMobile: false,
