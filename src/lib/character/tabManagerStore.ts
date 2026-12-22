@@ -97,6 +97,8 @@ interface TabManagerState {
    activeTabId: string | null;
    /** The desktop tab whose close awaits the unsaved-changes confirm, or `null`. Session-only. */
    pendingCloseTabId: string | null;
+   /** The tab a phone is loading in place of the active one it just closed, or `null`. Session-only. */
+   mobileLandingTabId: string | null;
    /**
     * The portal trail: an EPHEMERAL, in-memory back-stack of portal navigations. Session-only - NEVER written to
     * `workspaceSession` (which persists only `{openTabs, activeId}`), so it dies on reload with no migration
@@ -222,10 +224,31 @@ interface TabManagerState {
    };
 }
 
-/** Persists the current open tabs + active id to the workspace session. */
+/** The stored tabs a desktop boot restores, in order, and the ids of those still waiting to join `openTabs`. */
+let bootTabs: OpenTab[] = [];
+let waitingBootTabIds = new Set<string>();
+
+/**
+ * Adds the tabs waiting on boot to `openTabs`. Each follows the tab it was stored after, or the nearest earlier
+ * one still open, or comes first.
+ */
+function withWaitingBootTabs(openTabs: OpenTab[]): OpenTab[] {
+   const merged = [...openTabs];
+   let next = 0;
+   for (const tab of bootTabs) {
+      const index = merged.findIndex((openTab) => openTab.id === tab.id);
+      if (index !== -1) next = index + 1;
+      else if (waitingBootTabIds.has(tab.id)) merged.splice(next++, 0, tab);
+   }
+   return merged;
+}
+
+/** Persists the current open tabs + active id to the workspace session, with the tabs boot has yet to show. */
 function persistWorkspace(): void {
    const { openTabs, activeTabId } = useTabManagerStore.getState();
-   writeWorkspace({ openTabs, activeId: activeTabId });
+   // A waiting tab opened by a link no longer waits, so closing it is final.
+   for (const { id } of openTabs) waitingBootTabIds.delete(id);
+   writeWorkspace({ openTabs: withWaitingBootTabs(openTabs), activeId: activeTabId });
 }
 
 // ==================
@@ -335,7 +358,7 @@ export function closeOwnedElementWindows(id: string, type: TabType): void {
  */
 function deactivateToMenu(): void {
    activateMenuPointers();
-   useTabManagerStore.setState({ activeTabId: null });
+   useTabManagerStore.setState({ activeTabId: null, mobileLandingTabId: null });
    persistWorkspace();
 }
 
@@ -518,6 +541,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
    openTabs: [],
    activeTabId: null,
    pendingCloseTabId: null,
+   mobileLandingTabId: null,
    journey: EMPTY_JOURNEY,
    actions: {
       // ==================
@@ -765,18 +789,25 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          if (!kind.isLoaded(id)) {
             // Cold tab: hydrate from storage BEFORE flipping the pointer, so the surface never reads a null
             // document and bounces to the menu. The flip and the pointer move happen only after this resolves.
-            const ok = await kind.hydrate(id);
-            if (!ok) {
-               // Stale tab (record gone): drop the empty instance we just materialized so it never counts
+            // A switch made while a phone is landing takes over from it.
+            useTabManagerStore.setState((state) => (state.mobileLandingTabId === null ? state : { mobileLandingTabId: id }));
+            const found = await kind.hydrate(id).catch((error) => {
+               console.error('Failed to load a tab:', error);
+               return false;
+            });
+            // A kind may swallow a failed read and leave its instance empty.
+            if (!found || !kind.isLoaded(id)) {
+               // Stale or unreadable tab: drop the empty instance we just materialized so it never counts
                // as a resident, and leave the tab entry for the UI to reconcile.
                kind.dispose(id);
+               if (token === mobileSwitchToken && useTabManagerStore.getState().activeTabId === null) deactivateToMenu();
                return;
             }
             if (token !== mobileSwitchToken) return; // a newer switch won; leave this hydrated instance for eviction
          }
          activateKindPointers(kind, id);
          touchLru(id);
-         useTabManagerStore.setState({ activeTabId: id });
+         useTabManagerStore.setState({ activeTabId: id, mobileLandingTabId: null });
          refreshTabDenorm(id);
          persistWorkspace();
          runMobileEviction(); // protects the new active (idx 0) + previous (idx 1)
@@ -838,6 +869,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          useTabManagerStore.setState({
             openTabs: openTabs.filter((tab) => tab.id !== id),
             activeTabId: wasActive ? null : activeTabId,
+            ...(wasActive && { mobileLandingTabId: neighbour?.id ?? null }),
          });
 
          if (!wasActive) {
@@ -860,7 +892,10 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // are unchanged. Deletes the record and lands on a neighbour or the menu; never flushes, so a
          // Save & Close must finish its save before calling this.
          const { activeTabId } = useTabManagerStore.getState();
-         if (activeTabId !== null) void useTabManagerStore.getState().actions.mobileCloseTab(activeTabId);
+         if (activeTabId === null) return;
+         void useTabManagerStore.getState().actions.mobileCloseTab(activeTabId);
+         // Close Sheet returns to the menu, so the page must not wait for a neighbour still loading.
+         useTabManagerStore.setState({ mobileLandingTabId: null });
       },
       refreshMobileDirtyFlags: async () => {
          const tabs = useTabManagerStore.getState().openTabs.filter((tab) => getWorkspaceKind(tab.type).supportedOnMobile);
@@ -937,36 +972,45 @@ async function bootDesktop(workspace: Workspace): Promise<void> {
    const intendedActiveId = resolveIntendedActiveId(workspace);
    const intendedActiveTab = intendedActiveId !== null ? tabs.find((tab) => tab.id === intendedActiveId) ?? null : null;
 
-   const survivors: OpenTab[] = [];
+   bootTabs = tabs;
+   waitingBootTabIds = new Set(tabs.map((tab) => tab.id));
 
-   if (intendedActiveTab && (await hydrateTabFromStorage(intendedActiveTab))) {
-      survivors.push(intendedActiveTab);
-      // Coordinate both pointers for whichever kind the intended-active tab is.
-      activatePointersForTab(intendedActiveTab);
-      useTabManagerStore.setState({ openTabs: [...survivors], activeTabId: intendedActiveTab.id });
+   if (intendedActiveTab) {
+      if (await hydrateTabFromStorage(intendedActiveTab)) {
+         // Coordinate both pointers for whichever kind the intended-active tab is.
+         activatePointersForTab(intendedActiveTab);
+         useTabManagerStore.setState({ openTabs: [intendedActiveTab], activeTabId: intendedActiveTab.id });
+      }
+      waitingBootTabIds.delete(intendedActiveTab.id);
    }
    // Active is ready (or there was nothing to restore): paint now; the rest follow.
    finishBootHydration();
 
    for (const tab of tabs) {
-      if (tab.id === intendedActiveId) continue;
-      if (await hydrateTabFromStorage(tab)) survivors.push(tab);
+      // One the user opened meanwhile is loaded already.
+      if (!waitingBootTabIds.has(tab.id)) continue;
+      if (!(await hydrateTabFromStorage(tab))) waitingBootTabIds.delete(tab.id);
    }
-   const ordered = tabs.filter((tab) => survivors.some((survivor) => survivor.id === tab.id));
 
-   let activeId = useTabManagerStore.getState().activeTabId;
+   // The user may have opened, closed, moved or renamed tabs meanwhile, so the rest join the live list.
+   const live = useTabManagerStore.getState();
+   const openTabs = withWaitingBootTabs(live.openTabs);
+   bootTabs = [];
+   waitingBootTabIds.clear();
+
+   let activeId = live.activeTabId;
    if (activeId === null) {
-      if (intendedActiveId !== null && ordered.length > 0) {
-         // We intended to restore a tab but its record was stale -> first survivor.
-         activatePointersForTab(ordered[0]);
-         activeId = ordered[0].id;
+      if (intendedActiveId !== null && openTabs.length > 0 && !openTabs.some((tab) => tab.id === intendedActiveId)) {
+         // The tab to restore was stale, or closed meanwhile -> first survivor.
+         activatePointersForTab(openTabs[0]);
+         activeId = openTabs[0].id;
       } else {
-         // Deactivated (intended the menu), or nothing survived -> menu.
+         // Deactivated, or nothing survived -> menu.
          activateMenuPointers();
       }
    }
-   useTabManagerStore.setState({ openTabs: ordered, activeTabId: activeId });
-   writeWorkspace({ openTabs: ordered, activeId });
+   useTabManagerStore.setState({ openTabs, activeTabId: activeId });
+   persistWorkspace();
 }
 
 /**

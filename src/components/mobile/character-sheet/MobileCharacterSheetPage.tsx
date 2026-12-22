@@ -91,9 +91,11 @@ export default function MobileCharacterSheetPage() {
 	const isBootHydrating = useIsBootHydrating();
 	// The active tab's kind, reactive: a note tab keeps the workspace (sheet) slot even with no character.
 	const activeTabType = useTabManagerStore((state) => state.openTabs.find((tab) => tab.id === state.activeTabId)?.type ?? null);
-	// A surface is live when a character is loaded OR the active tab is a note; with neither there is
-	// nothing to show in the sheet slot, so the Sheet nav option greys out.
-	const hasSurface = character !== null || activeTabType === 'note';
+	// Closing the active tab leaves no surface until its neighbour is loaded.
+	const isLandingOnNeighbour = useTabManagerStore((state) => state.mobileLandingTabId !== null);
+	// A surface is live when a character is loaded OR the active tab is a note, and counts as live while one is
+	// on its way; otherwise there is nothing to show in the sheet slot, so the Sheet nav option greys out.
+	const hasSurface = character !== null || activeTabType === 'note' || isLandingOnNeighbour;
 	const pendingMobileNavActions = useAppGeneralStateStore((state) => state.pendingMobileNavActions);
 	const { setMobileOnboardingOpen, setMobileNavSnapshot, clearMobileNavActions } = useAppGeneralStateActions();
 
@@ -209,8 +211,8 @@ export default function MobileCharacterSheetPage() {
 		};
 	}, []);
 
-	// A surface disposed while its slot is open (character Unload / overwrite discard, or a closed note
-	// tab) would strand the user on an empty sheet, so redirect to the Menu the moment none is live.
+	// A surface disposed while its slot is open (character Unload / overwrite discard, or a closed tab with
+	// no neighbour to land on) would strand the user on an empty sheet, so redirect to the Menu the moment none is live.
 	// Skipped while boot is still hydrating, when a surface may yet be on its way in.
 	useEffect(() => {
 		if (!isBootHydrating && !hasSurface && activeTab === 'sheet') {
