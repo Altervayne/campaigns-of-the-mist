@@ -2,7 +2,7 @@
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
 import { openMapTarget } from '@/lib/maps/openMapTarget';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
-import { resolveWorkspaceKind } from '@/lib/workspaceKind/registry';
+import { getWorkspaceKind } from '@/lib/workspaceKind/registry';
 
 // -- Type Imports --
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
@@ -45,7 +45,7 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
       return;
    }
 
-   const kind = resolveWorkspaceKind(entity);
+   const kind = getWorkspaceKind(entity);
 
    // An open tab is focused without a lookup, so its edits are never re-imported over.
    let stored: StoredCopy | null = null;

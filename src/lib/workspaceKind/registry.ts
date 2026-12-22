@@ -23,12 +23,7 @@ export function listWorkspaceKinds(): WorkspaceKind[] {
    return Object.values(WORKSPACE_KINDS);
 }
 
-/** The descriptor for `type`, or `undefined` when this version does not know it. */
-export function getWorkspaceKind(type: TabType): WorkspaceKind | undefined {
-   return listWorkspaceKinds().find((kind) => kind.type === type);
-}
-
-/** The descriptor that handles a tab of `type`. A type this version does not know is handled as a character. */
-export function resolveWorkspaceKind(type: TabType): WorkspaceKind {
-   return getWorkspaceKind(type) ?? WORKSPACE_KINDS.character;
+/** The descriptor for `type`. */
+export function getWorkspaceKind(type: TabType): WorkspaceKind {
+   return WORKSPACE_KINDS[type];
 }

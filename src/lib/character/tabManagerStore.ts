@@ -16,7 +16,7 @@ import { ownedBy, useElementWindowStore } from '@/lib/stores/elementWindowStore'
 import { notifyOwnerWindowsClosed } from '@/lib/elementWindow/elementWindowToasts';
 import { closeWindowsBeforeCheck, reopenWindows, takeClosedWindows } from '@/lib/elementWindow/ownerWindowClose';
 import { startCharacterInstance } from '@/lib/workspaceKind/characterKind';
-import { WORKSPACE_KINDS, getWorkspaceKind, listWorkspaceKinds, resolveWorkspaceKind } from '@/lib/workspaceKind/registry';
+import { WORKSPACE_KINDS, getWorkspaceKind, listWorkspaceKinds } from '@/lib/workspaceKind/registry';
 
 // -- Journey (portal trail) Imports --
 import {
@@ -35,6 +35,7 @@ import type { GameSystem } from '@/lib/types/drawer';
 import type { Workspace } from './workspaceSession';
 import type { JourneyEntry, JourneySlice } from './journey';
 import type { TabLabel, WorkspaceKind } from '@/lib/workspaceKind/workspaceKind';
+import type { TabType } from '@/lib/workspaceKind/tabTypes';
 
 /*
  * TabManager: owns the open/create/close lifecycle of character tabs: instance
@@ -67,8 +68,7 @@ import type { TabLabel, WorkspaceKind } from '@/lib/workspaceKind/workspaceKind'
  * `{openTabs, activeId}`, so the trail is simply never serialized and dies on reload.
  */
 
-/** The kind of a tab. Boards, notes, pdfs, and maps are desktop-only. */
-export type TabType = 'character' | 'board' | 'note' | 'pdf' | 'map';
+export type { TabType };
 
 /** A tab in the workspace, in tab order. */
 export interface OpenTab {
@@ -251,7 +251,7 @@ function activateMenuPointers(): void {
 
 /** Applies the coordination rule for whichever kind `tab` is. Pointer-only. */
 function activatePointersForTab(tab: OpenTab): void {
-   activateKindPointers(resolveWorkspaceKind(tab.type), tab.id);
+   activateKindPointers(getWorkspaceKind(tab.type), tab.id);
 }
 
 /**
@@ -311,7 +311,7 @@ function dropTabAndReactivate(id: string): void {
 
 /** Whether closing `tab` would lose work. */
 function isTabDirty(tab: OpenTab): Promise<boolean> {
-   return resolveWorkspaceKind(tab.type).isDirty(tab.id);
+   return getWorkspaceKind(tab.type).isDirty(tab.id);
 }
 
 /**
@@ -322,7 +322,7 @@ function isTabDirty(tab: OpenTab): Promise<boolean> {
  * flush finds no instance and drops. Wrapped in `flushSync` while the owner is alive, the flush lands first.
  */
 export function closeOwnedElementWindows(id: string, type: TabType): void {
-   const windowOwner = getWorkspaceKind(type)?.windowOwner;
+   const windowOwner = getWorkspaceKind(type).windowOwner;
    if (!windowOwner) return;
    const closed = [...takeClosedWindows(id), ...useElementWindowStore.getState().actions.closeWhere(ownedBy(id))];
    if (closed.length > 0) notifyOwnerWindowsClosed(closed.length, windowOwner(id));
@@ -388,12 +388,12 @@ function dropLru(id: string): void {
 
 /** Whether a phone can show `tab`; boards, pdfs, and maps stay dormant there. */
 function canHostOnMobile(tab: OpenTab): boolean {
-   return resolveWorkspaceKind(tab.type).supportedOnMobile;
+   return getWorkspaceKind(tab.type).supportedOnMobile;
 }
 
 /** Resident weight of a tab. */
 function tabWeight(tab: OpenTab): number {
-   return resolveWorkspaceKind(tab.type).mobileWeight;
+   return getWorkspaceKind(tab.type).mobileWeight;
 }
 
 /** The `OpenTab` for `id`, or a synthetic character stand-in when the tab is momentarily absent. */
@@ -445,7 +445,7 @@ function selectMobileEvictionCandidates(): string[] {
  */
 function evictInstance(tab: OpenTab): void {
    refreshTabDenorm(tab.id);
-   const kind = resolveWorkspaceKind(tab.type);
+   const kind = getWorkspaceKind(tab.type);
    // The flush reads the document before it returns, so the instance can go while the write lands.
    void kind.flush(tab.id);
    kind.dispose(tab.id);
@@ -468,7 +468,7 @@ function refreshTabDenorm(id: string): void {
    const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === id);
    if (!tab) return;
 
-   const label = resolveWorkspaceKind(tab.type).tabLabel(id);
+   const label = getWorkspaceKind(tab.type).tabLabel(id);
    if (!label) return;
    useTabManagerStore.setState((current) => ({
       openTabs: current.openTabs.map((openTab) => (openTab.id === id ? { ...openTab, ...label } : openTab)),
@@ -596,7 +596,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
       requestCloseTab: async (id) => {
          const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === id);
          if (!tab) return;
-         if (getWorkspaceKind(tab.type)?.windowOwner) closeWindowsBeforeCheck(id);
+         if (getWorkspaceKind(tab.type).windowOwner) closeWindowsBeforeCheck(id);
          if (await isTabDirty(tab)) useTabManagerStore.setState({ pendingCloseTabId: id });
          else useTabManagerStore.getState().actions.closeTab(id);
       },
@@ -606,7 +606,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          const tab = openTabs.find((openTab) => openTab.id === pendingCloseTabId);
          if (!tab) return;
          const closed = takeClosedWindows(tab.id);
-         const owner = getWorkspaceKind(tab.type)?.windowOwner?.(tab.id);
+         const owner = getWorkspaceKind(tab.type).windowOwner?.(tab.id);
          if (closed.length === 0 || !owner) return;
          notifyOwnerWindowsClosed(closed.length, owner, () => {
             if (useTabManagerStore.getState().openTabs.some((openTab) => openTab.id === tab.id)) reopenWindows(closed);
@@ -623,7 +623,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // Closing is "for good": dispose the instance and delete the working record so
          // the store stays in sync with the open tabs. A drawer-saved copy survives and
          // reopens; an unsaved one is gone. (Desktop only; mobile keeps it.)
-         void resolveWorkspaceKind(closing.type).close(id);
+         void getWorkspaceKind(closing.type).close(id);
          dropLru(id); // keep the mobile recency memory honest
 
          // Remove the tab and activate a neighbour (or the menu), coordinating pointers for its kind.
@@ -647,7 +647,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === id);
          if (!tab) return;
 
-         const kind = resolveWorkspaceKind(tab.type);
+         const kind = getWorkspaceKind(tab.type);
          kind.ensureInstance(id);
          activateKindPointers(kind, id); // keep-alive: previous active instance is left intact
          useTabManagerStore.setState({ activeTabId: id });
@@ -692,7 +692,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          // and autosave - the old id, re-opening the very conflation the fork closes). A fresh hydrate
          // starts both stacks empty, which is the safe branch point for a "save an independent copy".
          await hydrateTabFromStorage({ id: newId, type: kind });
-         const registered = resolveWorkspaceKind(kind);
+         const registered = getWorkspaceKind(kind);
          // The fork is a save: the desktop files its drawer item after this, so the hydrate cannot see it yet.
          registered.markSaved(newId);
 
@@ -755,7 +755,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
       mobileSetActiveTab: async (id) => {
          const { openTabs, activeTabId } = useTabManagerStore.getState();
          const tab = openTabs.find((openTab) => openTab.id === id);
-         const kind = tab && resolveWorkspaceKind(tab.type);
+         const kind = tab && getWorkspaceKind(tab.type);
          if (!kind?.supportedOnMobile) return; // boards + pdfs + maps can't host on mobile yet (later seam)
          if (activeTabId === id) return; // already active (the UI handles a pure dismiss)
 
@@ -832,7 +832,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
             [...openTabs.slice(index + 1), ...openTabs.slice(0, index).reverse()].find(canHostOnMobile) ?? null;
 
          // Tear down the closing tab for good. A desktop-only tab is dropped from the list and keeps its row.
-         const kind = resolveWorkspaceKind(closing.type);
+         const kind = getWorkspaceKind(closing.type);
          if (kind.supportedOnMobile) void kind.close(id);
          dropLru(id);
          useTabManagerStore.setState({
@@ -863,7 +863,7 @@ export const useTabManagerStore = create<TabManagerState>(() => ({
          if (activeTabId !== null) void useTabManagerStore.getState().actions.mobileCloseTab(activeTabId);
       },
       refreshMobileDirtyFlags: async () => {
-         const tabs = useTabManagerStore.getState().openTabs.filter((tab) => getWorkspaceKind(tab.type)?.supportedOnMobile);
+         const tabs = useTabManagerStore.getState().openTabs.filter((tab) => getWorkspaceKind(tab.type).supportedOnMobile);
          const flags = new Map(await Promise.all(tabs.map(async (tab) => [tab.id, await isTabDirty(tab)] as const)));
          useTabManagerStore.setState((state) => ({
             openTabs: state.openTabs.map((tab) => (flags.has(tab.id) ? { ...tab, dirty: flags.get(tab.id) } : tab)),
@@ -907,12 +907,12 @@ export function getActiveTabJourneyEntry(): JourneyEntry | null {
 
 /** The live display name for a tab ('' when unresolved). */
 function resolveTabName(tab: OpenTab): string {
-   return resolveWorkspaceKind(tab.type).readName(tab);
+   return getWorkspaceKind(tab.type).readName(tab);
 }
 
 /** Hydrates `tab` from storage by kind. Returns `false` when its record is missing. */
 function hydrateTabFromStorage(tab: OpenTab): Promise<boolean> {
-   return resolveWorkspaceKind(tab.type).hydrate(tab.id);
+   return getWorkspaceKind(tab.type).hydrate(tab.id);
 }
 
 /**
@@ -985,7 +985,7 @@ async function bootMobile(workspace: Workspace): Promise<void> {
    // hydrates and activates via the shared per-kind dispatch.
    if (
       intendedActiveTab &&
-      getWorkspaceKind(intendedActiveTab.type)?.supportedOnMobile &&
+      getWorkspaceKind(intendedActiveTab.type).supportedOnMobile &&
       (await hydrateTabFromStorage(intendedActiveTab))
    ) {
       activeId = intendedActiveTab.id;
