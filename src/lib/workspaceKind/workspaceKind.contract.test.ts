@@ -6,14 +6,17 @@ import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 import { importBoard, loadBoard } from '@/lib/board/boardRepository';
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
+import { getCharacter, saveCharacter } from '@/lib/character/characterRepository';
+import { SINGLE_ACTIVE_INSTANCE_ID, getActiveCharacterStore, getMenuFallbackInstance, getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { getNote, importNote } from '@/lib/notes/noteRepository';
 import { getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
-import { getWorkspaceKind, listWorkspaceKinds } from './registry';
+import { getWorkspaceKind, listWorkspaceKinds, resolveWorkspaceKind } from './registry';
 
 // -- Type Imports --
 import type { OpenTab, TabType, useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { Board, Note } from '@/lib/types/board';
+import type { Character } from '@/lib/types/character';
 
 /* The promises every descriptor makes to the tab store, checked against the real tables. */
 
@@ -26,7 +29,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** How the suite reaches one kind's stored side. */
 interface KindFixture {
    /** The table holding the working row. */
-   table: 'notes' | 'boards';
+   table: 'notes' | 'boards' | 'characters';
    /** Writes the working row, matching its drawer item when `linked`. */
    seed: (linked: boolean) => Promise<void>;
    /** Edits the live document, arming its autosave. */
@@ -37,6 +40,10 @@ interface KindFixture {
    name: string;
    /** The tab action a reopened copy goes through. */
    openAction: keyof ReturnType<typeof useTabManagerActions>;
+   /** What that action receives for a copy found in the drawer. */
+   openArgs: unknown[];
+   /** Whether reopening writes the row itself, instead of the tab action's autosave. */
+   restoresRow: boolean;
 }
 
 const board: Board = {
@@ -45,12 +52,16 @@ const board: Board = {
 };
 const boardActions = () => getOrCreateBoardInstance(ID).getState().actions;
 
-const fileItem = (type: 'NOTE' | 'FULL_BOARD', content: Note | Board) =>
+const fileItem = (type: 'NOTE' | 'FULL_BOARD' | 'FULL_CHARACTER_SHEET', content: Note | Board | Character) =>
    drawerDatabase.items.put({
       id: ITEM_ID, parentFolderId: DRAWER_ROOT_PARENT_ID, order: 0, game: 'NEUTRAL', type, name: 'Saved', createdAt: 0, updatedAt: 0, content,
    });
 
 const note: Note = { id: ID, title: 'Seeded', body: 'Body' };
+
+const character: Character = {
+   id: ID, name: 'Seeded', game: 'LEGENDS', cards: [], journals: [], sheetLayout: [], trackers: { statuses: [], storyTags: [], storyThemes: [] },
+};
 
 const FIXTURES: Partial<Record<TabType, KindFixture>> = {
    note: {
@@ -63,6 +74,8 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       readStored: async () => (await getNote(ID))?.body,
       name: 'Seeded',
       openAction: 'openNoteTab',
+      openArgs: [ID],
+      restoresRow: true,
    },
    board: {
       table: 'boards',
@@ -79,11 +92,27 @@ const FIXTURES: Partial<Record<TabType, KindFixture>> = {
       readStored: async () => (await loadBoard(ID))?.name,
       name: 'Seeded',
       openAction: 'openBoardTab',
+      openArgs: [ID],
+      restoresRow: true,
+   },
+   character: {
+      table: 'characters',
+      seed: async (linked) => {
+         const saved = { ...character, drawerItemId: linked ? ITEM_ID : undefined };
+         if (linked) await fileItem('FULL_CHARACTER_SHEET', saved);
+         await saveCharacter(saved);
+      },
+      edit: (text) => getOrCreateInstance(ID).getState().actions.updateCharacterName(text),
+      readStored: async () => (await getCharacter(ID))?.name,
+      name: 'Seeded',
+      openAction: 'openCharacterTab',
+      openArgs: [expect.objectContaining({ id: ID, name: 'Seeded' }), ITEM_ID],
+      restoresRow: false,
    },
 };
 
 const clearTables = () =>
-   Promise.all([drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.items].map((table) => table.clear()));
+   Promise.all([drawerDatabase.characters, drawerDatabase.notes, drawerDatabase.boards, drawerDatabase.boardItems, drawerDatabase.items].map((table) => table.clear()));
 
 beforeEach(clearTables);
 
@@ -103,6 +132,13 @@ it('has a fixture for every registered kind', () => {
 it('finds each kind by its type, and none for an unknown one', () => {
    for (const kind of listWorkspaceKinds()) expect(getWorkspaceKind(kind.type)).toBe(kind);
    expect(getWorkspaceKind('constructor' as TabType)).toBeUndefined();
+});
+
+it('handles an unknown type as a character, and leaves pdfs and maps to their own branches', () => {
+   expect(resolveWorkspaceKind('container' as TabType)?.type).toBe('character');
+   expect(resolveWorkspaceKind('note')?.type).toBe('note');
+   expect(resolveWorkspaceKind('pdf')).toBeUndefined();
+   expect(resolveWorkspaceKind('map')).toBeUndefined();
 });
 
 describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('the %s kind', (type, kind) => {
@@ -226,12 +262,46 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
 
       await drawerDatabase[fixture.table].clear();
       await (await kind.findStored(ID))!.reopen(actions);
-      expect(open).toHaveBeenCalledWith(ID);
-      expect(await fixture.readStored()).toBeDefined();
+      expect(open).toHaveBeenCalledWith(...fixture.openArgs);
+      expect((await fixture.readStored()) !== undefined).toBe(fixture.restoresRow);
       expect(await kind.isDirty(ID)).toBe(false);
 
       await clearTables();
       expect(await kind.findStored(ID)).toBeNull();
+   });
+});
+
+describe('a character', () => {
+   const kind = getWorkspaceKind('character')!;
+
+   it('keeps an edit still waiting on its autosave when the instance is dropped', async () => {
+      await FIXTURES.character!.seed(true);
+      await kind.hydrate(ID);
+      FIXTURES.character!.edit('Pending');
+      kind.dispose(ID);
+
+      expect(kind.instanceIds()).toEqual([]);
+      await vi.waitFor(async () => expect(await FIXTURES.character!.readStored()).toBe('Pending'));
+   });
+
+   it('does not write a restored character back', async () => {
+      await FIXTURES.character!.seed(true);
+      const before = await getCharacter(ID);
+      await kind.hydrate(ID);
+      await wait(PAST_DEBOUNCE_MS);
+      expect(await getCharacter(ID)).toEqual(before);
+   });
+
+   it('parks on the menu instance, which is not one of its tabs', async () => {
+      await FIXTURES.character!.seed(true);
+      await kind.hydrate(ID);
+      kind.activate(ID);
+      expect(getActiveCharacterStore()).toBe(getOrCreateInstance(ID));
+
+      kind.activate(null);
+      expect(getActiveCharacterStore()).toBe(getMenuFallbackInstance());
+      expect(kind.instanceIds()).toEqual([ID]);
+      expect(kind.instanceIds()).not.toContain(SINGLE_ACTIVE_INSTANCE_ID);
    });
 });
 

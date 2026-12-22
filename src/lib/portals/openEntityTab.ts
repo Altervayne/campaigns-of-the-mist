@@ -1,18 +1,14 @@
 // -- Repository Imports --
-import { getCharacterItemIdMap, getPdfItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
-import { getCharacter } from '@/lib/character/characterRepository';
+import { getPdfItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
 import { getPdf, importPdf } from '@/lib/pdf/pdfRepository';
 import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
 import { openMapTarget } from '@/lib/maps/openMapTarget';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
-import { peekInstance } from '@/lib/character/characterStoreRegistry';
-import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
-import { getWorkspaceKind } from '@/lib/workspaceKind/registry';
+import { resolveWorkspaceKind } from '@/lib/workspaceKind/registry';
 
 // -- Type Imports --
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { LinkEntity } from './linkTarget';
-import type { Character } from '@/lib/types/character';
 import type { PdfDocument } from '@/lib/types/pdf';
 
 /*
@@ -40,11 +36,9 @@ const isTabOpen = (id: string): boolean => useTabManagerStore.getState().openTab
 
 /**
  * Opens (or focuses) the tab for entity `id`. A registered kind focuses its open tab or reopens its stored
- * copy; a character resolves its aggregate then opens
- * with its drawer link; a pdf focuses-or-imports then jumps to `page` when one is given; a map opens the
- * tree's root tab then jumps to node `id` and reveals `pin`. A dead target on any branch calls `onMissing` and
- * no-ops. `page` is honored only by the pdf branch, `pin` only by the map branch (a bare link just opens the
- * target).
+ * copy; a pdf focuses-or-imports then jumps to `page` when one is given; a map opens the tree's root tab then
+ * jumps to node `id` and reveals `pin`. A dead target on any branch calls `onMissing` and no-ops. `page` is
+ * honored only by the pdf branch, `pin` only by the map branch (a bare link just opens the target).
  */
 export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEntityDeps, page?: number, pin?: string): Promise<void> {
    if (entity === 'map') {
@@ -53,7 +47,7 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
       return;
    }
 
-   const kind = getWorkspaceKind(entity);
+   const kind = resolveWorkspaceKind(entity);
    if (kind) {
       // Already open: focus it, so its unsaved edits are never re-imported over.
       if (!isTabOpen(id)) {
@@ -91,20 +85,4 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
       deps.onNavigated?.();
       return;
    }
-
-   // character: working row first (open/recently-open), else the drawer copy (saved-but-closed).
-   const record = await getCharacter(id);
-   if (record) {
-      const hasUnsavedChanges = await deriveUnsavedFlag({ kind: 'character', data: record.character }, record.drawerItemId);
-      deps.actions.openCharacterTab(record.character, record.drawerItemId ?? undefined);
-      // A linked character opens clean, but its working row may hold edits its drawer item does not.
-      if (hasUnsavedChanges) peekInstance(id)?.getState().actions.setHasUnsavedChanges(true);
-      deps.onNavigated?.();
-      return;
-   }
-   const drawerItemId = (await getCharacterItemIdMap()).get(id);
-   const item = drawerItemId ? await getItem(drawerItemId) : undefined;
-   if (!item) return deps.onMissing();
-   deps.actions.openCharacterTab(item.content as Character, drawerItemId);
-   deps.onNavigated?.();
 }

@@ -110,8 +110,11 @@ export interface PersistenceHandle {
     * autosave normally.
     */
    hydrate(character: Character, drawerItemId?: string): void;
-   /** Writes the current character immediately, cancelling any pending debounce. Call before detach. */
-   flush(): void;
+   /**
+    * Writes the current character immediately, cancelling any pending debounce. Call before detach. Resolves
+    * once the write has settled; a failed one is logged, never thrown.
+    */
+   flush(): Promise<void>;
    /** Cancels the pending debounce and unsubscribes. Does not save, call {@link PersistenceHandle.flush} first. */
    detach(): void;
 }
@@ -161,11 +164,11 @@ export function attachPersistenceHandle(characterId: string, instance: Character
             isHydrating = false;
          }
       },
-      flush() {
+      async flush() {
          debouncedSave.cancel();
          const character = instance.getState().character;
          if (character) {
-            void saveCharacter(character).catch((error) => {
+            await saveCharacter(character).catch((error) => {
                console.error('Character flush save to IndexedDB failed:', error);
             });
          }
@@ -180,6 +183,11 @@ export function attachPersistenceHandle(characterId: string, instance: Character
    return handle;
 }
 
+/** Saves the character of `characterId` now, resolving once the write has settled. A no-op without a handle. */
+export function flushPersistenceHandle(characterId: string): Promise<void> {
+   return handles.get(characterId)?.flush() ?? Promise.resolve();
+}
+
 /**
  * Flushes the pending save, detaches the subscription, and forgets the handle for
  * `characterId`. Idempotent. Call when closing a tab, BEFORE disposing its instance:
@@ -190,7 +198,7 @@ export function attachPersistenceHandle(characterId: string, instance: Character
 export function detachPersistenceHandle(characterId: string): void {
    const handle = handles.get(characterId);
    if (!handle) return;
-   handle.flush();
+   void handle.flush();
    handle.detach();
    handles.delete(characterId);
 }

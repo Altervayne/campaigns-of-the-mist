@@ -1,5 +1,6 @@
 // -- Local Imports --
 import { boardKind } from './boardKind';
+import { characterKind } from './characterKind';
 import { noteKind } from './noteKind';
 
 // -- Type Imports --
@@ -8,6 +9,7 @@ import type { WorkspaceKind } from './workspaceKind';
 
 /** Every kind that has a descriptor, by tab type. */
 export const WORKSPACE_KINDS = {
+   character: characterKind,
    board: boardKind,
    note: noteKind,
 } satisfies Partial<Record<TabType, WorkspaceKind>>;
@@ -20,4 +22,12 @@ export function listWorkspaceKinds(): WorkspaceKind[] {
 /** The descriptor for `type`, or `undefined` when it has none. */
 export function getWorkspaceKind(type: TabType): WorkspaceKind | undefined {
    return listWorkspaceKinds().find((kind) => kind.type === type);
+}
+
+/**
+ * The descriptor that handles a tab of `type`, or `undefined` for a pdf or a map. A type this version does not
+ * know is handled as a character.
+ */
+export function resolveWorkspaceKind(type: TabType): WorkspaceKind | undefined {
+   return getWorkspaceKind(type) ?? (type === 'pdf' || type === 'map' ? undefined : WORKSPACE_KINDS.character);
 }

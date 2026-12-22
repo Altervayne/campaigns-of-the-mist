@@ -13,7 +13,7 @@ export type TabLabel = Pick<OpenTab, 'title' | 'game' | 'dirty'>;
 
 /** An item found by id, ready to open. */
 export interface StoredCopy {
-   /** Restores the working row when needed, then opens the tab. */
+   /** Opens the tab, bringing the working row back when it is gone. */
    reopen: (actions: ReturnType<typeof useTabManagerActions>) => Promise<void>;
 }
 
@@ -37,7 +37,7 @@ export interface WorkspaceKind {
    // -- Live instance --
    /** Loads `id` from its row. Returns `false`, creating no instance, when the row is missing. */
    hydrate: (id: string) => Promise<boolean>;
-   /** Loads `id` into its instance without checking the row first, so a missing one shows as an error. */
+   /** Loads `id` into its existing instance, which stays when the row is missing. */
    load: (id: string) => Promise<void>;
    /** Creates the empty instance for `id` when there is none. */
    ensureInstance: (id: string) => void;
@@ -55,7 +55,10 @@ export interface WorkspaceKind {
    tabLabel: (id: string) => TabLabel | null;
    /** Whether closing `id` would lose work. */
    isDirty: (id: string) => Promise<boolean>;
-   /** The owner named in the toast when the element windows of `id` close; call it before `dispose`. Absent when the kind owns no element windows. */
+   /**
+    * The owner named in the toast when the element windows of `id` close; call it before `dispose`. Absent when
+    * the kind owns no element windows.
+    */
    windowOwner?: (id: string) => WindowOwnerName;
 
    // -- Saving and teardown --
@@ -63,7 +66,7 @@ export interface WorkspaceKind {
    markSaved: (id: string) => void;
    /** Writes pending edits now. Reads them before returning, and resolves once every write under way has settled. */
    flush: (id: string) => Promise<void>;
-   /** Drops the live instance and keeps the row. Does not flush. */
+   /** Drops the live instance and keeps the row. Call `flush` first: a kind may drop what is still pending. */
    dispose: (id: string) => void;
    /**
     * Closes `id` for good: the instance is gone when the call returns, and the promise resolves once the stored
