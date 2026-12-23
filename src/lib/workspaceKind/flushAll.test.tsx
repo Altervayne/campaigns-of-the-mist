@@ -38,6 +38,7 @@ import { WORKSPACE_KINDS, listWorkspaceKinds } from './registry';
 
 // -- Type Imports --
 import type { ComponentProps } from 'react';
+import type { TransactionSpec } from '@codemirror/state';
 import type { Journal } from '@/lib/types/board';
 import type { Character } from '@/lib/types/character';
 
@@ -170,6 +171,32 @@ describe('flushAll', () => {
       expect(stored).toContain('Warden');
       expect(stored).not.toContain('Smith');
       expect(view.state.doc.toString()).toBe(stored);
+   });
+
+   it('ignores the blur a table cell gets while its table is rebuilt', async () => {
+      noteActions().updateBody('| Name | Role |\n| --- | --- |\n| Kael | Smith |');
+      const { container } = render(<NoteBody live />);
+      const view = EditorView.findFromDOM(container.querySelector<HTMLElement>('.cm-editor')!)!;
+      const cell = container.querySelector<HTMLElement>('.cm-note-table-cell[data-row="0"][data-col="1"]')!;
+      cell.tabIndex = -1;
+      cell.focus();
+      cell.textContent = 'Warden';
+
+      // A browser blurs the focused cell as the rebuild removes it; jsdom does not.
+      const dispatch = view.dispatch.bind(view) as (spec: TransactionSpec) => void;
+      let blurred = false;
+      const spy = vi.spyOn(view, 'dispatch').mockImplementation(((spec: TransactionSpec) => {
+         if (!blurred) {
+            blurred = true;
+            cell.dispatchEvent(new FocusEvent('blur'));
+         }
+         dispatch(spec);
+      }) as typeof view.dispatch);
+
+      expect(await flushAll()).toEqual([]);
+      expect(blurred).toBe(true);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect((await getNote('note-1'))?.body).toContain('Warden');
    });
 
    it('does not report a drawer row deleted since its write failed, but reports one it cannot read', async () => {

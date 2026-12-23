@@ -43,6 +43,22 @@ export function commitFocusedTableCell(view: EditorView): void {
    if (focused && view.dom.contains(focused)) cellCommits.get(focused)?.();
 }
 
+/** The views replacing a table right now. */
+const rebuilding = new WeakSet<EditorView>();
+
+/**
+ * Replaces a table block's text. The rebuild removes the grid, and removing the focused cell blurs it while the
+ * view cannot be read, so its blur handler stands down until this returns.
+ */
+function replaceTable(view: EditorView, from: number, to: number, insert: string): void {
+   rebuilding.add(view);
+   try {
+      view.dispatch({ changes: { from, to, insert } });
+   } finally {
+      rebuilding.delete(view);
+   }
+}
+
 /** The bag of table actions a menu invokes; each is pre-bound to a target cell (right-clicked on desktop,
  *  the caret's cell on mobile). Move ops apply to the target's row/column; the caret follows the moved cell. */
 export interface TableActions {
@@ -132,13 +148,13 @@ export function commitTableAt(view: EditorView, tablePos: number, next: TableMod
    const range = tableBlockRangeAt(view, tablePos);
    const markdown = rebuildTable(next);
    if (markdown === view.state.doc.sliceString(range.from, range.to)) return;
-   view.dispatch({ changes: { from: range.from, to: range.to, insert: markdown } });
+   replaceTable(view, range.from, range.to, markdown);
 }
 
 /** Removes the whole table block anchored at `tablePos`. */
 export function deleteTableAt(view: EditorView, tablePos: number): void {
    const range = tableBlockRangeAt(view, tablePos);
-   view.dispatch({ changes: { from: range.from, to: range.to, insert: '' } });
+   replaceTable(view, range.from, range.to, '');
 }
 
 /**
@@ -378,6 +394,7 @@ export class NoteTableWidget extends WidgetType {
          this.controller.onCaretCell?.(range ? { tablePos: range.from, row, col } : null);
       };
       cell.onblur = () => {
+         if (rebuilding.has(view)) return;
          this.commitCell(view, cell, row, col);
          queueMicrotask(() => {
             if (!document.activeElement?.classList.contains('cm-note-table-cell')) this.controller.onCaretCell?.(null);
@@ -691,7 +708,7 @@ export class NoteTableWidget extends WidgetType {
       if (!range) return;
       const markdown = rebuildTable(next);
       if (markdown === view.state.doc.sliceString(range.from, range.to)) return;
-      view.dispatch({ changes: { from: range.from, to: range.to, insert: markdown } });
+      replaceTable(view, range.from, range.to, markdown);
    }
 
    // The widget owns all events inside it; the caret never enters (atomic). Let focus/keys through to cells.
