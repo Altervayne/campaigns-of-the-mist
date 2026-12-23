@@ -1,0 +1,100 @@
+// What belongs to each feature a build can leave out. `check-feature-graph.mjs` and `eslint.features.config.js`
+// both read it, so they agree on which imports tie shared code to a feature.
+//
+// Paths are relative to the repository, with `*` inside one folder and `**` across folders. A file matching
+// `gated` and not `shared` belongs to the feature.
+//
+// `shared` lists the model, which every build keeps so stored rows and imported files stay readable: the record
+// shapes, the pure readers of a document, the import and export transforms, and the collectors that mark what the
+// asset sweeps must keep. Types in `src/lib/types/` and the Dexie schema are shared by not being listed at all.
+
+import { readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+const FEATURES = {
+   maps: {
+      definition: 'src/features/maps.ts',
+      gated: [
+         'src/lib/maps/**',
+         'src/lib/stores/mapStore.ts',
+         'src/lib/workspaceKind/mapKind.ts',
+         'src/lib/tutorial/definitions/desktop.maps.ts',
+         'src/lib/tutorial/demo/demoMap*',
+         'src/components/organisms/map/**',
+         'src/components/organisms/drawer/MapPreview.tsx',
+         'src/components/organisms/sidebar/MapModeToggle.tsx',
+         'src/components/organisms/tabs/MapTab.tsx',
+         'src/components/molecules/MapUndoRedoControls.tsx',
+         'src/components/molecules/workspace-picker/Map*',
+         'src/hooks/command-palette/useMapCommands.ts',
+         'src/hooks/sidebar/useMapFileIO.ts',
+      ],
+      shared: [
+         'src/lib/maps/collectReferencedMapHashes.ts',
+         'src/lib/maps/mapAssetCollect.ts',
+         'src/lib/maps/mapAssetRecords.ts',
+         'src/lib/maps/mapPortalRewrite.ts',
+         'src/lib/maps/mapTileRecords.ts',
+         'src/lib/maps/normalizeFullMap.ts',
+         'src/lib/maps/reIdMapTree.ts',
+      ],
+   },
+   pdf: {
+      definition: 'src/features/pdf.ts',
+      gated: [
+         'src/lib/pdf/**',
+         'src/lib/stores/pdfStore.ts',
+         'src/lib/workspaceKind/pdfKind.ts',
+         'src/components/organisms/pdf/**',
+         'src/components/organisms/drawer/PdfPreview.tsx',
+         'src/components/organisms/tabs/PdfTab.tsx',
+         'src/components/molecules/PdfUndoRedoControls.tsx',
+         'src/components/molecules/workspace-picker/Pdf*',
+         'src/hooks/command-palette/usePdfCommands.ts',
+         'src/hooks/drawer/usePdfCoverBackfill.ts',
+         'src/hooks/sidebar/usePdfFileIO.ts',
+      ],
+      shared: [
+         'src/lib/pdf/annotations.ts',
+         'src/lib/pdf/collectReferencedPdfHashes.ts',
+         'src/lib/pdf/pdfAssetRecords.ts',
+         'src/lib/pdf/pdfPlaceholder.ts',
+         'src/lib/pdf/pdfRecords.ts',
+      ],
+   },
+};
+
+const toRegExp = (glob) => new RegExp(`^${glob.split('**').map((part) => part.split('*').map(escape).join('[^/]*')).join('.*')}$`);
+
+function escape(text) {
+   return text.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const matchers = Object.entries(FEATURES).map(([name, { definition, gated, shared }]) => ({
+   name,
+   gated: [definition, ...gated].map(toRegExp),
+   shared: new Set(shared),
+}));
+
+/** The file defining each feature: a build has the feature when the file is in its module graph. */
+export const FEATURE_DEFINITIONS = Object.entries(FEATURES).map(([name, { definition }]) => ({ name, definition }));
+
+/** The feature `path` belongs to, or `null` for shared code. */
+export function featureOf(path) {
+   return matchers.find(({ gated, shared }) => !shared.has(path) && gated.some((pattern) => pattern.test(path)))?.name ?? null;
+}
+
+/** Every code file under `src/` of each feature, by feature name. Tests are left out. */
+export function listGatedFiles() {
+   const files = Object.fromEntries(FEATURE_DEFINITIONS.map(({ name }) => [name, []]));
+   for (const entry of readdirSync(join(ROOT, 'src'), { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !/(?<!\.test)\.tsx?$/.test(entry.name)) continue;
+      const path = relative(ROOT, join(entry.parentPath, entry.name)).replaceAll('\\', '/');
+      const feature = featureOf(path);
+      if (feature) files[feature].push(path);
+   }
+   return files;
+}
