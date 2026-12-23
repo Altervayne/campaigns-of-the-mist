@@ -8,7 +8,8 @@ import { getActiveNoteStore } from '@/lib/notes/noteStoreRegistry';
 // -- Type Imports --
 import type { Note } from '@/lib/types/board';
 
-const isMarkdownFile = (name: string): boolean => {
+/** Whether a file name has a Markdown extension. */
+export const isMarkdownFile = (name: string): boolean => {
    const lower = name.toLowerCase();
    return lower.endsWith('.md') || lower.endsWith('.markdown');
 };

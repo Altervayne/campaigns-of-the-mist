@@ -1,9 +1,7 @@
 // -- React Imports --
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
-import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 
 // -- Icon Imports --
@@ -17,23 +15,19 @@ import { Scroller } from '@/components/ui/Scroller';
 import { SidebarButton } from '../molecules/SidebarButton';
 import { SidebarHeader } from './sidebar/SidebarHeader';
 import { SidebarSubmenuToggles } from './sidebar/SidebarSubmenuToggles';
-import { SidebarPlayAreaActions } from './sidebar/SidebarPlayAreaActions';
-import { SidebarBoardActions } from './sidebar/SidebarBoardActions';
-import { SidebarMapActions } from './sidebar/SidebarMapActions';
-import { SidebarNoteActions } from './sidebar/SidebarNoteActions';
-import { SidebarPdfActions } from './sidebar/SidebarPdfActions';
+import { SidebarKindActions } from './sidebar/SidebarKindActions';
 import { SidebarMainMenuActions } from './sidebar/SidebarMainMenuActions';
 import { SidebarBottomActions } from './sidebar/SidebarBottomActions';
-import { SidebarFileInputs } from './sidebar/SidebarFileInputs';
 import { SidebarUpdateDialogs } from './sidebar/SidebarUpdateDialogs';
 
 // -- Store and Hook Imports --
-import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
-import { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
-import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 import { useFindInDrawer } from '@/hooks/useFindInDrawer';
-import { useSidebarFileIO } from '@/hooks/sidebar/useSidebarFileIO';
+import { useFilePicker } from '@/hooks/sidebar/useFilePicker';
+import { useSidebarBindings } from '@/hooks/sidebar/useSidebarBindings';
+
+// -- Constants --
+import { ACTIVE_WINDOW_KIND } from '@/lib/character/activeWindow';
 
 // -- Type Imports --
 import type { ActiveWindow } from '@/lib/character/activeWindow';
@@ -59,76 +53,15 @@ interface SidebarMenuProps {
 
 export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow, findInDrawerItemId, onExportNoteMarkdown, onImportNoteMarkdownFile, onToggleEditing, onToggleDrawer, onToggleCollapse, onOpenSettings, onOpenWhatsNew, onOpenHelp }: SidebarMenuProps) {
    const { t } = useTranslation();
+   const activeKind = ACTIVE_WINDOW_KIND[activeWindow];
 
    // One standardized Find-in-Drawer affordance for every workspace: shown only when the active one is saved.
    const { canFindInDrawer, findInDrawer } = useFindInDrawer(findInDrawerItemId);
 
-   const character = useCharacterStore((state) => state.character);
-   const { resetCharacter } = useCharacterActions();
    const { deactivate } = useTabManagerActions();
-   const { setExportPdfDialogOpen } = useAppGeneralStateActions();
 
-   // Save-to-drawer (Save + Save-As, character + board + note) lives in a shared hook so the sidebar and
-   // the command palette drive one implementation.
-   const { saveCharacterToDrawer, saveCharacterAsToDrawer, saveBoardToDrawer, saveBoardAsToDrawer, saveNoteToDrawer, saveNoteAsToDrawer, savePdfToDrawer, saveMapToDrawer, saveMapAsToDrawer } = useSaveToDrawer();
-
-   const {
-      characterImportInputRef,
-      characterFormRef,
-      componentImportInputRef,
-      componentFormRef,
-      boardImportInputRef,
-      boardFormRef,
-      characterUpdateInputRef,
-      characterUpdateFormRef,
-      boardUpdateInputRef,
-      boardUpdateFormRef,
-      noteImportInputRef,
-      noteFormRef,
-      noteUpdateInputRef,
-      noteUpdateFormRef,
-      mapImportInputRef,
-      mapFormRef,
-      mapUpdateInputRef,
-      mapUpdateFormRef,
-      workspaceImportInputRef,
-      workspaceFormRef,
-      handleExportCharacter,
-      handleExportBoard,
-      handleExportMap,
-      handleExportNote,
-      handleExportPdf,
-      handleExportPdfAnnotations,
-      handleApplyPdfMarkup,
-      handleWorkspaceFileSelected,
-      handleCharacterFileSelected,
-      handleBoardFileSelected,
-      handleNoteFileSelected,
-      handleMapFileSelected,
-      handleComponentFileSelected,
-      handleCharacterUpdateFileSelected,
-      handleBoardUpdateFileSelected,
-      handleNoteUpdateFileSelected,
-      handleMapUpdateFileSelected,
-      pendingCharacterUpdate,
-      setPendingCharacterUpdate,
-      pendingBoardUpdate,
-      setPendingBoardUpdate,
-      pendingNoteUpdate,
-      setPendingNoteUpdate,
-      pendingMapUpdate,
-      setPendingMapUpdate,
-      confirmCharacterUpdate,
-      confirmBoardUpdate,
-      confirmNoteUpdate,
-      confirmMapUpdate,
-   } = useSidebarFileIO({ onImportNoteMarkdownFile });
-
-   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
-   const handleResetCharacter = () => {
-      resetCharacter();
-      toast.success(t('Notifications.character.reset'));
-   };
+   const { inputRef, onChange, pickFile } = useFilePicker();
+   const { bindings, importWorkspace, dialogs } = useSidebarBindings({ pickFile, isEditing, onToggleEditing, onExportNoteMarkdown, onImportNoteMarkdownFile });
 
    const handleOpenMenu = () => {
       // Show the main menu but keep every open tab and its live instance; this is a
@@ -175,136 +108,28 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
                   </motion.section>
                )}
 
-               { activeWindow === 'PLAY_AREA' &&
-                  <SidebarPlayAreaActions
-                     isCollapsed={isCollapsed}
-                     isEditing={isEditing}
-                     canReset={!!character}
-                     onToggleEditing={onToggleEditing}
-                     saveCharacterToDrawer={saveCharacterToDrawer}
-                     saveCharacterAsToDrawer={saveCharacterAsToDrawer}
-                     onExportCharacter={handleExportCharacter}
-                     onExportCharacterPdf={() => setExportPdfDialogOpen(true)}
-                     characterImportInputRef={characterImportInputRef}
-                     characterUpdateInputRef={characterUpdateInputRef}
-                     componentImportInputRef={componentImportInputRef}
-                     onOpenResetDialog={() => setIsResetDialogOpen(true)}
-                  />
-               }
-
-               { activeWindow === 'BOARD' &&
-                  <SidebarBoardActions
-                     isCollapsed={isCollapsed}
-                     saveBoardToDrawer={saveBoardToDrawer}
-                     saveBoardAsToDrawer={saveBoardAsToDrawer}
-                     onExportBoard={handleExportBoard}
-                     boardImportInputRef={boardImportInputRef}
-                     boardUpdateInputRef={boardUpdateInputRef}
-                  />
-               }
-
-               { activeWindow === 'MAP' &&
-                  <SidebarMapActions
-                     isCollapsed={isCollapsed}
-                     saveMapToDrawer={saveMapToDrawer}
-                     saveMapAsToDrawer={saveMapAsToDrawer}
-                     onExportMap={handleExportMap}
-                     mapImportInputRef={mapImportInputRef}
-                     mapUpdateInputRef={mapUpdateInputRef}
-                  />
-               }
-
-               { activeWindow === 'NOTE' &&
-                  <SidebarNoteActions
-                     isCollapsed={isCollapsed}
-                     saveNoteToDrawer={saveNoteToDrawer}
-                     saveNoteAsToDrawer={saveNoteAsToDrawer}
-                     onExportNote={handleExportNote}
-                     onExportNoteMarkdown={onExportNoteMarkdown}
-                     noteImportInputRef={noteImportInputRef}
-                     noteUpdateInputRef={noteUpdateInputRef}
-                  />
-               }
-
-               { activeWindow === 'PDF' &&
-                  <SidebarPdfActions
-                     isCollapsed={isCollapsed}
-                     onSaveToDrawer={savePdfToDrawer}
-                     onExportPdf={handleExportPdf}
-                     onExportAnnotations={handleExportPdfAnnotations}
-                     onApplyAnnotations={handleApplyPdfMarkup}
-                  />
-               }
-
-               { activeWindow === 'MAIN_MENU' &&
-                  <SidebarMainMenuActions isCollapsed={isCollapsed} workspaceImportInputRef={workspaceImportInputRef} />
+               {activeKind
+                  ? <SidebarKindActions key={activeKind} kind={activeKind} isCollapsed={isCollapsed} bindings={bindings[activeKind]} />
+                  : <SidebarMainMenuActions isCollapsed={isCollapsed} onImportWorkspace={importWorkspace} />
                }
              </div>
             </Scroller>
 
             <SidebarBottomActions
                isCollapsed={isCollapsed}
-               activeWindow={activeWindow}
+               isOnMenu={activeKind === null}
                onOpenMenu={handleOpenMenu}
                onOpenSettings={onOpenSettings}
                onOpenWhatsNew={onOpenWhatsNew}
                onOpenHelp={onOpenHelp}
             />
 
-
-            <SidebarFileInputs
-               characterImportInputRef={characterImportInputRef}
-               characterFormRef={characterFormRef}
-               componentImportInputRef={componentImportInputRef}
-               componentFormRef={componentFormRef}
-               boardImportInputRef={boardImportInputRef}
-               boardFormRef={boardFormRef}
-               characterUpdateInputRef={characterUpdateInputRef}
-               characterUpdateFormRef={characterUpdateFormRef}
-               boardUpdateInputRef={boardUpdateInputRef}
-               boardUpdateFormRef={boardUpdateFormRef}
-               noteImportInputRef={noteImportInputRef}
-               noteFormRef={noteFormRef}
-               noteUpdateInputRef={noteUpdateInputRef}
-               noteUpdateFormRef={noteUpdateFormRef}
-               mapImportInputRef={mapImportInputRef}
-               mapFormRef={mapFormRef}
-               mapUpdateInputRef={mapUpdateInputRef}
-               mapUpdateFormRef={mapUpdateFormRef}
-               workspaceImportInputRef={workspaceImportInputRef}
-               workspaceFormRef={workspaceFormRef}
-               onCharacterFileSelected={handleCharacterFileSelected}
-               onComponentFileSelected={handleComponentFileSelected}
-               onBoardFileSelected={handleBoardFileSelected}
-               onCharacterUpdateFileSelected={handleCharacterUpdateFileSelected}
-               onBoardUpdateFileSelected={handleBoardUpdateFileSelected}
-               onNoteFileSelected={handleNoteFileSelected}
-               onNoteUpdateFileSelected={handleNoteUpdateFileSelected}
-               onMapFileSelected={handleMapFileSelected}
-               onMapUpdateFileSelected={handleMapUpdateFileSelected}
-               onWorkspaceFileSelected={handleWorkspaceFileSelected}
-            />
+            <input type="file" ref={inputRef} onChange={onChange} className="hidden" />
          </div>
 
 
 
-         <SidebarUpdateDialogs
-            isResetDialogOpen={isResetDialogOpen}
-            setIsResetDialogOpen={setIsResetDialogOpen}
-            onResetCharacter={handleResetCharacter}
-            pendingCharacterUpdate={pendingCharacterUpdate}
-            setPendingCharacterUpdate={setPendingCharacterUpdate}
-            pendingBoardUpdate={pendingBoardUpdate}
-            setPendingBoardUpdate={setPendingBoardUpdate}
-            pendingNoteUpdate={pendingNoteUpdate}
-            setPendingNoteUpdate={setPendingNoteUpdate}
-            pendingMapUpdate={pendingMapUpdate}
-            setPendingMapUpdate={setPendingMapUpdate}
-            onConfirmCharacterUpdate={confirmCharacterUpdate}
-            onConfirmBoardUpdate={confirmBoardUpdate}
-            onConfirmNoteUpdate={confirmNoteUpdate}
-            onConfirmMapUpdate={confirmMapUpdate}
-         />
+         <SidebarUpdateDialogs dialogs={dialogs} />
       </aside>
    );
 }

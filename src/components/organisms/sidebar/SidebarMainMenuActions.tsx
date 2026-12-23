@@ -1,5 +1,4 @@
 // -- React Imports --
-import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
@@ -16,11 +15,11 @@ import { SidebarButton } from '../../molecules/SidebarButton';
 
 interface SidebarMainMenuActionsProps {
    isCollapsed: boolean;
-   workspaceImportInputRef: RefObject<HTMLInputElement | null>;
+   onImportWorkspace: () => void;
 }
 
 // The MAIN_MENU cluster: import a whole workspace file.
-export function SidebarMainMenuActions({ isCollapsed, workspaceImportInputRef }: SidebarMainMenuActionsProps) {
+export function SidebarMainMenuActions({ isCollapsed, onImportWorkspace }: SidebarMainMenuActionsProps) {
    const { t } = useTranslation();
 
    return (
@@ -28,7 +27,7 @@ export function SidebarMainMenuActions({ isCollapsed, workspaceImportInputRef }:
          "flex flex-col items-center gap-2 py-2 bg-popover border-b border-border",
          isCollapsed ? "px-0" : "px-2"
       )}>
-         <SidebarButton isCollapsed={isCollapsed} onClick={() => workspaceImportInputRef.current?.click()} Icon={FileUp}>
+         <SidebarButton isCollapsed={isCollapsed} onClick={onImportWorkspace} Icon={FileUp}>
             {t('WorkspacePage.SidebarMenu.importWorkspace')}
          </SidebarButton>
       </motion.section>

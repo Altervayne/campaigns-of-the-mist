@@ -16,12 +16,10 @@ import { SidebarButton } from '../../molecules/SidebarButton';
 // -- Store and Hook Imports --
 import { useHasUnreadPatchNotes } from '@/hooks/useHasUnreadPatchNotes';
 
-// -- Type Imports --
-import type { ActiveWindow } from '@/lib/character/activeWindow';
-
 interface SidebarBottomActionsProps {
    isCollapsed: boolean;
-   activeWindow: ActiveWindow;
+   /** Whether the main menu is showing, with no tab to leave. */
+   isOnMenu: boolean;
    onOpenMenu: () => void;
    onOpenSettings: () => void;
    onOpenWhatsNew: () => void;
@@ -29,7 +27,7 @@ interface SidebarBottomActionsProps {
 }
 
 // The bottom cluster: the Open-menu navigation action plus the Settings / What's-new / Help meta trio.
-export function SidebarBottomActions({ isCollapsed, activeWindow, onOpenMenu, onOpenSettings, onOpenWhatsNew, onOpenHelp }: SidebarBottomActionsProps) {
+export function SidebarBottomActions({ isCollapsed, isOnMenu, onOpenMenu, onOpenSettings, onOpenWhatsNew, onOpenHelp }: SidebarBottomActionsProps) {
    const { t } = useTranslation();
 
    // The New! dot rides the What's-new door until the user opens that section.
@@ -39,8 +37,8 @@ export function SidebarBottomActions({ isCollapsed, activeWindow, onOpenMenu, on
       <div className="flex flex-col shrink-0 w-full">
          {/* "Open menu" is a navigation action (leave the sheet/board, go home), set
              apart from the meta utilities below by a divider. It has nowhere to go
-             from the main menu itself, so it shows in the play area and on a board. */}
-         { (activeWindow === 'PLAY_AREA' || activeWindow === 'BOARD' || activeWindow === 'NOTE' || activeWindow === 'PDF' || activeWindow === 'MAP') &&
+             from the main menu itself, so it shows on every tab. */}
+         { !isOnMenu &&
             <motion.section layout transition={{ duration: 0.2 }} className={cn(
                "flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border"
             )}>
@@ -53,7 +51,7 @@ export function SidebarBottomActions({ isCollapsed, activeWindow, onOpenMenu, on
              section above is hidden. */}
          <motion.section layout transition={{ duration: 0.2 }} className={cn(
             "flex flex-col items-center gap-2 p-2 bg-card",
-            activeWindow === 'MAIN_MENU' && "border-t-2 border-border"
+            isOnMenu && "border-t-2 border-border"
          )}>
             <SidebarButton data-tutorial="settings-button" isCollapsed={isCollapsed} onClick={onOpenSettings} Icon={Settings}>
                {t('WorkspacePage.SidebarMenu.settings')}

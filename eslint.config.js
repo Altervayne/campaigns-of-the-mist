@@ -58,7 +58,7 @@ export default defineConfig([
       'max-lines': 'off',
     },
   },
-  // Same guard for the decomposed SidebarMenu: the extracted sidebar hook + section leaves stay small.
+  // Same guard for the decomposed SidebarMenu: the extracted sidebar hooks + section leaves stay small.
   // Scoped to this refactor's output only.
   {
     files: [
@@ -78,14 +78,6 @@ export default defineConfig([
     ],
     rules: {
       'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
-    },
-  },
-  // The workspace file-I/O engine legitimately exceeds the cap (import + export + update-in-place as one
-  // concern); exempt it like useBoardDrawing. A future consolidation pass may split it.
-  {
-    files: ['src/hooks/sidebar/useSidebarFileIO.ts'],
-    rules: {
-      'max-lines': 'off',
     },
   },
   // Same guard for the decomposed MobileDrawer: the drawer's parts and the mobile hooks stay small.
