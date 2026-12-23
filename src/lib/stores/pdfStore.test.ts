@@ -326,12 +326,10 @@ describe('pdf store annotation history', () => {
       expect(await rowAnnotations()).toEqual({ a1: ink });
 
       undo();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(await rowAnnotations()).toEqual({});
+      await vi.waitFor(async () => expect(await rowAnnotations()).toEqual({}));
 
       redo();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(await rowAnnotations()).toEqual({ a1: ink });
+      await vi.waitFor(async () => expect(await rowAnnotations()).toEqual({ a1: ink }));
    });
 });
 

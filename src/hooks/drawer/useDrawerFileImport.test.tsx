@@ -38,13 +38,16 @@ const ITEM_CONTENT: Record<string, object> = {
    FULL_BOARD: { id: 'b', name: 'Board', viewport: { x: 0, y: 0, zoom: 1 }, items: [] },
 };
 
+/** The first import opens the database, which can take over the default second on a busy machine. */
+const PATIENT = { timeout: 4000 };
+
 async function importEnvelope(envelope: object): Promise<void> {
    const { result } = renderHook(() => useDrawerFileImport(null));
    const file = new File([JSON.stringify({ game: 'LEGENDS', version: APP_VERSION, ...envelope })], 'scratch.cotm');
    await act(async () => {
       await result.current.handleFileSelected({ target: { files: [file] } } as unknown as ChangeEvent<HTMLInputElement>);
    });
-   await waitFor(() => expect(toast.success.mock.calls.length + toast.error.mock.calls.length).toBe(1));
+   await waitFor(() => expect(toast.success.mock.calls.length + toast.error.mock.calls.length).toBe(1), PATIENT);
 }
 
 const countRows = async () => ({ items: await drawerDatabase.items.count(), folders: await drawerDatabase.folders.count() });
@@ -65,7 +68,7 @@ describe('useDrawerFileImport', () => {
       await importEnvelope({ fileType, content: ITEM_CONTENT[fileType] });
 
       expect(toast.error).not.toHaveBeenCalled();
-      await waitFor(async () => expect((await drawerDatabase.items.toArray()).map((row) => row.type)).toEqual([fileType]));
+      await waitFor(async () => expect((await drawerDatabase.items.toArray()).map((row) => row.type)).toEqual([fileType]), PATIENT);
    });
 
    it.each(['FOLDER', 'FULL_DRAWER'])('files %s with everything in it', async (fileType) => {
@@ -74,7 +77,7 @@ describe('useDrawerFileImport', () => {
       await importEnvelope({ fileType, content });
 
       expect(toast.error).not.toHaveBeenCalled();
-      await waitFor(async () => expect(await countRows()).toEqual({ items: items.length, folders: 1 }));
+      await waitFor(async () => expect(await countRows()).toEqual({ items: items.length, folders: 1 }), PATIENT);
    });
 
    it.each([
