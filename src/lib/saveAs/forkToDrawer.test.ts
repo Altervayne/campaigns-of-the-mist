@@ -94,6 +94,21 @@ describe('forkBoardToDrawerItem (Save-As on a saved board)', () => {
       expect(forkAggregate.items[0].id).not.toBe('a');
    });
 
+   it('keeps the grid and the background', async () => {
+      await openSavedLinkedBoard();
+      const { setGrid, setBackground } = getActiveBoardStore()!.getState().actions;
+      const grid = { ...getActiveBoardStore()!.getState().grid, size: 60 };
+      const background = { kind: 'color', color: '#223344' } as const;
+      await setGrid(grid);
+      await setBackground(background);
+
+      const forked = (await forkBoardToDrawerItem('fork-drawer-item'))!;
+
+      expect(forked).toMatchObject({ grid, background });
+      expect(await getBoard(forked.id)).toMatchObject({ grid, background });
+      expect(getActiveBoardStore()!.getState()).toMatchObject({ grid, background });
+   });
+
    it('adopts the new id into the tab + active pointer', async () => {
       const { sourceBoardId } = await openSavedLinkedBoard();
       const forked = (await forkBoardToDrawerItem('fork-drawer-item'))!;

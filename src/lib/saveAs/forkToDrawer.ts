@@ -44,13 +44,13 @@ export async function forkBoardToDrawerItem(newItemId: string): Promise<Board | 
    if (!boardId) return null;
    // Element windows flush their buffered edits on unmount, so they close before the fork reads the board.
    flushSync(() => closeOwnedElementWindows(boardId, 'board'));
-   const { name, viewport, grid, items, nextLayerSeq } = store.getState();
+   const { name, viewport, grid, background, items, nextLayerSeq } = store.getState();
 
    // Re-id the WHOLE aggregate (fresh board id + item ids, with connection/zone/portal targets remapped
    // through the same id map), then bind it to the new drawer item. Built from live store state so an
    // un-persisted camera/edit rides along into the fork; the layer counter carries forward so the fork
    // keeps minting unique layer numbers.
-   const source: Board = { id: boardId, name, viewport, grid, drawerItemId: null, nextLayerSeq, items: Object.values(items) };
+   const source: Board = { id: boardId, name, viewport, grid, background, drawerItemId: null, nextLayerSeq, items: Object.values(items) };
    const forked: Board = { ...reIdBoardAggregate(source), drawerItemId: newItemId };
 
    await importBoard(forked);

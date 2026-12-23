@@ -158,7 +158,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       if (!store) return;
       try {
          const s = store.getState();
-         const board: Board = { id: s.boardId!, name: s.name, viewport: s.viewport, grid: s.grid, nextLayerSeq: s.nextLayerSeq, items: Object.values(s.items) };
+         const board: Board = { id: s.boardId!, name: s.name, viewport: s.viewport, grid: s.grid, background: s.background, nextLayerSeq: s.nextLayerSeq, items: Object.values(s.items) };
          const embedded = await collectBoardEmbeddedEntities(board);
          const fileName = generateExportFilename('NEUTRAL', 'FULL_BOARD', board.name);
          // Carry a linked board's tag membership (its drawer item's tags), re-applied on a drawer import.
