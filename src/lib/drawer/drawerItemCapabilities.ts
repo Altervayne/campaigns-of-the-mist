@@ -21,9 +21,8 @@ export type DrawerItemCapability =
  * The declared capabilities per type. Absent from this map means no special action at all - that
  * default is the point, not an oversight.
  *
- * `ADD_TO_CHARACTER` lists the cards and trackers the sheet's add path accepts. Types whose content the
- * sheet reaches only by drag (image cards, journals) are not listed, nor is the challenge card, which no
- * add path handles.
+ * `ADD_TO_CHARACTER` lists the cards and trackers the sheet's add path accepts. Journals reach the sheet only
+ * by drag, so they are not listed.
  *
  * `OPEN_IN_WINDOW` lists the types an element window can host: cards, trackers, image cards, challenge
  * cards, journals and roll tables. Whole-aggregate items (sheets, boards, notes, PDFs, maps) and post-its
@@ -38,8 +37,8 @@ const ITEM_CAPABILITIES: ReadonlyMap<GeneralItemType, readonly DrawerItemCapabil
       ['STATUS_TRACKER', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
       ['STORY_TAG_TRACKER', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
       ['STORY_THEME_TRACKER', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
-      ['IMAGE_CARD', ['OPEN_IN_WINDOW']],
-      ['CHALLENGE_CARD', ['OPEN_IN_WINDOW']],
+      ['IMAGE_CARD', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
+      ['CHALLENGE_CARD', ['ADD_TO_CHARACTER', 'OPEN_IN_WINDOW']],
       ['JOURNAL', ['OPEN_IN_WINDOW']],
       ['ROLL_TABLE', ['OPEN_IN_WINDOW']],
    ]);

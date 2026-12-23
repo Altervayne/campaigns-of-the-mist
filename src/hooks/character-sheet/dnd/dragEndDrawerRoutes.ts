@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 
 // -- Utils Imports --
 import { insertionIndexForBoundary } from '@/lib/utils/dragFeedback';
+import { addComponent, drawerItemFitsGame, isComponentType } from '@/lib/character/importComponent';
 
 // -- Store Imports --
 import { useDrawerStore } from '@/lib/stores/drawerStore';
@@ -20,7 +21,7 @@ import { openDrawerItemTab } from '@/hooks/character-sheet/dnd/openDrawerItemTab
 import type { DragEndEvent } from '@dnd-kit/core';
 import type { DragEndDeps, DragEndSnapshot, DragEndTarget } from '@/hooks/character-sheet/dnd/dragEndDeps';
 import type { Journal } from '@/lib/types/board';
-import type { Character, Card as CardData, Tracker } from '@/lib/types/character';
+import type { Character } from '@/lib/types/character';
 import type { DrawerItem } from '@/lib/types/drawer';
 
 /*
@@ -252,40 +253,25 @@ export function routeDrawerDrag(
       const draggedItem = active.data.current?.item as DrawerItem;
       if (!draggedItem) return true;
 
-      const isTrackerType = draggedItem.type === 'STATUS_TRACKER' || draggedItem.type === 'STORY_TAG_TRACKER' || draggedItem.type === 'STORY_THEME_TRACKER';
-      const isImageCard = draggedItem.type === 'IMAGE_CARD';
-      const isCardType = draggedItem.type === 'CHARACTER_CARD' || draggedItem.type === 'CHARACTER_THEME' || draggedItem.type === 'GROUP_THEME' || draggedItem.type === 'LOADOUT_THEME' || isImageCard;
-      const isJournalType = draggedItem.type === 'JOURNAL';
-
-      // Only sheet components add here; a FULL_CHARACTER_SHEET over the sheet is
-      // not a failure (it opens a tab via its own zone), so don't toast for it.
-      if (!isTrackerType && !isCardType && !isJournalType) return true;
-
-      // Game mismatch: the drop can't land, tell the user why instead of a silent
-      // no-op. NEUTRAL items are game-agnostic, so they skip this gate.
-      if (draggedItem.game !== 'NEUTRAL' && draggedItem.game !== character.game) {
-         toast.error(tNotifications(draggedItem.type === 'CHALLENGE_CARD'
-            ? 'Notifications.general.importFailedWrongGameChallenge'
-            : 'Notifications.general.importFailedWrongGame'));
-         return true;
-      }
-
-      if (isTrackerType) {
-         addImportedTracker(draggedItem.content as Tracker);
-         toast.success(tNotifications('Notifications.character.componentImported'));
-      } else if (isJournalType) {
+      if (draggedItem.type === 'JOURNAL') {
+         if (!drawerItemFitsGame(draggedItem, character.game)) {
+            toast.error(tNotifications('Notifications.general.importFailedWrongGame'));
+            return true;
+         }
          // A bare journal (game-agnostic): import a copy onto the sheet (fresh id, pages/bookmarks kept).
          addImportedJournal(draggedItem.content as Journal);
          toast.success(tNotifications('Notifications.character.componentImported'));
-      } else if (isCardType) {
-         const added = addImportedCard(draggedItem.content as CardData);
-         if (added) {
-            toast.success(tNotifications('Notifications.character.componentImported'));
-         } else {
-            toast.error(tNotifications('Notifications.character.duplicatePortrait'));
-         }
+         contractIfExpanded();
+         return true;
       }
-      contractIfExpanded();
+
+      // Only sheet components add here; a FULL_CHARACTER_SHEET over the sheet is
+      // not a failure (it opens a tab via its own zone), so don't toast for it.
+      if (!isComponentType(draggedItem.type)) return true;
+
+      const { kind, messageKey } = addComponent(draggedItem.content, { character, actions: { addImportedCard, addImportedTracker } });
+      toast[kind](tNotifications(messageKey));
+      if (kind === 'success') contractIfExpanded();
       return true;
    }
    return false;

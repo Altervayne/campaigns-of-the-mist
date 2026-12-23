@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { DragStartEvent, DragOverEvent } from '@dnd-kit/core';
 
 // -- Utils Imports --
+import { drawerItemFitsGame } from '@/lib/character/importComponent';
 import { sheetSectionForItemType } from '@/lib/utils/dnd';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 
@@ -189,13 +190,8 @@ export function useCharacterSheetDnD() {
             draggedItemIdRef.current = String(active.id);
          }
          // A component dragged while a character of a DIFFERENT game is loaded can't be
-         // dropped on the sheet, flag it to show the "can't drop here" overlay. NEUTRAL
-         // items are game-agnostic, so they are never incompatible.
-         if (
-            dragKindRef.current === 'drawer-component' && character &&
-            (drawerItem as DrawerItem).game !== 'NEUTRAL' &&
-            (drawerItem as DrawerItem).game !== character.game
-         ) {
+         // dropped on the sheet, flag it to show the "can't drop here" overlay.
+         if (dragKindRef.current === 'drawer-component' && character && !drawerItemFitsGame(drawerItem as DrawerItem, character.game)) {
             setIsIncompatibleComponentDrag(true);
          }
          return;
@@ -238,10 +234,10 @@ export function useCharacterSheetDnD() {
 
       // Keep the "can't drop here" overlay honest against the LIVE active character: a spring-nav to a
       // different-game tab mid-drag changes whether the dragged component fits, so a flag frozen at pickup
-      // would contradict the actual drop (which routes on the live compatibility). NEUTRAL is game-agnostic.
+      // would contradict the actual drop (which routes on the live compatibility).
       if (dragKindRef.current === 'drawer-component') {
          const dragged = active.data.current?.item as DrawerItem | undefined;
-         setIsIncompatibleComponentDrag(!!dragged && !!character && dragged.game !== 'NEUTRAL' && dragged.game !== character.game);
+         setIsIncompatibleComponentDrag(!!dragged && !!character && !drawerItemFitsGame(dragged, character.game));
       }
 
       let isHoveringDrawer = false;
@@ -287,8 +283,7 @@ export function useCharacterSheetDnD() {
          // items neither highlight nor get an action glyph (no possible action).
          if (zone === 'sheet' && activeType === 'drawer-item' && character) {
             const item = active.data.current?.item as DrawerItem | undefined;
-            // NEUTRAL items are game-agnostic, so they light the section on any sheet.
-            const compatible = !!item && (item.game === 'NEUTRAL' || item.game === character.game);
+            const compatible = !!item && drawerItemFitsGame(item, character.game);
             sheetCompatibleRef.current = compatible;
             if (compatible && item) highlight = sheetSectionForItemType(item.type);
          } else {

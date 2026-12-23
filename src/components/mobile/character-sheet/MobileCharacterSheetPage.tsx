@@ -44,6 +44,7 @@ import { useAppGeneralStateStore, useAppGeneralStateActions } from '@/lib/stores
 import { useCreatePortrait } from '@/hooks/mobile/useCreatePortrait';
 
 // -- Utils Imports --
+import { addComponent, isComponentType } from '@/lib/character/importComponent';
 import { ACCEPT_IMAGE } from '@/lib/utils/fileAccept';
 
 // -- Type Imports --
@@ -334,21 +335,10 @@ export default function MobileCharacterSheetPage() {
 		pushHistoryState({ tab: 'sheet', sheetTab: 'cards', isReordering: false });
 	};
 
-	const handleAddDrawerItemToCharacter = (item: import('@/lib/types/drawer').DrawerItem) => {
-		// NEUTRAL items are game-agnostic, so they drop onto any character's sheet.
-		if (item.game !== 'NEUTRAL' && item.game !== character?.game) {
-			toast.error(tNotifications('Notifications.general.importFailedWrongGame'));
-			return;
-		}
-
-		const cardTypes = ['CHARACTER_CARD', 'CHARACTER_THEME', 'GROUP_THEME', 'LOADOUT_THEME'];
-		const trackerTypes = ['STATUS_TRACKER', 'STORY_TAG_TRACKER', 'STORY_THEME_TRACKER'];
-
-		if (cardTypes.includes(item.type)) {
-			addImportedCard(item.content as Card);
-		} else if (trackerTypes.includes(item.type)) {
-			addImportedTracker(item.content as import('@/lib/types/character').Tracker);
-		}
+	const handleAddDrawerItemToCharacter = (item: DrawerItem) => {
+		if (!isComponentType(item.type)) return;
+		const { kind, messageKey } = addComponent(item.content, { character, actions: { addImportedCard, addImportedTracker } });
+		toast[kind](tNotifications(messageKey));
 	};
 
 	// Load a saved character (its stored content, linked to its drawer item) as the active sheet - the

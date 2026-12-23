@@ -2,7 +2,7 @@
 import toast from 'react-hot-toast';
 
 // -- Utils Imports --
-import { mapItemToStorableInfo } from '@/lib/utils/dnd';
+import { addComponent } from '@/lib/character/importComponent';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 
 // -- Store Imports --
@@ -12,7 +12,6 @@ import { getActiveBoardStore } from '@/lib/board/boardStoreRegistry';
 import type { DragEndEvent } from '@dnd-kit/core';
 import type { DragEndDeps, DragEndSnapshot, DragEndTarget } from '@/hooks/character-sheet/dnd/dragEndDeps';
 import type { Journal } from '@/lib/types/board';
-import type { Card as CardData, Tracker } from '@/lib/types/character';
 
 /*
  * The two sheet-sourced routes: the board geometry fallback, which runs BEFORE the `!over` guard, and
@@ -84,7 +83,7 @@ export function routeSheetDrag(
    //  SCENARIO 2.0: Dropping on a DIFFERENT character's sheet (after tab auto-nav)
    // ==================
    // The sheet item came from another tab; import a copy into the now-active
-   // character (game must match). A same-character drop falls through to reorder.
+   // character (a card's game must match). A same-character drop falls through to reorder.
    const overIsSheetZone = overIdStr === 'character-sheet-main-drop-zone' ||
       overIdStr === 'card-drop-zone' || overIdStr === 'tracker-drop-zone' ||
       overType?.startsWith('sheet-');
@@ -95,25 +94,14 @@ export function routeSheetDrag(
       character && activeDragItem && overIsSheetZone &&
       dragSourceCharacterId && dragSourceCharacterId !== character.id
    ) {
-      const info = mapItemToStorableInfo(activeDragItem as CardData | Tracker | Journal);
-      // NEUTRAL items are game-agnostic; every other component must match the sheet's game.
-      if (info && (info[1] === 'NEUTRAL' || info[1] === character.game)) {
-         if ('cardType' in activeDragItem) {
-            const added = addImportedCard(activeDragItem as CardData);
-            if (added) {
-               toast.success(tNotifications('Notifications.character.componentImported'));
-            } else {
-               toast.error(tNotifications('Notifications.character.duplicatePortrait'));
-            }
-         } else if ('trackerType' in activeDragItem) {
-            addImportedTracker(activeDragItem as Tracker);
-            toast.success(tNotifications('Notifications.character.componentImported'));
-         } else if ('pages' in activeDragItem) {
-            // A bare journal (no cardType/trackerType): import a copy onto the now-active character.
-            addImportedJournal(activeDragItem as Journal);
-            toast.success(tNotifications('Notifications.character.componentImported'));
-         }
+      if ('pages' in activeDragItem) {
+         // A bare journal (no cardType/trackerType): import a copy onto the now-active character.
+         addImportedJournal(activeDragItem as Journal);
+         toast.success(tNotifications('Notifications.character.componentImported'));
+         return true;
       }
+      const { kind, messageKey } = addComponent(activeDragItem, { character, actions: { addImportedCard, addImportedTracker } });
+      toast[kind](tNotifications(messageKey));
       return true;
    }
 

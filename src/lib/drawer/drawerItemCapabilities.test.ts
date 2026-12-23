@@ -17,12 +17,14 @@ const ADD_TO_CHARACTER_TYPES: readonly GeneralItemType[] = [
    'CHARACTER_THEME',
    'GROUP_THEME',
    'LOADOUT_THEME',
+   'IMAGE_CARD',
+   'CHALLENGE_CARD',
    'STATUS_TRACKER',
    'STORY_TAG_TRACKER',
    'STORY_THEME_TRACKER',
 ];
 
-const OPEN_IN_WINDOW_ONLY_TYPES: readonly GeneralItemType[] = ['IMAGE_CARD', 'CHALLENGE_CARD', 'JOURNAL', 'ROLL_TABLE'];
+const OPEN_IN_WINDOW_ONLY_TYPES: readonly GeneralItemType[] = ['JOURNAL', 'ROLL_TABLE'];
 
 const NO_WINDOW_TYPES: readonly GeneralItemType[] = ['FULL_CHARACTER_SHEET', 'FULL_BOARD', 'NOTE', 'PDF', 'MAP', 'POST_IT'];
 

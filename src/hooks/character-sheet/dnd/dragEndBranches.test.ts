@@ -150,7 +150,7 @@ function mountDnD() {
    };
 }
 
-const card = (id: string, game = 'LEGENDS') => ({ id, cardType: 'CHARACTER_CARD', title: id, details: { game } });
+const card = (id: string, game = 'LEGENDS') => ({ id, cardType: 'CHARACTER_CARD', title: id, details: { game, characterName: id, fellowshipRelationships: [], quintessences: [], backpack: [], crewMembers: [], nemeses: [] } });
 const tracker = (id: string) => ({ id, trackerType: 'STATUS', name: id });
 const makeCharacter = (id: string, game = 'LEGENDS', cards: unknown[] = [], statuses: unknown[] = []) => ({
    id, game, cards, journals: [], trackers: { statuses, storyTags: [], storyThemes: [] },
