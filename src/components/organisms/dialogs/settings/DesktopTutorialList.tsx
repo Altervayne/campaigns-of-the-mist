@@ -14,7 +14,7 @@ import { useAppSettingsActions, useAppSettingsStore } from '@/lib/stores/appSett
 import { useTutorialStore } from '@/lib/tutorial/tutorialStore';
 
 // -- Utils Imports --
-import { getTutorialsForPlatform } from '@/lib/tutorial/definitions';
+import { getTutorialDefinition, getTutorialsForPlatform } from '@/lib/tutorial/definitions';
 
 /**
  * The desktop tutorial list, rendered inside the Learn section. Each row teaches one tutorial and launches
@@ -37,7 +37,7 @@ export function DesktopTutorialList() {
       startTutorial(id, 'settings');
    };
 
-   const hasProgress = completedTutorials.length > 0;
+   const hasProgress = completedTutorials.some((id) => getTutorialDefinition(id) !== null);
 
    return (
       <div className="grid gap-2">
