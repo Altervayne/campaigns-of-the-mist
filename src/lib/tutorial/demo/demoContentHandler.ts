@@ -2,10 +2,9 @@
 import {
    disposeInstance,
    getOrCreateInstance,
-   setActiveInstance,
 } from '@/lib/character/characterStoreRegistry';
-import { disposeBoardInstance, getOrCreateBoardInstance, setActiveBoardInstance } from '@/lib/board/boardStoreRegistry';
-import { disposeNoteInstance, getOrCreateNoteInstance, setActiveNoteInstance } from '@/lib/notes/noteStoreRegistry';
+import { disposeBoardInstance, getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
+import { disposeNoteInstance, getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
 import { restoreActivePointers, useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { WORKSPACE_KEY } from '@/lib/character/workspaceSession';
 import { useDrawerStore } from '@/lib/stores/drawerStore';
@@ -120,11 +119,9 @@ function seedDemoCharacter(prior: PriorWorkspace, priorWorkspaceRaw: string | nu
    const instance = getOrCreateInstance(DEMO_CHARACTER_ID);
    instance.getState().actions.loadCharacter(createDemoCharacter());
 
-   // Point every registry at the demo (three-way park: character live, board/note cleared) and inject
+   // Park every registry for a character tab (character live, the others cleared) and inject
    // the demo tab via raw setState - never persistWorkspace, so `localStorage` is untouched.
-   setActiveInstance(DEMO_CHARACTER_ID);
-   setActiveBoardInstance(null);
-   setActiveNoteInstance(null);
+   restoreActivePointers({ id: DEMO_CHARACTER_ID, type: 'character' });
    useTabManagerStore.setState({
       openTabs: [...prior.openTabs, { id: DEMO_CHARACTER_ID, type: 'character' }],
       activeTabId: DEMO_CHARACTER_ID,

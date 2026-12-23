@@ -29,6 +29,7 @@ import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { disposeInstance, getCharacterInstanceIds, getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { disposeBoardInstance, getBoardInstanceIds, getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { disposeNoteInstance, getNoteInstanceIds, getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
+import { disposePdfInstance, getActivePdfStore, getOrCreatePdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { saveCharacter } from '@/lib/character/characterRepository';
 import { createNote, importNote, loadNote } from '@/lib/notes/noteRepository';
 import { resolveNavChildren } from '@/lib/navigator/resolveNavChildren';
@@ -263,6 +264,22 @@ describe('demo handler zero-write invariant', () => {
       const handle = await seedDemo('character');
       expect(getCharacterInstanceIds()).not.toContain(DEMO_CHARACTER_ID);
       await teardownDemo(handle);
+   });
+
+   it('parks an open pdf while the demo character is live, and points back at it after', async () => {
+      useTabManagerStore.setState({ openTabs: [{ id: 'pdf-1', type: 'pdf' }], activeTabId: 'pdf-1' });
+      getOrCreatePdfInstance('pdf-1');
+      setActivePdfInstance('pdf-1');
+      const pdfStore = getActivePdfStore();
+      expect(pdfStore).not.toBeNull();
+
+      const handle = await seedDemo('character');
+      expect(getActivePdfStore()).toBeNull();
+
+      await teardownDemo(handle);
+      expect(getActivePdfStore()).toBe(pdfStore);
+      setActivePdfInstance(null);
+      disposePdfInstance('pdf-1');
    });
 
    it('leaves every table + the workspace byte-identical through a COMPLETE board run (with board edits)', async () => {
