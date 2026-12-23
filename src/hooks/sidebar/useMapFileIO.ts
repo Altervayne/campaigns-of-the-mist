@@ -6,10 +6,9 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 
 // -- Utils Imports --
-import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
+import { exportActiveMap } from '@/lib/maps/exportActiveMap';
 import { replaceMapSubtree, snapshotMapSubtree } from '@/lib/maps/mapCascade';
 import { reconcileMapItemOnPark } from '@/lib/maps/mapDrawerItem';
-import { exportMapById } from '@/lib/maps/mapExport';
 import { importMapTree } from '@/lib/maps/mapImport';
 import { notifyMapUpdated } from '@/lib/maps/mapUpdateToast';
 import { normalizeFullMap } from '@/lib/maps/normalizeFullMap';
@@ -34,18 +33,7 @@ export function useMapFileIO() {
    // Parsed and waiting for the confirm, still with the file's own ids.
    const [pending, setPending] = useState<FullMap | null>(null);
 
-   const exportFile = async () => {
-      const rootMapId = useMapStore.getState().activeMapId;
-      if (!rootMapId) return;
-      try {
-         // Resolve the map's drawer item so its own whole-map tag travels alongside the locations' tags.
-         const drawerItemId = (await getMapItemIdMap()).get(rootMapId);
-         await exportMapById(rootMapId, drawerItemId);
-         toast.success(t('Notifications.map.fileExported'));
-      } catch {
-         toast.error(t('Notifications.general.exportError'));
-      }
-   };
+   const exportFile = () => exportActiveMap(t);
 
    const openers: FileOpeners = {
       FULL_MAP: async ({ content, tags }) => {
