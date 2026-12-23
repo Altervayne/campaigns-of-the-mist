@@ -11,6 +11,7 @@ import { ArrowLeft, ChevronRight, FileType, LayoutGrid, Map as MapIcon, Notebook
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { UNTITLED_TAB_KEYS } from '@/lib/workspaceKind/tabTypes';
 
 // -- Basic UI Imports --
 import { Scroller } from '@/components/ui/Scroller';
@@ -42,15 +43,6 @@ import type { TabType } from '@/lib/character/tabManagerStore';
 /** The crumb glyph per tab kind (mirrors the tab strip's own icons). Maps are not portal targets yet, but
  *  the record stays exhaustive over {@link TabType}. */
 const KIND_ICON: Record<TabType, LucideIcon> = { board: LayoutGrid, note: NotebookPen, character: User, pdf: FileType, map: MapIcon };
-
-/** The untitled fallback key per tab kind, for a crumb whose snapshot name was empty. */
-const KIND_UNTITLED: Record<TabType, string> = {
-   board: 'Tabs.untitledBoard',
-   note: 'Common.untitledNote',
-   character: 'Tabs.untitled',
-   pdf: 'Tabs.untitledPdf',
-   map: 'Tabs.untitledMap',
-};
 
 export function PortalTrailBar() {
    const { t } = useTranslation();
@@ -133,7 +125,7 @@ export function PortalTrailBar() {
          <ol className="flex w-max items-center gap-0.5">
             {entries.map((entry, index) => {
                const Icon = KIND_ICON[entry.tabKind];
-               const label = entry.name.trim().length > 0 ? entry.name : t(KIND_UNTITLED[entry.tabKind]);
+               const label = entry.name.trim().length > 0 ? entry.name : t(UNTITLED_TAB_KEYS[entry.tabKind]);
                const isCurrent = index === activeIndex;
                return (
                   <li key={index} className="flex shrink-0 items-center gap-0.5">

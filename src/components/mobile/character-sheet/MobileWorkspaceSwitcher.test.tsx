@@ -105,6 +105,24 @@ describe('MobileWorkspaceSwitcher', () => {
       expect(mocks.mobileCloseTab).toHaveBeenCalledWith('n1');
    });
 
+   it('names an untitled tab after its own kind', () => {
+      mocks.openTabs = [
+         { id: 'c1', type: 'character' },
+         { id: 'n1', type: 'note' },
+         { id: 'b1', type: 'board' },
+         { id: 'p1', type: 'pdf' },
+         { id: 'm1', type: 'map' },
+      ];
+      mocks.activeTabId = null;
+      mocks.activeName = '';
+
+      const { getByText } = render(<MobileWorkspaceSwitcher isOpen onClose={() => {}} onSwitched={() => {}} />);
+
+      for (const key of ['Tabs.untitled', 'Common.untitledNote', 'Tabs.untitledBoard', 'Tabs.untitledPdf', 'Tabs.untitledMap']) {
+         expect(getByText(key)).not.toBeNull();
+      }
+   });
+
    it('renders a board tab greyed and non-tappable', () => {
       mocks.openTabs = [
          { id: 'c1', type: 'character', title: 'Alice', game: 'LEGENDS' },

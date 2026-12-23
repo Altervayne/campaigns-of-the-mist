@@ -21,6 +21,9 @@ import { useCharacterStore } from '@/lib/stores/characterStore';
 import { useTabManagerStore, useTabManagerActions } from '@/lib/character/tabManagerStore';
 import { useActiveNoteInstance } from '@/lib/notes/ActiveNoteStoreContext';
 
+// -- Utils Imports --
+import { UNTITLED_TAB_KEYS } from '@/lib/workspaceKind/tabTypes';
+
 // -- Type Imports --
 import type { OpenTab } from '@/lib/character/tabManagerStore';
 
@@ -161,7 +164,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 									key={tab.id}
 									tab={tab}
 									isActive={tab.id === activeTabId}
-									title={rowTitle(tab, tab.id === activeTabId, activeCharacterName, tab.type === 'note' ? t('Common.untitledNote') : t('Tabs.untitled'))}
+									title={rowTitle(tab, tab.id === activeTabId, activeCharacterName, t(UNTITLED_TAB_KEYS[tab.type]))}
 									isDirty={isTabDirty(tab)}
 									onSelect={() => handleSelect(tab.id)}
 									onRequestClose={tab.type === 'character' || tab.type === 'note' ? () => { void handleRequestClose(tab); } : undefined}
