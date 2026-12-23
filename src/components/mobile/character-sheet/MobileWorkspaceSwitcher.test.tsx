@@ -105,6 +105,17 @@ describe('MobileWorkspaceSwitcher', () => {
       expect(mocks.mobileCloseTab).toHaveBeenCalledWith('n1');
    });
 
+   it.each(['pdf', 'map'])('shows a %s row as desktop only, with nothing to tap', (type) => {
+      mocks.openTabs = [{ id: 'd1', type, title: 'Elsewhere' }];
+      mocks.activeTabId = null;
+      mocks.activeName = '';
+
+      const { getByText } = render(<MobileWorkspaceSwitcher isOpen onClose={() => {}} onSwitched={() => {}} />);
+
+      expect(getByText('Workspace.desktopOnly')).not.toBeNull();
+      expect(getByText('Elsewhere').closest('button')).toBeNull();
+   });
+
    it('names an untitled tab after its own kind', () => {
       mocks.openTabs = [
          { id: 'c1', type: 'character' },
