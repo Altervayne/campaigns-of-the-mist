@@ -1,5 +1,5 @@
 // -- React Imports --
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
@@ -15,30 +15,36 @@ import { cn } from '@/lib/utils';
 import { getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
+import { getOrCreatePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { useMapStore } from '@/lib/stores/mapStore';
 
 // -- Constants --
-import { getGameVisual, BOARD_VISUAL, NOTE_VISUAL, MAP_VISUAL } from '@/lib/constants/gameVisuals';
+import { getGameVisual, BOARD_VISUAL, NOTE_VISUAL, PDF_VISUAL, MAP_VISUAL } from '@/lib/constants/gameVisuals';
 
 // -- Type Imports --
-import type { OpenTab } from '@/lib/character/tabManagerStore';
+import type { OpenTab, TabType } from '@/lib/character/tabManagerStore';
 
 /**
  * Presentational preview of a tab, rendered inside a dnd-kit `<DragOverlay>` so the
  * dragged tab floats free of the strip's horizontal-scroll clipping and follows the
  * cursor. It mirrors a real {@link import('./Tab').Tab} - the icon block and the
  * live-bound label - but has no activate/close handlers (it is purely visual). Like the
- * real tab, it is kind-aware: a board crest + board name for board tabs, a game crest +
- * character name otherwise.
+ * real tab, it is kind-aware: a game crest for a character, its kind's crest for any other tab.
  *
  * @param props.tab - The tab being dragged (its `type` selects the kind, its `id` keys the store read).
  */
 export function TabDragPreview({ tab }: { tab: OpenTab }) {
-   if (tab.type === 'board') return <BoardTabPreview tab={tab} />;
-   if (tab.type === 'note') return <NoteTabPreview tab={tab} />;
-   if (tab.type === 'map') return <MapTabPreview tab={tab} />;
-   return <CharacterTabPreview tab={tab} />;
+   const KindPreview = TAB_PREVIEWS[tab.type];
+   return <KindPreview tab={tab} />;
 }
+
+const TAB_PREVIEWS: Record<TabType, ComponentType<{ tab: OpenTab }>> = {
+   character: CharacterTabPreview,
+   board: BoardTabPreview,
+   note: NoteTabPreview,
+   pdf: PdfTabPreview,
+   map: MapTabPreview,
+};
 
 /** The shared free-floating chip: rounded on all four corners (the real tab is rounded-top only) with a shadow. */
 function TabPreviewChip({ icon, label }: { icon: ReactNode; label: string }) {
@@ -142,6 +148,28 @@ function NoteTabPreview({ tab }: { tab: OpenTab }) {
                className={cn('ml-2 my-1.5 flex size-7 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-white/25', NOTE_VISUAL.gradient)}
             >
                <NoteIcon className="h-4 w-4 text-white" />
+            </div>
+         }
+      />
+   );
+}
+
+function PdfTabPreview({ tab }: { tab: OpenTab }) {
+   const { t } = useTranslation();
+   const instance = useMemo(() => getOrCreatePdfInstance(tab.id), [tab.id]);
+   const title = useStore(instance, (state) => state.doc?.title);
+   const label = title && title.trim().length > 0 ? title : t('Tabs.untitledPdf');
+   const PdfIcon = PDF_VISUAL.Icon;
+
+   return (
+      <TabPreviewChip
+         label={label}
+         icon={
+            <div
+               aria-hidden
+               className={cn('ml-2 my-1.5 flex size-7 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ring-white/25', PDF_VISUAL.gradient)}
+            >
+               <PdfIcon className="h-4 w-4 text-white" />
             </div>
          }
       />
