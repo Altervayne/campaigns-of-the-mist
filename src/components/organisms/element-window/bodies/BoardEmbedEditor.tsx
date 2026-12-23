@@ -87,7 +87,7 @@ function EmbedElement({ item, store, slot, editing, footprint, actionsSlot }: Em
             <ElementWindowCardActionsMenu card={card} locked={false} editDetails={{ onOpen: () => dialogs.open(card), disabled: !editing }} />,
             actionsSlot,
          )}
-         {card && <WindowCardEditDialogs dialogs={dialogs} game={card.details.game} />}
+         {card?.details && <WindowCardEditDialogs dialogs={dialogs} game={card.details.game} />}
       </>
    );
 }

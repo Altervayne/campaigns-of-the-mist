@@ -118,7 +118,7 @@ export function EmbeddedItem({ item, content, isSelected, toolbarSlot = null, on
 
    return (
       <div className="relative h-full w-full">
-         {content.mode === 'copy' && renderInteractive ? (
+         {content.mode === 'copy' && renderInteractive && content.data != null ? (
             // A copy is the live, editable item; edits commit back to its own `content.data`.
             renderInteractive({
                data: content.data,

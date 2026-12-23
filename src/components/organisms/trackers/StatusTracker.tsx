@@ -17,7 +17,9 @@ import { Check, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // -- Component Imports --
+import { RenderGuard } from '@/components/molecules/RenderGuard';
 import { ToolbarHandle } from '@/components/molecules/ToolbarHandle';
+import { TrackerPlaceholder } from '@/components/organisms/trackers/TrackerPlaceholder';
 
 // -- Store and Hook Imports --
 import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
@@ -43,7 +45,16 @@ interface StatusTrackerCardProps {
 
 
 
-export function StatusTrackerCard({ tracker, isEditing=false, isDrawerPreview, isBoardEmbed=false, dragAttributes, dragListeners, onExport }: StatusTrackerCardProps) {
+/** The status tracker, or its placeholder when it cannot be drawn. */
+export function StatusTrackerCard(props: StatusTrackerCardProps) {
+   return (
+      <RenderGuard retryOn={[props.tracker, props.isEditing]} fallback={<TrackerPlaceholder kind="STATUS" {...props} />}>
+         <StatusTrackerCardContent {...props} />
+      </RenderGuard>
+   );
+}
+
+function StatusTrackerCardContent({ tracker, isEditing=false, isDrawerPreview, isBoardEmbed=false, dragAttributes, dragListeners, onExport }: StatusTrackerCardProps) {
    const { t: t } = useTranslation();
    const { updateStatus, removeStatus } = useCharacterActions();
    const { isRevealed, revealHandlers } = useToolbarReveal(tracker.id, isDrawerPreview);

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Scroller } from '@/components/ui/Scroller';
 
 // -- Component Imports --
+import { RenderGuard } from '@/components/molecules/RenderGuard';
 import { ChallengeEditorForm } from './challenge-editor/ChallengeEditorForm';
 import { CityChallengeEditorForm } from './challenge-editor/CityChallengeEditorForm';
 
@@ -42,9 +43,11 @@ export function ChallengeCardEditor({ isOpen, onOpenChange, card, modal = true }
                      <DialogTitle>{t('ChallengeCard.editor.title')}</DialogTitle>
                      <DialogDescription>{t('ChallengeCard.editor.description')}</DialogDescription>
                   </DialogHeader>
-                  {card && (card.details.game === 'CITY_OF_MIST'
-                     ? <CityChallengeEditorForm card={card} onDone={() => onOpenChange(false)} />
-                     : <ChallengeEditorForm card={card} onDone={() => onOpenChange(false)} />)}
+                  <RenderGuard retryOn={[card]} fallback={<p className="text-sm text-muted-foreground">{t('Common.cannotDisplay')}</p>}>
+                     {card && (card.details?.game === 'CITY_OF_MIST'
+                        ? <CityChallengeEditorForm card={card} onDone={() => onOpenChange(false)} />
+                        : <ChallengeEditorForm card={card} onDone={() => onOpenChange(false)} />)}
+                  </RenderGuard>
                </div>
             </Scroller>
          </DialogContent>

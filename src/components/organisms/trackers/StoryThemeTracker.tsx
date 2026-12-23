@@ -18,8 +18,10 @@ import { Circle, Disc2, Flame, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // -- Component Imports --
+import { RenderGuard } from '@/components/molecules/RenderGuard';
 import { ToolbarHandle } from '@/components/molecules/ToolbarHandle';
 import { TagItem } from '@/components/molecules/TagItem';
+import { TrackerPlaceholder } from '@/components/organisms/trackers/TrackerPlaceholder';
 import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store and Hook Imports --
@@ -47,7 +49,16 @@ interface StoryThemeTrackerCardProps {
 
 
 
-export function StoryThemeTrackerCard({ tracker, isEditing = false, isDrawerPreview = false, isBoardEmbed = false, dragAttributes, dragListeners, onExport }: StoryThemeTrackerCardProps) {
+/** The story theme tracker, or its placeholder when it cannot be drawn. */
+export function StoryThemeTrackerCard(props: StoryThemeTrackerCardProps) {
+   return (
+      <RenderGuard retryOn={[props.tracker, props.isEditing]} fallback={<TrackerPlaceholder kind="STORY_THEME" {...props} />}>
+         <StoryThemeTrackerCardContent {...props} />
+      </RenderGuard>
+   );
+}
+
+function StoryThemeTrackerCardContent({ tracker, isEditing = false, isDrawerPreview = false, isBoardEmbed = false, dragAttributes, dragListeners, onExport }: StoryThemeTrackerCardProps) {
    const { t: tThemeCard } = useTranslation();
    const actions = useCharacterActions();
    const { isRevealed, revealHandlers } = useToolbarReveal(tracker.id, isDrawerPreview);

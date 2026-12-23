@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
-import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
+import { CardRenderer } from '@/components/organisms/cards/CardRenderer';
 import { AddCardButton } from '@/components/molecules/AddThemeCardButton';
 import { MobileJournalCard } from '@/components/mobile/character-sheet/MobileJournalCard';
 import { Scroller } from '@/components/ui/Scroller';
@@ -86,29 +86,14 @@ interface MobileSheetCardProps {
 }
 
 /**
- * Resolves and renders a single card by type/game. Keyed by `card.id` at the call site so moving onto an
+ * Renders a single card. Keyed by `card.id` at the call site so moving onto an
  * already-flipped card remounts rather than reuses an instance - a reused instance would see its flip
  * `animate` value change and replay the flip; a remount lets the flip wrapper's state-matching `initial`
  * render it flipped with no animation.
  */
 function MobileSheetCard({ card, isEditing }: MobileSheetCardProps) {
-   const Component = resolveCardComponent(card.cardType, card.details.game);
-
-   if (!Component) {
-      return (
-         <div className="flex h-full w-full items-center justify-center rounded-lg border-2 border-border bg-card p-8">
-            <p className="text-center text-muted-foreground">
-               {`NO RENDER AVAILABLE FOR THIS TYPE: ${card.details.game} ${card.cardType}`}
-            </p>
-         </div>
-      );
-   }
-
    return (
-      // resolveCardComponent returns one of six stable module-level card components, so static-components
-      // is a false positive here (same as CardRenderer / BoardCardItem).
-      // eslint-disable-next-line react-hooks/static-components
-      <Component
+      <CardRenderer
          card={card}
          isEditing={isEditing}
          useVerticalStack

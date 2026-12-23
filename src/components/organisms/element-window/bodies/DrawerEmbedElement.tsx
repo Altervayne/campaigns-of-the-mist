@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
-import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
+import { CardRenderer } from '@/components/organisms/cards/CardRenderer';
 import { StatusTrackerCard } from '@/components/organisms/trackers/StatusTracker';
 import { StoryTagTrackerCard } from '@/components/organisms/trackers/StoryTagTracker';
 import { StoryThemeTrackerCard } from '@/components/organisms/trackers/StoryThemeTracker';
@@ -33,7 +33,7 @@ export function DrawerEmbedElement({ data, isEditing, footprint, onMentionClick 
       <div className="shrink-0" style={{ width: footprint.width, height: footprint.height }}>
          {'trackerType' in data
             ? <EmbedTracker tracker={data} isEditing={isEditing} />
-            : <EmbedCard card={data} isEditing={isEditing} onMentionClick={onMentionClick} />}
+            : <CardRenderer card={data} isBoardEmbed isEditing={isEditing} isExpanded={data.expanded === true} onMentionClick={onMentionClick} />}
       </div>
    );
 }
@@ -44,13 +44,4 @@ function EmbedTracker({ tracker, isEditing }: { tracker: Tracker; isEditing: boo
    if (tracker.trackerType === 'STORY_TAG') return <StoryTagTrackerCard tracker={tracker} isBoardEmbed isEditing={isEditing} />;
    if (tracker.trackerType === 'STORY_THEME') return <StoryThemeTrackerCard tracker={tracker} isBoardEmbed isEditing={isEditing} />;
    return <EmbeddedFallback label={t('BoardView.embeddedUnavailable')} />;
-}
-
-function EmbedCard({ card, isEditing, onMentionClick }: { card: Card; isEditing: boolean; onMentionClick?: (segment: MentionSegment) => void }) {
-   const { t } = useTranslation();
-   const Component = resolveCardComponent(card.cardType, card.details.game);
-   if (!Component) return <EmbeddedFallback label={t('BoardView.embeddedUnavailable')} />;
-   // `resolveCardComponent` returns one of the stable module-level organisms (same as the board's card item).
-   // eslint-disable-next-line react-hooks/static-components
-   return <Component card={card} isBoardEmbed isEditing={isEditing} isExpanded={card.expanded === true} onMentionClick={onMentionClick} />;
 }

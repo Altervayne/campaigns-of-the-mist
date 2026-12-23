@@ -1,10 +1,13 @@
+// -- React Imports --
+import { useMemo } from 'react';
+
 // -- Library Imports --
 import { useTranslation } from 'react-i18next';
 import { DndContext, closestCenter } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 
 // -- Component Imports --
-import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
+import { CardRenderer } from '@/components/organisms/cards/CardRenderer';
 import { Scroller } from '@/components/ui/Scroller';
 
 // -- DnD Component Imports --
@@ -42,6 +45,12 @@ interface MobileCardReorderViewProps {
 	onOpenAddCard?: () => void;
 }
 
+/** A card's row preview: its front face in SIDE_BY_SIDE mode, like in the drawer. */
+function CardPreview({ card }: { card: Card }) {
+	const previewCard = useMemo(() => ({ ...card, viewMode: 'SIDE_BY_SIDE' as const, isFlipped: false }), [card]);
+	return <CardRenderer card={previewCard} isDrawerPreview />;
+}
+
 /**
  * The overview of the mobile character sheet: a vertical, drag-sortable list of the sheet's items -
  * cards and journals interleaved in manifest order. Each row pairs a tappable preview (tap jumps to
@@ -59,7 +68,7 @@ interface MobileCardReorderViewProps {
  *
  * Reordering is wired through {@link useMobileCardDragReorder} (dispatching the id-based
  * `reorderSheetLayout` store action over the manifest, the same path desktop uses). Card previews
- * route through the shared `resolveCardComponent` (forced to the front-facing side-by-side view);
+ * route through the shared `CardRenderer` (forced to the front-facing side-by-side view);
  * journals render a compact parchment row. Entry into this view is owned by the toolbelt and the card
  * nav bar; this component only renders the list.
  *
@@ -74,15 +83,6 @@ export function MobileCardReorderView({ items, isMobileFABMode, isLeftHanded, on
 	const areGestureHintsEnabled = useAppSettingsStore((state) => state.areGestureHintsEnabled);
 	const sensors = useMobileDragSensors();
 	const { itemIds, handleDragEnd } = useMobileCardDragReorder(items);
-
-	// Force SIDE_BY_SIDE mode and front face for previews (like in the Drawer)
-	const renderCardPreview = (card: Card) => {
-		const Component = resolveCardComponent(card.cardType, card.details.game);
-		if (!Component) return null;
-
-		const previewCard = { ...card, viewMode: 'SIDE_BY_SIDE' as const, isFlipped: false };
-		return <Component card={previewCard} isDrawerPreview />;
-	};
 
 	// A journal reads as a compact parchment row (glyph + title + page count), the same height as a
 	// card row so the mixed list scans as one.
@@ -134,7 +134,7 @@ export function MobileCardReorderView({ items, isMobileFABMode, isLeftHanded, on
 													className="flex-1 min-w-0 cursor-pointer hover:opacity-80 transition-opacity"
 													onClick={() => onSelectItem(index)}
 												>
-													{item.kind === 'card' ? renderCardPreview(item.card) : renderJournalRow(item.journal)}
+													{item.kind === 'card' ? <CardPreview card={item.card} /> : renderJournalRow(item.journal)}
 												</div>
 
 												{/* Drag handle (>=44px touch target) */}

@@ -1,9 +1,6 @@
-// -- React Imports --
-import { useTranslation } from 'react-i18next';
-
 // -- Component Imports --
-import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
-import { EmbeddedItem, EmbeddedFallback } from './EmbeddedItem';
+import { CardRenderer } from '@/components/organisms/cards/CardRenderer';
+import { EmbeddedItem } from './EmbeddedItem';
 import { InteractiveEmbed } from './InteractiveEmbed';
 import { CardEditDialogButton } from './card-actions/CardEditDialogButton';
 import { CardExpandButton } from './card-actions/CardExpandButton';
@@ -55,7 +52,7 @@ export function BoardCardItem({ item, content, isSelected, toolbarSlot, onConten
          onCacheLastKnown={onCacheLastKnown}
          onAdoptSource={onAdoptSource}
          onDelete={onDelete}
-         renderSnapshot={(data) => <CardSnapshot data={data} />}
+         renderSnapshot={(data) => <CardRenderer card={data as CardData} isDrawerPreview />}
          renderInteractive={({ data, isSelected, toolbarSlot, onCommit }) => (
             <InteractiveEmbed
                slot="cards"
@@ -91,26 +88,10 @@ export function BoardCardItem({ item, content, isSelected, toolbarSlot, onConten
    );
 }
 
-/** Resolves and renders a card as its real component, live and interactive (board-embed mode). */
+/** A card copy, live and interactive (board-embed mode). */
 function InteractiveCard({ card, isEditing, onMentionClick }: { card: CardData; isEditing: boolean; onMentionClick: (segment: MentionSegment) => void }) {
-   const { t } = useTranslation();
-   const Component = resolveCardComponent(card.cardType, card.details.game);
-   if (!Component) return <EmbeddedFallback label={t('BoardView.embeddedUnavailable')} />;
-   // `resolveCardComponent` returns one of the stable module-level organisms, so the
-   // static-components rule is a false positive here (same as CardRenderer / the snapshot below).
    // Side-by-side lays the faces out horizontally (the default row); the box width-fits to suit.
    // Only the Challenge Card reads `onMentionClick` / `isExpanded` (the latter from `card.expanded`);
    // every other card ignores them.
-   // eslint-disable-next-line react-hooks/static-components
-   return <Component card={card} isBoardEmbed isEditing={isEditing} isExpanded={card.expanded === true} onMentionClick={onMentionClick} />;
-}
-
-/** Resolves and renders a card (reference live content) as its real component, read-only. */
-function CardSnapshot({ data }: { data: unknown }) {
-   const { t } = useTranslation();
-   const card = data as CardData;
-   const Component = resolveCardComponent(card.cardType, card.details.game);
-   if (!Component) return <EmbeddedFallback label={t('BoardView.embeddedUnavailable')} />;
-   // eslint-disable-next-line react-hooks/static-components
-   return <Component card={card} isDrawerPreview />;
+   return <CardRenderer card={card} isBoardEmbed isEditing={isEditing} isExpanded={card.expanded === true} onMentionClick={onMentionClick} />;
 }

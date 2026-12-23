@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 // -- Component Imports --
+import { RenderGuard } from '@/components/molecules/RenderGuard';
 import { CardCreationForm } from '@/components/organisms/cards/CardCreationForm';
 
 // -- Store Imports --
@@ -50,13 +51,15 @@ export function CreateCardDialog({ isOpen, onOpenChange, onConfirm, mode, cardDa
                <DialogDescription>{mode === 'create' ? t('CreateCardDialog.description') : t('CreateCardDialog.editDescription')}</DialogDescription>
             </DialogHeader>
 
-            <CardCreationForm
-               game={game}
-               mode={mode}
-               cardData={cardData}
-               allowCharacterCard={allowCharacterCard}
-               onConfirm={(options, cardId) => { onConfirm(options, cardId); onOpenChange(false); }}
-            />
+            <RenderGuard retryOn={[cardData, mode]} fallback={<p className="text-sm text-muted-foreground">{t('Common.cannotDisplay')}</p>}>
+               <CardCreationForm
+                  game={game}
+                  mode={mode}
+                  cardData={cardData}
+                  allowCharacterCard={allowCharacterCard}
+                  onConfirm={(options, cardId) => { onConfirm(options, cardId); onOpenChange(false); }}
+               />
+            </RenderGuard>
          </DialogContent>
       </Dialog>
    );

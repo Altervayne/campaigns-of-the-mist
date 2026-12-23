@@ -15,9 +15,11 @@ import { cn } from '@/lib/utils';
 import { readableTextColor } from '@/lib/color';
 
 // -- Component Imports --
-import { resolveCardComponent } from '@/components/organisms/cards/resolveCardComponent';
+import { CardRenderer } from '@/components/organisms/cards/CardRenderer';
 import { ImageCard } from '@/components/organisms/cards/ImageCard';
+import { DamagedItemPanel } from '@/components/molecules/DamagedItemPanel';
 import { MistSpinner } from '@/components/molecules/MistSpinner';
+import { RenderGuard } from '@/components/molecules/RenderGuard';
 import { StatusTrackerCard } from '@/components/organisms/trackers/StatusTracker';
 import { StoryTagTrackerCard } from '@/components/organisms/trackers/StoryTagTracker';
 import { CharacterSheetPreview } from '@/components/molecules/CharacterSheetPreview';
@@ -370,7 +372,7 @@ export function DrawerItemPreview({
    const isAsyncPreview =
       item.type === 'PDF' ||
       item.type === 'MAP' ||
-      ('cardType' in item.content && item.content.cardType === 'IMAGE_CARD');
+      (item.content && 'cardType' in item.content && item.content.cardType === 'IMAGE_CARD');
    const [painted, setPainted] = useState(false);
    // Reset readiness during render when a recycled card shows a new item, so a stale `painted` never
    // flashes the old snapshot in before the new one has decoded.
@@ -386,30 +388,27 @@ export function DrawerItemPreview({
       const { content, type, game } = item;
 
       // Game items (Legends/City/Otherscape) and NEUTRAL items (e.g. a portrait image
-      // card) have previews; the card mapping is delegated to resolveCardComponent,
+      // card) have previews; the card mapping is delegated to CardRenderer,
       // while trackers and full sheets are game-independent. Anything else falls
       // through to the unavailable-preview placeholder below.
-      if (game === 'LEGENDS' || game === 'CITY_OF_MIST' || game === 'OTHERSCAPE' || game === 'NEUTRAL') {
+      if (content && (game === 'LEGENDS' || game === 'CITY_OF_MIST' || game === 'OTHERSCAPE' || game === 'NEUTRAL')) {
          // Challenge cards read their whole substance off the landscape sheet, so the preview drives that
          // rich read view rather than the sparse flip front the generic snapshot would render.
          if ('cardType' in content && content.cardType === 'CHALLENGE_CARD') {
             return <ChallengeCardPreview card={content} />;
          }
 
-         // Rendered directly (not via resolveCardComponent) so its readiness signal stays off the shared card
+         // Rendered directly (not via CardRenderer) so its readiness signal stays off the shared card
          // interface: the portrait decodes after mount, and only its load holds/releases the spinner.
          if ('cardType' in content && content.cardType === 'IMAGE_CARD') {
             return <ImageCard card={content} isSnapshot onReady={markPainted} />;
          }
 
          if ('cardType' in content) {
-            const Component = resolveCardComponent(type, game);
-            if (Component) {
-               // The full static card at its own natural width; cover-fill upscales it to fill the stage,
-               // top-anchored, and the tall body crops off the faded bottom - the thumbnail reads the art,
-               // name, and top content.
-               return <Component card={content} isSnapshot />;
-            }
+            // The full static card at its own natural width; cover-fill upscales it to fill the stage,
+            // top-anchored, and the tall body crops off the faded bottom - the thumbnail reads the art,
+            // name, and top content.
+            return <CardRenderer card={content} isSnapshot />;
          }
 
          if ('trackerType' in content) {
@@ -537,7 +536,16 @@ export function DrawerItemPreview({
          headerActionLeft={headerActionLeft}
          footer={tagRow}
       >
-         {deferred ? null : renderSnapshot()}
+         {deferred ? null : (
+            // Ready on a failure too, or the spinner would stay over the panel.
+            <RenderGuard
+               retryOn={[item.content]}
+               onError={markPainted}
+               fallback={<DamagedItemPanel name={item.name} className="aspect-[4/3] w-62.5 justify-center" />}
+            >
+               {renderSnapshot()}
+            </RenderGuard>
+         )}
       </DrawerCardFrame>
    );
 };

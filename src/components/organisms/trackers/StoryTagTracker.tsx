@@ -17,7 +17,9 @@ import { Trash2, Flame } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // -- Component Imports --
+import { RenderGuard } from '@/components/molecules/RenderGuard';
 import { ToolbarHandle } from '@/components/molecules/ToolbarHandle';
+import { TrackerPlaceholder } from '@/components/organisms/trackers/TrackerPlaceholder';
 
 // -- Store and Hook Imports --
 import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterStore';
@@ -45,7 +47,16 @@ interface StoryTagTrackerCardProps {
 
 
 
-export function StoryTagTrackerCard({ tracker, isEditing=false, isDrawerPreview, isBoardEmbed=false, dragAttributes, dragListeners, onExport }: StoryTagTrackerCardProps) {
+/** The story tag tracker, or its placeholder when it cannot be drawn. */
+export function StoryTagTrackerCard(props: StoryTagTrackerCardProps) {
+   return (
+      <RenderGuard retryOn={[props.tracker, props.isEditing]} fallback={<TrackerPlaceholder kind="STORY_TAG" {...props} />}>
+         <StoryTagTrackerCardContent {...props} />
+      </RenderGuard>
+   );
+}
+
+function StoryTagTrackerCardContent({ tracker, isEditing=false, isDrawerPreview, isBoardEmbed=false, dragAttributes, dragListeners, onExport }: StoryTagTrackerCardProps) {
    const { t: t } = useTranslation();
    const { updateStoryTag, removeStoryTag, upgradeStoryTagToTheme } = useCharacterActions();
    const { isRevealed, revealHandlers } = useToolbarReveal(tracker.id, isDrawerPreview);

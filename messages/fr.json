@@ -3131,6 +3131,7 @@
       "esoterica": "Ésotérique",
       "workspace": "Fiche",
       "menu": "Menu",
+      "cannotDisplay": "[TO COMPLETE]",
       "itemCount_one": "{{count}} élément",
       "itemCount_other": "{{count}} éléments"
    }

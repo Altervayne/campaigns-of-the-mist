@@ -22,9 +22,8 @@ import type { MentionSegment } from '@/lib/challenge/parseMentions';
 
 
 /**
- * The common prop surface shared by every card organism. Both interactive sheet
- * cards (CardRenderer) and static drawer-preview snapshots (DrawerItemPreview)
- * pass a subset of these.
+ * The common prop surface shared by every card organism. Each surface passes
+ * CardRenderer a subset of these.
  */
 export interface CardComponentProps {
    card: CardData;
@@ -54,17 +53,12 @@ export type CardComponent = NamedExoticComponent<CardComponentProps & RefAttribu
 /**
  * Resolves a card's type and game to its concrete card organism component.
  *
- * Shared by CardRenderer (interactive sheet cards) and DrawerItemPreview
- * (`isDrawerPreview` snapshots) so the type-and-game-to-component mapping lives in
- * one place; each caller renders the returned component with its own props.
- * Returns null when the combination has no renderer, leaving the caller to render
- * its own fallback.
+ * The one type-and-game-to-component mapping. Every surface draws a card through
+ * CardRenderer, which calls this and shows the placeholder when the combination has
+ * no renderer (null).
  *
  * Note: LOADOUT_THEME resolves only for Otherscape - loadout themes exist only in
- * that game. This matches DrawerItemPreview's original behaviour exactly.
- * CardRenderer previously grouped LOADOUT_THEME with the other theme types for all
- * games, but a Legends/City loadout theme is unreachable, so no real card is
- * affected by the unified mapping.
+ * that game.
  */
 export function resolveCardComponent(cardType: GeneralItemType, game: GameSystem): CardComponent | null {
    if (cardType === 'CHARACTER_THEME' || cardType === 'GROUP_THEME') {

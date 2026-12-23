@@ -3131,6 +3131,7 @@
       "esoterica": "Esoterica",
       "workspace": "Workspace",
       "menu": "Menu",
+      "cannotDisplay": "This item can't be displayed.",
       "itemCount_one": "{{count}} item",
       "itemCount_other": "{{count}} items"
    }
