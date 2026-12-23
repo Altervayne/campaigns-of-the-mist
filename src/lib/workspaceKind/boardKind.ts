@@ -1,11 +1,14 @@
 // -- Store Registry Imports --
-import { disposeBoardInstance, getBoardInstanceIds, getOrCreateBoardInstance, peekBoardInstance, setActiveBoardInstance } from '@/lib/board/boardStoreRegistry';
+import { disposeBoardInstance, getActiveBoardStore, getBoardInstanceIds, getOrCreateBoardInstance, peekBoardInstance, setActiveBoardInstance } from '@/lib/board/boardStoreRegistry';
 
 // -- Repository Imports --
 import { createBoard, deleteBoard, importBoard, loadBoard } from '@/lib/board/boardRepository';
 import { DEFAULT_BOARD_NAME } from '@/lib/board/boardRecords';
 import { getBoardItemIdMap, getItem } from '@/lib/drawer/drawerRepository';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
+
+// -- Utils Imports --
+import { boardUndoTarget } from '@/lib/elementWindow/boardUndoTarget';
 
 // -- Type Imports --
 import type { Board } from '@/lib/types/board';
@@ -47,8 +50,12 @@ export const boardKind = {
    load,
    ensureInstance: (id) => void getOrCreateBoardInstance(id),
    isLoaded: (id) => (peekBoardInstance(id)?.getState().boardId ?? null) !== null,
-   instanceIds: getBoardInstanceIds,
-   activate: setActiveBoardInstance,
+   instanceIds: () => getBoardInstanceIds(),
+   activate: (id) => setActiveBoardInstance(id),
+   undoTarget: () => {
+      const store = getActiveBoardStore();
+      return store && boardUndoTarget(() => store);
+   },
 
    readName: ({ id }) => peekBoardInstance(id)?.getState().name ?? '',
    tabLabel: (id) => {
@@ -60,7 +67,7 @@ export const boardKind = {
 
    markSaved: (id) => getOrCreateBoardInstance(id).getState().actions.setHasUnsavedChanges(false),
    flush: (id) => peekBoardInstance(id)?.getState().actions.flush() ?? Promise.resolve(true),
-   dispose: disposeBoardInstance,
+   dispose: (id) => disposeBoardInstance(id),
    close: async (id) => {
       disposeBoardInstance(id);
       try {

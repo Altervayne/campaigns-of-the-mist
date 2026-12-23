@@ -51,6 +51,8 @@ export const noteKind = {
    isLoaded: (id) => (peekNoteInstance(id)?.getState().noteId ?? null) !== null,
    instanceIds: getNoteInstanceIds,
    activate: setActiveNoteInstance,
+   // The editor owns the note's undo.
+   undoTarget: () => null,
 
    readName: ({ id }) => peekNoteInstance(id)?.getState().note?.title ?? '',
    tabLabel: (id) => {

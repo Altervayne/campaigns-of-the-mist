@@ -1,6 +1,7 @@
 // -- Type Imports --
 import type { OpenTab, TabType, useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { WindowOwnerName } from '@/lib/elementWindow/elementWindowToasts';
+import type { UndoTarget } from '@/lib/elementWindow/elementWindowUndo';
 
 /*
  * What the tab system needs from a kind of tab. Each kind has one descriptor, listed in `registry.ts`, and the
@@ -59,6 +60,11 @@ export interface WorkspaceKind {
     * from one id to another takes a single call, never `null` in between.
     */
    activate: (id: string | null) => void;
+   /**
+    * The history undo walks in the instance the kind points at. `null` when it points at none, or when the
+    * document's own editor owns its undo.
+    */
+   undoTarget: () => UndoTarget | null;
 
    // -- Reading --
    /** The tab's live name, or its stored title when only the active tab is loaded. `''` when unknown. */

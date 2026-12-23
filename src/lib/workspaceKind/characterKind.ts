@@ -2,6 +2,7 @@
 import {
    SINGLE_ACTIVE_INSTANCE_ID,
    disposeInstance,
+   getActiveCharacterStore,
    getCharacterInstanceIds,
    getMenuFallbackInstance,
    getOrCreateInstance,
@@ -17,6 +18,7 @@ import { deriveUnsavedFlag } from '@/lib/save/deriveUnsavedFlag';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 
 // -- Utils Imports --
+import { characterUndoTarget } from '@/lib/elementWindow/characterUndoTarget';
 import { harmonizeData } from '@/lib/harmonization';
 
 // -- Type Imports --
@@ -90,10 +92,14 @@ export const characterKind = {
    load: async (id) => void (await hydrate(id)),
    ensureInstance: (id) => void getOrCreateInstance(id),
    isLoaded: (id) => (peekInstance(id)?.getState().character ?? null) !== null,
-   instanceIds: getCharacterInstanceIds,
+   instanceIds: () => getCharacterInstanceIds(),
    activate: (id) => {
       if (id === null) getMenuFallbackInstance();
       setActiveInstance(id ?? SINGLE_ACTIVE_INSTANCE_ID);
+   },
+   undoTarget: () => {
+      const store = getActiveCharacterStore();
+      return store && characterUndoTarget(() => store);
    },
 
    readName: ({ id }) => peekInstance(id)?.getState().character?.name ?? '',

@@ -1,5 +1,5 @@
 // -- Store Registry Imports --
-import { disposePdfInstance, getOrCreatePdfInstance, getPdfInstanceIds, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
+import { disposePdfInstance, getActivePdfStore, getOrCreatePdfInstance, getPdfInstanceIds, peekPdfInstance, setActivePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 
 // -- Repository Imports --
 import { deletePdf, getPdf, importPdf } from '@/lib/pdf/pdfRepository';
@@ -50,8 +50,17 @@ export const pdfKind = {
    load: async (id) => void (await hydrate(id)),
    ensureInstance: (id) => void getOrCreatePdfInstance(id),
    isLoaded: (id) => (peekPdfInstance(id)?.getState().pdfId ?? null) !== null,
-   instanceIds: getPdfInstanceIds,
-   activate: setActivePdfInstance,
+   instanceIds: () => getPdfInstanceIds(),
+   activate: (id) => setActivePdfInstance(id),
+   undoTarget: () => {
+      const store = getActivePdfStore();
+      return store && {
+         canUndo: () => store.getState().undoStack.length > 0,
+         canRedo: () => store.getState().redoStack.length > 0,
+         undo: () => store.getState().actions.undo(),
+         redo: () => store.getState().actions.redo(),
+      };
+   },
 
    readName: ({ id }) => peekPdfInstance(id)?.getState().doc?.title ?? '',
    tabLabel: (id) => {
@@ -62,7 +71,7 @@ export const pdfKind = {
 
    markSaved: () => {},
    flush: (id) => peekPdfInstance(id)?.getState().actions.flush() ?? Promise.resolve(true),
-   dispose: disposePdfInstance,
+   dispose: (id) => disposePdfInstance(id),
    close: async (id) => {
       // The drawer copy is the durable source, so pending annotations reach it before the row goes. The flush
       // captures the document before it returns, which lets the dispose free the pdf.js worker at once. The

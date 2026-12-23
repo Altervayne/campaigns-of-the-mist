@@ -1,5 +1,5 @@
 // -- Store Imports --
-import { useMapStore } from '@/lib/stores/mapStore';
+import { activeEngineForRouting, useMapStore } from '@/lib/stores/mapStore';
 
 // -- Repository Imports --
 import { createMap, getMap } from '@/lib/maps/mapRepository';
@@ -48,6 +48,14 @@ export const mapKind = {
       return activeMapId === null ? [] : [activeMapId];
    },
    activate: (id) => mapState().actions.point(id),
+   // An active map answers even with no history or while its node loads, so undo never reaches a parked character.
+   undoTarget: () =>
+      mapState().activeMapId === null ? null : {
+         canUndo: () => activeEngineForRouting()?.canUndo() ?? false,
+         canRedo: () => activeEngineForRouting()?.canRedo() ?? false,
+         undo: () => void mapState().actions.undo(),
+         redo: () => void mapState().actions.redo(),
+      },
 
    // The store's `map` is the displayed node, so a tab the user has descended in goes by the submap's name.
    readName: ({ id, title }) => (isResident(id) ? mapState().map?.name : title) ?? '',
