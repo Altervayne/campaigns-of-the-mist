@@ -36,6 +36,7 @@ vi.mock('@/hooks/useCharacterTemporalStore', () => ({
    default: (selector: (state: object) => unknown) => selector({ undo: vi.fn(), redo: vi.fn(), pastStates: [], futureStates: [] }),
 }));
 
+import { filledCard, withValue } from '@/lib/character/componentShapeFixtures';
 import { useToolbeltActions } from './useToolbeltActions';
 
 const card = (cardType: Card['cardType']): Card =>
@@ -106,6 +107,17 @@ describe('close sheet action', () => {
       closeSheet?.onClick();
 
       expect(onCloseSheet).toHaveBeenCalledTimes(1);
+   });
+});
+
+describe('theme actions', () => {
+   it('offers no theme edit on a damaged card, which keeps its delete and export', () => {
+      const theme = filledCard('CHARACTER_THEME', 'LEGENDS');
+      expect(itemIds({ type: 'card', card: theme }, 'cards')).toContain('edit-themebook');
+
+      const ids = itemIds({ type: 'card', card: withValue(theme, 'details.themebook') as Card }, 'cards');
+      expect(ids).not.toContain('edit-themebook');
+      expect(ids).toEqual(expect.arrayContaining(['delete-card', 'export-card']));
    });
 });
 

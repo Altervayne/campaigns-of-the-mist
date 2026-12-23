@@ -50,15 +50,15 @@ const hasCharacterCardTagList = (details: CardDetails, listName: CharacterCardTa
 // Helper function to update Otherscape essence counts
 const updateOtherscapeEssence = (cards: Card[]): Card[] => {
    const characterCard = cards.find(c => c.cardType === 'CHARACTER_CARD');
-   if (!characterCard || (characterCard.details as OtherscapeCharacterDetails).game !== 'OTHERSCAPE') {
+   if (!characterCard || (characterCard.details as OtherscapeCharacterDetails | null)?.game !== 'OTHERSCAPE') {
       return cards;
    }
 
    // Count theme types from CHARACTER_THEME cards
    const themeCounts = cards.reduce((acc, card) => {
       if (card.cardType === 'CHARACTER_THEME') {
-         const themeDetails = card.details as OtherscapeThemeDetails;
-         const themeType = themeDetails.themeType;
+         const themeDetails = card.details as OtherscapeThemeDetails | null;
+         const themeType = themeDetails?.themeType;
          if (themeType === 'Mythos') acc.mythos++;
          else if (themeType === 'Self') acc.self++;
          else if (themeType === 'Noise') acc.noise++;
@@ -286,7 +286,7 @@ export function createCharacterStore() {
                      // Update character name and sync to all character cards
                      const updatedCards = state.character.cards.map(card => {
                         // Update characterName on all character cards that have this field
-                        if (card.cardType === 'CHARACTER_CARD') {
+                        if (card.cardType === 'CHARACTER_CARD' && card.details) {
                            if (card.details.game === 'LEGENDS') {
                               const details = card.details as LegendsHeroDetails;
                               return {

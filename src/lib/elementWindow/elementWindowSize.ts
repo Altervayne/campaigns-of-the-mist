@@ -113,10 +113,10 @@ export function liveElementFootprint(element: LiveElement): WindowSize {
 /** The rendered footprint of a drawer card or tracker, given the window's display state for a card. */
 export function drawerEmbedFootprint(type: GeneralItemType, content: DrawerItemContent, display: WindowCardDisplay): WindowSize {
    if (type === 'IMAGE_CARD') {
-      const details = (content as Card).details as ImageCardDetails;
+      const details = (content as Card).details as ImageCardDetails | null;
       return {
-         width: clampCardWidth(details.width || LEGACY_IMAGE_CARD_SIZE.width),
-         height: clampCardHeight(details.height || LEGACY_IMAGE_CARD_SIZE.height),
+         width: clampCardWidth(details?.width || LEGACY_IMAGE_CARD_SIZE.width),
+         height: clampCardHeight(details?.height || LEGACY_IMAGE_CARD_SIZE.height),
       };
    }
    if ('trackerType' in content) return EMBEDDED_TRACKER_SIZES[content.trackerType] ?? DEFAULT_TRACKER_SIZE;

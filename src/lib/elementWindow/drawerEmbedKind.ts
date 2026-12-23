@@ -1,6 +1,7 @@
 // -- Utils Imports --
 import { challengePaletteClass, cityChallengePaletteClass } from '@/lib/cards/challengeCardFactories';
 import { getCardTypeClass } from '@/lib/utils/character';
+import { plainText } from '@/lib/utils/plainText';
 import { CARD_ITEM_TYPES } from './windowDisplayState';
 
 // -- Type Imports --
@@ -23,7 +24,7 @@ export function hasDrawerWindowBody(type: GeneralItemType): boolean {
 }
 
 function themeSlug(card: Card): string {
-   return ((card.details as { themeType?: string }).themeType ?? '').toLowerCase().replace(/\s+/g, '-');
+   return plainText((card.details as { themeType?: string }).themeType).toLowerCase().replace(/\s+/g, '-');
 }
 
 /**
@@ -31,6 +32,7 @@ function themeSlug(card: Card): string {
  * own component applies to its shell. Undefined when the card has none (the square stays neutral).
  */
 export function cardHeaderTintClass(card: Card): string | undefined {
+   if (!card.details) return undefined;
    const game = card.details.game;
    switch (card.cardType) {
       case 'CHALLENGE_CARD': {

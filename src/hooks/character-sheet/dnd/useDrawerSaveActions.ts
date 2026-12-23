@@ -6,6 +6,7 @@ import cuid from 'cuid';
 
 // -- Utils Imports --
 import { mapItemToStorableInfo } from '@/lib/utils/dnd';
+import { plainText } from '@/lib/utils/plainText';
 
 // -- Local Imports --
 import { drawerDropFolderId } from '@/hooks/character-sheet/dnd/dragClassification';
@@ -65,7 +66,7 @@ export function useDrawerSaveActions({ initiateItemDrop }: UseDrawerSaveActionsA
       // Keep the drawer item from landing blank when the content has no name (a portrait can be cleared
       // to an empty title; a fresh journal has no page text).
       const fallbackName = generalType === 'IMAGE_CARD' ? 'Portrait' : 'New Item';
-      const defaultName = rawName?.trim() ? rawName : fallbackName;
+      const defaultName = plainText(rawName).trim() ? rawName : fallbackName;
 
       initiateItemDrop({
          game: gameSystem,

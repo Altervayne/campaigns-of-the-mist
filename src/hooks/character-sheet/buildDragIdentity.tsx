@@ -18,6 +18,7 @@ import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 // -- Utils Imports --
 import { getItemTypeIconComponent } from '@/lib/utils/drawer-icons';
 import { mapItemToStorableInfo } from '@/lib/utils/dnd';
+import { plainText } from '@/lib/utils/plainText';
 
 // -- Type Imports --
 import type { DragKind } from '@/lib/utils/dragFeedback';
@@ -86,7 +87,7 @@ export function buildDragIdentity({ kind, active, sheetItem, untitledLabel }: Bu
       if ('pages' in sheetItem) {
          return <DragIdentityPill icon={storable ? getItemTypeIconComponent(storable[0]) : undefined} label={untitledLabel} />;
       }
-      const label = ('title' in sheetItem ? sheetItem.title : sheetItem.name)?.trim();
+      const label = plainText('title' in sheetItem ? sheetItem.title : sheetItem.name).trim();
       if (!label) return null;
       // Lead with the card/tracker's drawer item-type icon (via its storable mapping).
       return <DragIdentityPill icon={storable ? getItemTypeIconComponent(storable[0]) : undefined} label={label} />;

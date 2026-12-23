@@ -10,6 +10,7 @@ import { DEFAULT_IMAGE_CARD_SIZE } from '@/lib/constants/imageCard';
 
 // -- Utils Imports --
 import { mapItemToStorableInfo } from '@/lib/utils/dnd';
+import { plainText } from '@/lib/utils/plainText';
 
 // -- Type Imports --
 import type { Card, ImageCardDetails, Tracker } from '@/lib/types/character';
@@ -127,7 +128,7 @@ export function saveBoardItemAsToDrawer(innerData: unknown, folderId?: string): 
       content: normalized.content,
       presetId: id,
       parentFolderId: folderId,
-      defaultName: defaultName?.trim() ? defaultName : 'New Item',
+      defaultName: plainText(defaultName).trim() ? defaultName : 'New Item',
    });
 
    return id;

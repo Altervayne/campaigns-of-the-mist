@@ -10,6 +10,7 @@ import { useCharacterActions, useCharacterStore } from '@/lib/stores/characterSt
 
 // -- Utils Imports --
 import { applyStatusTier } from '@/lib/trackers/applyStatusTier';
+import { plainText } from '@/lib/utils/plainText';
 
 // -- Type Imports --
 import type { MentionSegment } from '@/lib/challenge/parseMentions';
@@ -51,7 +52,7 @@ export type MentionOutcome =
 export function applyMentionToCharacter(segment: MentionSegment, trackers: MentionTrackers, actions: MentionActions): MentionOutcome {
    if (segment.type === 'status') {
       const wanted = segment.name.trim().toLowerCase();
-      const existing = trackers.statuses.find((status) => status.name.trim().toLowerCase() === wanted);
+      const existing = trackers.statuses.find((status) => plainText(status.name).trim().toLowerCase() === wanted);
       if (existing) {
          actions.updateStatus(existing.id, { tiers: applyStatusTier(existing.tiers, segment.tier) });
          return { kind: 'status-raised', name: segment.name };
@@ -62,7 +63,7 @@ export function applyMentionToCharacter(segment: MentionSegment, trackers: Menti
    }
    if (segment.type === 'tag') {
       const wanted = segment.name.trim().toLowerCase();
-      if (trackers.storyTags.some((tag) => tag.name.trim().toLowerCase() === wanted)) {
+      if (trackers.storyTags.some((tag) => plainText(tag.name).trim().toLowerCase() === wanted)) {
          return { kind: 'tag-exists', name: segment.name };
       }
       actions.addStoryTag(segment.name);

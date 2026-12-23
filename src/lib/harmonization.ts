@@ -54,7 +54,7 @@ const upgradeBlandToTagList = (list: unknown): Tag[] => {
  * entry can be activated and burned like a power tag. Idempotent.
  */
 const upgradeCharacterCardTagLists = (card: Card): Card => {
-   if (card.cardType !== 'CHARACTER_CARD') return card;
+   if (card.cardType !== 'CHARACTER_CARD' || !card.details) return card;
    const details = card.details as unknown as Record<string, unknown>;
    const game = details.game;
    if (game === 'LEGENDS' && Array.isArray(details.backpack)) {
@@ -79,7 +79,7 @@ const upgradeCharacterCardTagLists = (card: Card): Card => {
  * already-normalized card passes through unchanged.
  */
 const ensureImageCardSize = (card: Card): Card => {
-   if (card.cardType !== 'IMAGE_CARD') return card;
+   if (card.cardType !== 'IMAGE_CARD' || !card.details) return card;
    const details = card.details as unknown as { width?: unknown; height?: unknown; game?: unknown };
    const hasWidth = typeof details.width === 'number';
    const hasHeight = typeof details.height === 'number';

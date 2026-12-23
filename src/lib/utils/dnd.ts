@@ -32,7 +32,7 @@ export type ActiveDragItem = Card | Tracker | Journal | DrawerItem | Folder | nu
  */
 export function mapItemToStorableInfo(item: Card | Tracker | PostItNote | Journal | RollTableContent): [GeneralItemType, GameSystem] | null {
    if ('cardType' in item) {
-      const game: GameSystem = item.details.game;
+      const game: GameSystem = item.details?.game ?? 'NEUTRAL';
       switch (item.cardType) {
          case 'CHARACTER_CARD': return ['CHARACTER_CARD', game];
          case 'CHARACTER_THEME': return ['CHARACTER_THEME', game];

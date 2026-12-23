@@ -10,6 +10,7 @@ import type { FullMap } from '@/lib/types/map';
 import type { TagDisplayMode, TaggableEntityType } from '@/lib/tags/tagRecords';
 import { APP_VERSION } from '../config';
 import { assertCompatibleFile } from './importCompatibility';
+import { plainText } from './plainText';
 import { getAsset, storeAsset } from '@/lib/assets/assetRepository';
 import { getMapAsset, storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { getPdfBlob } from '@/lib/pdf/pdfAssetRepository';
@@ -266,10 +267,10 @@ export function deriveExportHandle(content: ExportableContent, fallback?: string
    if ('cardType' in content) {
       const card = content as Card;
       if (card.cardType === 'CHARACTER_THEME' || card.cardType === 'GROUP_THEME') {
-         return (card.details as LegendsThemeDetails).mainTag.name;
+         return plainText((card.details as Partial<LegendsThemeDetails> | null)?.mainTag?.name);
       }
       if (card.cardType === 'CHARACTER_CARD') {
-         return (card.details as LegendsHeroDetails).characterName;
+         return plainText((card.details as Partial<LegendsHeroDetails> | null)?.characterName);
       }
    }
    return fallback;
@@ -327,7 +328,7 @@ export function deriveDrawerFolderName(fileName: string, fallbackName: string): 
 
 /** Adds a card's `details.assetId` to `into` when present (a pure presence check, no `cardType` gate). */
 function collectFromCard(card: Card, into: Set<string>): void {
-   const assetId = (card.details as { assetId?: unknown }).assetId;
+   const assetId = (card.details as { assetId?: unknown } | null)?.assetId;
    if (typeof assetId === 'string' && assetId.length > 0) into.add(assetId);
 }
 

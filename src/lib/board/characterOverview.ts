@@ -1,3 +1,6 @@
+// -- Utils Imports --
+import { plainText } from '@/lib/utils/plainText';
+
 // -- Type Imports --
 import type { Card, Character, Tag } from '@/lib/types/character';
 
@@ -56,7 +59,7 @@ export function isThemeCard(card: Card): boolean {
 /** Derives the condensed row for one theme card (any game/type). */
 export function condensedThemeRow(card: Card): CondensedThemeRow {
    const rowKind: ThemeRowKind = card.cardType === 'LOADOUT_THEME' ? 'loadout' : card.cardType === 'GROUP_THEME' ? 'group' : 'theme';
-   const details = card.details as Partial<{
+   const details = (card.details ?? {}) as Partial<{
       themebook: string;
       themeType: string;
       mainTag: Tag;
@@ -64,12 +67,12 @@ export function condensedThemeRow(card: Card): CondensedThemeRow {
       weaknessTags: Tag[];
       wildcardSlots: number;
    }>;
-   const name = details.mainTag?.name?.trim();
+   const name = plainText(details.mainTag?.name).trim();
    return {
       id: card.id,
       rowKind,
-      themeType: rowKind === 'theme' ? details.themeType ?? null : null,
-      themebook: rowKind === 'theme' ? (details.themebook?.trim() || null) : null,
+      themeType: rowKind === 'theme' ? plainText(details.themeType) || null : null,
+      themebook: rowKind === 'theme' ? (plainText(details.themebook).trim() || null) : null,
       mainTagName: name ? name : null,
       mainTagScratched: details.mainTag?.isScratched ?? false,
       mainTagActive: details.mainTag?.isActive ?? false,

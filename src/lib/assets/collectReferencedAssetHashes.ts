@@ -33,7 +33,7 @@ import type { TagRecord } from '@/lib/tags/tagRecords';
 
 /** Adds a card's `details.assetId` to `into` when present. Forward-compatible: the field need not exist yet. */
 function collectFromCard(card: Card, into: Set<string>): void {
-   const assetId = (card.details as { assetId?: unknown }).assetId;
+   const assetId = (card.details as { assetId?: unknown } | null)?.assetId;
    if (typeof assetId === 'string' && assetId.length > 0) into.add(assetId);
 }
 

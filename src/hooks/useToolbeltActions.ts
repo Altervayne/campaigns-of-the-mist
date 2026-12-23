@@ -41,6 +41,7 @@ import { useAppSettingsActions } from '@/lib/stores/appSettingsStore';
 import useCharacterTemporalStore from '@/hooks/useCharacterTemporalStore';
 
 // -- Utils Imports --
+import { isUsableCard } from '@/lib/character/componentShape';
 import { exportToFile, exportCharacterSheet } from '@/lib/utils/export-import';
 
 // -- Type Imports --
@@ -287,7 +288,7 @@ export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'tracke
 					exportToFile(
 						card,
 						card.cardType,
-						card.details.game,
+						card.details?.game ?? 'NEUTRAL',
 						`${card.cardType}-${card.id}.cotm`
 					);
 				},
@@ -303,8 +304,8 @@ export function useToolbeltActions(context: ToolbeltContext, activeTab?: 'tracke
 				show: !!onSaveToDrawer
 			});
 
-			// Edit themebook/type action
-			if (card.cardType === 'CHARACTER_THEME') {
+			// Edit themebook/type action (its form reads the whole card, so a damaged one gets no edit)
+			if (card.cardType === 'CHARACTER_THEME' && isUsableCard(card)) {
 				pushItem({
 					id: 'edit-themebook',
 					label: t('Toolbelt.editThemebook'),

@@ -1,6 +1,7 @@
 // -- Utils Imports --
 import { resolveSheetItems } from '@/lib/character/sheetLayout';
 import { deriveCardTitle, deriveJournalTitle } from '@/lib/utils/character';
+import { plainText } from '@/lib/utils/plainText';
 
 // -- Type Imports --
 import type { TFunction } from 'i18next';
@@ -91,8 +92,9 @@ export function liveElementItemType(element: LiveElement): GeneralItemType {
 export function liveElementName(element: LiveElement, t: TFunction): string {
    if (isLiveJournal(element)) return deriveJournalTitle(element, t);
    if (!isLiveTracker(element)) return deriveCardTitle(element, t);
-   if (element.trackerType === 'STORY_THEME') return element.mainTag.name.trim() || element.name.trim() || `[${t('Common.noName')}]`;
-   if (element.name.trim()) return element.name;
+   const name = plainText(element.name);
+   if (element.trackerType === 'STORY_THEME') return plainText(element.mainTag?.name).trim() || name.trim() || `[${t('Common.noName')}]`;
+   if (name.trim()) return name;
    return `[${t(element.trackerType === 'STATUS' ? 'Trackers.statusNoName' : 'Trackers.storyTagNoName')}]`;
 }
 

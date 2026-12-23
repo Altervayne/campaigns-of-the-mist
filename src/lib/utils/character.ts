@@ -1,9 +1,10 @@
 // -- Utility Imports --
 import cuid from 'cuid';
+import { plainText } from './plainText';
 
 // -- Types Imports --
 import type { TFunction } from 'i18next';
-import type { Card, CardDetails, ChallengeDetails, Character, CityChallengeDetails, CityRiftDetails, LegendsChallengeDetails, LegendsHeroDetails, OtherscapeCharacterDetails, OtherscapeChallengeDetails } from '@/lib/types/character';
+import type { Card, ChallengeDetails, Character, CityChallengeDetails, CityRiftDetails, LegendsChallengeDetails, LegendsHeroDetails, OtherscapeCharacterDetails, OtherscapeChallengeDetails } from '@/lib/types/character';
 import type { Journal } from '@/lib/types/board';
 import type { GameSystem } from '../types/drawer';
 import type { ChallengeGame } from '@/lib/types/common';
@@ -16,17 +17,10 @@ export function getCardTypeClass(type: string): string {
    return `card-type-${type.toLowerCase().replace(/\s+/g, '-')}`;
 }
 
-// Type guards for card details
-function hasCharacterName(details: CardDetails): details is { characterName: string } & CardDetails {
-   return 'characterName' in details;
-}
-
-function hasThemebook(details: CardDetails): details is { themebook: string } & CardDetails {
-   return 'themebook' in details;
-}
-
-function hasMainTag(details: CardDetails): details is { mainTag: { name: string } } & CardDetails {
-   return 'mainTag' in details && details.mainTag !== null;
+/** The names a card's details carry, each empty when the card has none. */
+function detailNames(card: Card): { mainTag: string; themebook: string } {
+   const details = card.details as { mainTag?: { name?: unknown } | null; themebook?: unknown } | null;
+   return { mainTag: plainText(details?.mainTag?.name), themebook: plainText(details?.themebook) };
 }
 
 /**
@@ -45,8 +39,8 @@ function hasMainTag(details: CardDetails): details is { mainTag: { name: string 
  */
 export function deriveCardTitle(card: Card, t: TFunction): string {
    // Character cards: show character name
-   if (card.cardType === 'CHARACTER_CARD' && hasCharacterName(card.details)) {
-      switch (card.details.game) {
+   if (card.cardType === 'CHARACTER_CARD') {
+      switch (card.details?.game) {
          case 'LEGENDS':
             return t('Common.heroCard');
          case 'CITY_OF_MIST':
@@ -58,15 +52,14 @@ export function deriveCardTitle(card: Card, t: TFunction): string {
       }
    }
 
+   const { mainTag, themebook } = detailNames(card);
+
    // Loadout cards: show main tag name
    if (card.cardType === 'LOADOUT_THEME') {
-      const mainTag = hasMainTag(card.details) ? card.details.mainTag.name : null;
       return mainTag || t('Cards.otherscapeLoadoutCard');
    }
 
    if (card.cardType === 'GROUP_THEME') {
-      const mainTag = hasMainTag(card.details) ? card.details.mainTag.name : null;
-
       if (mainTag) {
          switch (card.details.game) {
             case 'LEGENDS':
@@ -84,9 +77,6 @@ export function deriveCardTitle(card: Card, t: TFunction): string {
 
    // Theme cards: show "Themebook - Main Tag" or just themebook
    if (card.cardType === 'CHARACTER_THEME') {
-      const themebook = hasThemebook(card.details) ? card.details.themebook : null;
-      const mainTag = hasMainTag(card.details) ? card.details.mainTag.name : null;
-
       if (themebook && mainTag) {
          return `${themebook} - ${mainTag}`;
       }
@@ -104,7 +94,7 @@ export function deriveCardTitle(card: Card, t: TFunction): string {
 
    // Challenge cards carry their own name (the challenge's identity).
    if (card.cardType === 'CHALLENGE_CARD') {
-      return card.title || t('Cards.challenge.untitled');
+      return plainText(card.title) || t('Cards.challenge.untitled');
    }
 
    // Fallback to card type
