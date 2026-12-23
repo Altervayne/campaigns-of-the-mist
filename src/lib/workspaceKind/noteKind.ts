@@ -8,6 +8,9 @@ import { getItem, getNoteItemIdMap } from '@/lib/drawer/drawerRepository';
 import { refreezeDrawerlessNoteReferences } from '@/lib/board/refreezeNoteReferences';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 
+// -- Utils Imports --
+import { ACCEPT_NOTE_IMPORT } from '@/lib/utils/fileAccept';
+
 // -- Type Imports --
 import type { Note } from '@/lib/types/board';
 import type { StoredCopy, WorkspaceKind } from './workspaceKind';
@@ -26,6 +29,15 @@ export const noteKind = {
    // Heavier than a character: cover and inline images.
    mobileWeight: 2,
    linkTrail: 'beforeOpen',
+   importAccepts: ACCEPT_NOTE_IMPORT,
+   contributions: [
+      { id: 'note.save', capability: 'save', icon: 'save', label: 'WorkspacePage.SidebarMenu.saveNoteToDrawer', order: 1, section: 'file' },
+      { id: 'note.saveAs', capability: 'saveAs', icon: 'saveAll', label: 'WorkspacePage.SidebarMenu.saveNoteToDrawerAs', order: 2, section: 'file' },
+      { id: 'note.exportFile', capability: 'exportFile', icon: 'upload', label: 'WorkspacePage.SidebarMenu.exportNote', order: 3, section: 'file' },
+      { id: 'note.importFile', capability: 'importFile', icon: 'download', label: 'WorkspacePage.SidebarMenu.importNote', order: 4, section: 'file' },
+      { id: 'note.exportMarkdown', capability: 'exportMarkdown', icon: 'fileUp', label: 'WorkspacePage.SidebarMenu.exportNoteMarkdown', order: 5, section: 'file' },
+      { id: 'note.updateFromFile', capability: 'updateFromFile', icon: 'refresh', label: 'WorkspacePage.SidebarMenu.updateNote', order: 6, section: 'file' },
+   ],
 
    create: async () => (await createNote()).id,
    open: async (id, show) => {

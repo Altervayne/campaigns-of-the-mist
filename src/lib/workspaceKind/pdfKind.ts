@@ -25,6 +25,12 @@ export const pdfKind = {
    supportedOnMobile: false,
    mobileWeight: 1,
    linkTrail: 'afterOpen',
+   contributions: [
+      { id: 'pdf.save', capability: 'save', icon: 'save', label: 'WorkspacePage.SidebarMenu.savePdfToDrawer', order: 1, section: 'file' },
+      { id: 'pdf.exportFile', capability: 'exportFile', icon: 'upload', label: 'WorkspacePage.SidebarMenu.exportPdf', order: 2, section: 'file' },
+      { id: 'pdf.exportAnnotations', capability: 'exportAnnotations', icon: 'highlighter', label: 'WorkspacePage.SidebarMenu.exportPdfAnnotations', order: 3, section: 'file' },
+      { id: 'pdf.applyAnnotations', capability: 'applyAnnotations', icon: 'fileDown', label: 'WorkspacePage.SidebarMenu.applyPdfAnnotations', order: 4, section: 'file' },
+   ],
 
    open: async (id, show) => {
       const instance = getOrCreatePdfInstance(id);

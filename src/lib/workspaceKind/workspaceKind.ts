@@ -2,6 +2,7 @@
 import type { OpenTab, TabType, useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { WindowOwnerName } from '@/lib/elementWindow/elementWindowToasts';
 import type { UndoTarget } from '@/lib/elementWindow/elementWindowUndo';
+import type { WorkspaceContribution } from './contributions';
 
 /*
  * What the tab system needs from a kind of tab. Each kind has one descriptor, listed in `registry.ts`, and the
@@ -29,6 +30,10 @@ export interface WorkspaceKind {
    readonly mobileWeight: number;
    /** When following a link to a closed item records the jump on the portal trail. */
    readonly linkTrail: 'beforeOpen' | 'afterOpen';
+   /** The commands the shell offers while a tab of this kind is active. */
+   readonly contributions: readonly WorkspaceContribution[];
+   /** The `accept` string of a picker that imports or updates a document of this kind. Absent when none does. */
+   readonly importAccepts?: string;
 
    // -- Opening --
    /** Writes a new empty row and returns its id. Absent when creating needs input, or the kind is only imported. */

@@ -8,6 +8,9 @@ import { reconcileMapItemOnPark, reloadDrawerIfOpen } from '@/lib/maps/mapDrawer
 import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
 import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 
+// -- Utils Imports --
+import { ACCEPT_ENTITY_IMPORT } from '@/lib/utils/fileAccept';
+
 // -- Type Imports --
 import type { WorkspaceKind } from './workspaceKind';
 
@@ -31,6 +34,15 @@ export const mapKind = {
    supportedOnMobile: false,
    mobileWeight: 1,
    linkTrail: 'afterOpen',
+   importAccepts: ACCEPT_ENTITY_IMPORT,
+   contributions: [
+      { id: 'map.toggleEdit', capability: 'toggleEdit', icon: 'pencil', label: 'WorkspacePage.SidebarMenu.editMode', order: 1, section: 'mode', whenOff: { icon: 'eye', label: 'WorkspacePage.SidebarMenu.mapViewMode' }, tutorialAnchor: 'map-mode-toggle' },
+      { id: 'map.save', capability: 'save', icon: 'save', label: 'WorkspacePage.SidebarMenu.saveMapToDrawer', order: 2, section: 'file' },
+      { id: 'map.saveAs', capability: 'saveAs', icon: 'saveAll', label: 'WorkspacePage.SidebarMenu.saveMapToDrawerAs', order: 3, section: 'file' },
+      { id: 'map.exportFile', capability: 'exportFile', icon: 'upload', label: 'WorkspacePage.SidebarMenu.exportMap', order: 4, section: 'file' },
+      { id: 'map.importFile', capability: 'importFile', icon: 'download', label: 'WorkspacePage.SidebarMenu.importMap', order: 5, section: 'file' },
+      { id: 'map.updateFromFile', capability: 'updateFromFile', icon: 'refresh', label: 'WorkspacePage.SidebarMenu.updateMap', order: 6, section: 'file' },
+   ],
 
    create: async () => (await createMap()).id,
    open: async (id, show) => {

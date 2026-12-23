@@ -9,6 +9,7 @@ import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 
 // -- Utils Imports --
 import { boardUndoTarget } from '@/lib/elementWindow/boardUndoTarget';
+import { ACCEPT_ENTITY_IMPORT } from '@/lib/utils/fileAccept';
 
 // -- Type Imports --
 import type { Board } from '@/lib/types/board';
@@ -22,6 +23,15 @@ export const boardKind = {
    supportedOnMobile: false,
    mobileWeight: 1,
    linkTrail: 'afterOpen',
+   importAccepts: ACCEPT_ENTITY_IMPORT,
+   contributions: [
+      { id: 'board.save', capability: 'save', icon: 'save', label: 'WorkspacePage.SidebarMenu.saveBoardToDrawer', order: 1, section: 'file' },
+      { id: 'board.saveAs', capability: 'saveAs', icon: 'saveAll', label: 'WorkspacePage.SidebarMenu.saveBoardToDrawerAs', order: 2, section: 'file' },
+      { id: 'board.exportFile', capability: 'exportFile', icon: 'upload', label: 'WorkspacePage.SidebarMenu.exportBoard', order: 3, section: 'file' },
+      { id: 'board.importFile', capability: 'importFile', icon: 'download', label: 'WorkspacePage.SidebarMenu.importBoard', order: 4, section: 'file' },
+      { id: 'board.updateFromFile', capability: 'updateFromFile', icon: 'refresh', label: 'WorkspacePage.SidebarMenu.updateBoard', order: 5, section: 'file' },
+      { id: 'board.clear', capability: 'clear', icon: 'eraser', label: 'WorkspacePage.SidebarMenu.clearBoard', order: 6, section: 'destructive' },
+   ],
 
    create: async () => (await createBoard(DEFAULT_BOARD_NAME)).id,
    open: async (id, show) => {

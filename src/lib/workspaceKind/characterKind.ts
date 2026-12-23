@@ -20,6 +20,7 @@ import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 // -- Utils Imports --
 import { characterUndoTarget } from '@/lib/elementWindow/characterUndoTarget';
 import { harmonizeData } from '@/lib/harmonization';
+import { ACCEPT_ENTITY_IMPORT } from '@/lib/utils/fileAccept';
 
 // -- Type Imports --
 import type { Character } from '@/lib/types/character';
@@ -65,6 +66,18 @@ export const characterKind = {
    supportedOnMobile: true,
    mobileWeight: 1,
    linkTrail: 'afterOpen',
+   importAccepts: ACCEPT_ENTITY_IMPORT,
+   contributions: [
+      { id: 'character.toggleEdit', capability: 'toggleEdit', icon: 'edit', label: 'WorkspacePage.SidebarMenu.editMode', order: 1, section: 'mode', tutorialAnchor: 'edit-mode-toggle', sectionAnchor: 'menu-edit-drawer-buttons' },
+      { id: 'character.save', capability: 'save', icon: 'save', label: 'WorkspacePage.SidebarMenu.saveToDrawer', order: 2, section: 'file', tutorialAnchor: 'save-character-button' },
+      { id: 'character.saveAs', capability: 'saveAs', icon: 'saveAll', label: 'WorkspacePage.SidebarMenu.saveToDrawerAs', order: 3, section: 'file', tutorialAnchor: 'save-character-as-button' },
+      { id: 'character.exportFile', capability: 'exportFile', icon: 'upload', label: 'WorkspacePage.SidebarMenu.exportCharacter', order: 4, section: 'file', tutorialAnchor: 'export-character-button' },
+      { id: 'character.exportPdf', capability: 'exportPdf', icon: 'fileDown', label: 'WorkspacePage.SidebarMenu.exportCharacterPdf', order: 5, section: 'file', tutorialAnchor: 'export-character-pdf-button' },
+      { id: 'character.importFile', capability: 'importFile', icon: 'download', label: 'WorkspacePage.SidebarMenu.importCharacter', order: 6, section: 'file', tutorialAnchor: 'import-character-button' },
+      { id: 'character.updateFromFile', capability: 'updateFromFile', icon: 'refresh', label: 'WorkspacePage.SidebarMenu.updateCharacter', order: 7, section: 'file' },
+      { id: 'character.importComponent', capability: 'importComponent', icon: 'layers', label: 'WorkspacePage.SidebarMenu.importComponent', order: 8, section: 'file', tutorialAnchor: 'import-component-button' },
+      { id: 'character.reset', capability: 'reset', icon: 'trash', label: 'WorkspacePage.SidebarMenu.resetCharacter', order: 9, section: 'destructive', tutorialAnchor: 'reset-character-button' },
+   ],
 
    open: async (id, show) => {
       await hydrate(id);
