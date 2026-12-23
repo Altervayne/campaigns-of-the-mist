@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { classifyDrag } from '@/hooks/character-sheet/dnd/dragClassification';
 
 // -- Component Imports --
 import { Tab } from './Tab';
@@ -20,9 +21,6 @@ import { Scroller } from '@/components/ui/Scroller';
 
 // -- Store Imports --
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
-
-// -- Type Imports --
-import type { DrawerItem } from '@/lib/types/drawer';
 
 /**
  * Desktop multi-character tab strip: a top bar over the character area, to the right of
@@ -56,17 +54,12 @@ export function TabStrip({ forceDropHighlight = false }: { forceDropHighlight?: 
    const activeTabId = useTabManagerStore((state) => state.activeTabId);
    const [isNewTabDialogOpen, setIsNewTabDialogOpen] = useState(false);
 
-   // Drop target for dragging an openable drawer item (character sheet / board / note / pdf)
+   // Drop target for dragging an openable drawer item (character sheet / board / note / pdf / map)
    // onto the strip to open/focus it as a tab. Highlight only while such an item hovers (any
    // other drawer item is a no-op here and must not read as droppable).
    const { setNodeRef, isOver, active } = useDroppable({ id: 'tab-strip-drop-zone', data: { type: 'tab-strip' } });
-   const activeItemType =
-      active?.data.current?.type === 'drawer-item'
-         ? (active.data.current.item as DrawerItem | undefined)?.type
-         : undefined;
-   const activeIsOpenableItem =
-      activeItemType === 'FULL_CHARACTER_SHEET' || activeItemType === 'FULL_BOARD' ||
-      activeItemType === 'NOTE' || activeItemType === 'PDF';
+   const dragKind = active && classifyDrag(active);
+   const activeIsOpenableItem = dragKind === 'drawer-character' || dragKind === 'drawer-openable';
    const showDropHighlight = forceDropHighlight || (isOver && activeIsOpenableItem);
 
    // ==================
