@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // -- Local Imports --
+import { isUsableCard, isUsableTracker } from './character/componentShape';
 import { harmonizeData } from './harmonization';
 import { transformLegacyCharacter } from './utils/migration';
 import { assertCompatibleFile } from './utils/importCompatibility';
@@ -47,6 +48,13 @@ function countTrackerGames(node: unknown): number {
 function countCardOrders(cards: unknown): number {
    return Array.isArray(cards) ? cards.filter((c) => c && typeof c === 'object' && 'order' in (c as object)).length : 0;
 }
+/** Every card and tracker in a harmonized tree that an import would refuse as damaged. */
+function refusedComponents(node: unknown): unknown[] {
+   if (!node || typeof node !== 'object') return [];
+   if ('cardType' in node) return isUsableCard(node) ? [] : [node];
+   if ('trackerType' in node) return isUsableTracker(node) ? [] : [node];
+   return Object.values(node).flatMap(refusedComponents);
+}
 /** Counts items / folders / non-neutral tracker wrappers in a Drawer or Folder tree. */
 function countDrawer(node: unknown) {
    const acc = { items: 0, folders: 0, trackerWrapperNonNeutral: 0 };
@@ -83,6 +91,7 @@ describe.skipIf(!HAS_CORPUS)('real corpus round-trip (local-only)', () => {
             const h = harmonizeData(ch, 'FULL_CHARACTER_SHEET') as Character;
             expect(countTrackerGames(h.trackers)).toBe(0);
             expect(countCardOrders(h.cards)).toBe(0);
+            expect(refusedComponents(h)).toEqual([]);
             return;
          }
 
@@ -93,6 +102,7 @@ describe.skipIf(!HAS_CORPUS)('real corpus round-trip (local-only)', () => {
          expect(harmonized).toBeTruthy();
          // Idempotent: a second pass changes nothing.
          expect(harmonizeData(structuredClone(harmonized), fileType)).toEqual(harmonized);
+         expect(refusedComponents(harmonized)).toEqual([]);
 
          if (fileType === 'FULL_CHARACTER_SHEET') {
             const ch = harmonized as unknown as Character;

@@ -12,6 +12,7 @@ import { useFileDrop } from '@/hooks/useFileDrop';
 import { importFromFile } from '@/lib/utils/export-import';
 import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { harmonizeData } from '@/lib/harmonization';
+import { importComponent } from '@/lib/character/importComponent';
 import { reIdCharacterAggregate } from '@/lib/character/reIdCharacterAggregate';
 import { importBoard } from '@/lib/board/boardRepository';
 import { prepareImportedBoard } from '@/lib/board/importBoardReferencedCharacters';
@@ -19,13 +20,13 @@ import { useThemeImport } from '@/lib/theme/useThemeImport';
 import { ACCEPT_SHEET_IMPORT } from '@/lib/utils/fileAccept';
 
 // -- Store Imports --
-import { useCharacterStore, useCharacterActions } from '@/lib/stores/characterStore';
+import { useActiveCharacterInstance } from '@/lib/character/ActiveCharacterStoreContext';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import { useAppSettingsActions } from '@/lib/stores/appSettingsStore';
 import { useDrawerActions } from '@/lib/stores/drawerStore';
 
 // -- Type Imports --
-import type { Character, Card as CardData, Tracker } from '@/lib/types/character';
+import type { Character } from '@/lib/types/character';
 import type { Board } from '@/lib/types/board';
 
 
@@ -36,17 +37,16 @@ import type { Board } from '@/lib/types/board';
  *
  * Parses and harmonizes a .cotm/.json file, then routes by type: a full character
  * sheet or board opens as a tab (the board rehydrates its referenced characters),
- * a custom theme is added and selected, and an individual card or tracker imports
- * onto the loaded character (after validating a character is loaded and its game
- * matches). The drop zone and the picker share the same `importFile` router.
+ * a custom theme is added and selected, and anything else goes to `importComponent`,
+ * which adds a card or tracker to the loaded character or refuses the file. The drop
+ * zone and the picker share the same `importFile` router.
  *
  * @returns The dropzone root props and active-drag flag, plus the picker plumbing:
  *   `triggerImport` (opens the OS picker), the change handler, and the form/input refs.
  */
 export function useCharacterSheetFileImport() {
    const { t: tNotifications } = useTranslation();
-   const character = useCharacterStore((state) => state.character);
-   const { addImportedCard, addImportedTracker } = useCharacterActions();
+   const characterStore = useActiveCharacterInstance();
    const { openCharacterTab, openBoardTab } = useTabManagerActions();
    const { setContextualGame } = useAppSettingsActions();
    const { reloadCurrentFolder } = useDrawerActions();
@@ -58,8 +58,7 @@ export function useCharacterSheetFileImport() {
    const importFile = useCallback(async (file: File) => {
       try {
          const importedData = await importFromFile(file);
-         const migratedContent = harmonizeData(importedData.content, importedData.fileType);
-         const { fileType, game } = importedData;
+         const { fileType } = importedData;
 
          // ==================
          //  Full character sheet
@@ -69,7 +68,7 @@ export function useCharacterSheetFileImport() {
             // sheet-layout manifest + journal bookmarks consistent) so re-importing the same file opens a NEW
             // tab instead of silently focusing the source, and a file's id can't collide with an already-open
             // autosaved instance or a board's characterId reference. Mirrors the mobile import path.
-            const characterData = reIdCharacterAggregate(migratedContent as Character);
+            const characterData = reIdCharacterAggregate(harmonizeData(importedData.content, fileType) as Character);
             openCharacterTab(characterData);
             setContextualGame(characterData.game);
             toast.success(tNotifications('Notifications.character.imported'));
@@ -80,7 +79,7 @@ export function useCharacterSheetFileImport() {
          //  Full board (character-independent; always imported as a NEW board)
          // ==================
          if (fileType === 'FULL_BOARD') {
-            const board = migratedContent as Board;
+            const board = harmonizeData(importedData.content, fileType) as Board;
             // Rehydrate the board's referenced characters (link existing / recreate absent, ids kept),
             // re-id for a fresh independent copy, then rewire the elements to the local characters.
             const prepared = await prepareImportedBoard(
@@ -108,42 +107,16 @@ export function useCharacterSheetFileImport() {
          }
 
          // ==================
-         //  Individual components require a character to be loaded
+         //  Individual card or tracker
          // ==================
-         if (!character) {
-            toast.error(tNotifications('Notifications.general.importFailedNoCharacter'));
-            return;
-         }
-
-         // ==================
-         //  Compatibility check for individual components
-         // ==================
-         // NEUTRAL items are game-agnostic, so they import onto any character.
-         if (game !== 'NEUTRAL' && game !== character.game) {
-            toast.error(tNotifications(fileType === 'CHALLENGE_CARD'
-               ? 'Notifications.general.importFailedWrongGameChallenge'
-               : 'Notifications.general.importFailedWrongGame'));
-            return;
-         }
-
-         const isCardType = fileType === 'CHARACTER_CARD' || fileType === 'CHARACTER_THEME' || fileType === 'GROUP_THEME' || fileType === 'LOADOUT_THEME' || fileType === 'CHALLENGE_CARD';
-         const isTrackerType = fileType === 'STATUS_TRACKER' || fileType === 'STORY_TAG_TRACKER' || fileType === 'STORY_THEME_TRACKER';
-
-         if (isCardType) {
-            addImportedCard(migratedContent as CardData);
-            toast.success(tNotifications('Notifications.character.componentImported'));
-         } else if (isTrackerType) {
-            addImportedTracker(migratedContent as Tracker);
-            toast.success(tNotifications('Notifications.character.componentImported'));
-         } else {
-            toast.error(tNotifications('Notifications.general.importFailed'));
-         }
+         const { kind, messageKey } = importComponent(importedData, characterStore);
+         toast[kind](tNotifications(messageKey));
 
       } catch (error) {
          console.error("Failed to import file:", error);
          toast.error(tNotifications(importErrorKey(error)));
       }
-   }, [character, openCharacterTab, openBoardTab, addImportedCard, addImportedTracker, setContextualGame, reloadCurrentFolder, importTheme, tNotifications]);
+   }, [characterStore, openCharacterTab, openBoardTab, setContextualGame, reloadCurrentFolder, importTheme, tNotifications]);
 
    const onFiles = useCallback((files: File[]) => {
       importFile(files[0]);

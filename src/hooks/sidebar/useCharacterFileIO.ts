@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { exportCharacterSheet } from '@/lib/utils/export-import';
 import { harmonizeData } from '@/lib/harmonization';
 import { getActiveCharacterStore } from '@/lib/character/characterStoreRegistry';
+import { COMPONENT_TYPES, importComponent as addComponentFile } from '@/lib/character/importComponent';
 import { reIdCharacterAggregate } from '@/lib/character/reIdCharacterAggregate';
 import { openPickedFile, readUpdateFile } from './sidebarFiles';
 
@@ -16,7 +17,7 @@ import { openPickedFile, readUpdateFile } from './sidebarFiles';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
 // -- Type Imports --
-import type { Card as CardData, Character, Tracker } from '@/lib/types/character';
+import type { Character } from '@/lib/types/character';
 import type { ExportFile } from '@/lib/utils/export-import';
 import type { ConfirmDialog } from '@/components/organisms/sidebar/SidebarUpdateDialogs';
 import type { FileOpeners } from './sidebarFiles';
@@ -53,23 +54,12 @@ export function useCharacterFileIO() {
 
    const importComponent = (file: File) => {
       // The sheet the file was picked for, whichever tab is active once it is read.
-      const sheet = getActiveCharacterStore()?.getState().actions;
-      const addCard = ({ content, fileType }: ExportFile) => {
-         if (sheet?.addImportedCard(harmonizeData(content, fileType) as CardData)) toast.success(t('Notifications.character.componentImported'));
-         else toast.error(t('Notifications.character.duplicatePortrait'));
+      const sheet = getActiveCharacterStore();
+      const addToSheet = (imported: ExportFile) => {
+         const { kind, messageKey } = addComponentFile(imported, sheet);
+         toast[kind](t(messageKey));
       };
-      const addTracker = ({ content, fileType }: ExportFile) => {
-         sheet?.addImportedTracker(harmonizeData(content, fileType) as Tracker);
-         toast.success(t('Notifications.character.componentImported'));
-      };
-      return openPickedFile(file, {
-         CHARACTER_CARD: addCard,
-         CHARACTER_THEME: addCard,
-         GROUP_THEME: addCard,
-         IMAGE_CARD: addCard,
-         STATUS_TRACKER: addTracker,
-         STORY_TAG_TRACKER: addTracker,
-      }, t);
+      return openPickedFile(file, Object.fromEntries(COMPONENT_TYPES.map((type) => [type, addToSheet])), t);
    };
 
    const updateFromFile = (file: File) => {

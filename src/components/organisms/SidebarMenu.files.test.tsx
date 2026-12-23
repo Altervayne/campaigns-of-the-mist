@@ -359,8 +359,14 @@ describe('importing a document', () => {
 
 // ---- Importing a component ----
 
-const card = (cardType: string) => ({ id: 'c', cardType, title: 'Card', details: { game: 'LEGENDS' }, isFlipped: false }) as unknown as Card;
-const tracker = (trackerType: string) => ({ id: 't', trackerType, name: 'Tracker', tiers: [], powerTags: [], weaknessTags: [] });
+const tag = { id: 'm', name: 'Main', isActive: false, isScratched: false };
+const THEME = { themebook: 'Book', themeType: 'Origin', mainTag: tag, powerTags: [], weaknessTags: [], improvements: [] };
+const DETAILS: Record<string, object> = {
+   CHARACTER_CARD: { characterName: 'Hero', fellowshipRelationships: [], quintessences: [], backpack: [] },
+   CHALLENGE_CARD: { flavor: '', types: [], limits: [], statuses: [], tags: [], mightyTags: [], specials: [], abilities: [] },
+};
+const card = (cardType: string) => ({ id: 'c', cardType, title: 'Card', details: { game: 'LEGENDS', ...(DETAILS[cardType] ?? THEME) }, isFlipped: false }) as unknown as Card;
+const tracker = (trackerType: string) => ({ id: 't', trackerType, name: 'Tracker', tiers: [], mainTag: tag, powerTags: [], weaknessTags: [] });
 const sheet = () => getActiveCharacterStore()!.getState().character!;
 const componentCount = () => sheet().cards.length + Object.values(sheet().trackers).flat().length;
 
@@ -372,8 +378,8 @@ describe('importing a component', () => {
       ['STATUS_TRACKER', tracker('STATUS'), true],
       ['STORY_TAG_TRACKER', tracker('STORY_TAG'), true],
       ['LOADOUT_THEME', card('LOADOUT_THEME'), false],
-      ['CHALLENGE_CARD', card('CHALLENGE_CARD'), false],
-      ['STORY_THEME_TRACKER', tracker('STORY_THEME'), false],
+      ['CHALLENGE_CARD', card('CHALLENGE_CARD'), true],
+      ['STORY_THEME_TRACKER', tracker('STORY_THEME'), true],
       ['POST_IT', { id: 'p' }, false],
       ['FULL_CHARACTER_SHEET', character(), false],
       ['FULL_BOARD', board(), false],
@@ -394,10 +400,12 @@ describe('importing a component', () => {
       expect(sheet().cards.map((entry) => entry.title)).toEqual(['Imported']);
    });
 
-   it('takes a component of another game', async () => {
+   it('refuses a card of another game', async () => {
       await mountOn('character');
-      choose(LABELS.importComponent, envelope('CHARACTER_THEME', card('CHARACTER_THEME'), { game: 'CITY_OF_MIST' }));
-      expect(await nextToasts()).toEqual([['success', NOTIFY.character.componentImported]]);
+      const cityTheme = { ...card('CHARACTER_THEME'), details: { ...THEME, game: 'CITY_OF_MIST' } };
+      choose(LABELS.importComponent, envelope('CHARACTER_THEME', cityTheme, { game: 'CITY_OF_MIST' }));
+      expect(await nextToasts()).toEqual([['error', NOTIFY.general.importFailedWrongGame]]);
+      expect(componentCount()).toBe(0);
    });
 
    it('refuses a second portrait', async () => {
