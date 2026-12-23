@@ -19,7 +19,8 @@
 
     /* Path aliases */
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@features": ["./src/features/full.ts"]
     },
 
     /* Linting */

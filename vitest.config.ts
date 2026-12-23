@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
@@ -5,6 +6,7 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 //
 // - `tsconfigPaths()`: resolves the `@/*` path alias from tsconfig (this config
 //   file is used instead of vite.config.ts, so the app's alias is not inherited).
+// - `resolve.alias`: the tests run with every feature; one that needs fewer mocks `@features`.
 // - `environment: 'node'`: the default is the lighter Node environment, sufficient for the
 //   framework-agnostic lib/hook tests (Dexie runs on the IndexedDB global provided below). A
 //   component test that needs a DOM opts into jsdom per-file via a `// @vitest-environment jsdom`
@@ -12,13 +14,16 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 // - `setupFiles: ['fake-indexeddb/auto']`: installs an in-memory IndexedDB
 //   implementation onto the global scope before any test runs, so Dexie has a
 //   backing store without a browser.
-// - `include`: every test under the four source roots, both extensions. A hook test that renders
+// - `include`: every test under the five source roots, both extensions. A hook test that renders
 //   needs `.tsx`, so per-root extension lists silently skip files - keep these globs extension-agnostic.
 export default defineConfig({
    plugins: [tsconfigPaths()],
+   resolve: {
+      alias: { '@features': fileURLToPath(new URL('./src/features/full.ts', import.meta.url)) },
+   },
    test: {
       environment: 'node',
       setupFiles: ['fake-indexeddb/auto'],
-      include: ['src/{lib,hooks,components,pages}/**/*.test.{ts,tsx}'],
+      include: ['src/{lib,hooks,components,pages,features}/**/*.test.{ts,tsx}'],
    },
 });

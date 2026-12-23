@@ -147,7 +147,7 @@ describe('exports', () => {
    it('exports the board from its rows', async () => {
       await importBoard({ id: ID, name: 'Table', viewport: { x: 0, y: 0, zoom: 1 }, nextLayerSeq: 1, items: [], drawerItemId: 'item-1' });
       await getOrCreateBoardInstance(ID).getState().actions.hydrate(ID);
-      getWorkspaceKind('board').activate(ID);
+      getWorkspaceKind('board')!.activate(ID);
       mount('BOARD');
       press(LABELS.exportBoard);
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(NOTIFY.board.exported));
@@ -161,7 +161,7 @@ describe('exports', () => {
    it('exports the note, and hands Markdown to the page', async () => {
       await importNote({ id: ID, title: 'Lore', body: '' }, null);
       await getOrCreateNoteInstance(ID).getState().actions.hydrate(ID);
-      getWorkspaceKind('note').activate(ID);
+      getWorkspaceKind('note')!.activate(ID);
       mount('NOTE');
       press(LABELS.exportNote);
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(NOTIFY.note.exported));
@@ -173,7 +173,7 @@ describe('exports', () => {
 
    it('exports the map', async () => {
       await putMapNode({ id: ID, name: 'City', parentMapId: null, order: 0, imageAssetHash: null, dims: null, viewport: null, createdAt: 1, updatedAt: 1 });
-      getWorkspaceKind('map').activate(ID);
+      getWorkspaceKind('map')!.activate(ID);
       mount('MAP');
       press(LABELS.exportMap);
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(NOTIFY.map.fileExported));
@@ -187,7 +187,7 @@ describe('exports', () => {
    it('exports the pdf, and its annotations once it has some', async () => {
       const store = getOrCreatePdfInstance(ID);
       store.setState({ pdfId: ID, doc: pdf });
-      getWorkspaceKind('pdf').activate(ID);
+      getWorkspaceKind('pdf')!.activate(ID);
       mount('PDF');
       press(LABELS.exportPdf);
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(NOTIFY.pdf.exported));

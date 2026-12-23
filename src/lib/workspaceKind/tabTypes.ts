@@ -1,6 +1,6 @@
 /*
- * The kinds of tab this version knows. Kept apart from the descriptors so the session can check a stored tab
- * without loading them.
+ * The kinds of tab this version knows, those of a feature the build leaves out included. Kept apart from the
+ * descriptors so the session can check a stored tab without loading them.
  */
 
 const TAB_TYPES = ['character', 'board', 'note', 'pdf', 'map'] as const;

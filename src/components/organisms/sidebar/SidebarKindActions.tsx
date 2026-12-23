@@ -23,7 +23,7 @@ interface SidebarKindActionsProps {
 /** The commands of `kind` in order, cut where the section changes. */
 function sectionsOf(kind: TabType): WorkspaceContribution[][] {
    const sections: WorkspaceContribution[][] = [];
-   for (const contribution of [...getWorkspaceKind(kind).contributions].sort((a, b) => a.order - b.order)) {
+   for (const contribution of [...(getWorkspaceKind(kind)?.contributions ?? [])].sort((a, b) => a.order - b.order)) {
       const current = sections.at(-1);
       if (current?.[0].section === contribution.section) current.push(contribution);
       else sections.push([contribution]);

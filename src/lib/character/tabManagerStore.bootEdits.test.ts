@@ -131,4 +131,23 @@ describe('a desktop boot', () => {
       });
       expect(stored().openTabs).toEqual([note('a'), UNKNOWN, { ...note('b'), zoom: 1.5 }, note('c')]);
    });
+
+   it('keeps every tab when it is asked for twice and the active one loads slower the second time', async () => {
+      store([note('a'), note('b'), note('c')], 'b');
+      const { hydrate } = WORKSPACE_KINDS.note;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      let loads = 0;
+      vi.spyOn(WORKSPACE_KINDS.note, 'hydrate').mockImplementation(async (id) => {
+         if (id === 'b' && ++loads === 2) await held;
+         return hydrate(id);
+      });
+      const first = runCharacterBoot();
+      const second = runCharacterBoot();
+      await first;
+      release();
+      await second;
+      expect(shownIds()).toEqual(['a', 'b', 'c']);
+      expect(storedIds()).toEqual(['a', 'b', 'c']);
+   });
 });

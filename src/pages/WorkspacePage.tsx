@@ -221,7 +221,7 @@ function DesktopWorkspacePage() {
    // The sheet is not deferred and takes its props from this page, so it has its own branch below, which
    // re-tests `character` only to narrow it non-null.
    const deferredKind = activeKind === 'character' ? null : activeKind;
-   const DeferredView = deferredKind && WORKSPACE_VIEWS[deferredKind].View;
+   const DeferredView = deferredKind && WORKSPACE_VIEWS[deferredKind]?.View;
 
    return (
       <DndContext sensors={sensors} onDragOver={handleDragOver} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={customCollisionDetection} measuring={{ droppable: { strategy: droppableMeasuringStrategy } }}>

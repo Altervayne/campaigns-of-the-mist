@@ -82,7 +82,7 @@ export function MobileWorkspaceRow({ tab, isActive, title, isDirty, onSelect, on
 
 	const Crest = CRESTS[tab.type];
 
-	if (!getWorkspaceKind(tab.type).supportedOnMobile) {
+	if (!getWorkspaceKind(tab.type)?.supportedOnMobile) {
 		return (
 			<div className="flex items-center gap-3 rounded-lg border-l-2 border-transparent px-3 py-2.5 opacity-50">
 				<Crest tab={tab} />

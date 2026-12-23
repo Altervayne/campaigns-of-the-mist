@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 // -- Local Imports --
-import { WORKSPACE_KINDS } from '@/lib/workspaceKind/registry';
+import { listWorkspaceKinds } from '@/lib/workspaceKind/registry';
 
 /* What differs between kinds of tab belongs to their descriptors, so the tab store must not branch on a type. */
 
@@ -19,7 +19,7 @@ const ALLOWED_IMPORTS: Record<string, string> = {
    './characterPersistence': 'lifts the loading gate at boot, for every kind',
 };
 
-const KINDS = Object.keys(WORKSPACE_KINDS);
+const KINDS: string[] = listWorkspaceKinds().map((kind) => kind.type);
 const source = ts.createSourceFile('tabManagerStore.ts', readFileSync(new URL('./tabManagerStore.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
 
 const EQUALITY = [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken];

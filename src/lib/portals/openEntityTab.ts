@@ -35,17 +35,18 @@ const isTabOpen = (id: string): boolean => useTabManagerStore.getState().openTab
 /**
  * Opens (or focuses) the tab for entity `id`. A registered kind focuses its open tab or reopens its stored
  * copy, and a pdf then jumps to `page` when one is given; a map opens the tree's root tab then jumps to node
- * `id` and reveals `pin`. A dead target on any branch calls `onMissing` and no-ops. `page` is honored only by
- * a pdf, `pin` only by the map branch (a bare link just opens the target).
+ * `id` and reveals `pin`. A dead target on any branch, or a kind this build does not have, calls `onMissing` and
+ * no-ops. `page` is honored only by a pdf, `pin` only by the map branch (a bare link just opens the target).
  */
 export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEntityDeps, page?: number, pin?: string): Promise<void> {
+   const kind = getWorkspaceKind(entity);
+   if (!kind) return deps.onMissing();
+
    if (entity === 'map') {
       // A map `id` is a tree NODE, not the tab key; the map open resolves the root, focuses its tab, then jumps.
       await openMapTarget(id, pin, deps);
       return;
    }
-
-   const kind = getWorkspaceKind(entity);
 
    // An open tab is focused without a lookup, so its edits are never re-imported over.
    let stored: StoredCopy | null = null;

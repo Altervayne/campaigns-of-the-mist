@@ -27,8 +27,11 @@ function packageOf(id: string): string {
   return parts[0].startsWith('@') ? `${parts[0]}/${parts[1]}` : parts[0]
 }
 
+// The modes with their own list of features, `src/features/<mode>.ts`. Any other mode has them all.
+const FEATURE_MODES = ['web', 'core']
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   css: {
     postcss: {
       plugins: [
@@ -38,7 +41,9 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src')
+      '@': path.resolve(__dirname, './src'),
+      // Matched before the plugins resolve, so it wins over the tsconfig path the types are checked against.
+      '@features': path.resolve(__dirname, `./src/features/${FEATURE_MODES.includes(mode) ? mode : 'full'}.ts`)
     }
   },
   plugins: [
@@ -227,4 +232,4 @@ export default defineConfig({
   server: {
     port: 5173
   }
-})
+}))

@@ -27,8 +27,11 @@ import { usePdfFileIO } from './usePdfFileIO';
 
 // -- Type Imports --
 import type { ComponentType } from 'react';
+import type { FeatureTabType } from '@/features/feature';
 import type { ConfirmDialog } from '@/components/organisms/sidebar/SidebarUpdateDialogs';
 import type { WorkspaceContribution } from '@/lib/workspaceKind/contributions';
+import type { mapKind } from '@/lib/workspaceKind/mapKind';
+import type { pdfKind } from '@/lib/workspaceKind/pdfKind';
 import type { TabType } from '@/lib/workspaceKind/tabTypes';
 import type { PickFile } from './useFilePicker';
 
@@ -37,9 +40,12 @@ export type CapabilityBinding =
    | { run: () => void; isOn?: boolean; disabled?: boolean }
    | { Control: ComponentType<{ contribution: WorkspaceContribution; isCollapsed: boolean }> };
 
+/** The descriptor of each kind, a feature's own one included: the registry only knows it as optional. */
+type KindDescriptors = Omit<typeof WORKSPACE_KINDS, FeatureTabType> & { pdf: typeof pdfKind; map: typeof mapKind };
+
 /** One binding per capability each kind contributes, no more and no less. */
 type SidebarBindings = {
-   [Kind in TabType]: Record<(typeof WORKSPACE_KINDS)[Kind]['contributions'][number]['capability'], CapabilityBinding>;
+   [Kind in TabType]: Record<KindDescriptors[Kind]['contributions'][number]['capability'], CapabilityBinding>;
 };
 
 interface UseSidebarBindingsArgs {
@@ -73,6 +79,7 @@ export function useSidebarBindings({ pickFile, isEditing, onToggleEditing, onExp
    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
 
    const { character, board, note, map } = WORKSPACE_KINDS;
+   const mapImportAccepts = map?.importAccepts ?? '';
    const bindings: SidebarBindings = {
       character: {
          toggleEdit: { run: onToggleEditing, isOn: isEditing },
@@ -112,8 +119,8 @@ export function useSidebarBindings({ pickFile, isEditing, onToggleEditing, onExp
          save: { run: saves.saveMapToDrawer },
          saveAs: { run: saves.saveMapAsToDrawer },
          exportFile: { run: mapIO.exportFile },
-         importFile: { run: () => pickFile(map.importAccepts, mapIO.importFile) },
-         updateFromFile: { run: () => pickFile(map.importAccepts, mapIO.updateFromFile) },
+         importFile: { run: () => pickFile(mapImportAccepts, mapIO.importFile) },
+         updateFromFile: { run: () => pickFile(mapImportAccepts, mapIO.updateFromFile) },
       },
    };
 
