@@ -392,9 +392,9 @@ export function createCharacterStore() {
                      if (uniqueCharacterCardTypes.includes(newCardCopy.cardType)) {
                         const originalUniqueCard = state.character.cards.find(c => uniqueCharacterCardTypes.includes(c.cardType));
 
-                        finalCards = state.character.cards.map(c =>
-                           uniqueCharacterCardTypes.includes(c.cardType) ? newCardCopy : c
-                        );
+                        finalCards = originalUniqueCard
+                           ? state.character.cards.map(c => uniqueCharacterCardTypes.includes(c.cardType) ? newCardCopy : c)
+                           : [...state.character.cards, newCardCopy];
 
                         // The replaced card's manifest slot points at its now-dead id; repoint it to the
                         // new copy in place so the layout order is preserved. No original card -> append.

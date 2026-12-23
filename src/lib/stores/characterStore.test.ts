@@ -117,6 +117,21 @@ describe('addImportedCard portrait guard', () => {
    });
 });
 
+describe('addImportedCard on a sheet with no character card', () => {
+   it('adds the character card and lists it in the layout', () => {
+      const store = makeStore();
+      const character = store.getState().character!;
+      const [heroCard] = character.cards;
+      store.setState({ character: { ...character, cards: [], sheetLayout: [] } });
+
+      expect(store.getState().actions.addImportedCard(heroCard)).toBe(true);
+
+      const { cards, sheetLayout } = store.getState().character!;
+      expect(cards.map((card) => card.cardType)).toEqual(['CHARACTER_CARD']);
+      expect(sheetLayout).toEqual([{ kind: 'card', id: cards[0].id }]);
+   });
+});
+
 describe('setCardSize', () => {
    it('sets a portrait card\'s display size', () => {
       const store = makeStore();
