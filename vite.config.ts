@@ -27,8 +27,12 @@ function packageOf(id: string): string {
   return parts[0].startsWith('@') ? `${parts[0]}/${parts[1]}` : parts[0]
 }
 
-// The modes with their own list of features, `src/features/<mode>.ts`. Any other mode has them all.
+// The modes with their own lists of features, `<mode>.ts` in `src/features` and `src/features/ui`. Any other mode
+// has them all.
 const FEATURE_MODES = ['web', 'core']
+
+/** The list of features `folder` has for `mode`. */
+const featureList = (folder: string, mode: string) => path.resolve(__dirname, folder, `${FEATURE_MODES.includes(mode) ? mode : 'full'}.ts`)
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -42,8 +46,10 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
-      // Matched before the plugins resolve, so it wins over the tsconfig path the types are checked against.
-      '@features': path.resolve(__dirname, `./src/features/${FEATURE_MODES.includes(mode) ? mode : 'full'}.ts`)
+      // Matched before the plugins resolve, so they win over the tsconfig paths the types are checked against. An
+      // alias also matches what is under it, so the longer one comes first.
+      '@features/ui': featureList('./src/features/ui', mode),
+      '@features': featureList('./src/features', mode)
     }
   },
   plugins: [

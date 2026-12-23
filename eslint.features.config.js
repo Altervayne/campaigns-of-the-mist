@@ -33,7 +33,7 @@ const features = Object.keys(gated)
 export default defineConfig([
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}', 'src/features/{full,web,core}.ts'],
+    ignores: ['**/*.test.{ts,tsx}', 'src/features/{,ui/}{full,web,core}.ts'],
     languageOptions: { parser: tseslint.parser },
     // The disable comments in the code name rules of the main config, so their plugins must be known here.
     plugins: { '@typescript-eslint': tseslint.plugin, 'react-hooks': reactHooks, 'react-refresh': reactRefresh },

@@ -15,10 +15,11 @@ import { useSettingsCommands } from '@/hooks/command-palette/useSettingsCommands
 import { useExportCommands } from '@/hooks/command-palette/useExportCommands';
 import { useFindInDrawerCommands } from '@/hooks/command-palette/useFindInDrawerCommands';
 import { useNoteCommands } from '@/hooks/command-palette/useNoteCommands';
-import { usePdfCommands } from '@/hooks/command-palette/usePdfCommands';
-import { useMapCommands } from '@/hooks/command-palette/useMapCommands';
 import { useCharacterCommands } from '@/hooks/command-palette/useCharacterCommands';
 import { useBoardCommands } from '@/hooks/command-palette/useBoardCommands';
+
+// -- Local Imports --
+import { FEATURE_UI } from '@features/ui';
 
 // -- Store and Hook Imports --
 import { useCharacterStore } from '@/lib/stores/characterStore';
@@ -26,6 +27,7 @@ import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 
 // -- Type Imports --
+import type { FeatureCommands } from '@/features/ui/featureUi';
 import type { TabType } from '@/lib/workspaceKind/tabTypes';
 
 
@@ -58,7 +60,7 @@ export type ScopedCommand = CommandAction & { scope: CommandScope };
 
 export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onOpenSettings, onImportFile, onExportNoteMarkdown, onCreateChallenge, onCreateJournal }: CommandActionArgs): CommandAction[] {
    const character = useCharacterStore((state) => state.character);
-   const { saveCharacterToDrawer, saveBoardToDrawer, savePdfToDrawer, saveMapToDrawer } = useSaveToDrawer();
+   const saves = useSaveToDrawer();
 
    const openTabs = useTabManagerStore((state) => state.openTabs);
    const activeTabId = useTabManagerStore((state) => state.activeTabId);
@@ -67,16 +69,23 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    // only on its own kind; the menu gets the global set.
    const activeWorkspace = openTabs.find((tab) => tab.id === activeTabId)?.type ?? 'menu';
 
-   const generalCommands = useGeneralCommands({ onToggleEditMode, onToggleDrawer, onOpenSettings, onImportFile });
-   const tabCommands = useTabCommands({ openTabs, activeTabId });
+   // The list is fixed per build, so these hooks run in a constant order.
+   const featureCommands = FEATURE_UI.map((feature) => feature.useCommands(saves));
+   const fromFeatures = (place: keyof FeatureCommands) => featureCommands.flatMap((commands) => commands[place] ?? []);
+   const generalCommands = useGeneralCommands({ onToggleEditMode, onToggleDrawer, onOpenSettings, onImportFile, featureImports: fromFeatures('import') });
+   const tabCommands = useTabCommands({ openTabs, activeTabId, featureTabs: fromFeatures('newTab') });
    const elementWindowCommands = useElementWindowCommands();
    const diceCommands = useDiceCommands();
    const settingsCommands = useSettingsCommands();
-   const exportCommands = useExportCommands({ character, onExportNoteMarkdown, saveCharacterToDrawer, saveBoardToDrawer, saveMapToDrawer });
-   const findInDrawerCommands = useFindInDrawerCommands(character);
+   const exportCommands = useExportCommands({
+      character,
+      onExportNoteMarkdown,
+      saveCharacterToDrawer: saves.saveCharacterToDrawer,
+      saveBoardToDrawer: saves.saveBoardToDrawer,
+      featureExports: fromFeatures('export'),
+   });
+   const findInDrawerCommands = useFindInDrawerCommands(character, fromFeatures('findInDrawer'));
    const noteCommands = useNoteCommands();
-   const pdfCommands = usePdfCommands(savePdfToDrawer);
-   const mapCommands = useMapCommands();
    const characterCommands = useCharacterCommands({ character, activeTabId, onCreateChallenge, onCreateJournal });
    const boardCommands = useBoardCommands();
 
@@ -91,8 +100,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
       ...exportCommands,
       ...findInDrawerCommands,
       ...noteCommands,
-      ...pdfCommands,
-      ...mapCommands,
+      ...fromFeatures('own'),
       ...characterCommands,
       ...boardCommands,
    ];

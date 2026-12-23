@@ -15,14 +15,12 @@ import toast from 'react-hot-toast';
 // -- Utils Imports --
 import { exportCharacterSheet, exportDrawer, exportToFile, generateExportFilename } from '@/lib/utils/export-import';
 import { exportFullBackup } from '@/lib/backup/fullBackup';
-import { exportMapById } from '@/lib/maps/mapExport';
 import { collectBoardEmbeddedEntities } from '@/lib/board/collectBoardEmbeddedEntities';
 import { collectExportedTags } from '@/lib/tags/tagPortability';
 
 // -- Store and Hook Imports --
-import { useMapStore } from '@/lib/stores/mapStore';
 import { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
-import { exportEntireDrawerAsNestedTree, getMapItemIdMap } from '@/lib/drawer/drawerRepository';
+import { exportEntireDrawerAsNestedTree } from '@/lib/drawer/drawerRepository';
 import { getActiveBoardStore } from '@/lib/board/boardStoreRegistry';
 
 // -- Type Imports --
@@ -31,12 +29,13 @@ import type { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 import type { Board } from '@/lib/types/board';
 import type { Character } from '@/lib/types/character';
 
-interface ExportCommandArgs extends Pick<ReturnType<typeof useSaveToDrawer>, 'saveCharacterToDrawer' | 'saveBoardToDrawer' | 'saveMapToDrawer'> {
+interface ExportCommandArgs extends Pick<ReturnType<typeof useSaveToDrawer>, 'saveCharacterToDrawer' | 'saveBoardToDrawer'> {
    character: Character | null;
    onExportNoteMarkdown: () => void;
+   featureExports: ScopedCommand[];
 }
 
-export function useExportCommands({ character, onExportNoteMarkdown, saveCharacterToDrawer, saveBoardToDrawer, saveMapToDrawer }: ExportCommandArgs): ScopedCommand[] {
+export function useExportCommands({ character, onExportNoteMarkdown, saveCharacterToDrawer, saveBoardToDrawer, featureExports }: ExportCommandArgs): ScopedCommand[] {
    const { t: t } = useTranslation();
    const { t: tNotifications } = useTranslation();
    const { requestBoardAction, setExportPdfDialogOpen } = useAppGeneralStateActions();
@@ -92,29 +91,13 @@ export function useExportCommands({ character, onExportNoteMarkdown, saveCharact
       }
    };
 
-   // Export the active map's tree as a self-contained file. A map persists optimistically, so this exports
-   // from the store's root id (no live/unsaved distinction like the board's).
-   const handleExportMap = async () => {
-      const rootMapId = useMapStore.getState().activeMapId;
-      if (!rootMapId) return;
-      try {
-         // Resolve the map's drawer item so its own whole-map tag travels alongside the locations' tags.
-         const drawerItemId = (await getMapItemIdMap()).get(rootMapId);
-         await exportMapById(rootMapId, drawerItemId);
-         toast.success(tNotifications('Notifications.map.fileExported'));
-      } catch {
-         toast.error(tNotifications('Notifications.general.exportError'));
-      }
-   };
-
    return [
       { id: 'exportCharacter', scope: 'character', label: t('CommandPalette.commands.exportCharacter'), keywords: ['export', 'character', 'save'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportCharacter },
       { id: 'exportCharacterPdf', scope: 'character', label: t('CommandPalette.commands.exportCharacterPdf'), keywords: ['export', 'character', 'pdf', 'print', 'sheet'], icon: FileDown, group: t('CommandPalette.groups.export'), action: () => setExportPdfDialogOpen(true) },
       { id: 'saveCharacterToDrawer', scope: 'character', label: t('CommandPalette.commands.saveCharacterToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'character'], icon: Save, group: t('CommandPalette.groups.export'), action: saveCharacterToDrawer },
       { id: 'exportBoard', scope: 'board', label: t('CommandPalette.commands.exportBoard'), keywords: ['export', 'board', 'save', 'file', '.cotm'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportBoard },
       { id: 'saveBoardToDrawer', scope: 'board', label: t('CommandPalette.commands.saveBoardToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'board'], icon: Save, group: t('CommandPalette.groups.export'), action: saveBoardToDrawer },
-      { id: 'exportMap', scope: 'map', label: t('CommandPalette.commands.exportMap'), keywords: ['export', 'map', 'save', 'file', '.cotm'], icon: FileUp, group: t('CommandPalette.groups.export'), action: handleExportMap },
-      { id: 'saveMapToDrawer', scope: 'map', label: t('CommandPalette.commands.saveMapToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'map'], icon: Save, group: t('CommandPalette.groups.export'), action: saveMapToDrawer },
+      ...featureExports,
       // The selected board card/tracker copy saves to the drawer. The canvas owns the selection, so both
       // route through requestBoardAction (like createChallengeOnBoard); the board guards an unusable selection.
       { id: 'saveItemToDrawer', scope: 'board', label: t('CommandPalette.commands.saveItemToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'item', 'card', 'tracker'], icon: Save, group: t('CommandPalette.groups.export'), action: () => requestBoardAction('saveItemToDrawer') },

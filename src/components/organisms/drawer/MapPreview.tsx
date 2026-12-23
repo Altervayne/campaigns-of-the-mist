@@ -14,6 +14,9 @@ import { PREVIEW_PAGE_WIDTH } from '@/components/molecules/drawer/drawerPreviewS
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
+// -- Type Imports --
+import type { DrawerItem, MapReferenceContent } from '@/lib/types/drawer';
+
 /*
  * Static preview of a saved MAP drawer item. The item's content is a REFERENCE (`{ rootMapId }`), so this
  * resolves the ROOT node from `db.maps`, then its base image from `mapAssets` (the small OVERVIEW for a tiled
@@ -56,8 +59,8 @@ function useMapPreviewImage(rootMapId: string): MapPreviewState {
    return state;
 }
 
-export function MapPreview({ rootMapId, onReady }: { rootMapId: string; onReady?: () => void }) {
-   const state = useMapPreviewImage(rootMapId);
+export function MapPreview({ item, onReady }: { item: DrawerItem; onReady?: () => void }) {
+   const state = useMapPreviewImage((item.content as MapReferenceContent).rootMapId);
    const isEmpty = state === 'empty';
 
    // A resolved blank map is final art: signal readiness once. A resolved image signals on its own load

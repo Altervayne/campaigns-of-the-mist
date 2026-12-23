@@ -7,12 +7,12 @@ import toast from 'react-hot-toast';
 
 // -- Component Imports --
 import { ClearBoardControl } from '@/components/molecules/ClearBoardControl';
-import { MapModeToggle } from '@/components/organisms/sidebar/MapModeToggle';
 
 // -- Utils Imports --
 import { isMarkdownFile } from '@/lib/notes/noteImport';
 import { ACCEPT_WORKSPACE_IMPORT } from '@/lib/utils/fileAccept';
 import { WORKSPACE_KINDS } from '@/lib/workspaceKind/registry';
+import { FEATURE_UI } from '@features/ui';
 import { openPickedFile } from './sidebarFiles';
 
 // -- Store and Hook Imports --
@@ -21,18 +21,15 @@ import { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
 import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 import { useBoardFileIO } from './useBoardFileIO';
 import { useCharacterFileIO } from './useCharacterFileIO';
-import { useMapFileIO } from './useMapFileIO';
 import { useNoteFileIO } from './useNoteFileIO';
-import { usePdfFileIO } from './usePdfFileIO';
 
 // -- Type Imports --
 import type { ComponentType } from 'react';
 import type { FeatureTabType } from '@/features/feature';
 import type { ConfirmDialog } from '@/components/organisms/sidebar/SidebarUpdateDialogs';
-import type { WorkspaceContribution } from '@/lib/workspaceKind/contributions';
-import type { mapKind } from '@/lib/workspaceKind/mapKind';
-import type { pdfKind } from '@/lib/workspaceKind/pdfKind';
+import type { WorkspaceCapability, WorkspaceContribution } from '@/lib/workspaceKind/contributions';
 import type { TabType } from '@/lib/workspaceKind/tabTypes';
+import type { WorkspaceKind } from '@/lib/workspaceKind/workspaceKind';
 import type { PickFile } from './useFilePicker';
 
 /** What runs a capability: a handler for its button, or a control of its own when it needs state or a dialog. */
@@ -40,13 +37,14 @@ export type CapabilityBinding =
    | { run: () => void; isOn?: boolean; disabled?: boolean }
    | { Control: ComponentType<{ contribution: WorkspaceContribution; isCollapsed: boolean }> };
 
-/** The descriptor of each kind, a feature's own one included: the registry only knows it as optional. */
-type KindDescriptors = Omit<typeof WORKSPACE_KINDS, FeatureTabType> & { pdf: typeof pdfKind; map: typeof mapKind };
+/** One binding per capability `Kind` contributes, no more and no less. */
+export type BindingsOf<Kind extends WorkspaceKind> = Record<Kind['contributions'][number]['capability'], CapabilityBinding>;
 
-/** One binding per capability each kind contributes, no more and no less. */
+export type KindBindings = Partial<Record<WorkspaceCapability, CapabilityBinding>>;
+
 type SidebarBindings = {
-   [Kind in TabType]: Record<KindDescriptors[Kind]['contributions'][number]['capability'], CapabilityBinding>;
-};
+   [Kind in Exclude<TabType, FeatureTabType>]: BindingsOf<(typeof WORKSPACE_KINDS)[Kind]>;
+} & Partial<Record<FeatureTabType, KindBindings>>;
 
 interface UseSidebarBindingsArgs {
    pickFile: PickFile;
@@ -73,13 +71,12 @@ export function useSidebarBindings({ pickFile, isEditing, onToggleEditing, onExp
    const characterIO = useCharacterFileIO();
    const boardIO = useBoardFileIO();
    const noteIO = useNoteFileIO(onImportNoteMarkdownFile);
-   const pdfIO = usePdfFileIO();
-   const mapIO = useMapFileIO();
+   // The list is fixed per build, so these hooks run in a constant order.
+   const features = FEATURE_UI.map((feature) => ({ type: feature.type, ...feature.useSidebar({ saves, pickFile }) }));
 
    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
 
-   const { character, board, note, map } = WORKSPACE_KINDS;
-   const mapImportAccepts = map?.importAccepts ?? '';
+   const { character, board, note } = WORKSPACE_KINDS;
    const bindings: SidebarBindings = {
       character: {
          toggleEdit: { run: onToggleEditing, isOn: isEditing },
@@ -108,26 +105,13 @@ export function useSidebarBindings({ pickFile, isEditing, onToggleEditing, onExp
          exportMarkdown: { run: onExportNoteMarkdown },
          updateFromFile: { run: () => pickFile(note.importAccepts, noteIO.updateFromFile) },
       },
-      pdf: {
-         save: { run: saves.savePdfToDrawer },
-         exportFile: { run: pdfIO.exportFile },
-         exportAnnotations: { run: pdfIO.exportAnnotations },
-         applyAnnotations: { run: pdfIO.applyAnnotations },
-      },
-      map: {
-         toggleEdit: { Control: MapModeToggle },
-         save: { run: saves.saveMapToDrawer },
-         saveAs: { run: saves.saveMapAsToDrawer },
-         exportFile: { run: mapIO.exportFile },
-         importFile: { run: () => pickFile(mapImportAccepts, mapIO.importFile) },
-         updateFromFile: { run: () => pickFile(mapImportAccepts, mapIO.updateFromFile) },
-      },
+      ...Object.fromEntries(features.map((feature) => [feature.type, feature.bindings])),
    };
 
    // One import for any workspace file: the file's type picks the kind, and a plain .md becomes a note.
    const openWorkspaceFile = (file: File) => (isMarkdownFile(file.name)
       ? onImportNoteMarkdownFile(file)
-      : openPickedFile(file, { ...characterIO.openers, ...boardIO.openers, ...noteIO.openers, ...mapIO.openers }, t));
+      : openPickedFile(file, { ...characterIO.openers, ...boardIO.openers, ...noteIO.openers, ...Object.assign({}, ...features.map((feature) => feature.openers)) }, t));
    const importWorkspace = () => pickFile(ACCEPT_WORKSPACE_IMPORT, openWorkspaceFile);
 
    const resetDialog: ConfirmDialog = {
@@ -142,7 +126,7 @@ export function useSidebarBindings({ pickFile, isEditing, onToggleEditing, onExp
       },
       onClose: () => setIsResetDialogOpen(false),
    };
-   const dialogs = [resetDialog, characterIO.updateDialog, boardIO.updateDialog, noteIO.updateDialog, mapIO.updateDialog];
+   const dialogs = [resetDialog, characterIO.updateDialog, boardIO.updateDialog, noteIO.updateDialog, ...features.flatMap(({ dialog }) => dialog ?? [])];
 
    return { bindings, importWorkspace, dialogs };
 }

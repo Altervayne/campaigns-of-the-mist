@@ -109,7 +109,7 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
                )}
 
                {activeKind
-                  ? <SidebarKindActions key={activeKind} kind={activeKind} isCollapsed={isCollapsed} bindings={bindings[activeKind]} />
+                  ? <SidebarKindActions key={activeKind} kind={activeKind} isCollapsed={isCollapsed} bindings={bindings[activeKind] ?? {}} />
                   : <SidebarMainMenuActions isCollapsed={isCollapsed} onImportWorkspace={importWorkspace} />
                }
              </div>

@@ -6,7 +6,7 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Import, Save, Pencil, PanelLeft, Highlighter, MessagesSquare, Search } from 'lucide-react';
+import { Import, Save, Pencil, PanelLeft, Highlighter, MessagesSquare, Search, FolderSearch, FileText } from 'lucide-react';
 
 // -- Other Library Imports --
 import toast from 'react-hot-toast';
@@ -14,19 +14,20 @@ import toast from 'react-hot-toast';
 // -- Utils Imports --
 import { exportPdfMarkup } from '@/lib/pdf/pdfMarkupTransfer';
 import { hasAnnotations } from '@/lib/pdf/annotations';
+import { revealDrawerItem } from '@/lib/portals/revealDrawerItem';
 
 // -- Store and Hook Imports --
 import { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
 import { useActivePdfInstance } from '@/lib/pdf/ActivePdfStoreContext';
 
 // -- Type Imports --
+import type { FeatureCommands, FeatureUi } from '@/features/ui/featureUi';
 import type { ScopedCommand } from '@/hooks/useCommandPaletteActions';
-import type { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 
-export function usePdfCommands(savePdfToDrawer: ReturnType<typeof useSaveToDrawer>['savePdfToDrawer']): ScopedCommand[] {
+export function usePdfCommands({ savePdfToDrawer }: Parameters<FeatureUi['useCommands']>[0]): FeatureCommands {
    const { t: t } = useTranslation();
    const { t: tNotifications } = useTranslation();
-   const { requestPdfMarkupApply } = useAppGeneralStateActions();
+   const { requestPdfMarkupApply, requestDrawerImport } = useAppGeneralStateActions();
    const activePdf = useActivePdfInstance();
 
    // Export the active pdf's ANNOTATIONS as a bytes-free markup file (no PDF bytes) - the licensing-safe share path.
@@ -41,7 +42,10 @@ export function usePdfCommands(savePdfToDrawer: ReturnType<typeof useSaveToDrawe
       }
    };
 
-   return [
+   // Reveal the pdf's saved drawer entry (open + navigate + pulse); a deleted item toasts.
+   const findInDrawer = (drawerItemId: string) => void revealDrawerItem(drawerItemId, { onMissing: () => toast.error(tNotifications('Notifications.drawer.itemNotInDrawer')) });
+
+   const own: ScopedCommand[] = [
       // Gated on an active pdf tab; both drive the active pdf instance's own markup state.
       ...(activePdf ? [
          { id: 'savePdfToDrawer', scope: 'pdf' as const, label: t('CommandPalette.commands.savePdfToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'pdf'], icon: Save, group: t('CommandPalette.groups.export'), action: savePdfToDrawer },
@@ -57,4 +61,19 @@ export function usePdfCommands(savePdfToDrawer: ReturnType<typeof useSaveToDrawe
          ] : []),
       ] : []),
    ];
+
+   return {
+      own,
+      import: [
+         // Routes to the DRAWER's PDF-capable picker (via the store signal), not the sheet importer - only
+         // the drawer import accepts `.pdf`. Signals through the store like the board actions, so it needs
+         // no prop threading; the side-panel Drawer opens its file input in response.
+         { id: 'importPdf', scope: 'global', label: t('CommandPalette.commands.importPdf'), keywords: ['import', 'pdf', 'rulebook', 'document', 'load'], icon: FileText, group: t('Common.general'), action: requestDrawerImport },
+      ],
+      findInDrawer: [
+         ...(activePdf?.getState().drawerItemId ? [
+            { id: 'findPdfInDrawer', scope: 'pdf' as const, label: t('Common.findInDrawer'), keywords: ['find', 'locate', 'reveal', 'drawer', 'folder', 'pdf'], icon: FolderSearch, group: t('CommandPalette.groups.pdf'), action: () => { const id = activePdf.getState().drawerItemId; if (id) findInDrawer(id); } },
+         ] : []),
+      ],
+   };
 }

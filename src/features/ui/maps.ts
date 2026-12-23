@@ -1,0 +1,38 @@
+// -- Component Imports --
+import { MapUndoRedoControls } from '@/components/molecules/MapUndoRedoControls';
+import { MapWorkspaceCard } from '@/components/molecules/workspace-picker/MapWorkspaceCard';
+import { MapPreview } from '@/components/organisms/drawer/MapPreview';
+import { MapTab } from '@/components/organisms/tabs/MapTab';
+import { MapTabPreview } from '@/components/organisms/tabs/MapTabPreview';
+
+// -- Store and Hook Imports --
+import { useMapCommands } from '@/hooks/command-palette/useMapCommands';
+import { useMapSidebar } from '@/hooks/sidebar/useMapSidebar';
+import { useActiveMapDocument } from '@/lib/maps/useActiveMapDocument';
+import { useMapStore } from '@/lib/stores/mapStore';
+
+// -- Utils Imports --
+import { DESKTOP_MAPS_TUTORIAL } from '@/lib/tutorial/definitions/desktop.maps';
+import { seedDemoMap, teardownDemoMap } from '@/lib/tutorial/demo/demoMapContent';
+import { runMapTutorialAction } from '@/lib/tutorial/runMapTutorialAction';
+
+// -- Type Imports --
+import type { FeatureUi } from './featureUi';
+
+export const mapsUi: FeatureUi = {
+   type: 'map',
+   Tab: MapTab,
+   TabPreview: MapTabPreview,
+   UndoRedoControls: MapUndoRedoControls,
+   WorkspaceCard: MapWorkspaceCard,
+   drawerPreview: { itemType: 'MAP', Preview: MapPreview },
+   useActiveDocument: useActiveMapDocument,
+   useCommands: useMapCommands,
+   useSidebar: useMapSidebar,
+   tutorial: {
+      definitions: [DESKTOP_MAPS_TUTORIAL],
+      runAction: runMapTutorialAction,
+      subscribe: useMapStore.subscribe,
+      demo: { kind: 'map', seed: seedDemoMap, teardown: teardownDemoMap },
+   },
+};

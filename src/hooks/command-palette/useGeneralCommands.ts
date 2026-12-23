@@ -8,7 +8,7 @@ import { useDeviceType } from '@/hooks/useDeviceType';
 import { useOpenSettingsSection } from '@/hooks/command-palette/useOpenSettingsSection';
 
 // -- Icon Imports --
-import { FileText, Import, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeftOpen, Undo2, Redo2, Waypoints, Filter } from 'lucide-react';
+import { Import, Pencil, Settings, Sparkles, Megaphone, Info, GraduationCap, PanelLeftOpen, Undo2, Redo2, Waypoints, Filter } from 'lucide-react';
 
 // -- Store and Hook Imports --
 import { useAppSettingsActions } from '@/lib/stores/appSettingsStore';
@@ -24,12 +24,13 @@ interface GeneralCommandArgs {
    onToggleDrawer: () => void;
    onOpenSettings: () => void;
    onImportFile: () => void;
+   featureImports: ScopedCommand[];
 }
 
-export function useGeneralCommands({ onToggleEditMode, onToggleDrawer, onOpenSettings, onImportFile }: GeneralCommandArgs): ScopedCommand[] {
+export function useGeneralCommands({ onToggleEditMode, onToggleDrawer, onOpenSettings, onImportFile, featureImports }: GeneralCommandArgs): ScopedCommand[] {
    const { t: t } = useTranslation();
    const { toggleNavigator } = useAppSettingsActions();
-   const { requestDrawerImport, requestDrawerFilters } = useAppGeneralStateActions();
+   const { requestDrawerFilters } = useAppGeneralStateActions();
    const openSettingsSection = useOpenSettingsSection();
    const { deviceType } = useDeviceType();
    // The jump-to-a-tutorial picker only earns a slot when there's something to start (empty until the real
@@ -51,10 +52,7 @@ export function useGeneralCommands({ onToggleEditMode, onToggleDrawer, onOpenSet
          { id: 'startTutorial', scope: 'global' as const, label: t('CommandPalette.commands.startTutorial'), keywords: ['tutorial', 'start', 'learn', 'lesson', 'teach', 'guide', 'run'], icon: GraduationCap, group: t('Common.general'), pageId: 'startTutorial' },
       ] : []),
       { id: 'importFile', scope: 'global', label: t('CommandPalette.commands.importFile'), keywords: ['import', 'file', 'load', 'open', '.cotm'], icon: Import, group: t('Common.general'), action: onImportFile },
-      // Routes to the DRAWER's PDF-capable picker (via the store signal), not the sheet importer - only
-      // the drawer import accepts `.pdf`. Signals through the store like the board actions, so it needs
-      // no prop threading; the side-panel Drawer opens its file input in response.
-      { id: 'importPdf', scope: 'global', label: t('CommandPalette.commands.importPdf'), keywords: ['import', 'pdf', 'rulebook', 'document', 'load'], icon: FileText, group: t('Common.general'), action: requestDrawerImport },
+      ...featureImports,
       // Undo/Redo route themselves (drawer / board / character), so they show in any workspace.
       { id: 'undo', scope: 'global', label: t('CommandPalette.commands.undo'), keywords: ['undo', 'revert', 'back'], icon: Undo2, group: t('Common.general'), action: undoActiveContext },
       { id: 'redo', scope: 'global', label: t('CommandPalette.commands.redo'), keywords: ['redo', 'forward'], icon: Redo2, group: t('Common.general'), action: redoActiveContext },

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 // -- Other Library Imports --
 import type { DragStartEvent } from '@dnd-kit/core';
-import { FileType, Folder as FolderIcon, LayoutGrid, NotebookPen } from 'lucide-react';
+import { Folder as FolderIcon, LayoutGrid, NotebookPen } from 'lucide-react';
 
 // -- Component Imports --
 import { DragIdentityPill } from '@/components/molecules/DragIdentityPill';
@@ -12,19 +12,23 @@ import { DragIdentityPill } from '@/components/molecules/DragIdentityPill';
 import { getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
-import { getOrCreatePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 
 // -- Utils Imports --
 import { getItemTypeIconComponent } from '@/lib/utils/drawer-icons';
 import { mapItemToStorableInfo } from '@/lib/utils/dnd';
 import { plainText } from '@/lib/utils/plainText';
+import { byTabType } from '@/features/ui/byTabType';
 
 // -- Type Imports --
+import type { FeatureUi } from '@/features/ui/featureUi';
+import type { TabType } from '@/lib/workspaceKind/tabTypes';
 import type { DragKind } from '@/lib/utils/dragFeedback';
 import type { DrawerItem, Folder } from '@/lib/types/drawer';
 import type { Card, Tracker } from '@/lib/types/character';
 import type { Journal } from '@/lib/types/board';
+
+const FEATURE_IDENTITIES: Partial<Record<TabType, FeatureUi['dragIdentity']>> = byTabType('dragIdentity');
 
 /** Inputs for {@link buildDragIdentity}. */
 interface BuildDragIdentityParams {
@@ -62,10 +66,8 @@ export function buildDragIdentity({ kind, active, sheetItem, untitledLabel }: Bu
          const title = getOrCreateNoteInstance(tab.id).getState().note?.title;
          return <DragIdentityPill icon={NotebookPen} label={title?.trim() || untitledLabel} />;
       }
-      if (tab?.type === 'pdf') {
-         const title = getOrCreatePdfInstance(tab.id).getState().doc?.title;
-         return <DragIdentityPill icon={FileType} label={title?.trim() || untitledLabel} />;
-      }
+      const identity = tab && FEATURE_IDENTITIES[tab.type]?.(tab.id);
+      if (identity) return <DragIdentityPill icon={identity.icon} label={identity.name?.trim() || untitledLabel} />;
       const character = getOrCreateInstance(String(active.id)).getState().character;
       // A character tab: crest from its resolved game.
       return <DragIdentityPill game={character?.game ?? null} label={character?.name?.trim() || untitledLabel} />;

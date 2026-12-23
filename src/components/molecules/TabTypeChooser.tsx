@@ -6,11 +6,10 @@ import { GameCard } from '@/components/molecules/GameCard';
 import { WorkspaceCard } from '@/components/molecules/workspace-picker/WorkspaceCard';
 import { BoardVignette } from '@/components/molecules/workspace-picker/BoardVignette';
 import { NoteVignette } from '@/components/molecules/workspace-picker/NoteVignette';
-import { PdfWorkspaceCard } from '@/components/molecules/workspace-picker/PdfWorkspaceCard';
-import { MapWorkspaceCard } from '@/components/molecules/workspace-picker/MapWorkspaceCard';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { FEATURE_UI } from '@features/ui';
 
 // -- Store Imports --
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
@@ -23,7 +22,7 @@ import type { GameSystem } from '@/lib/types/drawer';
 
 /*
  * The shared tab-TYPE chooser: a Character Sheet section (one card per game, on `GameCard`) and a Workspaces
- * section of premium full-bleed vignette cards (board, note, PDF import, and map). One click creates AND
+ * section of premium full-bleed vignette cards (board, note, then each feature's own). One click creates AND
  * activates that tab - no select step, no separate commit. Used by both the landing MainMenu and the New
  * Tab dialog, so the two surfaces never drift.
  */
@@ -80,7 +79,7 @@ export function TabTypeChooser({ onChoose }: TabTypeChooserProps) {
             </div>
          </section>
 
-         {/* Workspaces: board, note, and PDF as premium vignette cards - the distinct second family of tab types. */}
+         {/* Workspaces: board, note, and each feature as premium vignette cards - the distinct second family of tab types. */}
          <section className="flex flex-col gap-3">
             <h3 className="text-sm font-semibold text-muted-foreground">{t('Tabs.newTabDialog.workspaceType')}</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -100,8 +99,7 @@ export function TabTypeChooser({ onChoose }: TabTypeChooserProps) {
                   onClick={pickNote}
                   vignette={<NoteVignette />}
                />
-               <PdfWorkspaceCard onChoose={onChoose} />
-               <MapWorkspaceCard onChoose={onChoose} />
+               {FEATURE_UI.map(({ type, WorkspaceCard: FeatureCard }) => <FeatureCard key={type} onChoose={onChoose} />)}
             </div>
          </section>
       </div>

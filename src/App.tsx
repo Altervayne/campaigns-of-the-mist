@@ -5,10 +5,10 @@ import { ThemeClassManager } from '@/components/providers/ThemeClassManager';
 import { CardPaletteClassManager } from '@/components/providers/CardPaletteClassManager';
 import { NewerVersionGate } from '@/components/providers/NewerVersionGate';
 import { AppStartManagerProvider } from '@/components/providers/AppStartManager';
+import { FeatureProviders } from '@/components/providers/FeatureProviders';
 import { ActiveCharacterStoreProvider } from '@/lib/character/ActiveCharacterStoreProvider';
 import { ActiveBoardStoreProvider } from '@/lib/board/ActiveBoardStoreProvider';
 import { ActiveNoteStoreProvider } from '@/lib/notes/ActiveNoteStoreProvider';
-import { ActivePdfStoreProvider } from '@/lib/pdf/ActivePdfStoreProvider';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { DevPreviewWarning, IS_DEV_PREVIEW } from '@/components/DevPreviewWarning';
 import { AnnouncementBanner } from '@/components/AnnouncementBanner';
@@ -78,15 +78,14 @@ export default function App() {
                 until a note tab is opened: it resolves null under a character/board tab or
                 the menu, so the app behaves identically for the other tab kinds. */}
             <ActiveNoteStoreProvider>
-              {/* Parallel resolution layer for the active pdf store (PDF workspace). Inert until a
-                  pdf tab is opened: it resolves null under any other tab kind or the menu. */}
-              <ActivePdfStoreProvider>
+              {/* The parallel layer of each feature that has one, inert until a tab of its own is opened. */}
+              <FeatureProviders>
                 <AppStartManagerProvider>
                   <ErrorBoundary>
                     <AppContent />
                   </ErrorBoundary>
                 </AppStartManagerProvider>
-              </ActivePdfStoreProvider>
+              </FeatureProviders>
             </ActiveNoteStoreProvider>
           </ActiveBoardStoreProvider>
         </ActiveCharacterStoreProvider>

@@ -44,10 +44,9 @@ import { TabViewLoading } from '@/components/molecules/TabViewLoading';
 // -- Store and Hook Imports --
 import { useCharacterStore, useCharacterActions } from '@/lib/stores/characterStore';
 import { useActiveWorkspaceDrawerItemId } from '@/hooks/useActiveWorkspaceDrawerItemId';
+import { useFeatureDocuments } from '@/hooks/useFeatureDocuments';
 import { useActiveBoardInstance } from '@/lib/board/ActiveBoardStoreContext';
 import { useActiveNoteInstance } from '@/lib/notes/ActiveNoteStoreContext';
-import { useActivePdfInstance } from '@/lib/pdf/ActivePdfStoreContext';
-import { useActiveMapId } from '@/lib/stores/mapStore';
 import { useIsBootHydrating } from '@/lib/character/characterPersistence';
 import { useActiveSheetZoom, useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { useCommandPaletteActions } from '@/hooks/useCommandPaletteActions';
@@ -70,11 +69,9 @@ function DesktopWorkspacePage() {
    // 3-way pointer park guarantees it), so the render order below is unambiguous.
    const activeBoard = useActiveBoardInstance();
    const activeNote = useActiveNoteInstance();
-   const activePdf = useActivePdfInstance();
-   // Maps use a singleton store rather than a per-tab context; a non-null active id means a map tab is active.
-   const activeMapId = useActiveMapId();
+   const featureDocuments = useFeatureDocuments();
    // The active workspace's saved drawer item, if any - drives the sidebar's single Find-in-Drawer button.
-   const findInDrawerItemId = useActiveWorkspaceDrawerItemId({ note: activeNote, pdf: activePdf, board: activeBoard, map: activeMapId });
+   const findInDrawerItemId = useActiveWorkspaceDrawerItemId({ note: activeNote, board: activeBoard, features: featureDocuments });
    const isBootHydrating = useIsBootHydrating();
    const { updateCharacterName, addStatus, addStoryTag, addPortrait, addJournal } = useCharacterActions();
 
@@ -216,7 +213,7 @@ function DesktopWorkspacePage() {
 
    // The one copy of the surface precedence: the sidebar's action set and the surface switch below both
    // dispatch on it, so they can never disagree about which surface is showing.
-   const activeWindow = resolveActiveWindow({ hasPdf: !!activePdf, hasNote: !!activeNote, hasBoard: !!activeBoard, hasMap: activeMapId !== null, hasCharacter: !!character });
+   const activeWindow = resolveActiveWindow({ hasPdf: !!featureDocuments.pdf, hasNote: !!activeNote, hasBoard: !!activeBoard, hasMap: !!featureDocuments.map, hasCharacter: !!character });
    const activeKind = ACTIVE_WINDOW_KIND[activeWindow];
    // The sheet is not deferred and takes its props from this page, so it has its own branch below, which
    // re-tests `character` only to narrow it non-null.

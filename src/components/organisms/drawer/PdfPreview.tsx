@@ -17,6 +17,7 @@ import { isPlaceholderPdf } from '@/lib/pdf/pdfPlaceholder';
 import { PREVIEW_PAGE_WIDTH } from '@/components/molecules/drawer/drawerPreviewStage';
 
 // -- Type Imports --
+import type { DrawerItem } from '@/lib/types/drawer';
 import type { PdfDocument } from '@/lib/types/pdf';
 
 // Resolved once (the type is constant), so the glyph tracks the drawer icon without minting a
@@ -77,8 +78,9 @@ function PdfGlyphFace({ pdf }: { pdf: PdfDocument }) {
  * the hover actions menu (top-right): the page count, a needs-file marker for a placeholder awaiting its
  * file, then the annotated marker. All read from the record - no async, no dependence on which face shows.
  */
-export function PdfPreviewBadges({ pdf }: { pdf: PdfDocument }) {
+export function PdfPreviewBadges({ item }: { item: DrawerItem }) {
    const { t } = useTranslation();
+   const pdf = item.content as PdfDocument;
    const pageCount = typeof pdf?.pageCount === 'number' && pdf.pageCount > 0 ? pdf.pageCount : 0;
    return (
       <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-col items-start gap-1.5">
@@ -108,8 +110,9 @@ export function PdfPreviewBadges({ pdf }: { pdf: PdfDocument }) {
  * stage overlay ({@link PdfPreviewBadges}), so they never scale with the card. Guarded so an odd record
  * renders a fallback rather than throwing.
  */
-export function PdfPreview({ pdf, drawerItemId, onReady }: { pdf: PdfDocument; drawerItemId?: string; onReady?: () => void }) {
-   const coverHash = usePdfCoverBackfill(pdf, drawerItemId ?? null);
+export function PdfPreview({ item, onReady }: { item: DrawerItem; onReady?: () => void }) {
+   const pdf = item.content as PdfDocument;
+   const coverHash = usePdfCoverBackfill(pdf, item.id);
    const { url: coverUrl, isLoading: coverLoading } = useAssetObjectUrl(coverHash);
    // A cover is still coming when a pdf with bytes has no cover hash yet (deriving), or its hash is set but the
    // blob is still reading. A byteless placeholder never gets one, so its glyph is the final face.

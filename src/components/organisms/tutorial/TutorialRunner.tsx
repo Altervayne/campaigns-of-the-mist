@@ -11,7 +11,6 @@ import { useTutorialStore, returnToEntryPoint } from '@/lib/tutorial/tutorialSto
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
-import { useMapStore } from '@/lib/stores/mapStore';
 import { useNavigatorStore } from '@/lib/navigator/navigatorStore';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 import { getActiveCharacterStore } from '@/lib/character/characterStoreRegistry';
@@ -28,6 +27,7 @@ import { resolveShellSteps } from '@/lib/tutorial/resolveShellSteps';
 import { getTutorialProfile } from '@/lib/tutorial/tutorialConfig';
 import { seedDemo, teardownDemo } from '@/lib/tutorial/demo/demoContentHandler';
 import { captureChromeSnapshot, restoreChromeSnapshot } from '@/lib/tutorial/chromeSnapshot';
+import { FEATURE_UI } from '@features/ui';
 import type { TutorialStep } from '@/lib/tutorial/tutorialTypes';
 import type { DemoHandle } from '@/lib/tutorial/demo/demoContentHandler';
 import type { ChromeSnapshot } from '@/lib/tutorial/chromeSnapshot';
@@ -179,9 +179,8 @@ export default function TutorialRunner() {
          };
          // A gate may read a store outside the app-level trio: the ACTIVE character store (create a status,
          // story tag, card, journal, or portrait), the ACTIVE note store (type into the note body), the
-         // Navigator (crawl a caret to grow `expandedIds`), or the singleton MAP store (place a POI, draw a
-         // region/path, descend a level). Subscribe to each, else those mutations fire on a store nothing here
-         // listens to and the gate never advances.
+         // Navigator (crawl a caret to grow `expandedIds`), or the store of a feature. Subscribe to each,
+         // else those mutations fire on a store nothing here listens to and the gate never advances.
          const characterStore = getActiveCharacterStore();
          const noteStore = getActiveNoteStore();
          const unsubscribers = [
@@ -189,7 +188,7 @@ export default function TutorialRunner() {
             useAppSettingsStore.subscribe(check),
             useTabManagerStore.subscribe(check),
             useNavigatorStore.subscribe(check),
-            useMapStore.subscribe(check),
+            ...FEATURE_UI.map(({ tutorial }) => tutorial?.subscribe(check) ?? NOOP),
             ...(characterStore ? [characterStore.subscribe(check)] : []),
             ...(noteStore ? [noteStore.subscribe(check)] : []),
          ];

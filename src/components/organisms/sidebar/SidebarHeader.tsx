@@ -9,13 +9,12 @@ import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { byTabType } from '@/features/ui/byTabType';
 
 // -- Component Imports --
 import { CharacterUndoRedoControls } from '../../molecules/CharacterUndoRedoControls';
 import { BoardUndoRedoControls } from '../../molecules/BoardUndoRedoControls';
 import { NoteUndoRedoControls } from '../../molecules/NoteUndoRedoControls';
-import { PdfUndoRedoControls } from '../../molecules/PdfUndoRedoControls';
-import { MapUndoRedoControls } from '../../molecules/MapUndoRedoControls';
 
 // -- Constants --
 import { ACTIVE_WINDOW_KIND } from '@/lib/character/activeWindow';
@@ -23,15 +22,14 @@ import { ACTIVE_WINDOW_KIND } from '@/lib/character/activeWindow';
 // -- Type Imports --
 import type { ComponentType } from 'react';
 import type { ActiveWindow } from '@/lib/character/activeWindow';
-import type { TabType } from '@/lib/character/tabManagerStore';
+import type { PerTabType } from '@/features/ui/featureUi';
 
 /** The undo/redo control of each kind of tab. */
-const UNDO_REDO_CONTROLS: Record<TabType, ComponentType<{ isCollapsed: boolean }>> = {
+const UNDO_REDO_CONTROLS: PerTabType<ComponentType<{ isCollapsed: boolean }>> = {
    character: CharacterUndoRedoControls,
    board: BoardUndoRedoControls,
    note: NoteUndoRedoControls,
-   pdf: PdfUndoRedoControls,
-   map: MapUndoRedoControls,
+   ...byTabType('UndoRedoControls'),
 };
 
 interface SidebarHeaderProps {

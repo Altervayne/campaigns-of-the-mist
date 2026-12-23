@@ -2,24 +2,25 @@
 import { CharacterTab } from './CharacterTab';
 import { BoardTab } from './BoardTab';
 import { NoteTab } from './NoteTab';
-import { PdfTab } from './PdfTab';
-import { MapTab } from './MapTab';
+
+// -- Local Imports --
+import { byTabType } from '@/features/ui/byTabType';
 
 // -- Type Imports --
 import type { ComponentType } from 'react';
-import type { OpenTab, TabType } from '@/lib/character/tabManagerStore';
+import type { PerTabType } from '@/features/ui/featureUi';
+import type { OpenTab } from '@/lib/character/tabManagerStore';
 
 interface TabProps {
    tab: OpenTab;
    isActive: boolean;
 }
 
-const TABS: Record<TabType, ComponentType<TabProps>> = {
+const TABS: PerTabType<ComponentType<TabProps>> = {
    character: CharacterTab,
    board: BoardTab,
    note: NoteTab,
-   pdf: PdfTab,
-   map: MapTab,
+   ...byTabType('Tab'),
 };
 
 /**
@@ -32,5 +33,5 @@ const TABS: Record<TabType, ComponentType<TabProps>> = {
  */
 export function Tab({ tab, isActive }: TabProps) {
    const KindTab = TABS[tab.type];
-   return <KindTab tab={tab} isActive={isActive} />;
+   return KindTab && <KindTab tab={tab} isActive={isActive} />;
 }

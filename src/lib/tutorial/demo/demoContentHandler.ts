@@ -8,7 +8,6 @@ import { disposeNoteInstance, getOrCreateNoteInstance } from '@/lib/notes/noteSt
 import { restoreActivePointers, useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { WORKSPACE_KEY } from '@/lib/character/workspaceSession';
 import { useDrawerStore } from '@/lib/stores/drawerStore';
-import { useMapStore } from '@/lib/stores/mapStore';
 import { rebuildFolderTree, whenFolderTreeSettled } from '@/lib/drawer/drawerFolderTree';
 
 // -- Local Imports --
@@ -16,14 +15,14 @@ import { createDemoCharacter } from './demoCharacter';
 import { createDemoBoard } from './demoBoard';
 import { createDemoNote } from './demoNote';
 import { createDemoDrawer } from './demoDrawer';
-import { createDemoMap } from './demoMap';
 import { createDemoPortalGraph } from './demoPortalGraph';
 import { disposeDemoBoard, installDemoBoard } from './demoBoardBackend';
 import { disposeDemoNote, installDemoNote } from './demoNoteBackend';
 import { disposeDemoDrawer, installDemoDrawer } from './demoDrawerBackend';
-import { disposeDemoMap, installDemoMap } from './demoMapBackend';
+import { restoreWorkspaceBytes } from './restoreWorkspaceBytes';
+import { FEATURE_UI } from '@features/ui';
 import { createDrawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
-import { DEMO_BOARD_ID, DEMO_CHARACTER_ID, DEMO_MAP_ID, DEMO_NOTE_ID, isDemoId } from './demoSentinels';
+import { DEMO_BOARD_ID, DEMO_CHARACTER_ID, DEMO_NOTE_ID, isDemoId } from './demoSentinels';
 
 // -- Type Imports --
 import type { OpenTab } from '@/lib/character/tabManagerStore';
@@ -43,10 +42,7 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  *   memory and reaches Dexie for nothing.
  * - The demo PORTAL GRAPH is a mixed graph: two demo boards (the board backend) plus a demo note (a sibling
  *   in-memory `noteRepository` backend), so the whole thing crawls and jumps entirely in memory.
- * - A demo MAP takes the board's persist-then-resync seam, but its store is a module SINGLETON (only the
- *   active map tab is resident), not a per-id registry instance: its whole node tree hydrates into a per-id
- *   in-memory `mapRepository` backend keyed by the sentinel node prefix, and the singleton's own `point()`
- *   load path drives it. Teardown re-points the singleton at the prior tab (or the menu) and drops the backend.
+ * - A FEATURE seeds and tears down its own demo, under the same guarantee.
  * - The demo DRAWER is the odd one out: the drawer is a global singleton tree, not a per-id entity, so it
  *   cannot be a sentinel-keyed backend. It is a whole-repository READ-ONLY overlay behind a module flag - the
  *   drawer's read functions route to an in-memory fixture while the flag is on. It is NOT a tab (the drawer is
@@ -59,6 +55,9 @@ import type { OpenTab } from '@/lib/character/tabManagerStore';
  * `localStorage` workspace bytes - so even a driven beat that DOES persist (a menu-park, a re-activate, or a
  * portal jump that opens a note tab, all of which call `persistWorkspace`) can never leave a demo tab behind.
  */
+
+/** The demo of the feature that teaches `kind`, if any. */
+const featureDemo = (kind: DemoKind) => FEATURE_UI.find(({ tutorial }) => tutorial?.demo.kind === kind)?.tutorial?.demo;
 
 /** The kind of demo content a tutorial seeds; matches `TutorialDefinition.needsDemo`. */
 export type DemoKind = 'character' | 'board' | 'note' | 'portal-graph' | 'drawer' | 'map';
@@ -104,7 +103,8 @@ export async function seedDemo(kind: DemoKind): Promise<DemoHandle> {
    if (kind === 'note') return seedDemoNote(prior, priorWorkspaceRaw);
    if (kind === 'portal-graph') return seedDemoPortalGraph(prior, priorWorkspaceRaw);
    if (kind === 'drawer') return seedDemoDrawer(prior, priorWorkspaceRaw);
-   if (kind === 'map') return seedDemoMap(prior, priorWorkspaceRaw);
+   const feature = featureDemo(kind);
+   if (feature) return feature.seed(prior, priorWorkspaceRaw);
    return seedDemoCharacter(prior, priorWorkspaceRaw);
 }
 
@@ -200,59 +200,6 @@ async function seedDemoPortalGraph(prior: PriorWorkspace, priorWorkspaceRaw: str
    };
 }
 
-/** Resolves once the map singleton has loaded `mapId` (the async node load `point` fires can't be awaited directly). */
-function whenMapReady(mapId: string): Promise<void> {
-   return new Promise((resolve) => {
-      const settled = () => useMapStore.getState().status === 'ready' && useMapStore.getState().map?.id === mapId;
-      if (settled()) return resolve();
-      const unsubscribe = useMapStore.subscribe(() => {
-         if (settled()) {
-            unsubscribe();
-            resolve();
-         }
-      });
-   });
-}
-
-/** Seeds the demo MAP: a fixture in the in-memory map backend, loaded through the singleton's own `point` path. */
-async function seedDemoMap(prior: PriorWorkspace, priorWorkspaceRaw: string | null): Promise<DemoHandle> {
-   // Load the whole tree into the per-id in-memory backend, then inject the tab (raw setState, so `localStorage`
-   // is untouched) - carrying the root name as the tab title so the title-sync subscription skips its persist.
-   const fixture = createDemoMap();
-   const rootName = fixture.maps.find((node) => node.parentMapId === null)?.name;
-   installDemoMap(fixture);
-   useTabManagerStore.setState({
-      openTabs: [...prior.openTabs, { id: DEMO_MAP_ID, type: 'map', title: rootName }],
-      activeTabId: DEMO_MAP_ID,
-   });
-   // Park every registry for a map tab and point the singleton map store at the demo - the same load path a real
-   // map takes, only the repositories read/write memory for these ids, never Dexie. Await the async node load.
-   restoreActivePointers({ id: DEMO_MAP_ID, type: 'map' });
-   await whenMapReady(DEMO_MAP_ID);
-
-   return { kind: 'map', entities: [], prior, priorWorkspaceRaw };
-}
-
-/**
- * Tears the demo MAP down: re-point the singleton at the prior tab (raw setState bypasses `closeTab`, which reads
- * `db.items` and deletes subtrees), which also flushes the demo camera through the routed in-memory no-op; then
- * forget the demo tab's descent memory, drop the backend, and re-assert the prior workspace bytes verbatim.
- */
-async function teardownDemoMap(handle: DemoHandle): Promise<void> {
-   useTabManagerStore.setState({ openTabs: handle.prior.openTabs, activeTabId: handle.prior.activeTabId });
-   const priorTab = handle.prior.openTabs.find((tab) => tab.id === handle.prior.activeTabId) ?? null;
-   restoreActivePointers(priorTab); // a non-map prior points the map store at null, clearing the demo
-   useMapStore.getState().actions.forgetMapNav(DEMO_MAP_ID);
-   disposeDemoMap();
-
-   try {
-      if (handle.priorWorkspaceRaw === null) localStorage.removeItem(WORKSPACE_KEY);
-      else localStorage.setItem(WORKSPACE_KEY, handle.priorWorkspaceRaw);
-   } catch {
-      // localStorage unavailable: nothing was persisted, nothing to restore.
-   }
-}
-
 /**
  * Seeds the demo DRAWER: a routed overlay, not a tab. It opens the backend's session (installing the fixture)
  * and swaps in a fresh command engine, re-derives the folder-tree cache FROM that fixture - the routed
@@ -315,12 +262,7 @@ async function teardownDemoDrawer(handle: DemoHandle): Promise<void> {
 
    // Belt-and-suspenders: re-assert the exact prior workspace bytes. The read-only overlay never persists, but
    // this keeps every teardown path identical.
-   try {
-      if (handle.priorWorkspaceRaw === null) localStorage.removeItem(WORKSPACE_KEY);
-      else localStorage.setItem(WORKSPACE_KEY, handle.priorWorkspaceRaw);
-   } catch {
-      // localStorage unavailable: nothing was persisted, nothing to restore.
-   }
+   restoreWorkspaceBytes(handle.priorWorkspaceRaw);
 }
 
 /**
@@ -336,8 +278,9 @@ export async function teardownDemo(handle: DemoHandle): Promise<void> {
       await teardownDemoDrawer(handle);
       return;
    }
-   if (handle.kind === 'map') {
-      await teardownDemoMap(handle);
+   const feature = featureDemo(handle.kind);
+   if (feature) {
+      await feature.teardown(handle);
       return;
    }
 
@@ -362,10 +305,5 @@ export async function teardownDemo(handle: DemoHandle): Promise<void> {
       }
    }
 
-   try {
-      if (handle.priorWorkspaceRaw === null) localStorage.removeItem(WORKSPACE_KEY);
-      else localStorage.setItem(WORKSPACE_KEY, handle.priorWorkspaceRaw);
-   } catch {
-      // localStorage unavailable: nothing was persisted, nothing to restore.
-   }
+   restoreWorkspaceBytes(handle.priorWorkspaceRaw);
 }

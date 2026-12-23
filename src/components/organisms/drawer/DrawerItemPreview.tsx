@@ -25,8 +25,6 @@ import { StoryTagTrackerCard } from '@/components/organisms/trackers/StoryTagTra
 import { CharacterSheetPreview } from '@/components/molecules/CharacterSheetPreview';
 import { StoryThemeTrackerCard } from '@/components/organisms/trackers/StoryThemeTracker';
 import { NoteMarkdown } from '@/components/molecules/NoteMarkdown';
-import { PdfPreview, PdfPreviewBadges } from '@/components/organisms/drawer/PdfPreview';
-import { MapPreview } from '@/components/organisms/drawer/MapPreview';
 import { ChallengeCardPreview } from '@/components/organisms/drawer/ChallengeCardPreview';
 import { RollTableReadView } from '@/components/organisms/board/items/rolltable/RollTableReadView';
 import { computeEntryLabels, normalizeRollTableContent } from '@/lib/rolltable/rollTableDisplay';
@@ -44,16 +42,18 @@ import { boardContentBounds, itemCenter } from '@/lib/board/boardMiniMap';
 import { boardBackgroundStyle } from '@/lib/board/boardBackgroundStyle';
 import { gridBackground } from '@/lib/board/gridStyle';
 import { hexTile } from '@/lib/board/hexGrid';
+import { FEATURE_UI } from '@features/ui';
 
 // -- Type Imports --
-import type { DrawerItem, Folder as FolderType } from '@/lib/types/drawer';
+import type { FeatureDrawerPreview } from '@/features/ui/featureUi';
+import type { DrawerItem, Folder as FolderType, GeneralItemType } from '@/lib/types/drawer';
 import type { Board, ConnectionBoardContent, Journal, Note, PinBoardContent, PostItBoardContent, PostItNote, Viewport, ZoneBoardContent } from '@/lib/types/board';
 import type { RollTableContent } from '@/lib/rolltable/types';
-import type { PdfDocument } from '@/lib/types/pdf';
-import type { MapReferenceContent } from '@/lib/types/drawer';
 
-
-
+/** The previews of this build's features. An item of an absent one takes the unavailable-preview placeholder. */
+const FEATURE_PREVIEWS: Partial<Record<GeneralItemType, FeatureDrawerPreview>> = Object.fromEntries(
+   FEATURE_UI.map(({ drawerPreview }) => [drawerPreview.itemType, drawerPreview]),
+);
 
 /** The board's default note color, mirrored from the post-it item (a color-less note reads amber). */
 const SCHEMATIC_POSTIT_COLOR = '#fde68a';
@@ -365,13 +365,14 @@ export function DrawerItemPreview({
    const drawerReady = useDrawerReady();
    const deferred = lazy && (!hasBeenVisible || !drawerReady);
 
-   // PDF covers, map images, and portrait cards decode after mount, so the snapshot must stay under the
+   const { Preview: FeaturePreview, Badges: FeatureBadges } = FEATURE_PREVIEWS[item.type] ?? {};
+
+   // Feature previews and portrait cards decode after mount, so the snapshot must stay under the
    // spinner until it has actually painted - not just mounted. Synchronous types are ready as soon as they
    // mount. `painted` flips on the async preview's own load signal and resets when a recycled card shows a
    // new item.
    const isAsyncPreview =
-      item.type === 'PDF' ||
-      item.type === 'MAP' ||
+      FeaturePreview !== undefined ||
       (item.content && 'cardType' in item.content && item.content.cardType === 'IMAGE_CARD');
    const [painted, setPainted] = useState(false);
    // Reset readiness during render when a recycled card shows a new item, so a stale `painted` never
@@ -447,12 +448,8 @@ export function DrawerItemPreview({
             return <RollTablePreview table={content as RollTableContent} />;
          }
 
-         if (type === 'PDF') {
-            return <PdfPreview pdf={content as PdfDocument} drawerItemId={item.id} onReady={markPainted} />;
-         }
-
-         if (type === 'MAP') {
-            return <MapPreview rootMapId={(content as MapReferenceContent).rootMapId} onReady={markPainted} />;
+         if (FeaturePreview) {
+            return <FeaturePreview item={item} onReady={markPainted} />;
          }
       }
 
@@ -493,8 +490,8 @@ export function DrawerItemPreview({
    // small the card scales; the other types carry their meta inside the preview.
    const stageOverlay = deferred
       ? undefined
-      : item.type === 'PDF'
-         ? <PdfPreviewBadges pdf={item.content as PdfDocument} />
+      : FeatureBadges
+         ? <FeatureBadges item={item} />
          : item.type === 'FULL_BOARD'
             ? <BoardPreviewBadge count={(item.content as Board).items.filter((boardItem) => boardItem.kind !== 'connection').length} />
             : undefined;

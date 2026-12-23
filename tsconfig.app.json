@@ -20,7 +20,8 @@
     /* Path aliases */
     "paths": {
       "@/*": ["./src/*"],
-      "@features": ["./src/features/full.ts"]
+      "@features": ["./src/features/full.ts"],
+      "@features/ui": ["./src/features/ui/full.ts"]
     },
 
     /* Linting */

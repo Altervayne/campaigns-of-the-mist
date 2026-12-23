@@ -6,16 +6,22 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
-import { Layers, X, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp, Stamp, Spline, Ruler, Lock, Link2, PackageOpen } from 'lucide-react';
+import { Layers, X, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp, Stamp, Spline, Ruler, Lock, Link2, PackageOpen, FileUp, Save, Map as MapIcon } from 'lucide-react';
+
+// -- Utils Imports --
+import { exportActiveMap } from '@/lib/maps/exportActiveMap';
 
 // -- Store and Hook Imports --
 import { useMapStore } from '@/lib/stores/mapStore';
+import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
 // -- Type Imports --
+import type { FeatureCommands, FeatureUi } from '@/features/ui/featureUi';
 import type { ScopedCommand } from '@/hooks/useCommandPaletteActions';
 
-export function useMapCommands(): ScopedCommand[] {
+export function useMapCommands({ saveMapToDrawer }: Parameters<FeatureUi['useCommands']>[0]): FeatureCommands {
    const { t: t } = useTranslation();
+   const { createMapTab } = useTabManagerActions();
 
    // The selected region drives the Extract/Link commands (map scope): both need a region selected in Edit mode,
    // and Extract additionally needs an owned region with content. Reactive so the commands appear/vanish live.
@@ -25,7 +31,7 @@ export function useMapCommands(): ScopedCommand[] {
    const showMapLinkRegion = !!mapSelectedRegionId && mapRegionEditable;
    const showMapExtractRegion = showMapLinkRegion && mapExtractableRegionIds.includes(mapSelectedRegionId);
 
-   return [
+   const own: ScopedCommand[] = [
       // Map-tab scoped (shown only on a map tab). They drive the singleton map store non-reactively: the
       // region tool arms a drag-to-draw, and up-one-level ascends (a no-op at the root).
       { id: 'mapRegionTool', scope: 'map', label: t('CommandPalette.commands.mapRegionTool'), keywords: ['region', 'area', 'nest', 'child', 'draw', 'map'], icon: SquareDashedMousePointer, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.setTool('region') },
@@ -47,4 +53,15 @@ export function useMapCommands(): ScopedCommand[] {
          { id: 'mapLinkRegion', scope: 'map' as const, label: t('CommandPalette.commands.mapLinkRegion'), keywords: ['link', 'region', 'area', 'existing', 'reference', 'connect', 'map'], icon: Link2, group: t('CommandPalette.groups.map'), action: () => useMapStore.getState().actions.requestRegionOp('link', mapSelectedRegionId) },
       ] : []),
    ];
+
+   return {
+      own,
+      newTab: [
+         { id: 'newMap', scope: 'global', label: t('CommandPalette.commands.newMap'), keywords: ['tab', 'new', 'map', 'territory', 'battlemap', 'image'], icon: MapIcon, group: t('CommandPalette.groups.tabs'), action: () => { void createMapTab(); } },
+      ],
+      export: [
+         { id: 'exportMap', scope: 'map', label: t('CommandPalette.commands.exportMap'), keywords: ['export', 'map', 'save', 'file', '.cotm'], icon: FileUp, group: t('CommandPalette.groups.export'), action: () => exportActiveMap(t) },
+         { id: 'saveMapToDrawer', scope: 'map', label: t('CommandPalette.commands.saveMapToDrawer'), keywords: ['save', 'drawer', 'store', 'persist', 'map'], icon: Save, group: t('CommandPalette.groups.export'), action: saveMapToDrawer },
+      ],
+   };
 }
