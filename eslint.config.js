@@ -106,6 +106,16 @@ export default defineConfig([
       'max-lines': 'off',
     },
   },
+  // Same guard for the per-domain command palette hooks and the hook that composes them.
+  {
+    files: [
+      'src/hooks/command-palette/**/*.{ts,tsx}',
+      'src/hooks/useCommandPaletteActions.ts',
+    ],
+    rules: {
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+    },
+  },
   // Same guard for the decomposed WorkspacePage: the page, its workspace/sheet regions, and its hooks
   // stay small.
   {
