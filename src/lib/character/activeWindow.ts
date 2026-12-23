@@ -4,8 +4,21 @@
  * of once per reader.
  */
 
+// -- Type Imports --
+import type { TabType } from '@/lib/workspaceKind/tabTypes';
+
 /** The surfaces the workspace can show. */
 export type ActiveWindow = 'MAIN_MENU' | 'PLAY_AREA' | 'BOARD' | 'NOTE' | 'PDF' | 'MAP';
+
+/** The kind of tab each surface shows, `null` for the menu. */
+export const ACTIVE_WINDOW_KIND: Record<ActiveWindow, TabType | null> = {
+   MAIN_MENU: null,
+   PLAY_AREA: 'character',
+   BOARD: 'board',
+   NOTE: 'note',
+   PDF: 'pdf',
+   MAP: 'map',
+};
 
 /** The inputs, as plain booleans - the resolver stays free of the store shapes behind them. */
 export interface ActiveWindowInputs {

@@ -1,5 +1,5 @@
 // -- React Imports --
-import { lazy, Suspense, useRef } from 'react';
+import { Suspense, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Custom Hooks --
@@ -11,7 +11,7 @@ import { useCharacterSheetFileImport } from '@/hooks/character-sheet/useCharacte
 import { useCharacterSheetExport } from '@/hooks/character-sheet/useCharacterSheetExport';
 import { useCharacterSheetUndoRedo } from '@/hooks/character-sheet/useCharacterSheetUndoRedo';
 import { useCardDialogState } from '@/hooks/character-sheet/useCardDialogState';
-import { importBoardView, importNoteView, importPdfView, importMapView, usePrefetchTabChunks } from '@/hooks/character-sheet/useLazyTabViews';
+import { usePrefetchTabChunks } from '@/hooks/character-sheet/useLazyTabViews';
 import { useNavigatorShortcut } from '@/hooks/character-sheet/useNavigatorShortcut';
 import { useSheetChromeState } from '@/hooks/character-sheet/useSheetChromeState';
 
@@ -21,7 +21,7 @@ import { AnimatePresence } from 'framer-motion';
 
 // -- Utils Imports --
 import { customCollisionDetection } from '@/lib/utils/dnd';
-import { resolveActiveWindow } from '@/lib/character/activeWindow';
+import { ACTIVE_WINDOW_KIND, resolveActiveWindow } from '@/lib/character/activeWindow';
 
 // -- Component Imports --
 import { CharacterSheetSurface } from '@/components/organisms/character-sheet/CharacterSheetSurface';
@@ -29,6 +29,7 @@ import { WorkspaceContentOverlays } from '@/components/organisms/workspace/Works
 import { WorkspaceDrawerRegion } from '@/components/organisms/workspace/WorkspaceDrawerRegion';
 import { WorkspaceDialogStack } from '@/components/organisms/workspace/WorkspaceDialogStack';
 import { WorkspaceDragOverlayLayer } from '@/components/organisms/workspace/WorkspaceDragOverlayLayer';
+import { WORKSPACE_VIEWS } from '@/components/organisms/workspace/workspaceViews';
 import { DiceTrayPanel } from '@/components/organisms/dice/DiceTrayPanel';
 import { ElementWindowHost } from '@/components/organisms/element-window/ElementWindowHost';
 import { SidebarMenu } from '@/components/organisms/SidebarMenu';
@@ -51,13 +52,6 @@ import { useIsBootHydrating } from '@/lib/character/characterPersistence';
 import { useActiveSheetZoom, useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { useCommandPaletteActions } from '@/hooks/useCommandPaletteActions';
 import { useNoteMarkdownIO } from '@/hooks/useNoteMarkdownIO';
-
-// Both surfaces resolve from their own deferred chunk (see `useLazyTabViews` for why, and for the
-// on-idle prefetch that warms them). The `.then` unwrap is because both modules are named exports.
-const NoteView = lazy(() => importNoteView().then((m) => ({ default: m.NoteView })));
-const BoardView = lazy(() => importBoardView().then((m) => ({ default: m.BoardView })));
-const PdfView = lazy(() => importPdfView().then((m) => ({ default: m.PdfView })));
-const MapWorkspace = lazy(() => importMapView().then((m) => ({ default: m.MapWorkspace })));
 
 function DesktopWorkspacePage() {
    // ==================
@@ -203,7 +197,7 @@ function DesktopWorkspacePage() {
    // Sheet-zoom gestures (Ctrl/Cmd+wheel over the scroller, Ctrl/Cmd +/-/0). Character tabs only.
    useSheetZoomShortcuts(sheetScrollRef, character ? activeTabId : null);
 
-   // Warm the note + board lazy chunks on idle, so the first tab open doesn't cold-block on its fetch.
+   // Warm the deferred tab views on idle, so the first tab open doesn't cold-block on its fetch.
    usePrefetchTabChunks();
 
 
@@ -221,9 +215,13 @@ function DesktopWorkspacePage() {
    const droppableMeasuringStrategy = sheetZoom !== 1 ? MeasuringStrategy.BeforeDragging : MeasuringStrategy.Always;
 
    // The one copy of the surface precedence: the sidebar's action set and the surface switch below both
-   // dispatch on it, so they can never disagree about which surface is showing. The switch re-tests
-   // `character` on the play-area branch only to narrow it non-null for the sheet.
+   // dispatch on it, so they can never disagree about which surface is showing.
    const activeWindow = resolveActiveWindow({ hasPdf: !!activePdf, hasNote: !!activeNote, hasBoard: !!activeBoard, hasMap: activeMapId !== null, hasCharacter: !!character });
+   const activeKind = ACTIVE_WINDOW_KIND[activeWindow];
+   // The sheet is not deferred and takes its props from this page, so it has its own branch below, which
+   // re-tests `character` only to narrow it non-null.
+   const deferredKind = activeKind === 'character' ? null : activeKind;
+   const DeferredView = deferredKind && WORKSPACE_VIEWS[deferredKind].View;
 
    return (
       <DndContext sensors={sensors} onDragOver={handleDragOver} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={customCollisionDetection} measuring={{ droppable: { strategy: droppableMeasuringStrategy } }}>
@@ -281,23 +279,11 @@ function DesktopWorkspacePage() {
                {/* Content area: own positioning context for the absolutely-filled
                    sheet/menu so they sit below the strip rather than over it. */}
                <div className="relative flex-1 min-h-0">
-                  { activeWindow === 'PDF' ? (
-                     <Suspense fallback={<TabViewLoading kind="pdf" />}>
-                        <PdfView />
+                  { deferredKind && DeferredView ? (
+                     <Suspense fallback={<TabViewLoading kind={deferredKind} />}>
+                        <DeferredView />
                      </Suspense>
-                  ) : activeWindow === 'NOTE' ? (
-                     <Suspense fallback={<TabViewLoading kind="note" />}>
-                        <NoteView />
-                     </Suspense>
-                  ) : activeWindow === 'BOARD' ? (
-                     <Suspense fallback={<TabViewLoading kind="board" />}>
-                        <BoardView />
-                     </Suspense>
-                  ) : activeWindow === 'MAP' ? (
-                     <Suspense fallback={<TabViewLoading kind="map" />}>
-                        <MapWorkspace />
-                     </Suspense>
-                  ) : activeWindow === 'PLAY_AREA' && character ? (
+                  ) : activeKind === 'character' && character ? (
                      <CharacterSheetSurface
                         scrollRef={sheetScrollRef}
                         character={character}
@@ -326,7 +312,7 @@ function DesktopWorkspacePage() {
 
                   <WorkspaceContentOverlays
                      activeDragItem={activeDragItem}
-                     isBoardActive={!!activeBoard || !!activeNote || !!activePdf || activeMapId !== null}
+                     isBoardActive={deferredKind !== null}
                      isIncompatibleComponentDrag={isIncompatibleComponentDrag}
                      isFileDragActive={isFileDragActive}
                      hasCharacter={!!character}

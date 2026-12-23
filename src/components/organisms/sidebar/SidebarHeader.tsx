@@ -17,8 +17,22 @@ import { NoteUndoRedoControls } from '../../molecules/NoteUndoRedoControls';
 import { PdfUndoRedoControls } from '../../molecules/PdfUndoRedoControls';
 import { MapUndoRedoControls } from '../../molecules/MapUndoRedoControls';
 
+// -- Constants --
+import { ACTIVE_WINDOW_KIND } from '@/lib/character/activeWindow';
+
 // -- Type Imports --
+import type { ComponentType } from 'react';
 import type { ActiveWindow } from '@/lib/character/activeWindow';
+import type { TabType } from '@/lib/character/tabManagerStore';
+
+/** The undo/redo control of each kind of tab. */
+const UNDO_REDO_CONTROLS: Record<TabType, ComponentType<{ isCollapsed: boolean }>> = {
+   character: CharacterUndoRedoControls,
+   board: BoardUndoRedoControls,
+   note: NoteUndoRedoControls,
+   pdf: PdfUndoRedoControls,
+   map: MapUndoRedoControls,
+};
 
 interface SidebarHeaderProps {
    isCollapsed: boolean;
@@ -26,17 +40,19 @@ interface SidebarHeaderProps {
    onToggleCollapse: () => void;
 }
 
-// The rail header: title + collapse toggle, then the context undo/redo control switched on the active window
+// The rail header: title + collapse toggle, then the context undo/redo control of the active kind of tab
 // (a PDF's control drives its annotation history).
 export function SidebarHeader({ isCollapsed, activeWindow, onToggleCollapse }: SidebarHeaderProps) {
    const { t } = useTranslation();
+   const activeKind = ACTIVE_WINDOW_KIND[activeWindow];
+   const UndoRedoControls = activeKind && UNDO_REDO_CONTROLS[activeKind];
 
    return (
       <motion.section layout transition={{ duration: 0.2 }} className="w-full">
          <motion.div layout className={cn(
             "flex w-full items-center px-2",
             isCollapsed ? "justify-center" : "justify-between",
-            activeWindow === 'MAIN_MENU' && "pb-2 border-b-2 border-border"
+            activeKind === null && "pb-2 border-b-2 border-border"
          )}>
             {!isCollapsed && <h2 className="text-lg font-bold">{t('WorkspacePage.SidebarMenu.sidebarTitle')}</h2>}
 
@@ -45,33 +61,9 @@ export function SidebarHeader({ isCollapsed, activeWindow, onToggleCollapse }: S
             </div>
          </motion.div>
 
-         { activeWindow === 'PLAY_AREA' &&
+         { UndoRedoControls &&
             <div className="py-2 border-b-2 border-border">
-               <CharacterUndoRedoControls isCollapsed={isCollapsed} />
-            </div>
-         }
-
-         { activeWindow === 'BOARD' &&
-            <div className="py-2 border-b-2 border-border">
-               <BoardUndoRedoControls isCollapsed={isCollapsed} />
-            </div>
-         }
-
-         { activeWindow === 'NOTE' &&
-            <div className="py-2 border-b-2 border-border">
-               <NoteUndoRedoControls isCollapsed={isCollapsed} />
-            </div>
-         }
-
-         { activeWindow === 'PDF' &&
-            <div className="py-2 border-b-2 border-border">
-               <PdfUndoRedoControls isCollapsed={isCollapsed} />
-            </div>
-         }
-
-         { activeWindow === 'MAP' &&
-            <div className="py-2 border-b-2 border-border">
-               <MapUndoRedoControls isCollapsed={isCollapsed} />
+               <UndoRedoControls isCollapsed={isCollapsed} />
             </div>
          }
       </motion.section>
