@@ -2,12 +2,8 @@
 import { useEffect } from 'react';
 
 // -- Local Imports --
-import { isPeriodicSweepWarranted, runSweep, PERIODIC_INTERVAL_MS } from '@/lib/assets/assetGarbageCollector';
-import { isPeriodicPdfSweepWarranted, runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
-import { isPeriodicMapSweepWarranted, runMapSweep } from '@/lib/maps/mapGarbageCollector';
-import { isPeriodicMapTileSweepWarranted, runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
-import { isMapTileEvictionWarranted, runMapTileEviction } from '@/lib/maps/mapTileEviction';
-import { useMapStore } from '@/lib/stores/mapStore';
+import { SWEEPS } from '@/features/sweeps';
+import { PERIODIC_INTERVAL_MS } from '@/lib/assets/assetGarbageCollector';
 import { runWhenIdle } from '@/lib/utils/idle';
 
 /*
@@ -26,13 +22,12 @@ export function useAssetGarbageCollection(): void {
          pendingIdle = runWhenIdle(() => {
             void (async () => {
                try {
-                  if (await isPeriodicSweepWarranted()) await runSweep('periodic');
-                  if (await isPeriodicPdfSweepWarranted()) await runPdfSweep('periodic');
-                  if (await isPeriodicMapSweepWarranted()) await runMapSweep('periodic');
-                  if (await isPeriodicMapTileSweepWarranted()) await runMapTileSweep('periodic');
-                  // Orphans reclaimed first; then, under pressure, trim the working set, sparing the open map.
-                  if (await isMapTileEvictionWarranted()) {
-                     await runMapTileEviction('periodic', useMapStore.getState().map?.imageAssetHash ?? null);
+                  for (const { isWarranted, run } of SWEEPS) {
+                     if (await isWarranted()) await run('periodic');
+                  }
+                  // Trimming reads the storage left in use, so it waits for every sweep.
+                  for (const { evict } of SWEEPS) {
+                     if (evict && (await evict.isWarranted())) await evict.run('periodic');
                   }
                } catch {
                   // Swallowed: GC must never surface into the session; the next tick retries.

@@ -7,13 +7,9 @@ import toast from 'react-hot-toast';
 
 // -- Store and Hook Imports --
 import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
-import { runSweep, estimateStorageUsage } from '@/lib/assets/assetGarbageCollector';
+import { SWEEPS } from '@/features/sweeps';
+import { estimateStorageUsage } from '@/lib/assets/assetGarbageCollector';
 import { isStoragePersisted } from '@/lib/storage/persistentStorage';
-import { runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
-import { runMapSweep } from '@/lib/maps/mapGarbageCollector';
-import { runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
-import { runMapTileEviction } from '@/lib/maps/mapTileEviction';
-import { useMapStore } from '@/lib/stores/mapStore';
 import { clearWorkspace } from '@/lib/character/workspaceSession';
 import { clearAllDrawerData } from '@/lib/drawer/drawerRepository';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
@@ -115,18 +111,12 @@ export function useDataSettingsActions() {
    const handleReclaimImageSpace = async () => {
       setIsReclaiming(true);
       try {
-         // Reclaim images, PDFs, and map images + tiles together: parallel collectors, one combined readout.
-         const [images, pdfs, maps, tiles] = await Promise.all([
-            runSweep('manual'),
-            runPdfSweep('manual'),
-            runMapSweep('manual'),
-            runMapTileSweep('manual'),
-         ]);
-         // Orphans cleared; now trim the full-res tile cache if still over the cap, sparing the open map.
-         const evicted = await runMapTileEviction('manual', useMapStore.getState().map?.imageAssetHash ?? null);
-         const deleted = images.deleted + pdfs.deleted + maps.deleted + tiles.deleted + evicted.deleted;
-         const reclaimedBytes =
-            images.reclaimedBytes + pdfs.reclaimedBytes + maps.reclaimedBytes + tiles.reclaimedBytes + evicted.reclaimedBytes;
+         // Parallel sweeps, one combined readout.
+         const results = await Promise.all(SWEEPS.map(({ run }) => run('manual')));
+         // Trimming reads the storage left in use, so it waits for every sweep.
+         for (const { evict } of SWEEPS) if (evict) results.push(await evict.run('manual'));
+         const deleted = results.reduce((total, result) => total + result.deleted, 0);
+         const reclaimedBytes = results.reduce((total, result) => total + result.reclaimedBytes, 0);
          setStorageUsageBytes(await estimateStorageUsage());
          setStoragePersisted(await isStoragePersisted());
          if (deleted > 0) {

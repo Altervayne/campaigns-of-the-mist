@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import type { TabType } from '@/lib/workspaceKind/tabTypes';
 import type { FullMap } from '@/lib/types/map';
 import type { PdfDocument } from '@/lib/types/pdf';
+import type { SweepResult } from '@/lib/assets/assetGarbageCollector';
 import type { ExportedTagChannel } from '@/lib/utils/export-import';
 import type { WorkspaceKind } from '@/lib/workspaceKind/workspaceKind';
 
@@ -29,6 +30,20 @@ export interface FeatureDrawer {
    readonly importMap?: (tree: FullMap, parentFolderId: string | null, tags?: ExportedTagChannel) => Promise<string>;
    /** Downloads a map with its images and tags. */
    readonly exportMap?: (rootMapId: string, drawerItemId: string) => Promise<void>;
+   /** Deletes a map with everything on it, and its drawer item. Not undoable. */
+   readonly deleteMap?: (rootMapId: string, drawerItemId: string) => Promise<void>;
+}
+
+/** What makes a sweep run: the app starting, the user asking, or the timer of a long session. */
+export type SweepReason = 'startup' | 'manual' | 'periodic';
+
+/** Deletes the stored files of one kind that nothing uses any more. */
+export interface DataSweep {
+   readonly run: (reason: SweepReason) => Promise<SweepResult>;
+   /** Whether a periodic tick has a reason to run it. */
+   readonly isWarranted: () => Promise<boolean>;
+   /** Trims files that can be made again, once the unused ones are gone. */
+   readonly evict?: Pick<DataSweep, 'run' | 'isWarranted'>;
 }
 
 export interface Feature {
@@ -37,4 +52,6 @@ export interface Feature {
    /** Fetches the chunk of its tab surface. */
    readonly loadView: () => Promise<{ default: ComponentType }>;
    readonly drawer?: FeatureDrawer;
+   /** The sweeps of the files it stores. Read them from `SWEEPS`. */
+   readonly sweeps?: readonly DataSweep[];
 }

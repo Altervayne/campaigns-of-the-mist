@@ -10,9 +10,9 @@ import toast from 'react-hot-toast';
 import { useDrawerStore, useDrawerActions } from '@/lib/stores/drawerStore';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 
-// -- Drawer / Map Data Layer Imports --
+// -- Drawer Data Layer Imports --
+import { FEATURE_DRAWER } from '@/features/drawer';
 import { getItem } from '@/lib/drawer/drawerRepository';
-import { deleteMapDrawerItem } from '@/lib/maps/mapDrawerItem';
 
 // -- Type Imports --
 import type { PendingDrawerItem } from '@/lib/stores/drawerStore';
@@ -65,15 +65,18 @@ function isPendingTarget(target: ActiveActionTarget | undefined): target is Pend
  * undo would restore only the item row and orphan the map aggregate. Closes an open tab for the map first
  * (so the singleton stops rendering rows about to be reaped), then reaps the whole subtree + the item row.
  * Intentionally NON-undoable. A `MAP` item somehow lacking its `rootMapId` falls back to a plain row delete.
+ * Throws in a build without maps: removing only the item would leave a map nothing leads to.
  */
 async function deleteMapItemTarget(itemId: string): Promise<void> {
+   const { deleteMap } = FEATURE_DRAWER;
+   if (!deleteMap) throw new Error('This build has no maps.');
    const item = await getItem(itemId);
    const rootMapId = (item?.content as { rootMapId?: string } | undefined)?.rootMapId;
    if (!rootMapId) return useDrawerStore.getState().actions.deleteItem(itemId);
    if (useTabManagerStore.getState().openTabs.some((tab) => tab.id === rootMapId)) {
       useTabManagerStore.getState().actions.dropMapTab(rootMapId);
    }
-   await deleteMapDrawerItem(rootMapId, itemId);
+   await deleteMap(rootMapId, itemId);
 }
 
 

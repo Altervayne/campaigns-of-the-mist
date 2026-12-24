@@ -33,11 +33,7 @@ import { runCharacterBoot } from '@/lib/character/tabManagerStore';
 import { ensureMenuFallbackInstance } from '@/lib/character/characterStoreRegistry';
 
 // -- Asset garbage collection --
-import { runSweep } from '@/lib/assets/assetGarbageCollector';
-import { runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
-import { runMapSweep } from '@/lib/maps/mapGarbageCollector';
-import { runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
-import { runMapTileEviction } from '@/lib/maps/mapTileEviction';
+import { SWEEPS } from '@/features/sweeps';
 import { useAssetGarbageCollection } from '@/hooks/useAssetGarbageCollection';
 import { runWhenIdle } from '@/lib/utils/idle';
 
@@ -125,17 +121,14 @@ export const AppStartManagerProvider = ({ children }: { children: React.ReactNod
          }
          await runCharacterBoot();
 
-         // Reclaim orphaned image + PDF + map assets once boot has settled, scheduled on idle so it
+         // Reclaim orphaned assets once boot has settled, scheduled on idle so it
          // never blocks first paint. A GC failure must never break boot; swallow it and
          // let the next trigger retry.
          runWhenIdle(() => {
-            void runSweep('startup').catch(() => {});
-            void runPdfSweep('startup').catch(() => {});
-            void runMapSweep('startup').catch(() => {});
-            // Orphan tiles go first, then the working set is trimmed under pressure (no map open yet at boot).
-            void runMapTileSweep('startup')
-               .then(() => runMapTileEviction('startup'))
-               .catch(() => {});
+            // Each on its own: orphans go first, then what is left is trimmed under pressure.
+            for (const { run, evict } of SWEEPS) {
+               void run('startup').then(() => evict?.run('startup')).catch(() => {});
+            }
             // Request persistence so stored data is not silently evictable; best-effort, failure ignored.
             void ensurePersistentStorage().catch(() => {});
          });

@@ -39,7 +39,7 @@ import { hasDrawerItemCapability } from '@/lib/drawer/drawerItemCapabilities';
 // -- Utils Imports --
 import { exportFolder } from '@/lib/utils/export-import';
 import { canExportPdfMarkup, exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
-import { deleteMapDrawerItem } from '@/lib/maps/mapDrawerItem';
+import { FEATURE_DRAWER } from '@/features/drawer';
 
 // -- Utils Imports --
 import { readSafeAreaInsetBottom } from '@/lib/utils/safeArea';
@@ -208,8 +208,11 @@ export default function MobileDrawerContextMenu({
 			} else if (item?.type === 'MAP') {
 				// A MAP item reaps its whole map tree through the reference-aware, NON-undoable path (the generic
 				// item delete would restore only the row and orphan the map). No map tab is ever open on mobile.
+				// Without maps it is refused: removing only the item would leave a map nothing leads to.
+				const { deleteMap } = FEATURE_DRAWER;
+				if (!deleteMap) throw new Error('This build has no maps.');
 				const rootMapId = (item.content as { rootMapId?: string }).rootMapId;
-				if (rootMapId) await deleteMapDrawerItem(rootMapId, target.id);
+				if (rootMapId) await deleteMap(rootMapId, target.id);
 				else await deleteItem(target.id);
 				toast.success(t('Notifications.drawer.itemDeleted'));
 			} else {
