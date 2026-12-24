@@ -44,7 +44,7 @@ export function MobileJournalBookmarkSheet({
    return (
       <MobileBottomSheet isOpen={isOpen} onClose={onClose}>
          <div className="p-4 pb-3 border-b border-border">
-            <h2 className="text-lg font-semibold">{t('BoardView.journalBookmarks')}</h2>
+            <h2 className="type-section-title">{t('BoardView.journalBookmarks')}</h2>
          </div>
 
          <Scroller className="max-h-[60dvh]" viewportClassName="p-2 pb-safe">

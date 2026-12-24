@@ -25,7 +25,7 @@ export default function OnboardingWelcome({ onNext, onSkip }: OnboardingWelcomeP
 			</div>
 
 			{/* Title */}
-			<h1 className="text-2xl font-bold text-center mb-4">
+			<h1 className="type-document-title text-center mb-4">
 				{t('MobileOnboarding.welcome.title')}
 			</h1>
 

@@ -96,7 +96,7 @@ export default function MobileCardPaletteEditor({ onBack }: MobileCardPaletteEdi
 					<IconButton variant="ghost" size="lg" onClick={handleBack} className="h-10 w-10 p-0">
 						<ChevronLeft className="h-8 w-8" />
 					</IconButton>
-					<span className="min-w-0 flex-1 truncate text-lg font-semibold">{draft.name}</span>
+					<span className="min-w-0 flex-1 truncate type-document-title">{draft.name}</span>
 					<Button onClick={saveCardPaletteDraft} disabled={!dirty} className="h-10 shrink-0 cursor-pointer">
 						<Save className="mr-1 h-4 w-4" />{t('SettingsDialog.themes.saveChanges')}
 					</Button>
@@ -166,7 +166,7 @@ export default function MobileCardPaletteEditor({ onBack }: MobileCardPaletteEdi
 			{/* Dirty-guard on leave: discard the draft and go, or stay. A clean draft leaves directly. */}
 			<MobileBottomSheet isOpen={confirmLeave} onClose={() => setConfirmLeave(false)}>
 				<div className="p-4 pb-3 border-b border-border">
-					<h2 className="text-lg font-semibold">{t('SettingsDialog.themes.discardTitle')}</h2>
+					<h2 className="type-section-title">{t('SettingsDialog.themes.discardTitle')}</h2>
 					<p className="text-sm text-muted-foreground mt-2">{t('SettingsDialog.cardPalettes.discardBody')}</p>
 				</div>
 				<div className="p-4">

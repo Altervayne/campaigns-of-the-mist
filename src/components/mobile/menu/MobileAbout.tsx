@@ -44,7 +44,7 @@ export default function MobileAbout({ onBack }: MobileAboutProps) {
 						</IconButton>
 					)}
 					<div className="flex-1">
-						<h2 className="text-2xl font-bold">{t('InfoDialog.title')}</h2>
+						<h2 className="type-document-title">{t('InfoDialog.title')}</h2>
 					</div>
 				</div>
 				<p className="text-sm text-muted-foreground">

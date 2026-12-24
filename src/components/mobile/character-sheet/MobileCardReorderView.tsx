@@ -109,7 +109,7 @@ export function MobileCardReorderView({ items, isMobileFABMode, isLeftHanded, on
 			>
 				{/* Header */}
 				<div className="flex items-center justify-center mb-2 sticky top-0 bg-background z-10 pb-2">
-					<h2 className="text-lg font-semibold">{t('MobileCharacterSheet.cardOverview')}</h2>
+					<h2 className="type-section-title">{t('MobileCharacterSheet.cardOverview')}</h2>
 				</div>
 
 				{/* Drag-sortable item list */}

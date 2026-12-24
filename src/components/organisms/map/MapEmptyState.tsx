@@ -37,7 +37,7 @@ export function MapEmptyState({ onImport, onAssemble }: { onImport: (file: File)
                <ImagePlus className="h-7 w-7" />
             </span>
             <div className="flex flex-col gap-1">
-               <span className="text-lg font-semibold text-foreground">{t('MapView.empty.title')}</span>
+               <span className="type-page-title text-foreground">{t('MapView.empty.title')}</span>
                <span className="text-sm text-muted-foreground">{t('MapView.empty.subtitle')}</span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">

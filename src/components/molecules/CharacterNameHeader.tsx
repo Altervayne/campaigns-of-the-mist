@@ -24,7 +24,7 @@ export function CharacterNameHeader({ name, onCommit, placeholder }: CharacterNa
             type="text"
             value={localName}
             onChange={(e) => setLocalName(e.target.value)}
-            className="text-2xl text-popover-foreground font-bold bg-transparent focus:outline-none w-full"
+            className="type-document-title text-popover-foreground bg-transparent focus:outline-none w-full"
             placeholder={placeholder}
          />
       </header>

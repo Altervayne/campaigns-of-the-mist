@@ -65,7 +65,7 @@ export function MobileJournalPagesSheet({
    return (
       <MobileBottomSheet isOpen={isOpen} onClose={onClose} fullHeight>
          <div className="p-4 pb-3 border-b border-border">
-            <h2 className="text-lg font-semibold">{t('BoardView.journalPages')}</h2>
+            <h2 className="type-section-title">{t('BoardView.journalPages')}</h2>
          </div>
 
          <Scroller className="flex-1 min-h-0" viewportClassName="p-2 pb-safe">

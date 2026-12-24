@@ -47,7 +47,7 @@ export default function MobileAnnouncements({ onBack }: MobileAnnouncementsProps
 						</IconButton>
 					)}
 					<div className="flex-1">
-						<h2 className="text-2xl font-bold">{t('SettingsShell.sections.announcements')}</h2>
+						<h2 className="type-document-title">{t('SettingsShell.sections.announcements')}</h2>
 					</div>
 				</div>
 				<p className="text-sm text-muted-foreground">

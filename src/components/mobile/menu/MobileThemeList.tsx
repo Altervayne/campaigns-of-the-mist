@@ -233,7 +233,7 @@ export function MobileThemeList({ onOpenEditor }: MobileThemeListProps) {
          {/* Rename: a bottom-sheet prompt with an autofocused input. */}
          <MobileBottomSheet isOpen={renamingId !== null} onClose={() => setRenamingId(null)}>
             <div className="p-4 pb-3 border-b border-border">
-               <h2 className="text-lg font-semibold">{t('SettingsDialog.themes.rename')}</h2>
+               <h2 className="type-section-title">{t('SettingsDialog.themes.rename')}</h2>
             </div>
             <div className="p-4 space-y-4">
                <Input
@@ -258,7 +258,7 @@ export function MobileThemeList({ onOpenEditor }: MobileThemeListProps) {
          {/* Delete: a bottom-sheet confirm; deleting the active custom falls back to a preset. */}
          <MobileBottomSheet isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)}>
             <div className="p-4 pb-3 border-b border-border">
-               <h2 className="text-lg font-semibold">{t('SettingsDialog.themes.deleteConfirmTitle')}</h2>
+               <h2 className="type-section-title">{t('SettingsDialog.themes.deleteConfirmTitle')}</h2>
                <p className="text-sm text-muted-foreground mt-2">{t('SettingsDialog.themes.deleteConfirmDescription', { name: pendingDelete?.name ?? '' })}</p>
             </div>
             <div className="p-4">

@@ -48,7 +48,7 @@ export default function MobileSaveToDrawerSheet({
 	return (
 		<MobileBottomSheet isOpen={isOpen} onClose={handleCancel}>
 			<div className="p-4 pb-3 border-b border-border">
-				<h2 className="text-lg font-semibold">
+				<h2 className="type-section-title">
 					{t('MobileSaveToDrawerSheet.title')}
 				</h2>
 			</div>

@@ -30,7 +30,7 @@ export function NoteRePointDialog({ count, onPick, onClose }: NoteRePointDialogP
       <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
          <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
             <DialogHeader className="border-b border-border px-4 py-3">
-               <DialogTitle className="pr-6 text-sm">{t('NoteView.linkRepair.pickerHeader', { count })}</DialogTitle>
+               <DialogTitle className="type-name pr-6 font-semibold">{t('NoteView.linkRepair.pickerHeader', { count })}</DialogTitle>
             </DialogHeader>
             <LinkTargetList onPick={onPick} />
          </DialogContent>

@@ -169,7 +169,7 @@ export default function MobileAddCard({ onBack, onConfirm, mode, cardData, game,
 				>
 					<ChevronLeft className="h-5 w-5" />
 				</IconButton>
-				<h1 className="text-xl font-bold">
+				<h1 className="type-document-title">
 					{mode === 'create' ? t('CreateCardDialog.title') : t('CreateCardDialog.editTitle')}
 				</h1>
 			</header>

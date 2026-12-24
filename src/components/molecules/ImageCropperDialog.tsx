@@ -76,7 +76,7 @@ export function ImageCropperDialog({ imageUrl, bitmap, aspect, onCancel, onCompl
             >
                {/* Header: title + a live preview of the crop in its own shape. */}
                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
-                  <DialogTitle className="text-base">{t('ImageCropper.title')}</DialogTitle>
+                  <DialogTitle className="type-section-title max-sm:px-0 sm:pr-0">{t('ImageCropper.title')}</DialogTitle>
                   <DestinationPreview imageUrl={imageUrl} region={region} rotation={rotation} source={bitmap} />
                </div>
 
@@ -127,7 +127,7 @@ export function ImageCropperDialog({ imageUrl, bitmap, aspect, onCancel, onCompl
          <DialogContent showCloseButton={false} className="max-w-3xl gap-0 overflow-hidden p-0">
             {/* Header: title + a live preview of the crop in its own shape. */}
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-               <DialogTitle className="text-base">{t('ImageCropper.title')}</DialogTitle>
+               <DialogTitle className="type-section-title max-sm:px-0 sm:pr-0">{t('ImageCropper.title')}</DialogTitle>
                <DestinationPreview imageUrl={imageUrl} region={region} rotation={rotation} source={bitmap} />
             </div>
 

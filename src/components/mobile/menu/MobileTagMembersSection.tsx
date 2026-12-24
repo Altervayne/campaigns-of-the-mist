@@ -71,7 +71,7 @@ export function MobileTagMembersSection({ tagId }: { tagId: string }) {
 
          <MobileBottomSheet isOpen={pickerOpen} onClose={() => setPickerOpen(false)}>
             <div className="p-4 pb-3 border-b border-border">
-               <h2 className="text-lg font-semibold">{t('SettingsDialog.tags.addMembers')}</h2>
+               <h2 className="type-section-title">{t('SettingsDialog.tags.addMembers')}</h2>
             </div>
             <div className="pb-safe">
                <TagMemberPicker tagId={tagId} memberIds={memberIds} />

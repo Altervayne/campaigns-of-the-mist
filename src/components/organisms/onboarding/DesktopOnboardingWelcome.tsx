@@ -22,7 +22,7 @@ export default function DesktopOnboardingWelcome({ onNext, onSkip }: DesktopOnbo
 				<OnboardingLogo className="w-full h-full" />
 			</div>
 
-			<h1 className="text-2xl font-bold mb-4">
+			<h1 className="type-document-title mb-4">
 				{t('MobileOnboarding.welcome.title')}
 			</h1>
 

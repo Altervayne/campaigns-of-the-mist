@@ -30,7 +30,7 @@ export function NavigatorRePointDialog({ count, onPick, onClose }: NavigatorRePo
       <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
          <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
             <DialogHeader className="border-b border-border px-4 py-3">
-               <DialogTitle className="pr-6 text-sm">{t('Navigator.rePoint.pickerHeader', { count })}</DialogTitle>
+               <DialogTitle className="type-name pr-6 font-semibold">{t('Navigator.rePoint.pickerHeader', { count })}</DialogTitle>
             </DialogHeader>
             <LinkTargetList onPick={onPick} />
          </DialogContent>

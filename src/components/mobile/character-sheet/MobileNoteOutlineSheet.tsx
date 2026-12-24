@@ -38,7 +38,7 @@ export function MobileNoteOutlineSheet({ isOpen, onClose, body, onJump }: Mobile
    return (
       <MobileBottomSheet isOpen={isOpen} onClose={onClose} fullHeight>
          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <h2 className="text-lg font-semibold text-foreground">{t('NoteView.outline.title')}</h2>
+            <h2 className="type-section-title text-foreground">{t('NoteView.outline.title')}</h2>
             <IconButton variant="ghost" size="sm" onClick={onClose} aria-label={t('Common.close')}>
                <X className="h-5 w-5" />
             </IconButton>

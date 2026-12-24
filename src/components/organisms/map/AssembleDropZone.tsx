@@ -35,7 +35,7 @@ export function AssembleDropZone({ empty, dragActive, onPick }: AssembleDropZone
                      <Layers className="h-7 w-7" />
                   </span>
                   <div className="flex flex-col gap-1">
-                     <span className="text-lg font-semibold text-foreground">{t('MapView.assemble.emptyTitle')}</span>
+                     <span className="type-page-title text-foreground">{t('MapView.assemble.emptyTitle')}</span>
                      <span className="text-sm text-muted-foreground">{t('MapView.assemble.emptySubtitle')}</span>
                   </div>
                   <button

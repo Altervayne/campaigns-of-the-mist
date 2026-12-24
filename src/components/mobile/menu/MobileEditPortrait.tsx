@@ -98,7 +98,7 @@ export default function MobileEditPortrait({ onBack }: MobileEditPortraitProps) 
                <IconButton variant="ghost" size="lg" onClick={onBack} className="h-10 w-10 p-0">
                   <ChevronLeft className="h-8 w-8" />
                </IconButton>
-               <span className="min-w-0 flex-1 truncate text-lg font-semibold">{t('MobileEditPortrait.title')}</span>
+               <span className="min-w-0 flex-1 truncate type-document-title">{t('MobileEditPortrait.title')}</span>
             </div>
          </div>
 
@@ -176,7 +176,7 @@ export default function MobileEditPortrait({ onBack }: MobileEditPortraitProps) 
          {/* Delete confirm. */}
          <MobileBottomSheet isOpen={confirmDelete} onClose={() => setConfirmDelete(false)}>
             <div className="p-4 pb-3 border-b border-border">
-               <h2 className="text-lg font-semibold">{t('MobileEditPortrait.deleteConfirmTitle')}</h2>
+               <h2 className="type-section-title">{t('MobileEditPortrait.deleteConfirmTitle')}</h2>
                <p className="text-sm text-muted-foreground mt-2">{t('MobileEditPortrait.deleteConfirmBody')}</p>
             </div>
             <div className="p-4">

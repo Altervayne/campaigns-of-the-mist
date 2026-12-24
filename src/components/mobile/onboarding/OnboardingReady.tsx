@@ -27,7 +27,7 @@ export default function OnboardingReady({ onComplete, onBack }: OnboardingReadyP
 			</div>
 
 			{/* Title */}
-			<h1 className="text-2xl font-bold text-center mb-4">
+			<h1 className="type-document-title text-center mb-4">
 				{t('MobileOnboarding.ready.title')}
 			</h1>
 

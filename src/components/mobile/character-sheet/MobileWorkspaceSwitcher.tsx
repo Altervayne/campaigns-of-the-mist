@@ -150,7 +150,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 				<div className="flex h-full flex-col pt-safe pb-safe" style={insetStyle}>
 					{/* Header */}
 					<div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-						<h2 className="text-lg font-semibold text-foreground">{t('Workspace.switcherTitle')}</h2>
+						<h2 className="type-section-title text-foreground">{t('Workspace.switcherTitle')}</h2>
 						<IconButton variant="ghost" size="sm" onClick={onClose} aria-label={t('Common.close')}>
 							<X className="h-5 w-5" />
 						</IconButton>
@@ -193,7 +193,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 			    side panel's transformed box. A create/import lands on the new sheet. */}
 			<MobileBottomSheet isOpen={isChooserOpen} onClose={() => setIsChooserOpen(false)} fullHeight>
 				<div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-					<h2 className="text-lg font-semibold text-foreground">{t('Workspace.newWorkspace')}</h2>
+					<h2 className="type-section-title text-foreground">{t('Workspace.newWorkspace')}</h2>
 					<IconButton variant="ghost" size="sm" onClick={() => setIsChooserOpen(false)} aria-label={t('Common.close')}>
 						<X className="h-5 w-5" />
 					</IconButton>
@@ -206,7 +206,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 			<MobileBottomSheet isOpen={pendingClose !== null} onClose={() => setPendingClose(null)}>
 				<div className="space-y-4 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
 					<div className="space-y-1">
-						<h2 className="text-lg font-semibold text-foreground">{confirmTitle}</h2>
+						<h2 className="type-section-title text-foreground">{confirmTitle}</h2>
 						<p className="text-sm text-muted-foreground">{confirmBody}</p>
 					</div>
 					<div className="flex gap-2">

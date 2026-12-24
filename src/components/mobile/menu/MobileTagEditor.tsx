@@ -80,7 +80,7 @@ export default function MobileTagEditor({ tagId, onBack }: MobileTagEditorProps)
 					<IconButton variant="ghost" size="lg" onClick={onBack} className="h-10 w-10 p-0">
 						<ChevronLeft className="h-8 w-8" />
 					</IconButton>
-					<span className="min-w-0 flex-1 truncate text-lg font-semibold">{previewTag.name}</span>
+					<span className="min-w-0 flex-1 truncate type-document-title">{previewTag.name}</span>
 				</div>
 			</div>
 

@@ -24,7 +24,7 @@ interface MobileCharacterNameHeaderProps {
  * edit rides the hook's unmount flush, keyed by `character.id` at the call site: a
  * character switch unmounts this header and flushes the pending name through the
  * `onCommit` captured at its last render, landing on the correct character. Mobile
- * styling differs from the shared desktop header (full-bleed bold input with a
+ * styling differs from the shared desktop header (full-bleed input with a
  * primary-tinted focus state and no drawer-tour anchor).
  */
 export function MobileCharacterNameHeader({ name, onCommit, placeholder, trigger, isLeftHanded = false }: MobileCharacterNameHeaderProps) {
@@ -45,7 +45,7 @@ export function MobileCharacterNameHeader({ name, onCommit, placeholder, trigger
 				onChange={(e) => setLocalName(e.target.value)}
 				className={cn(
 					// min-w-0 lets the input shrink below its intrinsic text width so the trigger stays in bounds.
-					"min-w-0 flex-1 text-2xl font-bold bg-transparent outline-none transition-colors",
+					"min-w-0 flex-1 type-document-title bg-transparent outline-none transition-colors",
 					"placeholder:text-muted-foreground/50",
 					"focus:text-primary"
 				)}

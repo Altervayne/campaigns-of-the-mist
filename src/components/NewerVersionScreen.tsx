@@ -47,7 +47,7 @@ export function NewerVersionScreen({ reason }: { reason: NewerVersionReason }) {
       >
          <Card className="w-full max-w-md">
             <CardHeader>
-               <CardTitle id="newer-version-title" className="text-xl">
+               <CardTitle id="newer-version-title" className="type-document-title">
                   {isUpgradedElsewhere ? t('NewerVersion.upgradedElsewhereTitle') : t('NewerVersion.newerInstalledTitle')}
                </CardTitle>
             </CardHeader>

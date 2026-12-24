@@ -28,7 +28,7 @@ export default function DesktopOnboardingLanguage({ onNext, onBack, onSkip }: De
 	return (
 		<div className="flex flex-col">
 			<div className="text-center mb-8">
-				<h1 className="text-2xl font-bold mb-2">
+				<h1 className="type-document-title mb-2">
 					{t('MobileOnboarding.language.title')}
 				</h1>
 				<p className="text-muted-foreground">

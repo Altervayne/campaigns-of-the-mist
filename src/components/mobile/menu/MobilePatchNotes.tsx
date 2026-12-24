@@ -64,7 +64,7 @@ export default function MobilePatchNotes({ onBack }: MobilePatchNotesProps) {
 						</IconButton>
 					)}
 					<div className="flex-1">
-						<h2 className="text-2xl font-bold">{t('PatchNotesDialog.title')}</h2>
+						<h2 className="type-document-title">{t('PatchNotesDialog.title')}</h2>
 					</div>
 				</div>
 				<p className="text-sm text-muted-foreground mb-4">

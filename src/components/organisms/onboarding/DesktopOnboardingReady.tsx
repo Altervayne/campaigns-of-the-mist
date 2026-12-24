@@ -24,7 +24,7 @@ export default function DesktopOnboardingReady({ onComplete, onBack }: DesktopOn
 				<ThumbsUp className="w-12 h-12 text-primary" />
 			</div>
 
-			<h1 className="text-2xl font-bold mb-4">
+			<h1 className="type-document-title mb-4">
 				{t('MobileOnboarding.ready.title')}
 			</h1>
 

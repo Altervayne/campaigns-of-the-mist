@@ -248,7 +248,7 @@ export function MobileCardPaletteList({ game, onOpenEditor }: { game: CardPalett
          {/* Rename: a bottom-sheet prompt with an autofocused input. */}
          <MobileBottomSheet isOpen={renamingId !== null} onClose={() => setRenamingId(null)}>
             <div className="p-4 pb-3 border-b border-border">
-               <h2 className="text-lg font-semibold">{t('SettingsDialog.cardPalettes.rename')}</h2>
+               <h2 className="type-section-title">{t('SettingsDialog.cardPalettes.rename')}</h2>
             </div>
             <div className="p-4 space-y-4">
                <Input
@@ -273,7 +273,7 @@ export function MobileCardPaletteList({ game, onOpenEditor }: { game: CardPalett
          {/* Delete: a bottom-sheet confirm; deleting the active palette falls the game back to Default. */}
          <MobileBottomSheet isOpen={pendingDelete !== null} onClose={() => setPendingDelete(null)}>
             <div className="p-4 pb-3 border-b border-border">
-               <h2 className="text-lg font-semibold">{t('SettingsDialog.cardPalettes.deleteConfirmTitle')}</h2>
+               <h2 className="type-section-title">{t('SettingsDialog.cardPalettes.deleteConfirmTitle')}</h2>
                <p className="text-sm text-muted-foreground mt-2">{t('SettingsDialog.cardPalettes.deleteConfirmDescription', { name: pendingDelete?.name ?? '' })}</p>
             </div>
             <div className="p-4">

@@ -44,7 +44,7 @@ export default function OnboardingTips({ onNext, onBack, onSkip }: OnboardingTip
 						<Lightbulb className="w-8 h-8 text-primary" />
 					</div>
 				</div>
-				<h1 className="text-2xl font-bold mb-2">
+				<h1 className="type-document-title mb-2">
 					{t('MobileOnboarding.tips.title')}
 				</h1>
 				<p className="text-muted-foreground">

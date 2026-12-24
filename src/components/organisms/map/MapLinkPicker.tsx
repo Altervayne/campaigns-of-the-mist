@@ -60,7 +60,7 @@ export function MapLinkPicker({ hostRootId, title, onPick, onClose }: MapLinkPic
       <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
          <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
             <DialogHeader className="border-b border-border px-4 py-3">
-               <DialogTitle className="pr-6 text-sm">{title}</DialogTitle>
+               <DialogTitle className="type-name pr-6 font-semibold">{title}</DialogTitle>
             </DialogHeader>
             <input
                autoFocus

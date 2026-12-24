@@ -90,7 +90,7 @@ export default function MobileFolderPicker({
 	return (
 		<MobileBottomSheet isOpen={isOpen} onClose={handleCancel} fullHeight>
                   <div className="p-4 pb-3 border-b border-border shrink-0">
-                     <h2 className="text-lg font-semibold">
+                     <h2 className="type-section-title">
                         {t('Drawer.Actions.selectFolder')}
                      </h2>
                   </div>

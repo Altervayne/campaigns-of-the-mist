@@ -224,7 +224,7 @@ export default function TutorialTooltip({
          )}
 
          <div className="pr-6">
-            <h3 className="text-lg font-semibold mb-2">{variant === 'bail' ? t('Common.skip') : t(titleKey)}</h3>
+            <h3 className="type-section-title mb-2">{variant === 'bail' ? t('Common.skip') : t(titleKey)}</h3>
             <p className="text-sm text-muted-foreground mb-4">
                {variant === 'bail' ? t('Tutorial.anchorMissing') : t(bodyKey)}
             </p>

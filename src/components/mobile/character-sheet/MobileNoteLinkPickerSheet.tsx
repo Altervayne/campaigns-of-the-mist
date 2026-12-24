@@ -37,7 +37,7 @@ export function MobileNoteLinkPickerSheet({ isOpen, getEditor, editSeed, onClose
    return (
       <MobileBottomSheet isOpen={isOpen} onClose={onClose} fullHeight>
          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <h2 className="text-lg font-semibold text-foreground">
+            <h2 className="type-section-title text-foreground">
                {editSeed ? t('NoteView.linkEdit.changeTarget') : t('NoteView.toolbar.insertLink')}
             </h2>
             <IconButton variant="ghost" size="sm" onClick={onClose} aria-label={t('Common.close')}>

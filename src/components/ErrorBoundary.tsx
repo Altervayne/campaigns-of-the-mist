@@ -122,7 +122,7 @@ function ErrorFallback({ error, resetError }: { error: Error; resetError?: () =>
                <div className="flex items-center gap-3">
                   <AlertTriangle className="h-8 w-8 text-destructive shrink-0" />
                   <div>
-                     <CardTitle className="text-2xl">Hey, something unexpected happened</CardTitle>
+                     <CardTitle className="type-document-title">Hey, something unexpected happened</CardTitle>
                      <CardDescription className="mt-1">
                         I'm sorry, but an unexpected error occurred. Please submit a bug report to the Tools of the Mist discord, while explaining what you were doing at the time of the error. You can try reloading the app to fix it.
                      </CardDescription>

@@ -41,7 +41,7 @@ interface MobileBottomSheetProps {
  * ```tsx
  * <MobileBottomSheet isOpen={isOpen} onClose={handleCancel}>
  *   <div className="p-4 pb-3 border-b border-border">
- *     <h2 className="text-lg font-semibold">{t('Drawer.Actions.addFolderTitle')}</h2>
+ *     <h2 className="type-section-title">{t('Drawer.Actions.addFolderTitle')}</h2>
  *   </div>
  *   <div className="p-4 space-y-4">{/* input + buttons *\/}</div>
  * </MobileBottomSheet>

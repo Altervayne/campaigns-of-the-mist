@@ -393,7 +393,7 @@ export default function MobileDrawerContextMenu({
             }}
          >
                   <div className="p-4 pb-3 border-b border-border">
-                     <h2 className="text-lg font-semibold">
+                     <h2 className="type-section-title">
                         {isFolder
                            ? t('Drawer.Actions.rename')
                            : t('Drawer.Actions.rename')}
@@ -446,7 +446,7 @@ export default function MobileDrawerContextMenu({
             fullHeight
          >
             <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-               <h2 className="text-lg font-semibold text-foreground">{t('Drawer.Actions.tags')}</h2>
+               <h2 className="type-section-title text-foreground">{t('Drawer.Actions.tags')}</h2>
                <IconButton
                   variant="ghost"
                   size="sm"
@@ -482,7 +482,7 @@ export default function MobileDrawerContextMenu({
             }}
          >
                      <div className="p-4 pb-3 border-b border-border">
-                        <h2 className="text-lg font-semibold">
+                        <h2 className="type-section-title">
                            {isFolder
                               ? t('Drawer.Actions.deleteFolderTitle')
                               : t('Drawer.Actions.deleteItemTitle')}

@@ -95,7 +95,7 @@ export function ImageStencilDialog({ imageUrl, initialSelection, isProcessing, o
       <Dialog open onOpenChange={(open) => !open && onCancel()}>
          <DialogContent showCloseButton={false} className="max-w-3xl gap-0 overflow-hidden p-0">
             <div className="border-b border-border px-4 py-3">
-               <DialogTitle className="text-base">{t('BoardStencil.title')}</DialogTitle>
+               <DialogTitle className="type-section-title max-sm:px-0 sm:pr-0">{t('BoardStencil.title')}</DialogTitle>
             </div>
 
             {/* Stage: the source clipped by the selected shape, transparency showing through the muted ground. */}
