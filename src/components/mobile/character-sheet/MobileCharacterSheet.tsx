@@ -3,6 +3,7 @@ import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Component Imports --
+import { MistEmptyState } from '@/components/mist/MistEmptyState';
 import { IconButton } from '@/components/ui/icon-button';
 import MobileToolbelt from '@/components/mobile/toolbelt/MobileToolbelt';
 import MobileSaveToDrawerSheet from '@/components/mobile/character-sheet/MobileSaveToDrawerSheet';
@@ -184,17 +185,19 @@ export default function MobileCharacterSheet({
 
 	if (!character) {
 		return (
-			<div className="flex flex-col items-center justify-center h-full p-8 text-center">
-				<h2 className="type-page-title mb-4">
-					{t('MobileCharacterSheet.noCharacter')}
-				</h2>
-				<p className="text-muted-foreground mb-6">
-					{t('MobileCharacterSheet.loadCharacterPrompt')}
-				</p>
-				<p className="text-sm text-muted-foreground">
-					{t('MobileCharacterSheet.drawerHint')}
-				</p>
-			</div>
+			<MistEmptyState className="h-full">
+				<div className="px-8">
+					<h2 className="type-page-title mb-4">
+						{t('MobileCharacterSheet.noCharacter')}
+					</h2>
+					<p className="text-muted-foreground mb-6">
+						{t('MobileCharacterSheet.loadCharacterPrompt')}
+					</p>
+					<p className="text-sm text-muted-foreground">
+						{t('MobileCharacterSheet.drawerHint')}
+					</p>
+				</div>
+			</MistEmptyState>
 		);
 	}
 

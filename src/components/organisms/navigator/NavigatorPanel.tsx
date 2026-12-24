@@ -13,10 +13,8 @@ import { RefreshCw, Waypoints, X } from 'lucide-react';
 import { NavigatorRow } from './NavigatorRow';
 import { NavigatorFilterStrip } from './NavigatorFilterStrip';
 import { NavigatorRePointDialog } from './NavigatorRePointDialog';
+import { MistEmptyState } from '@/components/mist/MistEmptyState';
 import { Scroller } from '@/components/ui/Scroller';
-
-// -- Utils Imports --
-import { cn } from '@/lib/utils';
 
 // -- Portals Imports --
 import { rePointableTargetId } from '@/lib/portals/rePoint';
@@ -311,11 +309,16 @@ function NavigatorEmptyState({ loading, variant }: { loading: boolean; variant: 
         ? t('Navigator.emptyWorkspaceHint')
         : null;
 
-   return (
-      <div className={cn('flex flex-1 flex-col items-center justify-center gap-2 bg-popover px-6 text-center text-muted-foreground')}>
+   const body = (
+      <div className="flex flex-col items-center gap-2 px-6 text-center text-muted-foreground">
          <Waypoints className="size-8 opacity-40" aria-hidden />
          <p className="text-xs">{message}</p>
          {hint && <p className="text-xs text-muted-foreground/70">{hint}</p>}
       </div>
    );
+
+   // A filter that matches nothing is not an empty place, so it gets no mist.
+   if (variant === 'filtered') return <div className="flex flex-1 flex-col justify-center bg-popover">{body}</div>;
+
+   return <MistEmptyState className="min-h-0 flex-1 bg-popover">{body}</MistEmptyState>;
 }

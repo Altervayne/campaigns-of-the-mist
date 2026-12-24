@@ -25,6 +25,7 @@ import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 import { ACCEPT_DRAWER_IMPORT } from '@/lib/utils/fileAccept';
 
 // -- Component Imports --
+import { MistEmptyState } from '@/components/mist/MistEmptyState';
 import { DrawerFolderEntry } from '@/components/molecules/drawer/DrawerFolderEntry';
 import { DrawerItemEntry } from '@/components/molecules/drawer/DrawerItemEntry';
 import { DrawerCompactItemEntry } from '@/components/molecules/drawer/DrawerCompactItemEntry';
@@ -343,7 +344,8 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                                  // drawer move whose resolved target is the current folder (full-row,
                                  // resolver-driven, matches the drop). Same-folder reorder resolves to a
                                  // folder ROW target, so the body does not light up for it.
-                                 (isDragHovering || drawerDropTarget?.kind === 'current-folder') && "border-primary bg-primary/10"
+                                 (isDragHovering || drawerDropTarget?.kind === 'current-folder') && "border-primary bg-primary/10",
+                                 !isContentLoading && currentItems.length === 0 && "flex flex-col"
                               )}
                            >
                               {isContentLoading ? (
@@ -386,10 +388,14 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                                     </SortableContext>
                                  </div>
                               ) : (
-                                 <div className="text-center py-8 h-full flex flex-col justify-center items-center">
+                                 // The ground clears under a drop highlight so the tint and its border show.
+                                 <MistEmptyState
+                                    className="flex-1"
+                                    groundClassName={cn('-ml-2.5 -mr-2 -mb-2.5 transition-opacity', (isDragHovering || drawerDropTarget?.kind === 'current-folder') && 'opacity-0')}
+                                 >
                                     <Inbox className="mx-auto h-16 w-16 text-muted-foreground" />
                                     <p className="text-lg text-muted-foreground mt-2">{t('Drawer.emptyFolder')}</p>
-                                 </div>
+                                 </MistEmptyState>
                               )}
                            </div>
                         </div>

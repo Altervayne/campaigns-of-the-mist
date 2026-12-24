@@ -10,9 +10,11 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import MobileFolderItem from '@/components/mobile/drawer/MobileFolderItem';
 import MobileDrawerItem from '@/components/mobile/drawer/MobileDrawerItem';
 import MobileDrawerDragOverlay from '@/components/mobile/drawer/MobileDrawerDragOverlay';
+import { MistEmptyState } from '@/components/mist/MistEmptyState';
 import { Scroller } from '@/components/ui/Scroller';
 
 // -- Utils Imports --
+import { cn } from '@/lib/utils';
 import { restrictToVerticalAxis } from '@/lib/utils/dndModifiers';
 
 // -- Type Imports --
@@ -85,17 +87,15 @@ export default function MobileDrawerBrowseList({
          onDragEnd={onDragEnd}
          onDragCancel={onDragCancel}
       >
-         <Scroller className="flex-1 min-h-0" viewportClassName="p-3 space-y-2">
+         <Scroller className="flex-1 min-h-0" viewportClassName={cn('p-3 space-y-2', !hasContent && 'flex flex-col')}>
             {!hasContent && (
-               <div className="h-full flex items-center justify-center text-center p-8">
-                  <div>
-                     <p className="text-muted-foreground mb-4">
-                        {currentFolderId
-                           ? t('Drawer.emptyFolder')
-                           : t('Drawer.emptyDrawer')}
-                     </p>
-                  </div>
-               </div>
+               <MistEmptyState className="flex-1" groundClassName="-mx-3 -mb-3">
+                  <p className="px-8 text-muted-foreground">
+                     {currentFolderId
+                        ? t('Drawer.emptyFolder')
+                        : t('Drawer.emptyDrawer')}
+                  </p>
+               </MistEmptyState>
             )}
 
             {/* Folders */}

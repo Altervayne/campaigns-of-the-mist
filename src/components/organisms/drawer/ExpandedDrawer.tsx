@@ -15,6 +15,7 @@ import { Scroller } from '@/components/ui/Scroller';
 import { ArrowLeft, ArrowUpToLine, ChevronsUp, Eye, Inbox, Minimize2, Plus } from 'lucide-react';
 
 // -- Component Imports --
+import { MistEmptyState } from '@/components/mist/MistEmptyState';
 import { DrawerFolderEntry } from '@/components/molecules/drawer/DrawerFolderEntry';
 import FolderDropZone from '@/components/molecules/drawer/FolderDropZone';
 import { DrawerItemEntry } from '@/components/molecules/drawer/DrawerItemEntry';
@@ -339,6 +340,7 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                      className={cn(
                         'grow min-h-full rounded-md border-2 border-dashed border-transparent p-1 transition-all duration-200 ease-in-out',
                         drawerDropTarget?.kind === 'current-folder' && 'border-primary bg-primary/10',
+                        !isContentLoading && currentItems.length === 0 && 'flex flex-col',
                      )}
                   >
                   {isContentLoading ? (
@@ -406,7 +408,13 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                      </div>
                   </SortableContext>
                ) : (
-                  <EmptyState message={t('Drawer.emptyFolder')} />
+                  // The ground clears under a drop highlight so the tint and its border show.
+                  <MistEmptyState
+                     className="flex-1"
+                     groundClassName={cn('-mx-2.5 -mb-2.5 transition-opacity', drawerDropTarget?.kind === 'current-folder' && 'opacity-0')}
+                  >
+                     <EmptyMessage message={t('Drawer.emptyFolder')} />
+                  </MistEmptyState>
                )}
                   </div>
                )}
@@ -486,12 +494,20 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
    );
 }
 
-/** A centered empty-state for an empty folder or no search matches. */
+/** A centered empty-state for no search matches. */
 function EmptyState({ message }: { message: string }) {
    return (
       <div className="flex h-full flex-col items-center justify-center py-8 text-center">
+         <EmptyMessage message={message} />
+      </div>
+   );
+}
+
+function EmptyMessage({ message }: { message: string }) {
+   return (
+      <>
          <Inbox className="mx-auto h-16 w-16 text-muted-foreground" />
          <p className="mt-2 text-lg text-muted-foreground">{message}</p>
-      </div>
+      </>
    );
 }
