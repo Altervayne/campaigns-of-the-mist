@@ -5,8 +5,9 @@
 // `gated` and not `shared` belongs to the feature.
 //
 // `shared` lists the model, which every build keeps so stored rows and imported files stay readable: the record
-// shapes, the pure readers of a document, the import and export transforms, and the collectors that mark what the
-// asset sweeps must keep. Types in `src/lib/types/` and the Dexie schema are shared by not being listed at all.
+// shapes, the storage of image and pdf bytes, the pure readers of a document, the import and export transforms, and
+// the collectors that mark what the asset sweeps must keep. Types in `src/lib/types/` and the Dexie schema are
+// shared by not being listed at all.
 
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -30,18 +31,23 @@ const FEATURES = {
          'src/components/organisms/sidebar/MapModeToggle.tsx',
          'src/components/organisms/tabs/MapTab*',
          'src/components/molecules/MapUndoRedoControls.tsx',
+         'src/components/molecules/links/Map*',
          'src/components/molecules/workspace-picker/Map*',
          'src/hooks/command-palette/useMapCommands.ts',
          'src/hooks/sidebar/useMap*',
+         'src/hooks/useSaveMapToDrawer.ts',
       ],
       shared: [
          'src/lib/maps/collectReferencedMapHashes.ts',
          'src/lib/maps/mapAssetCollect.ts',
          'src/lib/maps/mapAssetRecords.ts',
+         'src/lib/maps/mapAssetRepository.ts',
+         'src/lib/maps/mapErrors.ts',
          'src/lib/maps/mapPortalRewrite.ts',
          'src/lib/maps/mapTileRecords.ts',
          'src/lib/maps/normalizeFullMap.ts',
          'src/lib/maps/reIdMapTree.ts',
+         'src/lib/maps/regionTarget.ts',
       ],
    },
    pdf: {
@@ -55,15 +61,19 @@ const FEATURES = {
          'src/components/organisms/drawer/PdfPreview.tsx',
          'src/components/organisms/tabs/PdfTab*',
          'src/components/molecules/PdfUndoRedoControls.tsx',
+         'src/components/molecules/links/Pdf*',
          'src/components/molecules/workspace-picker/Pdf*',
          'src/hooks/command-palette/usePdfCommands.ts',
          'src/hooks/drawer/usePdfCoverBackfill.ts',
          'src/hooks/sidebar/usePdf*',
+         'src/hooks/useSavePdfToDrawer.ts',
       ],
       shared: [
          'src/lib/pdf/annotations.ts',
          'src/lib/pdf/collectReferencedPdfHashes.ts',
          'src/lib/pdf/pdfAssetRecords.ts',
+         'src/lib/pdf/pdfAssetRepository.ts',
+         'src/lib/pdf/pdfErrors.ts',
          'src/lib/pdf/pdfPlaceholder.ts',
          'src/lib/pdf/pdfRecords.ts',
       ],

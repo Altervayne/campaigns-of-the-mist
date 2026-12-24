@@ -180,7 +180,7 @@ it('opens and creates nothing for an absent feature', async () => {
 });
 
 describe('the repositories', () => {
-   const MAP_CODE = ['@/lib/stores/mapStore', '@/lib/maps/mapRepository', '@/lib/maps/mapRegionRepository', '@/lib/maps/mapPinRepository', '@/lib/maps/mapAssetRepository', '@/lib/maps/mapTileRepository', '@/lib/maps/mapCascade', '@/lib/maps/mapDrawerItem', '@/lib/workspaceKind/mapKind'];
+   const MAP_CODE = ['@/lib/stores/mapStore', '@/lib/maps/mapRepository', '@/lib/maps/mapRegionRepository', '@/lib/maps/mapPinRepository', '@/lib/maps/getMapBlob', '@/lib/maps/mapTileRepository', '@/lib/maps/mapCascade', '@/lib/maps/mapDrawerItem', '@/lib/workspaceKind/mapKind'];
 
    beforeEach(() => {
       vi.resetModules();

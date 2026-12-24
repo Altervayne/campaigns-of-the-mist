@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 // -- Map Data Layer Imports --
-import { getMapBlob } from '@/lib/maps/mapAssetRepository';
+import { getMapBlob } from '@/lib/maps/getMapBlob';
 
 // -- Type Imports --
 import type { AssemblyImage } from '@/lib/types/map';

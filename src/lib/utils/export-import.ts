@@ -12,7 +12,7 @@ import { APP_VERSION } from '../config';
 import { assertCompatibleFile } from './importCompatibility';
 import { plainText } from './plainText';
 import { getAsset, storeAsset } from '@/lib/assets/assetRepository';
-import { getMapAsset, storeMapAsset } from '@/lib/maps/mapAssetRepository';
+import { storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { getPdfBlob } from '@/lib/pdf/pdfAssetRepository';
 import { hashBytes } from '@/lib/assets/processImage';
 import type { ProcessedImage } from '@/lib/assets/processImage';
@@ -461,31 +461,6 @@ export async function buildEmbeddedAssets(ids: Set<string>): Promise<Record<stri
 }
 
 /**
- * The `mapAssets` twin of {@link buildEmbeddedAssets}: reads each referenced MAP-store image's bytes (node
- * backgrounds + assembly layer sources) and base64-encodes them. A missing hash is skipped, not fatal. Returns
- * `undefined` when nothing embeds. Kept separate because map images live in a different store than shared assets.
- */
-export async function buildEmbeddedMapAssets(ids: Set<string>): Promise<Record<string, EmbeddedAsset> | undefined> {
-   if (ids.size === 0) return undefined;
-
-   const assets: Record<string, EmbeddedAsset> = {};
-   for (const id of ids) {
-      const record = await getMapAsset(id);
-      if (!record) {
-         console.warn(`Export: referenced map asset ${id} is missing from the store; skipping embed.`);
-         continue;
-      }
-      assets[id] = {
-         mimeType: record.mime,
-         width: record.width,
-         height: record.height,
-         base64: await blobToBase64(record.blob),
-      };
-   }
-   return Object.keys(assets).length > 0 ? assets : undefined;
-}
-
-/**
  * Re-stores every embedded asset so the imported content's references resolve on this
  * machine. Dedup-aware: assets already present collapse (no duplicate rows). The
  * embedded hash is trusted as the key (the content references it); the bytes are
@@ -860,8 +835,10 @@ export function isExportedTagLibrary(file: ExportFile): boolean {
  * Side effect: any embedded `assets` are re-stored (dedup-aware) BEFORE the promise
  * resolves, so every import path resolves its asset references locally. An asset-free
  * (or pre-embedding) file skips this and behaves exactly as before.
+ *
+ * `accepts` turns a type of file away before anything of it is stored.
  */
-export function importFromFile(file: File): Promise<ExportFile> {
+export function importFromFile(file: File, accepts: (fileType: ExportableItemType) => boolean = () => true): Promise<ExportFile> {
    return new Promise((resolve, reject) => {
       const reader = new FileReader();
 
@@ -880,6 +857,7 @@ export function importFromFile(file: File): Promise<ExportFile> {
 
             // Checked before the embedded assets are stored, so a refused file writes nothing.
             assertCompatibleFile(parsedData);
+            if (!accepts(parsedData.fileType)) throw new Error(`Files of type ${parsedData.fileType} are not taken here.`);
 
             const file = parsedData as ExportFile;
             if (file.assets) await rehydrateEmbeddedAssets(file.assets);

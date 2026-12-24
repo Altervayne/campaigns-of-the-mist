@@ -1,5 +1,5 @@
 // -- Local Imports --
-import { normalizeRegionTarget } from './mapRegionRepository';
+import { normalizeRegionTarget } from './regionTarget';
 
 // -- Type Imports --
 import type { FullMap } from '@/lib/types/map';

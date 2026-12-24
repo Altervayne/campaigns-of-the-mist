@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 // -- Local Imports --
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
-import { createRegionWithChild, getRegion, getRegionByChild, listRegions, normalizeRegionTarget } from './mapRegionRepository';
+import { createRegionWithChild, getRegion, getRegionByChild, listRegions } from './mapRegionRepository';
+import { normalizeRegionTarget } from './regionTarget';
 
 // -- Type Imports --
 import type { MapRegion } from '@/lib/types/map';

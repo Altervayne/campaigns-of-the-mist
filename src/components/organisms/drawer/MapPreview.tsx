@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 // -- Map Data Layer Imports --
 import { getMap } from '@/lib/maps/mapRepository';
-import { getMapBlob } from '@/lib/maps/mapAssetRepository';
+import { getMapBlob } from '@/lib/maps/getMapBlob';
 import { getMapTileBlob } from '@/lib/maps/mapTileRepository';
 import { overviewKey } from '@/lib/maps/mapTiling';
 

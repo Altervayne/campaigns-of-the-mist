@@ -4,7 +4,8 @@ import cuid from 'cuid';
 
 // -- Map Data Layer Imports --
 import { getMap, renameMap, setMapChromeScale, setMapImage, setMapScale, setMapTilesetStatus, setMapViewLocked, updateAssembly, updateViewport, waitForMapWrites } from '@/lib/maps/mapRepository';
-import { getMapBlob, storeMapAsset } from '@/lib/maps/mapAssetRepository';
+import { getMapBlob } from '@/lib/maps/getMapBlob';
+import { storeMapAsset } from '@/lib/maps/mapAssetRepository';
 import { compositeAssembly } from '@/lib/maps/mapAssemblyComposite';
 import { assemblyBounds } from '@/lib/maps/mapAssembly';
 import { DEFAULT_PATH_LINE_STYLE, DEFAULT_PATH_SMOOTHNESS, DEFAULT_PATH_WIDTH, normalizePath } from '@/lib/maps/mapPath';

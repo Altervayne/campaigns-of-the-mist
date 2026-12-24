@@ -3,14 +3,12 @@ import cuid from 'cuid';
 
 // -- Local Imports --
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
+import { normalizeRegionTarget } from '@/lib/maps/regionTarget';
 import { clampTextureScale } from '@/lib/maps/regionTexture';
 import * as demoMapBackend from '@/lib/tutorial/demo/demoMapBackend';
 
 // -- Type Imports --
 import type { MapNode, MapRegion, RegionShape, RegionTarget, RegionTransform } from '@/lib/types/map';
-
-/** A stored region row, possibly still in the legacy pre-union shape (a bare `childMapId`, no `target`). */
-type StoredRegion = MapRegion & { childMapId?: string };
 
 /*
  * Framework-agnostic data-access layer for map regions and the child maps they open. Pure persistence:
@@ -69,18 +67,6 @@ export function createRegionWithChild(
       await db.mapRegions.add(region);
       return { region, child };
    });
-}
-
-/**
- * Upgrades a legacy region row (`{ childMapId }`, no `target`) to the union in place, on read. Every
- * pre-union region owned its child, so the bare pointer becomes an owned target. An already-migrated row is
- * returned untouched. Map rows are live IndexedDB (not the localStorage migration), so this runs forever at
- * the read boundary rather than as a one-shot upgrade.
- */
-export function normalizeRegionTarget(row: StoredRegion): MapRegion {
-   if (row.target) return row;
-   const { childMapId, ...rest } = row;
-   return { ...rest, target: { kind: 'owned', childMapId: childMapId! } };
 }
 
 /**

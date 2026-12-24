@@ -1,12 +1,13 @@
 // -- Local Imports --
 import { snapshotMapSubtree } from './mapCascade';
 import { collectMapImageHashesFromTree, collectSharedAssetIdsFromTree } from './mapAssetCollect';
-import { buildEmbeddedAssets, buildEmbeddedMapAssets, generateExportFilename, triggerBlobDownload } from '@/lib/utils/export-import';
+import { getMapAsset } from './mapAssetRepository';
+import { blobToBase64, buildEmbeddedAssets, generateExportFilename, triggerBlobDownload } from '@/lib/utils/export-import';
 import { collectExportedTags } from '@/lib/tags/tagPortability';
 import { APP_VERSION } from '@/lib/config';
 
 // -- Type Imports --
-import type { ExportFile } from '@/lib/utils/export-import';
+import type { EmbeddedAsset, ExportFile } from '@/lib/utils/export-import';
 import type { FullMap } from '@/lib/types/map';
 import type { TaggableEntityType } from '@/lib/tags/tagRecords';
 
@@ -18,6 +19,31 @@ import type { TaggableEntityType } from '@/lib/tags/tagRecords';
  * Tag membership travels too: every location (pin/region) plus the map's own drawer-item tag, their image bytes
  * folded into the shared `assets` map (not `mapAssets`, which stays map-image only).
  */
+
+/**
+ * The `mapAssets` twin of {@link buildEmbeddedAssets}: reads each referenced MAP-store image's bytes (node
+ * backgrounds + assembly layer sources) and base64-encodes them. A missing hash is skipped, not fatal. Returns
+ * `undefined` when nothing embeds. Kept separate because map images live in a different store than shared assets.
+ */
+async function buildEmbeddedMapAssets(ids: Set<string>): Promise<Record<string, EmbeddedAsset> | undefined> {
+   if (ids.size === 0) return undefined;
+
+   const assets: Record<string, EmbeddedAsset> = {};
+   for (const id of ids) {
+      const record = await getMapAsset(id);
+      if (!record) {
+         console.warn(`Export: referenced map asset ${id} is missing from the store; skipping embed.`);
+         continue;
+      }
+      assets[id] = {
+         mimeType: record.mime,
+         width: record.width,
+         height: record.height,
+         base64: await blobToBase64(record.blob),
+      };
+   }
+   return Object.keys(assets).length > 0 ? assets : undefined;
+}
 
 /**
  * Exports the map tree rooted at `rootMapId` to a downloaded `.cotm` file. `drawerItemId`, when given, carries
