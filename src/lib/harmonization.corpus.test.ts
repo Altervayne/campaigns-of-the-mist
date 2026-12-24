@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 // -- Local Imports --
 import { isUsableCard, isUsableTracker } from './character/componentShape';
 import { harmonizeData } from './harmonization';
+import { emptyStoredReferences, readDrawerContent } from './storedContent/classifyStoredContent';
 import { transformLegacyCharacter } from './utils/migration';
 import { assertCompatibleFile } from './utils/importCompatibility';
 
@@ -72,6 +73,20 @@ function countDrawer(node: unknown) {
    return acc;
 }
 
+/** The pieces in a file's content that a sweep of stored files could not read, and would be held by. */
+function unreadablePieces(node: unknown, type: string): string[] {
+   if (type !== 'FULL_DRAWER' && type !== 'FOLDER') {
+      const references = emptyStoredReferences();
+      readDrawerContent(type, node, references, { path: type, name: '' });
+      return [...references.unreadable.keys()];
+   }
+   const { rootItems, items = rootItems, folders } = node as { rootItems?: unknown; items?: unknown; folders: unknown[] };
+   return [
+      ...(items as { type: string; content: unknown }[]).flatMap((item) => unreadablePieces(item.content, item.type)),
+      ...folders.flatMap((folder) => unreadablePieces(folder, 'FOLDER')),
+   ];
+}
+
 const files = HAS_CORPUS ? walk(ROOT) : [];
 
 describe.skipIf(!HAS_CORPUS)('real corpus round-trip (local-only)', () => {
@@ -92,6 +107,7 @@ describe.skipIf(!HAS_CORPUS)('real corpus round-trip (local-only)', () => {
             expect(countTrackerGames(h.trackers)).toBe(0);
             expect(countCardOrders(h.cards)).toBe(0);
             expect(refusedComponents(h)).toEqual([]);
+            expect(unreadablePieces(h, 'FULL_CHARACTER_SHEET')).toEqual([]);
             return;
          }
 
@@ -103,6 +119,9 @@ describe.skipIf(!HAS_CORPUS)('real corpus round-trip (local-only)', () => {
          // Idempotent: a second pass changes nothing.
          expect(harmonizeData(structuredClone(harmonized), fileType)).toEqual(harmonized);
          expect(refusedComponents(harmonized)).toEqual([]);
+         // As it was stored then, and as it is stored now.
+         expect(unreadablePieces(parsed.content, fileType)).toEqual([]);
+         expect(unreadablePieces(harmonized, fileType)).toEqual([]);
 
          if (fileType === 'FULL_CHARACTER_SHEET') {
             const ch = harmonized as unknown as Character;

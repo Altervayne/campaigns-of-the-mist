@@ -11,7 +11,7 @@ import type { StencilRecord } from './stencilRecords';
  * Framework-agnostic data-access layer for the user stencil library. Pure persistence:
  * no React, no zustand, no toasts, no console. A stencil is plain metadata pointing at a
  * mask asset in the `assets` store; the library entry is that asset's sole reference
- * keeper (see the fifth root in `collectReferencedAssetHashes`). Nothing outside this
+ * keeper (see `collectReferencedAssetHashes`). Nothing outside this
  * module touches `db.stencils`; the reactive store fronting it for the manager comes later.
  */
 

@@ -8,6 +8,7 @@ import { MapRepositoryError } from './mapErrors';
 import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
 
 // -- Type Imports --
+import type { CleanupHold } from '@/lib/storedContent/cleanupHold';
 import type { MapTileRecord } from './mapTileRecords';
 
 /*
@@ -120,6 +121,8 @@ export interface MapTileSweepRecord {
    /** Tile count remaining after the sweep; the periodic gate compares the live count against this. */
    tileCount: number;
    reason: 'startup' | 'manual' | 'periodic';
+   /** Why the sweep deleted nothing. Absent when it ran, and on older rows. */
+   held?: CleanupHold;
 }
 
 /** Reads the last tile sweep bookkeeping from the `meta` store, or `undefined` if never swept. */

@@ -9,7 +9,7 @@ import { collectReferencedAssetHashes } from './collectReferencedAssetHashes';
 
 // -- Type Imports --
 import type { Card, Character } from '@/lib/types/character';
-import type { DrawerItemContent } from '@/lib/types/drawer';
+import type { DrawerItemContent, GeneralItemType } from '@/lib/types/drawer';
 import type { MapPoi } from '@/lib/types/map';
 
 /*
@@ -43,14 +43,14 @@ function makeCharacter(id: string, cards: Card[]): Character {
 }
 
 /** Adds a drawer item with arbitrary content directly (the GC restriction is on the GC module, not tests). */
-function seedDrawerItem(id: string, content: DrawerItemContent) {
+function seedDrawerItem(id: string, content: DrawerItemContent, type: GeneralItemType = 'CHARACTER_CARD') {
    return drawerDatabase.items.add({
       id,
       name: id,
       parentFolderId: 'root',
       order: 0,
       game: 'LEGENDS',
-      type: 'CHARACTER_CARD',
+      type,
       createdAt: 0,
       updatedAt: 0,
       content,
@@ -202,7 +202,7 @@ describe('collectReferencedAssetHashes', () => {
    });
 
    it('finds assetIds on a drawer item whose content is a full character', async () => {
-      await seedDrawerItem('item-char', makeCharacter('char-x', [makeCard('c1', 'asset-D')]));
+      await seedDrawerItem('item-char', makeCharacter('char-x', [makeCard('c1', 'asset-D')]), 'FULL_CHARACTER_SHEET');
 
       const referenced = await collectReferencedAssetHashes();
 
@@ -212,7 +212,7 @@ describe('collectReferencedAssetHashes', () => {
    it('unions references across characters and drawer items', async () => {
       await saveCharacter(makeCharacter('char-1', [makeCard('c1', 'asset-A')]));
       await seedDrawerItem('item-card', makeCard('c2', 'asset-B'));
-      await seedDrawerItem('item-char', makeCharacter('char-x', [makeCard('c3', 'asset-C')]));
+      await seedDrawerItem('item-char', makeCharacter('char-x', [makeCard('c3', 'asset-C')]), 'FULL_CHARACTER_SHEET');
 
       const referenced = await collectReferencedAssetHashes();
 
@@ -364,7 +364,7 @@ describe('collectReferencedAssetHashes', () => {
    });
 
    it('finds the inline-image hash in a DRAWER-saved note (item content is an inline aggregate)', async () => {
-      await seedDrawerItem('note-item', { id: 'n1', title: 'Saved', body: '![](asset:bbbb444455556666)' } as DrawerItemContent);
+      await seedDrawerItem('note-item', { id: 'n1', title: 'Saved', body: '![](asset:bbbb444455556666)' } as DrawerItemContent, 'NOTE');
 
       const referenced = await collectReferencedAssetHashes();
 

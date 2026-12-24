@@ -340,13 +340,11 @@ export function getItem(itemId: string): Promise<DrawerItemRecord | undefined> {
 }
 
 /**
- * Every stored item's `content`, across all folders. Used by the asset garbage
- * collector to scan drawer-held cards and characters for asset references; returns
- * the contents only (the GC has no use for placement metadata).
+ * Every stored item, across all folders and with its content. For the sweeps of stored files, which read the
+ * content by the item's type and name the item when they cannot.
  */
-export async function listAllItemContents(): Promise<DrawerItemContent[]> {
-   const items = await db.items.toArray();
-   return items.map((item) => item.content);
+export function listAllItems(): Promise<DrawerItemRecord[]> {
+   return db.items.toArray();
 }
 
 /**

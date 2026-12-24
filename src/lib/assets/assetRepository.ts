@@ -6,6 +6,7 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { AssetRepositoryError } from './assetErrors';
 
 // -- Type Imports --
+import type { CleanupHold } from '@/lib/storedContent/cleanupHold';
 import type { AssetRecord } from './assetRecords';
 import type { ProcessedImage } from './processImage';
 
@@ -129,6 +130,8 @@ export interface AssetSweepRecord {
    assetCount: number;
    /** What triggered the sweep, for debugging. */
    reason: 'startup' | 'manual' | 'periodic';
+   /** Why the sweep deleted nothing. Absent when it ran, and on older rows. */
+   held?: CleanupHold;
 }
 
 /** Reads the last sweep bookkeeping from the `meta` store, or `undefined` if never swept. */

@@ -7,6 +7,7 @@ import { MapRepositoryError } from './mapErrors';
 import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
 
 // -- Type Imports --
+import type { CleanupHold } from '@/lib/storedContent/cleanupHold';
 import type { MapAssetRecord } from './mapAssetRecords';
 
 /*
@@ -119,6 +120,8 @@ export interface MapAssetSweepRecord {
    assetCount: number;
    /** What triggered the sweep, for debugging. */
    reason: 'startup' | 'manual' | 'periodic';
+   /** Why the sweep deleted nothing. Absent when it ran, and on older rows. */
+   held?: CleanupHold;
 }
 
 /** Reads the last map sweep bookkeeping from the `meta` store, or `undefined` if never swept. */

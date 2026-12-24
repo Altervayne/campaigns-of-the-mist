@@ -6,6 +6,7 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 import { PdfRepositoryError } from './pdfErrors';
 
 // -- Type Imports --
+import type { CleanupHold } from '@/lib/storedContent/cleanupHold';
 import type { PdfAssetRecord } from './pdfAssetRecords';
 
 /*
@@ -124,6 +125,8 @@ export interface PdfAssetSweepRecord {
    assetCount: number;
    /** What triggered the sweep, for debugging. */
    reason: 'startup' | 'manual' | 'periodic';
+   /** Why the sweep deleted nothing. Absent when it ran, and on older rows. */
+   held?: CleanupHold;
 }
 
 /** Reads the last PDF sweep bookkeeping from the `meta` store, or `undefined` if never swept. */

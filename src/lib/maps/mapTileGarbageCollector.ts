@@ -14,6 +14,8 @@ import {
    STORAGE_SOFT_CAP_BYTES,
    type SweepResult,
 } from '@/lib/assets/assetGarbageCollector';
+import { findCleanupHold } from '@/lib/storedContent/cleanupHold';
+import { readStoredReferences } from '@/lib/storedContent/readStoredReferences';
 
 /*
  * Mark-and-sweep garbage collection for generated map tiles, against `db.mapTiles` only. A tile is
@@ -27,12 +29,22 @@ import {
  * Runs one tile sweep: deletes tiles whose source is unreferenced AND older than the grace window, records
  * the bookkeeping the periodic gate reads, and returns the count and bytes reclaimed.
  *
+ * Deletes nothing while stored content cannot be read, and records why.
+ *
  * @param reason - Which trigger invoked the sweep (recorded for debugging).
  */
 export async function runMapTileSweep(reason: 'startup' | 'manual' | 'periodic'): Promise<SweepResult> {
-   const referenced = await collectReferencedMapHashes();
+   const stored = await readStoredReferences();
    const existing = await listMapTileMeta();
    const now = Date.now();
+
+   const held = findCleanupHold(stored);
+   if (held) {
+      await writeLastMapTileSweep({ at: now, tileCount: existing.length, reason, held });
+      return { deleted: 0, reclaimedBytes: 0, held };
+   }
+
+   const referenced = await collectReferencedMapHashes(stored);
 
    const candidates = existing
       .filter((tile) => !referenced.has(tile.sourceHash) && now - tile.createdAt >= GRACE_WINDOW_MS)
@@ -58,6 +70,8 @@ export async function runMapTileSweep(reason: 'startup' | 'manual' | 'periodic')
 export async function isPeriodicMapTileSweepWarranted(): Promise<boolean> {
    const [existing, lastSweep] = await Promise.all([listMapTileMeta(), readLastMapTileSweep()]);
    if (existing.length > (lastSweep?.tileCount ?? 0)) return true;
+   // A held sweep frees nothing, so being over the cap is no reason to run it again.
+   if (lastSweep?.held) return false;
 
    const usage = await estimateStorageUsage();
    return usage !== null && usage > STORAGE_SOFT_CAP_BYTES;

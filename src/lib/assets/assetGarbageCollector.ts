@@ -1,4 +1,6 @@
 // -- Local Imports --
+import { findCleanupHold } from '@/lib/storedContent/cleanupHold';
+import { readStoredReferences } from '@/lib/storedContent/readStoredReferences';
 import { collectReferencedAssetHashes } from './collectReferencedAssetHashes';
 import {
    deleteAssets,
@@ -7,6 +9,9 @@ import {
    readLastSweep,
    writeLastSweep,
 } from './assetRepository';
+
+// -- Type Imports --
+import type { CleanupHold } from '@/lib/storedContent/cleanupHold';
 
 /*
  * Mark-and-sweep garbage collection for stored image assets. The single entry point
@@ -35,6 +40,8 @@ export interface SweepResult {
    deleted: number;
    /** Total bytes freed (summed `byteSize` of the deleted rows). */
    reclaimedBytes: number;
+   /** Why it deleted nothing, when stored content cannot be read. */
+   held?: CleanupHold;
 }
 
 /**
@@ -61,12 +68,22 @@ export async function estimateStorageUsage(): Promise<number | null> {
  * need for strict collect-then-delete transactionality - any reference added
  * mid-sweep points at a young, protected asset.
  *
+ * Deletes nothing while stored content cannot be read, and records why.
+ *
  * @param reason - Which trigger invoked the sweep (recorded for debugging).
  */
 export async function runSweep(reason: 'startup' | 'manual' | 'periodic'): Promise<SweepResult> {
-   const referenced = await collectReferencedAssetHashes();
+   const stored = await readStoredReferences();
    const existing = await listAssetHashes();
    const now = Date.now();
+
+   const held = findCleanupHold(stored);
+   if (held) {
+      await writeLastSweep({ at: now, assetCount: existing.length, reason, held });
+      return { deleted: 0, reclaimedBytes: 0, held };
+   }
+
+   const referenced = await collectReferencedAssetHashes(stored);
 
    const candidates = existing
       .filter((asset) => !referenced.has(asset.hash) && now - asset.createdAt >= GRACE_WINDOW_MS)
@@ -91,6 +108,8 @@ export async function runSweep(reason: 'startup' | 'manual' | 'periodic'): Promi
 export async function isPeriodicSweepWarranted(): Promise<boolean> {
    const [existing, lastSweep] = await Promise.all([listAssetHashes(), readLastSweep()]);
    if (existing.length > (lastSweep?.assetCount ?? 0)) return true;
+   // A held sweep frees nothing, so being over the cap is no reason to run it again.
+   if (lastSweep?.held) return false;
 
    const usage = await estimateStorageUsage();
    return usage !== null && usage > STORAGE_SOFT_CAP_BYTES;
