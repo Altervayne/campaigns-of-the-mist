@@ -10,6 +10,7 @@ import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
 import { SWEEPS } from '@/features/sweeps';
 import { estimateStorageUsage } from '@/lib/assets/assetGarbageCollector';
 import { isStoragePersisted } from '@/lib/storage/persistentStorage';
+import { readCleanupHold, type CleanupHold } from '@/lib/storedContent/cleanupHold';
 import { clearWorkspace } from '@/lib/character/workspaceSession';
 import { clearAllDrawerData } from '@/lib/drawer/drawerRepository';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
@@ -93,8 +94,10 @@ export function useDataSettingsActions() {
    const [isReclaiming, setIsReclaiming] = useState(false);
    // Whether stored data sits in the persistent box (evictable vs. safe); `null` when the API is unavailable.
    const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
+   // What keeps the sweeps from deleting anything, as the latest one found it; `null` when nothing does.
+   const [cleanupHold, setCleanupHold] = useState<CleanupHold | null>(null);
 
-   // Refresh the usage + persistence readout when the consuming screen mounts.
+   // Refresh the usage + persistence + hold readout when the consuming screen mounts.
    useEffect(() => {
       let active = true;
       void estimateStorageUsage().then((usage) => {
@@ -103,6 +106,9 @@ export function useDataSettingsActions() {
       void isStoragePersisted().then((persisted) => {
          if (active) setStoragePersisted(persisted);
       });
+      void readCleanupHold().then((hold) => {
+         if (active) setCleanupHold(hold);
+      }).catch(() => {});
       return () => { active = false; };
    }, []);
 
@@ -115,12 +121,16 @@ export function useDataSettingsActions() {
          const results = await Promise.all(SWEEPS.map(({ run }) => run('manual')));
          // Trimming reads the storage left in use, so it waits for every sweep.
          for (const { evict } of SWEEPS) if (evict) results.push(await evict.run('manual'));
+         const held = results.find((result) => result.held)?.held ?? null;
+         setCleanupHold(held);
          const deleted = results.reduce((total, result) => total + result.deleted, 0);
          const reclaimedBytes = results.reduce((total, result) => total + result.reclaimedBytes, 0);
          setStorageUsageBytes(await estimateStorageUsage());
          setStoragePersisted(await isStoragePersisted());
          if (deleted > 0) {
             toast.success(t('SettingsDialog.storage.reclaimed', { count: deleted, mb: formatMegabytes(reclaimedBytes) }));
+         } else if (held) {
+            toast(t('SettingsDialog.storage.held', { count: held.count }));
          } else {
             // A clear, consistent toast (not a bare one): the sweep completing with nothing to free is still
             // feedback the action ran, so it must read as unmistakably as the reclaimed case.
@@ -161,6 +171,7 @@ export function useDataSettingsActions() {
       // Storage usage + reclaim
       storageUsageBytes,
       storagePersisted,
+      cleanupHold,
       isReclaiming,
       formatMegabytes,
       handleReclaimImageSpace,

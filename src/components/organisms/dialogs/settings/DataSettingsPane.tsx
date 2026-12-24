@@ -13,6 +13,7 @@ import { AlertTriangle, Trash2, OctagonMinus, DatabaseBackup, HardDrive, Downloa
 
 // -- Component Imports --
 import { MigrationDialog } from '@/components/organisms/dialogs/MigrationDialog';
+import { CleanupHoldNotice } from '@/components/molecules/CleanupHoldNotice';
 import { StoragePersistenceIndicator } from '@/components/molecules/StoragePersistenceIndicator';
 import { LegacyDrawerBackupDialog } from '@/components/organisms/dialogs/LegacyDrawerBackupDialog';
 import { LegacyCharacterBackupDialog } from '@/components/organisms/dialogs/LegacyCharacterBackupDialog';
@@ -108,7 +109,7 @@ export function DataSettingsPane() {
       isLegacyCharacterBackupDialogOpen, setIsLegacyCharacterBackupDialogOpen,
       legacyBlobRemovable, refreshLegacyBlobRemovable,
       legacyCharacterRemovable, refreshLegacyCharacterRemovable,
-      storageUsageBytes, storagePersisted, isReclaiming, formatMegabytes, handleReclaimImageSpace,
+      storageUsageBytes, storagePersisted, cleanupHold, isReclaiming, formatMegabytes, handleReclaimImageSpace,
    } = useDataSettingsActions();
 
    // Hidden picker for the restore flow; resetting its value lets the same file be re-picked.
@@ -143,6 +144,7 @@ export function DataSettingsPane() {
                      </Button>
                   </div>
                   <StoragePersistenceIndicator persisted={storagePersisted} />
+                  <CleanupHoldNotice hold={cleanupHold} />
                </div>
             </div>
 

@@ -18,6 +18,7 @@ import { MobileSettingsConfirmationDialog } from '@/components/mobile/menu/Mobil
 import { MigrationDialog } from '@/components/organisms/dialogs/MigrationDialog';
 import { LegacyDrawerBackupDialog } from '@/components/organisms/dialogs/LegacyDrawerBackupDialog';
 import { LegacyCharacterBackupDialog } from '@/components/organisms/dialogs/LegacyCharacterBackupDialog';
+import { CleanupHoldNotice } from '@/components/molecules/CleanupHoldNotice';
 import { StoragePersistenceIndicator } from '@/components/molecules/StoragePersistenceIndicator';
 
 // -- Store and Hook Imports --
@@ -45,7 +46,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 		isLegacyCharacterBackupDialogOpen, setIsLegacyCharacterBackupDialogOpen,
 		legacyBlobRemovable, refreshLegacyBlobRemovable,
 		legacyCharacterRemovable, refreshLegacyCharacterRemovable,
-		storageUsageBytes, storagePersisted, isReclaiming, formatMegabytes, handleReclaimImageSpace,
+		storageUsageBytes, storagePersisted, cleanupHold, isReclaiming, formatMegabytes, handleReclaimImageSpace,
 	} = useDataSettingsActions();
 
 	// Hidden picker for the restore flow; resetting its value lets the same file be re-picked.
@@ -90,6 +91,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 					</Button>
 				</div>
 				<StoragePersistenceIndicator persisted={storagePersisted} />
+				<CleanupHoldNotice hold={cleanupHold} />
 			</div>
 
 			{/* Export the whole drawer as a nested tree file */}
