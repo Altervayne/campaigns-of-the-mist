@@ -143,7 +143,7 @@ export function MobileThemeList({ onOpenEditor }: MobileThemeListProps) {
             onClick={() => { if (!isActive) setTheme(entry.value); }}
             className={cn(
                'flex min-h-14 cursor-pointer items-center gap-3 rounded-md border px-3',
-               isActive ? 'border-primary bg-accent text-accent-foreground' : 'border-border hover:bg-muted',
+               isActive ? 'border-primary bg-secondary text-secondary-foreground' : 'border-border hover:bg-muted',
             )}
          >
             {/* Row previews follow the app's current appearance, so a theme reads as it actually renders right now. */}

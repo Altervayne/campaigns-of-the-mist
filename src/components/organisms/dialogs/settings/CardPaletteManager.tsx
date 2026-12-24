@@ -10,6 +10,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -205,7 +206,7 @@ export function CardPaletteManager({ game, onEnterEditor, guardedSwitch = (proce
             onClick={() => { if (row.id !== activeId) guardedSwitch(() => setActiveCardPalette(game, row.id)); }}
             className={cn(
                'group/row relative flex cursor-pointer items-center rounded-md',
-               isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
+               isActive ? ON_LOOK : 'hover:bg-muted',
             )}
          >
             {/* Custom rows get a hover-revealed grip that carries the drag listeners; the Default has none.

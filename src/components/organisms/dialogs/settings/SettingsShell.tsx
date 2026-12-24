@@ -211,7 +211,7 @@ export function SettingsShell({ isOpen, onOpenChange }: SettingsShellProps) {
                                     className={cn(
                                        'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground outline-none transition-colors',
                                        'hover:bg-muted hover:text-foreground',
-                                       'data-[state=active]:bg-accent data-[state=active]:font-medium data-[state=active]:text-accent-foreground',
+                                       'data-[state=active]:bg-secondary data-[state=active]:font-medium data-[state=active]:text-secondary-foreground data-[state=active]:inset-ring-1 data-[state=active]:inset-ring-line',
                                        'focus-visible:ring-2 focus-visible:ring-ring',
                                     )}
                                  >

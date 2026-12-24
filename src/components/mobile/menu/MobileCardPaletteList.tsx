@@ -162,7 +162,7 @@ export function MobileCardPaletteList({ game, onOpenEditor }: { game: CardPalett
             onClick={() => { if (!isActive) setActiveCardPalette(game, row.id); }}
             className={cn(
                'flex min-h-14 cursor-pointer items-center gap-3 rounded-md border px-3',
-               isActive ? 'border-primary bg-accent text-accent-foreground' : 'border-border hover:bg-muted',
+               isActive ? 'border-primary bg-secondary text-secondary-foreground' : 'border-border hover:bg-muted',
             )}
          >
             <PaletteSwatch set={representativeSet(game, row.cardTypes)} />
