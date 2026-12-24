@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 // -- Local Imports --
-import { openKeptFile } from '@/lib/keptFiles/keptFileActions';
+import { openKeptFile } from '@/lib/keptFiles/openKeptFile';
 
 // -- Type Imports --
 import type { KeyboardEvent, MouseEvent, SyntheticEvent } from 'react';

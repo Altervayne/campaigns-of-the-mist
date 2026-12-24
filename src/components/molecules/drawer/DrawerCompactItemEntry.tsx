@@ -14,7 +14,7 @@ import { MoreHorizontal } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
-import { openKeptFile } from '@/lib/keptFiles/keptFileActions';
+import { openKeptFile } from '@/lib/keptFiles/openKeptFile';
 import { drawerItemMenuActions } from '@/lib/drawer/drawerMenuActions';
 import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';

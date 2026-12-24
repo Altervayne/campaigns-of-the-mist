@@ -7,7 +7,7 @@ import { SortableContext } from '@dnd-kit/sortable';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const { openKeptFile } = vi.hoisted(() => ({ openKeptFile: vi.fn() }));
-vi.mock('@/lib/keptFiles/keptFileActions', () => ({ openKeptFile, downloadKeptFile: vi.fn() }));
+vi.mock('@/lib/keptFiles/openKeptFile', () => ({ openKeptFile }));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock('react-i18next', () => ({
    useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),

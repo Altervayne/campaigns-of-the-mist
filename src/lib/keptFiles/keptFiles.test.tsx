@@ -26,7 +26,7 @@ import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { hashBytes } from '@/lib/assets/processImage';
 import { APP_VERSION } from '@/lib/config';
 import { base64Length } from './embeddedFileLimit';
-import { openKeptFile } from './keptFileActions';
+import { openKeptFile } from './openKeptFile';
 import { runKeptFileSweep } from './keptFileGarbageCollector';
 import { bytesOf, envelope, oddFile, installRealBlobs } from './keptFileFixtures';
 

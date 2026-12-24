@@ -71,6 +71,7 @@ vi.mock('@/lib/stores/characterStore', () => ({
    useCharacterStore: (selector: (state: { character: unknown }) => unknown) => selector({ character: mocks.character }),
 }));
 // The menu resolves its target through the repository; serve a record of the type under test.
+vi.mock('@/lib/keptFiles/openKeptFile', () => ({ openKeptFile: vi.fn() }));
 vi.mock('@/lib/drawer/drawerRepository', () => ({
    getItem: vi.fn(async (id: string) => ({
       id,

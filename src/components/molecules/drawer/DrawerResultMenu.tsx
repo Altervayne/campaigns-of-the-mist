@@ -10,7 +10,7 @@ import { MoreHorizontal } from 'lucide-react';
 
 // -- Utils Imports --
 import { drawerItemMenuActions } from '@/lib/drawer/drawerMenuActions';
-import { openKeptFile } from '@/lib/keptFiles/keptFileActions';
+import { openKeptFile } from '@/lib/keptFiles/openKeptFile';
 import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
 
 // -- Hook Imports --

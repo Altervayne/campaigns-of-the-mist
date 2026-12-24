@@ -39,7 +39,7 @@ import { hasDrawerItemCapability } from '@/lib/drawer/drawerItemCapabilities';
 
 // -- Utils Imports --
 import { exportStoredDrawer } from '@/lib/drawer/exportDrawerTree';
-import { openKeptFile } from '@/lib/keptFiles/keptFileActions';
+import { openKeptFile } from '@/lib/keptFiles/openKeptFile';
 import { canExportPdfMarkup, exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
 import { FEATURE_DRAWER } from '@/features/drawer';
 

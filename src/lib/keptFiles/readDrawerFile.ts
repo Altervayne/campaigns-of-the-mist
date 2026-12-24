@@ -7,6 +7,7 @@ import { readEnvelopeHead } from './envelopeHead';
 
 // -- Type Imports --
 import type { ExportFile } from '@/lib/utils/export-import';
+import type { KeptFileContent } from '@/lib/types/drawer';
 import type { KeptSource } from '@/lib/utils/importCompatibility';
 import type { KeptFile } from './keptFileRecords';
 
@@ -33,6 +34,13 @@ export async function rawPdfSource(file: File): Promise<KeptSource | null> {
    // Readers accept the signature anywhere in the first kilobyte.
    const start = await readFileAsText(file.slice(0, 1024));
    return start.includes('%PDF-') ? { sourceType: 'PDF', sourceVersion: null } : null;
+}
+
+/** Whether nothing in what a kept item says of its file rules out opening it. Only reading the file settles it. */
+export function mayOpenKeptFile({ sourceType, sourceVersion }: KeptFileContent): boolean {
+   // Only a raw pdf has no version, and an export of that type is never opened.
+   if (sourceType === 'PDF') return sourceVersion === null && !!FEATURE_DRAWER.importPdf;
+   return !unreadableEnvelope({ fileType: sourceType, version: sourceVersion }, !!FEATURE_DRAWER.importMap);
 }
 
 /** Hashes a file and pairs its bytes with what its drawer item says about it. */
