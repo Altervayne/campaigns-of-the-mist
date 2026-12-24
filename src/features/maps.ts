@@ -2,7 +2,7 @@
 import { deleteMapDrawerItem } from '@/lib/maps/mapDrawerItem';
 import { exportMapById } from '@/lib/maps/mapExport';
 import { isPeriodicMapSweepWarranted, runMapSweep } from '@/lib/maps/mapGarbageCollector';
-import { importMapTree } from '@/lib/maps/mapImport';
+import { hasWholeMap, importMapTree } from '@/lib/maps/mapImport';
 import { isMapTileEvictionWarranted, runMapTileEviction } from '@/lib/maps/mapTileEviction';
 import { isPeriodicMapTileSweepWarranted, runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
 import { useMapStore } from '@/lib/stores/mapStore';
@@ -19,7 +19,7 @@ const evictTiles: DataSweep['run'] = (reason) =>
 export const mapsFeature: Feature = {
    kind: mapKind,
    loadView: () => import('@/components/organisms/map/MapWorkspace').then((m) => ({ default: m.MapWorkspace })),
-   drawer: { importMap: importMapTree, exportMap: exportMapById, deleteMap: deleteMapDrawerItem },
+   drawer: { importMap: importMapTree, hasWholeMap, exportMap: exportMapById, deleteMap: deleteMapDrawerItem },
    sweeps: [
       { isWarranted: isPeriodicMapSweepWarranted, run: runMapSweep },
       { isWarranted: isPeriodicMapTileSweepWarranted, run: runMapTileSweep, evict: { isWarranted: isMapTileEvictionWarranted, run: evictTiles } },

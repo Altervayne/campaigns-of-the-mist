@@ -199,7 +199,10 @@ export function createCreateItemCommand(input: {
          else createdItem = await createItem(input);
       },
       async undo() {
-         if (createdItem) await deleteItem(createdItem.id);
+         if (!createdItem) return;
+         // A kept file opened since, in another tab, is an item of its own by now.
+         if (createdItem.type === 'KEPT_FILE' && (await getItem(createdItem.id))?.type !== 'KEPT_FILE') return;
+         await deleteItem(createdItem.id);
       },
       getCreatedItemId: () => createdItem?.id ?? null,
    };
@@ -352,10 +355,12 @@ export function createReorderItemsCommand(parentFolderId: string | null, oldInde
    return new DrawerReorderCommand('item', parentFolderId, oldIndex, newIndex);
 }
 
-/** An import command that exposes the old->new item-id map from its re-id (available after `do()` has run). */
+/** An import command that exposes what it made (available after `do()` has run). */
 export interface DrawerImportCommand extends DrawerCommand {
    /** The import's old->new item-wrapper id map once `do()` has run, otherwise `null`. Lets the store re-point the file's tag membership onto the minted items. */
    getItemIdMap(): Map<string, string> | null;
+   /** The id of the folder the import made once `do()` has run, otherwise `null`. */
+   getCreatedFolderId(): string | null;
 }
 
 /**
@@ -387,6 +392,7 @@ export function createImportFolderCommand(
          if (createdTopFolderId) await deleteFolder(createdTopFolderId);
       },
       getItemIdMap: () => itemIdMap,
+      getCreatedFolderId: () => createdTopFolderId,
    };
 }
 
@@ -419,6 +425,7 @@ export function createImportDrawerAsFolderCommand(
          if (createdTopFolderId) await deleteFolder(createdTopFolderId);
       },
       getItemIdMap: () => itemIdMap,
+      getCreatedFolderId: () => createdTopFolderId,
    };
 }
 

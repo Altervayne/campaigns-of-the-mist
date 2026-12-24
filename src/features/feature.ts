@@ -4,6 +4,7 @@ import type { TabType } from '@/lib/workspaceKind/tabTypes';
 import type { FullMap } from '@/lib/types/map';
 import type { PdfDocument } from '@/lib/types/pdf';
 import type { SweepResult } from '@/lib/assets/assetGarbageCollector';
+import type { ApplyTags } from '@/lib/drawer/drawerImportActions';
 import type { ExportedTagChannel } from '@/lib/utils/export-import';
 import type { WorkspaceKind } from '@/lib/workspaceKind/workspaceKind';
 
@@ -27,7 +28,9 @@ export interface FeatureDrawer {
    /** Downloads the annotations of a pdf. */
    readonly exportPdfMarkup?: (content: PdfDocument, fileName: string) => void;
    /** Stores the tree of a map file as a new map, filed in the folder. Returns its root id. */
-   readonly importMap?: (tree: FullMap, parentFolderId: string | null, tags?: ExportedTagChannel) => Promise<string>;
+   readonly importMap?: (tree: FullMap, parentFolderId: string | null, tags?: ExportedTagChannel, applyTags?: ApplyTags) => Promise<string>;
+   /** Whether the map stored under the root id holds everything of the file's tree. */
+   readonly hasWholeMap?: (rootMapId: string, tree: FullMap) => Promise<boolean>;
    /** Downloads a map with its images and tags. */
    readonly exportMap?: (rootMapId: string, drawerItemId: string) => Promise<void>;
    /** Deletes a map with everything on it, and its drawer item. Not undoable. */

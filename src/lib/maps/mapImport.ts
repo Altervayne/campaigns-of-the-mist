@@ -1,12 +1,12 @@
 // -- Local Imports --
 import { normalizeFullMap } from './normalizeFullMap';
 import { reIdMapTree } from './reIdMapTree';
-import { writeMapSubtree } from './mapCascade';
+import { deleteMapSubtree, snapshotMapSubtree, writeMapSubtree } from './mapCascade';
 import { mintMapDrawerItem } from './mapDrawerItem';
-import { applyImportedTags } from '@/lib/tags/tagPortability';
-import { useTagsStore } from '@/lib/stores/tagsStore';
+import { applyTagsAndReload } from '@/lib/drawer/drawerImportActions';
 
 // -- Type Imports --
+import type { ApplyTags } from '@/lib/drawer/drawerImportActions';
 import type { FullMap } from '@/lib/types/map';
 import type { ExportedTagChannel } from '@/lib/utils/export-import';
 
@@ -22,16 +22,24 @@ import type { ExportedTagChannel } from '@/lib/utils/export-import';
 /**
  * Normalizes, re-ids, and persists an imported tree; mints its MAP drawer item in `parentFolderId` (drawer root
  * by default). When `tags` is present, re-points its location membership onto the fresh pin/region ids and its
- * whole-map membership onto the new drawer-item id, then reloads the tag library so new tags paint at once.
- * Returns the new root id.
+ * whole-map membership onto the new drawer-item id, and hands them to `applyTags`. Returns the new root id.
  */
-export async function importMapTree(tree: FullMap, parentFolderId: string | null = null, tags?: ExportedTagChannel): Promise<string> {
+export async function importMapTree(
+   tree: FullMap,
+   parentFolderId: string | null = null,
+   tags?: ExportedTagChannel,
+   applyTags: ApplyTags = applyTagsAndReload,
+): Promise<string> {
    const { tree: reIded, pinIdMap, regionIdMap } = reIdMapTree(normalizeFullMap(tree));
    const root = reIded.maps.find((node) => node.parentMapId === null)!;
    // A fresh import sorts as "just added" in the drawer and among root maps.
    root.order = Date.now();
    await writeMapSubtree(reIded);
-   const item = await mintMapDrawerItem({ rootMapId: root.id, name: reIded.name, parentFolderId });
+   const item = await mintMapDrawerItem({ rootMapId: root.id, name: reIded.name, parentFolderId }).catch(async (error: unknown) => {
+      // Without its item nothing leads to the map.
+      await deleteMapSubtree(root.id);
+      throw error;
+   });
 
    if (tags) {
       // Location tags re-point onto the fresh pin/region ids; the whole-map drawer-item tag onto the minted item.
@@ -41,9 +49,16 @@ export async function importMapTree(tree: FullMap, parentFolderId: string | null
       // A map export carries exactly one drawerItem entity (the map itself), so any drawerItem row holds its old id.
       const oldMapItemId = tags.assignments.find((assignment) => assignment.entityType === 'drawerItem')?.entityId;
       if (oldMapItemId) remap.set(`drawerItem:${oldMapItemId}`, item.id);
-      await applyImportedTags(tags, remap);
-      await useTagsStore.getState().actions.reload();
+      await applyTags(tags, remap);
    }
 
    return root.id;
+}
+
+/** Whether the map stored under `rootMapId` holds every node, region and pin an import of `tree` stores. */
+export async function hasWholeMap(rootMapId: string, tree: FullMap): Promise<boolean> {
+   const stored = await snapshotMapSubtree(rootMapId);
+   if (!stored) return false;
+   const { maps, regions, pins } = normalizeFullMap(tree);
+   return stored.maps.length === maps.length && stored.regions.length === regions.length && stored.pins.length === pins.length;
 }

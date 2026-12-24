@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { arrayMove } from '@dnd-kit/sortable';
 
 // -- Utils Imports --
+import { createDrawerImportActions } from '@/lib/drawer/drawerImportActions';
 import { reIdImportedItemContent } from '@/lib/drawer/reIdImportedContent';
 
 // -- Drawer Data Layer Imports --
@@ -13,8 +14,6 @@ import {
    createCreateItemCommand,
    createDeleteFolderCommand,
    createDeleteItemCommand,
-   createImportDrawerAsFolderCommand,
-   createImportFolderCommand,
    createMoveFolderCommand,
    createMoveItemCommand,
    createRenameFolderCommand,
@@ -32,15 +31,14 @@ import { useTagsStore } from './tagsStore';
 
 // -- Tag Logic Imports --
 import { isTagFilterActive } from '@/lib/tags/tagFilter';
-import { applyImportedTags } from '@/lib/tags/tagPortability';
 
 // -- Type Imports --
 import type { DrawerCommand } from '@/lib/drawer/drawerCommandEngine';
 import type { DrawerItemQuery, DrawerItemSummary } from '@/lib/drawer/drawerRepository';
+import type { DrawerImportActions } from '@/lib/drawer/drawerImportActions';
 import type { DrawerItemRecord } from '@/lib/drawer/drawerRecords';
-import type { Drawer, Folder, DrawerItemContent, GeneralItemType, GameSystem } from '@/lib/types/drawer';
-import type { ExportedTagChannel } from '@/lib/utils/export-import';
-import type { KeptFile, KeptFileInput } from '@/lib/keptFiles/keptFileRecords';
+import type { DrawerItemContent, GeneralItemType, GameSystem } from '@/lib/types/drawer';
+import type { KeptFile } from '@/lib/keptFiles/keptFileRecords';
 
 /*
  * Drawer store - the React-facing facade over the normalized Dexie repository and
@@ -104,19 +102,15 @@ export interface DrawerState {
    searchCriteria: DrawerItemQuery | null;
    searchResults: DrawerItemSummary[] | null;
    isSearching: boolean;
-   actions: {
-      // Drawer-level
-      importDrawerAsFolder: (newDrawer: Drawer, folderName: string, tags?: ExportedTagChannel, keptFiles?: readonly KeptFileInput[]) => Promise<void>;
+   actions: DrawerImportActions & {
       // Folder actions
       addFolder: (name: string, parentFolderId?: string) => Promise<string>;
-      addImportedFolder: (folder: Folder, parentFolderId?: string, tags?: ExportedTagChannel, keptFiles?: readonly KeptFileInput[]) => Promise<void>;
       renameFolder: (folderId: string, newName: string) => Promise<void>;
       deleteFolder: (folderId: string) => Promise<void>;
       moveFolder: (folderId: string, destinationFolderId?: string) => Promise<void>;
       reorderFolders: (parentFolderId: string | null, oldIndex: number, newIndex: number) => Promise<void>;
       // Item actions
       addItem: (name: string, game: GameSystem, type: GeneralItemType, content: DrawerItemContent, parentFolderId?: string, presetId?: string) => Promise<string>;
-      addImportedItem: (itemContent: DrawerItemContent, itemType: GeneralItemType, game: GameSystem, parentFolderId?: string, tags?: ExportedTagChannel) => Promise<string>;
       /** Files a file this version cannot open, as is, under its own name. */
       addKeptFile: (kept: KeptFile, parentFolderId?: string) => Promise<string>;
       renameItem: (itemId: string, newName: string) => Promise<void>;
@@ -238,20 +232,6 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
       }
    };
 
-   /**
-    * Re-applies the tag membership a folder/full-drawer import carried, onto the freshly minted items. `itemIdMap`
-    * is the import command's old->new wrapper-id map; each entry becomes a `drawerItem:` remap key. Runs AFTER the
-    * item write completes (the same seam `addImportedItem` uses), since `applyImportedTags` does its own tag/
-    * assignment writes; a fresh tag then needs a library reload to surface on the rows. No-op without a channel.
-    */
-   const applyImportedTreeTags = async (tags: ExportedTagChannel | undefined, itemIdMap: Map<string, string> | null): Promise<void> => {
-      if (!tags || !itemIdMap) return;
-      const remap = new Map<string, string>();
-      for (const [oldId, newId] of itemIdMap) remap.set(`drawerItem:${oldId}`, newId);
-      await applyImportedTags(tags, remap);
-      await useTagsStore.getState().actions.reload();
-   };
-
    // A tag mutation (create/edit/delete/assign/...) can change what an active tag filter matches or which
    // chips a result row shows, so re-run the active search whenever the tag library's revision advances.
    // Read paths never bump the revision, so normal browsing does not trigger a re-query.
@@ -267,13 +247,9 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
       ...initialState,
       actions: {
          // ==================
-         //  Drawer-level
+         //  Import
          // ==================
-         importDrawerAsFolder: async (newDrawer, folderName, tags, keptFiles) => {
-            const command = createImportDrawerAsFolderCommand(newDrawer, folderName, null, keptFiles);
-            await runMutation(command);
-            await applyImportedTreeTags(tags, command.getItemIdMap());
-         },
+         ...createDrawerImportActions(runMutation),
 
          // ==================
          //  Folder actions
@@ -282,11 +258,6 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
             const command = createCreateFolderCommand({ name, parentFolderId: parentFolderId ?? null });
             await runMutation(command);
             return command.getCreatedFolderId() ?? '';
-         },
-         addImportedFolder: async (folder, parentFolderId, tags, keptFiles) => {
-            const command = createImportFolderCommand(folder, parentFolderId ?? null, keptFiles);
-            await runMutation(command);
-            await applyImportedTreeTags(tags, command.getItemIdMap());
          },
          renameFolder: async (folderId, newName) => {
             await runMutation(createRenameFolderCommand(folderId, newName));
@@ -331,27 +302,6 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
             const command = createCreateItemCommand({ id: resolvedPresetId, name, game, type, content: freshContent, parentFolderId: parentFolderId ?? null });
             await runMutation(command);
             return command.getCreatedItemId() ?? '';
-         },
-         addImportedItem: async (itemContent, itemType, game, parentFolderId, tags) => {
-            // Re-ID the imported content by type (cross-ref-safe; the shared rule in `reIdImportedItemContent`
-            // keeps a board / journal / note verbatim, routes a character through the aggregate re-id, and
-            // deep-re-IDs a cross-ref-free card / tracker / post-it so it can't collide).
-            const freshContent = reIdImportedItemContent(itemType, itemContent);
-            const name = 'title' in freshContent ? freshContent.title : 'name' in freshContent ? freshContent.name : '';
-            const command = createCreateItemCommand({ name, game, type: itemType, content: freshContent, parentFolderId: parentFolderId ?? null });
-            await runMutation(command);
-            const newItemId = command.getCreatedItemId();
-            // Re-apply any tag membership the file carried. A single-item export carries exactly one
-            // drawerItem entity, so its in-file id re-points onto this new item; the defs re-link by identity
-            // or are created. Reload the library so a freshly-created tag shows on the row without a reload.
-            if (tags && newItemId) {
-               const oldEntityId = tags.assignments.find((assignment) => assignment.entityType === 'drawerItem')?.entityId;
-               if (oldEntityId) {
-                  await applyImportedTags(tags, new Map([[`drawerItem:${oldEntityId}`, newItemId]]));
-                  await useTagsStore.getState().actions.reload();
-               }
-            }
-            return newItemId ?? '';
          },
          addKeptFile: async ({ content, file }, parentFolderId) => {
             const name = content.fileName.replace(/\.[^.]+$/, '') || content.fileName;
