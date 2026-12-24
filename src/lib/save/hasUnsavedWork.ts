@@ -2,25 +2,27 @@
 import { peekInstance } from '@/lib/character/characterStoreRegistry';
 import { peekBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { peekNoteInstance } from '@/lib/notes/noteStoreRegistry';
-import { peekPdfInstance } from '@/lib/pdf/pdfStoreRegistry';
-import { useMapStore } from '@/lib/stores/mapStore';
 
 // -- Repository Imports --
 import { getCharacter } from '@/lib/character/characterRepository';
 import { loadBoard } from '@/lib/board/boardRepository';
 import { getNote } from '@/lib/notes/noteRepository';
 import { recordToNote } from '@/lib/notes/noteRecords';
-import { getPdf } from '@/lib/pdf/pdfRepository';
-import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
-import { shouldWarnOnTransientMapClose } from '@/lib/maps/mapDrawerItem';
 
 // -- Local Imports --
-import { hasAnnotations } from '@/lib/pdf/annotations';
 import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
+import { checkUnsavedWork } from './checkUnsavedWork';
 import { deriveUnsavedFlag, drawerItemExists } from './deriveUnsavedFlag';
 
 // -- Type Imports --
-import type { OpenTab } from '@/lib/character/tabManagerStore';
+import type { FeatureTabType } from '@/features/feature';
+import type { TabType } from '@/lib/workspaceKind/tabTypes';
+
+/** A tab of a kind every build has. A feature's kind makes its own check. */
+interface SharedTab {
+   id: string;
+   type: Exclude<TabType, FeatureTabType>;
+}
 
 /** What the close check reads off a tab's live store, whatever its kind. */
 interface LiveTabState {
@@ -30,7 +32,7 @@ interface LiveTabState {
 }
 
 /** The tab's live state, or `null` while its document is not loaded. */
-function readLiveState({ id, type }: Pick<OpenTab, 'id' | 'type'>): LiveTabState | null {
+function readLiveState({ id, type }: SharedTab): LiveTabState | null {
    if (type === 'board') {
       const state = peekBoardInstance(id)?.getState();
       if (!state?.boardId) return null;
@@ -47,7 +49,7 @@ function readLiveState({ id, type }: Pick<OpenTab, 'id' | 'type'>): LiveTabState
 }
 
 /** Derives the flag of a tab that is not loaded from its stored row. A missing row holds nothing to lose. */
-async function readStoredFlag({ id, type }: Pick<OpenTab, 'id' | 'type'>): Promise<boolean> {
+async function readStoredFlag({ id, type }: SharedTab): Promise<boolean> {
    if (type === 'board') {
       const board = await loadBoard(id);
       return board ? deriveUnsavedFlag({ kind: 'board', data: board }, board.drawerItemId) : false;
@@ -61,44 +63,15 @@ async function readStoredFlag({ id, type }: Pick<OpenTab, 'id' | 'type'>): Promi
 }
 
 /**
- * Whether closing `tab` would lose work: the check behind every close. A loaded tab answers from its live flag,
- * which is raised here when the drawer item it links to is gone. A pdf saves its annotations as they are made,
- * so it asks only when that fails or no drawer item holds them. A failed read counts as unsaved, so the close asks instead of deleting.
+ * Whether closing `tab` would lose work: the check behind its close. A loaded tab answers from its live flag,
+ * which is raised here when the drawer item it links to is gone.
  */
-export async function hasUnsavedWork(tab: Pick<OpenTab, 'id' | 'type'>): Promise<boolean> {
-   try {
-      if (tab.type === 'pdf') return await checkPdf(tab.id);
-      return tab.type === 'map' ? await checkMap(tab.id) : await checkTab(tab);
-   } catch (error) {
-      console.error('Checking a tab for unsaved work failed:', error);
-      return true;
-   }
-}
-
-/**
- * A map saves every edit as it is made, so a map in the drawer has nothing to lose. One that is not, asks when
- * it has content or an image is still being imported; only the active map can be importing.
- */
-async function checkMap(id: string): Promise<boolean> {
-   if ((await getMapItemIdMap()).has(id)) return false;
-   const { activeMapId, importing } = useMapStore.getState();
-   return shouldWarnOnTransientMapClose(id, activeMapId === id && importing);
-}
-
-/**
- * Saves a loaded pdf again: closing drops its instance, so annotations that cannot be stored would go with it.
- * The row then holds the latest ones, loaded or not. It goes too, so they are lost without a drawer item.
- */
-async function checkPdf(id: string): Promise<boolean> {
-   const stored = await peekPdfInstance(id)?.getState().actions.flush();
-   if (stored === false) return true;
-   const record = await getPdf(id);
-   if (!hasAnnotations(record)) return false;
-   return !record?.drawerItemId || !(await drawerItemExists(record.drawerItemId));
+export function hasUnsavedWork(tab: SharedTab): Promise<boolean> {
+   return checkUnsavedWork(() => checkTab(tab));
 }
 
 /** Checks a loaded tab against its live flag and drawer link, and any other against its stored row. */
-async function checkTab(tab: Pick<OpenTab, 'id' | 'type'>): Promise<boolean> {
+async function checkTab(tab: SharedTab): Promise<boolean> {
    const live = readLiveState(tab);
    if (!live) return readStoredFlag(tab);
    if (live.hasUnsavedChanges) return true;

@@ -22,7 +22,6 @@ import { getNote, importNote } from '@/lib/notes/noteRepository';
 import { getOrCreateNoteInstance } from '@/lib/notes/noteStoreRegistry';
 import * as pdfRepository from '@/lib/pdf/pdfRepository';
 import { getOrCreatePdfInstance } from '@/lib/pdf/pdfStoreRegistry';
-import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
 import { useMapStore } from '@/lib/stores/mapStore';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { getWorkspaceKind, listWorkspaceKinds } from './registry';
@@ -327,26 +326,25 @@ describe.each(listWorkspaceKinds().map((kind) => [kind.type, kind] as const))('t
       expect(await hasRow()).toBe(fixture.drawerReferences);
    });
 
-   it('answers isDirty as hasUnsavedWork does', async () => {
+   it('is dirty while it holds work its saved copy does not', async () => {
       const edited = fixture.canBeUnsaved;
-      const both = async () => [await kind.isDirty(ID), await hasUnsavedWork(tab)];
 
-      expect(await both()).toEqual([false, false]); // no row
+      expect(await kind.isDirty(ID)).toBe(false); // no row
       await fixture.seed(true);
-      expect(await both()).toEqual([false, false]); // stored, not loaded
+      expect(await kind.isDirty(ID)).toBe(false); // stored, not loaded
       await load();
-      expect(await both()).toEqual([false, false]);
+      expect(await kind.isDirty(ID)).toBe(false);
 
       fixture.edit('Edited');
-      expect(await both()).toEqual([edited, edited]);
+      expect(await kind.isDirty(ID)).toBe(edited);
       expect(kind.tabLabel(ID)?.dirty ?? false).toBe(edited);
       await kind.flush(ID);
       kind.dispose(ID);
-      expect(await both()).toEqual([edited, edited]); // stored edits, not loaded
+      expect(await kind.isDirty(ID)).toBe(edited); // stored edits, not loaded
 
       await load();
       kind.markSaved(ID);
-      expect(await both()).toEqual([false, false]);
+      expect(await kind.isDirty(ID)).toBe(false);
       await drawerDatabase.items.clear();
       expect(await kind.isDirty(ID)).toBe(edited || type === 'pdf'); // its saved copy is gone, and a pdf holds annotations
    });

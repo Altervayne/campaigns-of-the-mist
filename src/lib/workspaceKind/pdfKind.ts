@@ -4,7 +4,11 @@ import { disposePdfInstance, getActivePdfStore, getOrCreatePdfInstance, getPdfIn
 // -- Repository Imports --
 import { deletePdf, getPdf, importPdf } from '@/lib/pdf/pdfRepository';
 import { getItem, getPdfItemIdMap } from '@/lib/drawer/drawerRepository';
-import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
+import { checkUnsavedWork } from '@/lib/save/checkUnsavedWork';
+import { drawerItemExists } from '@/lib/save/deriveUnsavedFlag';
+
+// -- Utils Imports --
+import { hasAnnotations } from '@/lib/pdf/annotations';
 
 // -- Type Imports --
 import type { PdfDocument } from '@/lib/types/pdf';
@@ -14,6 +18,18 @@ async function hydrate(id: string): Promise<boolean> {
    if (!(await getPdf(id))) return false;
    await getOrCreatePdfInstance(id).getState().actions.hydrate(id);
    return true;
+}
+
+/**
+ * Saves a loaded pdf again: closing drops its instance, so annotations that cannot be stored would go with it.
+ * The row then holds the latest ones, loaded or not. It goes too, so they are lost without a drawer item.
+ */
+async function hasUnsavedPdf(id: string): Promise<boolean> {
+   const stored = await peekPdfInstance(id)?.getState().actions.flush();
+   if (stored === false) return true;
+   const record = await getPdf(id);
+   if (!hasAnnotations(record)) return false;
+   return !record?.drawerItemId || !(await drawerItemExists(record.drawerItemId));
 }
 
 /**
@@ -75,7 +91,7 @@ export const pdfKind = {
       const doc = peekPdfInstance(id)?.getState().doc;
       return doc ? { title: doc.title, game: undefined, dirty: false } : null;
    },
-   isDirty: (id) => hasUnsavedWork({ id, type: 'pdf' }),
+   isDirty: (id) => checkUnsavedWork(() => hasUnsavedPdf(id)),
 
    markSaved: () => {},
    flush: (id) => peekPdfInstance(id)?.getState().actions.flush() ?? Promise.resolve(true),

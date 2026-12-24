@@ -6,9 +6,9 @@ import { createMap, getMap } from '@/lib/maps/mapRepository';
 import { loadMapLinkMetadata } from '@/lib/maps/mapLinkMetadata';
 import { openMapTarget } from '@/lib/maps/openMapTarget';
 import { deleteMapSubtree } from '@/lib/maps/mapCascade';
-import { reconcileMapItemOnPark, reloadDrawerIfOpen } from '@/lib/maps/mapDrawerItem';
+import { reconcileMapItemOnPark, reloadDrawerIfOpen, shouldWarnOnTransientMapClose } from '@/lib/maps/mapDrawerItem';
 import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
-import { hasUnsavedWork } from '@/lib/save/hasUnsavedWork';
+import { checkUnsavedWork } from '@/lib/save/checkUnsavedWork';
 
 // -- Utils Imports --
 import { ACCEPT_ENTITY_IMPORT } from '@/lib/utils/fileAccept';
@@ -23,6 +23,15 @@ const isResident = (id: string): boolean => mapState().activeMapId === id;
 function dispose(id: string): void {
    if (isResident(id)) mapState().actions.point(null);
    mapState().actions.forgetMapNav(id);
+}
+
+/**
+ * A map saves every edit as it is made, so a map in the drawer has nothing to lose. One that is not, asks when
+ * it has content or an image is still being imported; only the active map can be importing.
+ */
+async function hasUnsavedMap(id: string): Promise<boolean> {
+   if ((await getMapItemIdMap()).has(id)) return false;
+   return shouldWarnOnTransientMapClose(id, isResident(id) && mapState().importing);
 }
 
 /**
@@ -88,7 +97,7 @@ export const mapKind = {
          if (map.name === prev.map?.name && map.id === prev.map?.id) return;
          onChange(activeMapId, { title: map.name, game: undefined });
       }),
-   isDirty: (id) => hasUnsavedWork({ id, type: 'map' }),
+   isDirty: (id) => checkUnsavedWork(() => hasUnsavedMap(id)),
 
    markSaved: () => {},
    flush: (id) => mapState().actions.flush(id),
