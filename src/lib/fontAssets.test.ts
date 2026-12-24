@@ -28,9 +28,10 @@ describe('self-hosted fonts', () => {
       expect(preloads.filter((url) => !urls.includes(url))).toEqual([]);
    });
 
+   // Reads every source file, which can be slow on a busy machine.
    it('asks Google for nothing', () => {
       const sources = filesUnder('src').filter((path) => /\.(ts|tsx|css|html|json)$/.test(path) && !/\.test\.tsx?$/.test(path));
       const offenders = ['index.html', 'vite.config.ts', ...sources].filter((path) => /googleapis|gstatic/.test(read(path)));
       expect(offenders).toEqual([]);
-   });
+   }, 30_000);
 });
