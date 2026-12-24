@@ -9,6 +9,8 @@ import toast from 'react-hot-toast';
 import { parseLinkHref, resolveLinkAction } from '@/lib/portals/linkTarget';
 import { runLinkAction } from '@/lib/portals/runLinkAction';
 import { openEntityTab } from '@/lib/portals/openEntityTab';
+import { toastLinkFailure } from '@/lib/portals/linkFailureToast';
+import { entityUnavailableReason } from '@/lib/drawer/unavailableReason';
 import { revealDrawerItem } from '@/lib/portals/revealDrawerItem';
 import { openLinkedElementWindow, shouldOpenLinkInWindow } from '@/lib/portals/elementWindowLink';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
@@ -16,6 +18,7 @@ import { getEffectiveDeviceType } from '@/hooks/useDeviceType';
 
 // -- Type Imports --
 import type { LinkActivationOrigin, NoteHostContext } from '@/lib/portals/linkTarget';
+import type { UnavailableReason } from '@/lib/drawer/unavailableReason';
 
 /*
  * The note-link click bridge shared by every render surface (the tab's Reading + Live editor, and the board
@@ -50,12 +53,12 @@ export function useNoteLinkActivation(host: NoteHostContext, scrollToSection: (s
          const target = parseLinkHref(href);
          // Pdf tabs are desktop-only; a pdf link tapped on mobile would open a tab the mobile workspace can't
          // host, so surface a toast and stop before dispatch rather than stranding a dead tab.
-         if (target.kind === 'entity' && target.entity === 'pdf' && getEffectiveDeviceType() === 'mobile') {
+         if (target.kind === 'entity' && target.entity === 'pdf' && !entityUnavailableReason('pdf') && getEffectiveDeviceType() === 'mobile') {
             toast.error(t('Notifications.link.pdfDesktopOnly'));
             return;
          }
          const action = resolveLinkAction(target, host, { elementInWindow: shouldOpenLinkInWindow(origin) });
-         const onMissing = () => toast.error(t('Notifications.link.targetNotFound'));
+         const onMissing = (reason?: UnavailableReason) => toastLinkFailure(t, reason);
          runLinkAction(action, {
             openEntityTab: (entity, id, page) => openEntityTab(entity, id, { actions, onMissing }, page),
             scrollToSection,

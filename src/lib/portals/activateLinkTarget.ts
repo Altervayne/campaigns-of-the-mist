@@ -1,10 +1,8 @@
-// -- Library Imports --
-import toast from 'react-hot-toast';
-
 // -- Portals Imports --
 import { resolveLinkAction } from './linkTarget';
 import { runLinkAction } from './runLinkAction';
 import { openEntityTab } from './openEntityTab';
+import { toastLinkFailure } from './linkFailureToast';
 import { revealDrawerItem } from './revealDrawerItem';
 import { openLinkedElementWindow } from './elementWindowLink';
 import { spawnDrawerItemBeside } from '@/lib/board/spawnBesideItem';
@@ -12,6 +10,7 @@ import { getActiveTabJourneyEntry } from '@/lib/character/tabManagerStore';
 
 // -- Type Imports --
 import type { LinkTarget, NoteHostContext } from './linkTarget';
+import type { UnavailableReason } from '@/lib/drawer/unavailableReason';
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { JourneyEntry } from '@/lib/character/journey';
 
@@ -75,7 +74,7 @@ export function activateLinkTarget(linkTarget: LinkTarget, { host, actions, t, o
    const clear = () => inFlight.delete(guardKey);
 
    const action = resolveLinkAction(linkTarget, host, { elementInWindow });
-   const onMissing = () => toast.error(t('Notifications.link.targetNotFound'));
+   const onMissing = (reason?: UnavailableReason) => toastLinkFailure(t, reason);
 
    // Portal trail: capture the origin tab SYNCHRONOUSLY (before the async open flips the active pointer) and the
    // target from the link itself. Only an entity open is a navigation-away that records a trail edge; `onNavigated`

@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 
 const { revealDrawerItem, addItem } = vi.hoisted(() => ({ revealDrawerItem: vi.fn(), addItem: vi.fn() }));
 vi.mock('@/lib/portals/revealDrawerItem', () => ({ revealDrawerItem }));
-vi.mock('@/lib/drawer/drawerRepository', () => ({ getItem: async () => ({ id: 'k', name: 'World', type: 'KEPT_FILE', content: { payloadHash: 'h' } }) }));
+vi.mock('@/lib/drawer/drawerRepository', () => ({ getItem: async () => ({ id: 'k', name: 'World', type: 'KEPT_FILE', content: { payloadHash: 'h' } }), getAllFolders: async () => [] }));
 vi.mock('./boardStoreRegistry', () => ({ getActiveBoardStore: () => ({ getState: () => ({ items: { origin: { id: 'origin' } }, actions: { addItem } }) }) }));
 
 // -- Local Imports --

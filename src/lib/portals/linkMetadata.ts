@@ -21,9 +21,11 @@ import { getNote } from '@/lib/notes/noteRepository';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
 import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
 import { getWorkspaceKind } from '@/lib/workspaceKind/registry';
+import { entityUnavailableReason, recordUnavailableReason } from '@/lib/drawer/unavailableReason';
 
 // -- Type Imports --
 import type { LinkTarget } from './linkTarget';
+import type { UnavailableReason } from '@/lib/drawer/unavailableReason';
 import type { NoteHeading } from '@/lib/notes/noteOutline';
 import type { GeneralItemType } from '@/lib/types/drawer';
 
@@ -35,6 +37,8 @@ export interface LinkMetadata {
    displayName?: string;
    /** A tabless element's concrete type, so the chip can show its real drawer icon instead of the generic link glyph. */
    itemType?: GeneralItemType;
+   /** Why this build cannot open a target that is there. It is never a dead one. */
+   unavailable?: UnavailableReason;
    /** The resolved drawer item id backing this target (entity/element only), keying its applied tags. */
    drawerItemId?: string;
 }
@@ -100,17 +104,21 @@ async function resolveDemoEntity(target: Extract<LinkTarget, { kind: 'entity' }>
 async function loadFromDrawer(target: LinkTarget): Promise<LinkMetadata> {
    if (target.kind === 'element') {
       const record = await getItem(target.drawerItemId);
-      return record ? { exists: true, displayName: record.name, itemType: record.type, drawerItemId: record.id } : { exists: false };
+      if (!record) return { exists: false };
+      const reason = recordUnavailableReason(record);
+      return { exists: true, displayName: record.name, itemType: record.type, drawerItemId: record.id, ...(reason && { unavailable: reason }) };
    }
    if (target.kind === 'entity') {
       const kind = getWorkspaceKind(target.entity);
       if (kind?.loadLinkMetadata) return kind.loadLinkMetadata(target.id, target.pin);
+      const reason = entityUnavailableReason(target.entity);
+      const unavailable = reason && { unavailable: reason };
       // A map is never found in the drawer by its node id.
-      if (target.entity === 'map') return { exists: true };
+      if (target.entity === 'map') return { exists: true, ...unavailable };
       const demo = await resolveDemoEntity(target);
       if (demo) return demo;
       const record = await findEntityDrawerItem(target.entity, target.id);
-      return record ? { exists: true, displayName: record.name, itemType: ENTITY_ITEM_TYPE[target.entity], drawerItemId: record.id } : { exists: !kind };
+      return record ? { exists: true, displayName: record.name, itemType: ENTITY_ITEM_TYPE[target.entity], drawerItemId: record.id, ...unavailable } : { exists: !kind, ...unavailable };
    }
    return { exists: false };
 }

@@ -3,6 +3,7 @@ import cuid from 'cuid';
 
 // -- Repository Imports --
 import { getItem } from '@/lib/drawer/drawerRepository';
+import { itemUnavailableReason } from '@/lib/drawer/unavailableReason';
 
 // -- Portals Imports --
 import { revealDrawerItem } from '@/lib/portals/revealDrawerItem';
@@ -76,8 +77,8 @@ export async function spawnDrawerItemBeside(drawerItemId: string, originItemId: 
          onMissing();
          return;
       }
-      // A file kept as is has nothing to put on a board, but it is there: show where.
-      if (item.type === 'KEPT_FILE') {
+      // A file kept as is, or an item this build cannot open, has nothing to put on a board. Show where it is.
+      if (item.type === 'KEPT_FILE' || itemUnavailableReason(item.type)) {
          await revealDrawerItem(drawerItemId, { onMissing });
          return;
       }

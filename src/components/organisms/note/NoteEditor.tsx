@@ -15,6 +15,7 @@ import { useBufferedEdit } from '@/hooks/useBufferedEdit';
 // -- Live-Preview Imports --
 import { paperHighlight, paperTheme } from './live/noteEditorTheme';
 import { liveInlineDecorations } from './live/liveDecorations';
+import type { LinkTooltips } from './live/internalLinkWidget';
 import { imageWidgetField, imageControllerFacet } from './live/imageWidgetField';
 import { tableWidgetField } from './live/tableWidgetField';
 import { commitFocusedTableCell } from './live/tableWidget';
@@ -85,11 +86,11 @@ interface NoteEditorProps {
    /** Resolves an internal/external link on Ctrl/Cmd-click (plain click still edits). Host-agnostic: the renderer closes over its host. */
    onLinkActivate?: (href: string) => void;
    /** The localized "target not found" tooltip for a dead Live chip (the imperative widget has no i18n of its own). */
-   deadLinkTooltip: string;
+   linkTooltips: LinkTooltips;
 }
 
 export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEditor(
-   { value, onChange, title, onTitleChange, onCoverChange, onHistoryChange, placeholder, live, cover, coverController, formatController, linkEditController, tableController, imageController, onImageEvent, onLinkActivate, deadLinkTooltip },
+   { value, onChange, title, onTitleChange, onCoverChange, onHistoryChange, placeholder, live, cover, coverController, formatController, linkEditController, tableController, imageController, onImageEvent, onLinkActivate, linkTooltips },
    ref,
 ) {
    const hostRef = useRef<HTMLDivElement>(null);
@@ -109,8 +110,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
    onLinkActivateRef.current = onLinkActivate;
    // The dead-chip tooltip, read at view build (seed-only, like `placeholder`); a rebuild on the next Live flip
    // picks up a language change.
-   const deadLinkTooltipRef = useRef(deadLinkTooltip);
-   deadLinkTooltipRef.current = deadLinkTooltip;
+   const linkTooltipsRef = useRef(linkTooltips);
+   linkTooltipsRef.current = linkTooltips;
    // The current doc, so a `live` flip can re-seed the rebuilt view with the latest buffer (not the stale prop).
    const valueRef = useRef(value);
    valueRef.current = value;
@@ -165,7 +166,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
                // inside a link with a collapsed selection; mutually exclusive with the format bar by selection state.
                linkEditToolbar(stableLinkEditController),
                // LIVE mode: the Lezer inline decoration engine + the StateField image/table widgets + the cover VISUALS.
-               ...(live ? [liveInlineDecorations(deadLinkTooltipRef.current), imageWidgetField, imageControllerFacet.of(stableImageController), tableWidgetField(stableTableController), coverGutterVisual(stableController)] : []),
+               ...(live ? [liveInlineDecorations(linkTooltipsRef.current), imageWidgetField, imageControllerFacet.of(stableImageController), tableWidgetField(stableTableController), coverGutterVisual(stableController)] : []),
                EditorView.updateListener.of((update) => {
                   const { state, startState } = update;
                   if (update.docChanged) onChangeRef.current(state.doc.toString());

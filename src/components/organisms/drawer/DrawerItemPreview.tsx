@@ -30,19 +30,20 @@ import { RollTableReadView } from '@/components/organisms/board/items/rolltable/
 import { computeEntryLabels, normalizeRollTableContent } from '@/lib/rolltable/rollTableDisplay';
 import { DrawerCardFrame } from '@/components/molecules/drawer/DrawerCardFrame';
 import { drawerPreviewStage, PREVIEW_PAGE, PREVIEW_PAGE_WIDTH } from '@/components/molecules/drawer/drawerPreviewStage';
-import { KeptFilePreview } from '@/components/molecules/drawer/KeptFileNote';
+import { UnavailableItemArt } from '@/components/molecules/drawer/UnavailableItemArt';
 import { ItemDateLabel } from '@/components/molecules/drawer/ItemDateLabel';
 import { IconTooltip } from '@/components/molecules/drawer/IconTooltip';
 import { DrawerCardTagRow } from '@/components/molecules/tags/DrawerCardTagRow';
 
 // -- Utils Imports --
-import { getItemTypeIconComponent, getItemIdentityAccent } from '@/lib/utils/drawer-icons';
+import { getItemTypeIconComponent, getItemTypeNameKey, getItemIdentityAccent } from '@/lib/utils/drawer-icons';
 import { drawerItemCardTypeClass, cardTypeBadgeStyle } from '@/lib/theme/drawerItemCardTypeClass';
 import { GameBadge } from '@/components/molecules/drawer/GameBadge';
 import { boardContentBounds, itemCenter } from '@/lib/board/boardMiniMap';
 import { boardBackgroundStyle } from '@/lib/board/boardBackgroundStyle';
 import { gridBackground } from '@/lib/board/gridStyle';
 import { hexTile } from '@/lib/board/hexGrid';
+import { itemUnavailableReason } from '@/lib/drawer/unavailableReason';
 import { FEATURE_UI } from '@features/ui';
 
 // -- Type Imports --
@@ -51,7 +52,7 @@ import type { DrawerItem, Folder as FolderType, GeneralItemType } from '@/lib/ty
 import type { Board, ConnectionBoardContent, Journal, Note, PinBoardContent, PostItBoardContent, PostItNote, Viewport, ZoneBoardContent } from '@/lib/types/board';
 import type { RollTableContent } from '@/lib/rolltable/types';
 
-/** The previews of this build's features. An item of an absent one takes the unavailable-preview placeholder. */
+/** The previews of this build's features. */
 const FEATURE_PREVIEWS: Partial<Record<GeneralItemType, FeatureDrawerPreview>> = Object.fromEntries(
    FEATURE_UI.map(({ drawerPreview }) => [drawerPreview.itemType, drawerPreview]),
 );
@@ -372,9 +373,11 @@ export function DrawerItemPreview({
    // spinner until it has actually painted - not just mounted. Synchronous types are ready as soon as they
    // mount. `painted` flips on the async preview's own load signal and resets when a recycled card shows a
    // new item.
-   const isAsyncPreview =
+   // A kept file, or an item this build cannot open, has nothing drawn from its content.
+   const hasNoSnapshot = item.type === 'KEPT_FILE' || itemUnavailableReason(item.type) !== null;
+   const isAsyncPreview = !hasNoSnapshot && (
       FeaturePreview !== undefined ||
-      (item.content && 'cardType' in item.content && item.content.cardType === 'IMAGE_CARD');
+      (item.content && 'cardType' in item.content && item.content.cardType === 'IMAGE_CARD'));
    const [painted, setPainted] = useState(false);
    // Reset readiness during render when a recycled card shows a new item, so a stale `painted` never
    // flashes the old snapshot in before the new one has decoded.
@@ -388,8 +391,6 @@ export function DrawerItemPreview({
 
    const renderSnapshot = () => {
       const { content, type, game } = item;
-      if (type === 'KEPT_FILE') return <KeptFilePreview itemId={item.id} />;
-
       // Game items (Legends/City/Otherscape) and NEUTRAL items (e.g. a portrait image
       // card) have previews; the card mapping is delegated to CardRenderer,
       // while trackers and full sheets are game-independent. Anything else falls
@@ -476,7 +477,7 @@ export function DrawerItemPreview({
    // Each indicator icon gets a hover label naming it - the type and the game - so they're not a guess.
    const meta = (
       <>
-         <IconTooltip label={t(`Drawer.filters.itemType.${item.type}`)}>
+         <IconTooltip label={t(getItemTypeNameKey(item.type))}>
             {/* Solid identity badge: the card's palette header color when it has one, else the fixed accent. */}
             <span className={cn('flex size-5 shrink-0 items-center justify-center rounded', !badgeStyle && accent.badge)} style={badgeStyle ?? undefined}>
                {/* eslint-disable-next-line react-hooks/static-components */}
@@ -492,7 +493,9 @@ export function DrawerItemPreview({
    // small the card scales; the other types carry their meta inside the preview.
    const stageOverlay = deferred
       ? undefined
-      : FeatureBadges
+      : hasNoSnapshot
+         ? <UnavailableItemArt item={item} />
+         : FeatureBadges
          ? <FeatureBadges item={item} />
          : item.type === 'FULL_BOARD'
             ? <BoardPreviewBadge count={(item.content as Board).items.filter((boardItem) => boardItem.kind !== 'connection').length} />
@@ -535,7 +538,7 @@ export function DrawerItemPreview({
          headerActionLeft={headerActionLeft}
          footer={tagRow}
       >
-         {deferred ? null : (
+         {deferred || hasNoSnapshot ? null : (
             // Ready on a failure too, or the spinner would stay over the panel.
             <RenderGuard
                retryOn={[item.content]}

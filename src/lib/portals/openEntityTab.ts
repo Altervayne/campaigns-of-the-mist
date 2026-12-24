@@ -1,11 +1,13 @@
 // -- Store and Registry Imports --
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { getWorkspaceKind } from '@/lib/workspaceKind/registry';
+import { entityUnavailableReason } from '@/lib/drawer/unavailableReason';
 
 // -- Type Imports --
 import type { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { StoredCopy } from '@/lib/workspaceKind/workspaceKind';
 import type { LinkEntity } from './linkTarget';
+import type { UnavailableReason } from '@/lib/drawer/unavailableReason';
 
 /*
  * The Portals entity open-or-create-tab service: resolves an entity link's id to its aggregate and opens (or
@@ -18,8 +20,11 @@ import type { LinkEntity } from './linkTarget';
 /** Dependencies the entity open needs: the tab actions, and a dead-target notifier (a toast). */
 export interface OpenEntityDeps {
    actions: ReturnType<typeof useTabManagerActions>;
-   /** Called when the target id resolves to nothing (deleted / never saved) - the caller shows a toast. */
-   onMissing: () => void;
+   /**
+    * Called when nothing opens: the target id resolves to nothing (deleted / never saved), or, with a `reason`,
+    * this build cannot open that kind at all. The caller shows a toast.
+    */
+   onMissing: (reason?: UnavailableReason) => void;
    /**
     * Called ONCE on a SUCCESS path (a tab actually opened or was focused), NEVER on a dead target. The portal
     * trail records an edge here; a note internal link can opt in the same way. Optional: existing callers omit it.
@@ -34,9 +39,11 @@ const isTabOpen = (id: string): boolean => useTabManagerStore.getState().openTab
  * Opens (or focuses) the tab for entity `id`. A registered kind focuses its open tab or reopens its stored
  * copy, and a pdf then jumps to `page` when one is given; a map opens the tree's root tab then jumps to node
  * `id` and reveals `pin`. A dead target on any branch, or a kind this build does not have, calls `onMissing` and
- * no-ops. `page` is honored only by a pdf, `pin` only by the map branch (a bare link just opens the target).
+ * no-ops, the latter with its reason. `page` is honored only by a pdf, `pin` only by the map branch (a bare link just opens the target).
  */
 export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEntityDeps, page?: number, pin?: string): Promise<void> {
+   const reason = entityUnavailableReason(entity);
+   if (reason) return deps.onMissing(reason);
    const kind = getWorkspaceKind(entity);
    if (!kind) return deps.onMissing();
 

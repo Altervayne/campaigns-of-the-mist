@@ -1,5 +1,6 @@
 // -- Utils Imports --
 import { canExportPdfMarkup } from '@/lib/drawer/exportDrawerItem';
+import { itemUnavailableReason } from '@/lib/drawer/unavailableReason';
 
 // -- Type Imports --
 import type { DrawerItem } from '@/lib/types/drawer';
@@ -39,17 +40,19 @@ type DrawerMenuSubject = Pick<DrawerItem, 'type'> & Partial<Pick<DrawerItem, 'co
 export function drawerItemMenuActions(item: DrawerMenuSubject, options: DrawerItemMenuOptions): DrawerMenuAction[] {
    const { canOpenInWindow, withJumpTo = false, withExport = true } = options;
    const actions: DrawerMenuAction[] = [];
-   if (item.type === 'KEPT_FILE') actions.push('OPEN');
+   // A map without maps can be neither exported nor deleted, and an unknown type cannot be exported.
+   const reason = itemUnavailableReason(item.type);
+   if (item.type === 'KEPT_FILE' || reason === 'maps' || reason === 'pdfs') actions.push('OPEN');
    if (canOpenInWindow) actions.push('OPEN_IN_WINDOW');
    if (withJumpTo) actions.push('JUMP_TO');
    actions.push('RENAME', 'MOVE', 'TAGS');
-   if (withExport) {
+   if (withExport && reason !== 'maps' && reason !== 'newer') {
       actions.push('EXPORT');
       if (item.content !== undefined && canExportPdfMarkup({ type: item.type, content: item.content })) {
          actions.push('EXPORT_ANNOTATIONS');
       }
    }
-   actions.push('DELETE');
+   if (reason !== 'maps') actions.push('DELETE');
    return actions;
 }
 

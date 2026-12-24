@@ -10,7 +10,7 @@ import { MoreHorizontal } from 'lucide-react';
 
 // -- Utils Imports --
 import { drawerItemMenuActions } from '@/lib/drawer/drawerMenuActions';
-import { openKeptFile } from '@/lib/keptFiles/openKeptFile';
+import { openFromDrawer } from '@/lib/drawer/openUnavailableItem';
 import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
 
 // -- Hook Imports --
@@ -70,7 +70,7 @@ export function DrawerResultMenu({ onJumpTo, onRename, onDelete, onMove, summary
             <DrawerActionMenuItems
                actions={drawerItemMenuActions(summary, { canOpenInWindow, withJumpTo: true, withExport: false })}
                handlers={{
-                  OPEN: () => void openKeptFile(summary.id, t),
+                  OPEN: () => openFromDrawer(summary, t),
                   OPEN_IN_WINDOW: handleOpenInWindow,
                   JUMP_TO: onJumpTo,
                   RENAME: onRename,

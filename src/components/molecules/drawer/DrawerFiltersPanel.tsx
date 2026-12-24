@@ -11,6 +11,7 @@ import { Scroller } from '@/components/ui/Scroller';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { getItemTypeIcon } from '@/lib/utils/drawer-icons';
+import { hasItemFeature } from '@/features/itemFeature';
 import { getGameVisual, GAME_CARD_OPTIONS } from '@/lib/constants/gameVisuals';
 
 // -- Hook Imports --
@@ -152,7 +153,7 @@ export function DrawerFiltersPanel({ wide = false, isMobile = false }: { wide?: 
          <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">{t('Drawer.filters.type')}</span>
             <div className={typeListClass}>
-               {FILTERABLE_ITEM_TYPES.map((type) => (
+               {FILTERABLE_ITEM_TYPES.filter(hasItemFeature).map((type) => (
                   <label key={type} className={cn('flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-muted', touch && 'py-2')}>
                      <Checkbox checked={selectedTypes.includes(type)} onCheckedChange={() => toggleType(type)} />
                      {getItemTypeIcon(type)}

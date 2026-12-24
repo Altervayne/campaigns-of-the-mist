@@ -11,6 +11,7 @@ import { portalTargetToLinkTarget } from '@/lib/portals/portalTarget';
 import { getActiveBoardStore } from '@/lib/board/boardStoreRegistry';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 import { getEffectiveDeviceType } from '@/hooks/useDeviceType';
+import { entityUnavailableReason } from '@/lib/drawer/unavailableReason';
 
 // -- Type Imports --
 import type { PortalBoardContent } from '@/lib/types/board';
@@ -34,7 +35,7 @@ export function usePortalActivation(itemId: string, content: PortalBoardContent)
       if (!linkTarget) return; // board-element (same-board phase) or otherwise not activatable in 1a.
 
       // Pdf tabs are desktop-only (a board never renders on mobile, so this is a defensive stop).
-      if (linkTarget.kind === 'entity' && linkTarget.entity === 'pdf' && getEffectiveDeviceType() === 'mobile') {
+      if (linkTarget.kind === 'entity' && linkTarget.entity === 'pdf' && !entityUnavailableReason('pdf') && getEffectiveDeviceType() === 'mobile') {
          toast.error(t('Notifications.link.pdfDesktopOnly'));
          return;
       }

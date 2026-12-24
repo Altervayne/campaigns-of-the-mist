@@ -14,6 +14,7 @@ import { extractHeadings } from '@/lib/notes/noteOutline';
 import { STATUS_PILL, TAG_PILL } from '@/components/molecules/markdown/MentionPill';
 import { MentionPillWidget } from './mentionPillWidget';
 import { InternalLinkWidget } from './internalLinkWidget';
+import type { LinkTooltips } from './internalLinkWidget';
 
 // -- Type Imports --
 import type { NoteHeading } from '@/lib/notes/noteOutline';
@@ -151,7 +152,7 @@ function cursorLines(view: EditorView): Set<number> {
  * (only the zero-width markers + pill widgets). Only the atomic set is fed to `EditorView.atomicRanges` -
  * making the STYLING marks (bold/italic text) atomic would trap the caret out of formatted words.
  */
-function buildDecorations(view: EditorView, deadTooltip: string): { all: DecorationSet; atomic: DecorationSet } {
+function buildDecorations(view: EditorView, tooltips: LinkTooltips): { all: DecorationSet; atomic: DecorationSet } {
    const ranges: Range<Decoration>[] = [];
    const atomicRanges: Range<Decoration>[] = [];
    const tree = syntaxTree(view.state);
@@ -230,7 +231,7 @@ function buildDecorations(view: EditorView, deadTooltip: string): { all: Decorat
                   const metadata = target.kind === 'section'
                      ? resolveLocalLinkMetadata(target, getHeadings()) ?? undefined
                      : getCachedLinkMetadata(target);
-                  const widget = new InternalLinkWidget(target, linkMatch[1].trim(), metadata, deadTooltip);
+                  const widget = new InternalLinkWidget(target, linkMatch[1].trim(), metadata, tooltips);
                   const chip = Decoration.replace({ widget }).range(node.from, node.to);
                   ranges.push(chip);
                   atomicRanges.push(chip);
@@ -338,22 +339,22 @@ function collectMentionRanges(view: EditorView, ranges: Range<Decoration>[], ato
  * The inline Live-Preview decorations, rebuilt on doc/selection/viewport change. It holds both the rendered
  * set and an ATOMIC set (only the collapsed markers + pills), so the caret hops over a collapsed marker /
  * mention pill rather than landing inside it, while still moving normally through bold/italic text. A factory
- * so the localized "target not found" tooltip (the imperative widget has no i18n of its own) is injected once,
+ * so the localized chip tooltips (the imperative widget has no i18n of its own) is injected once,
  * matching how the format/link-edit bars receive their labels.
  */
-export function liveInlineDecorations(deadTooltip: string): Extension {
+export function liveInlineDecorations(tooltips: LinkTooltips): Extension {
    return ViewPlugin.fromClass(
       class {
          decorations: DecorationSet;
          atomic: DecorationSet;
          constructor(view: EditorView) {
-            const built = buildDecorations(view, deadTooltip);
+            const built = buildDecorations(view, tooltips);
             this.decorations = built.all;
             this.atomic = built.atomic;
          }
          update(update: ViewUpdate) {
             if (update.docChanged || update.selectionSet || update.viewportChanged) {
-               const built = buildDecorations(update.view, deadTooltip);
+               const built = buildDecorations(update.view, tooltips);
                this.decorations = built.all;
                this.atomic = built.atomic;
             }

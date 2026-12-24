@@ -427,7 +427,7 @@ function NoteSurface() {
                         onHistoryChange={handleHistoryChange}
                         onImageEvent={handleImageEvent}
                         onLinkActivate={onLinkActivate}
-                        deadLinkTooltip={t('NoteView.linkDead')}
+                        linkTooltips={{ dead: t('NoteView.linkDead'), maps: t('Unavailable.maps'), pdfs: t('Unavailable.pdfs'), newer: t('Unavailable.newer') }}
                         live={mode === 'live'}
                         cover={cover}
                         coverController={coverController}

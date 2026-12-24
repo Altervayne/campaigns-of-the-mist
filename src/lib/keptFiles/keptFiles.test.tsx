@@ -142,7 +142,7 @@ describe('a kept file that is missing', () => {
       await importFile(oddFile());
       const [item] = await keptItems();
       await openKeptFile(item.id, translate);
-      expect(toast).toHaveBeenLastCalledWith('Notifications.drawer.keptFileNotOpened');
+      expect(toast).toHaveBeenLastCalledWith('Unavailable.keptFileToast.newer');
       await db.keptFiles.clear();
       await openKeptFile(item.id, translate);
       expect(toast).toHaveBeenLastCalledWith('Notifications.drawer.keptFileMissing');

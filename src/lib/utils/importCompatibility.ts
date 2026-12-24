@@ -38,6 +38,11 @@ const DRAWER_ITEM_TYPES: Record<GeneralItemType, true> = {
    KEPT_FILE: true,
 };
 
+/** Whether this version knows a drawer item of `type`. A row written by a later one may carry another. */
+export function isDrawerItemType(type: string): boolean {
+   return Object.hasOwn(DRAWER_ITEM_TYPES, type);
+}
+
 /** What app settings import from their own managers. The Drawer never takes these, whatever their version. */
 const SETTINGS_FILE_TYPES: Record<Exclude<ExportableItemType, GeneralItemType | 'FULL_MAP'>, true> = {
    CUSTOM_THEME: true,

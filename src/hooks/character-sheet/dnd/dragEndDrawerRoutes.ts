@@ -16,6 +16,7 @@ import { embeddedSpecForDrawerItem } from '@/lib/board/embedDrawerItem';
 
 // -- Utils Imports --
 import { openDrawerItemTab } from '@/hooks/character-sheet/dnd/openDrawerItemTab';
+import { sayIfUnavailable } from '@/lib/drawer/openUnavailableItem';
 
 // -- Type Imports --
 import type { DragEndEvent } from '@dnd-kit/core';
@@ -137,6 +138,11 @@ export function routeDrawerDrag(
    const { active } = event;
    if (activeType !== 'drawer-item' && activeType !== 'drawer-folder') return false;
 
+   // An item this build cannot open goes nowhere outside the drawer, and says why.
+   const isOverDrawer = !!overType?.startsWith('drawer-') || overIdStr.startsWith('drawer-');
+   const item = active.data.current?.item as DrawerItem | undefined;
+   if (activeType === 'drawer-item' && !isOverDrawer && item && sayIfUnavailable(item, tNotifications)) return true;
+
    // ==================
    //  SCENARIO 1.0: Dropping a card/tracker onto the board canvas
    // ==================
@@ -196,7 +202,7 @@ export function routeDrawerDrag(
    // ==================
    //  SCENARIO 1.2: Dropping INSIDE the drawer
    // ==================
-   if (overType?.startsWith('drawer-') || overIdStr.startsWith('drawer-')) {
+   if (isOverDrawer) {
       const activeIsItem = activeType === 'drawer-item';
       const parentFolderId = active.data.current?.parentFolderId ?? null;
       // Scope = the currently loaded folder's children (the drawer only ever

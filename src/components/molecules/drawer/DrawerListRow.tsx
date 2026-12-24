@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
-import { getItemTypeIconComponent, getItemIdentityAccent } from '@/lib/utils/drawer-icons';
+import { getItemTypeIconComponent, getItemTypeNameKey, getItemIdentityAccent } from '@/lib/utils/drawer-icons';
 import { cardTypeBadgeStyle } from '@/lib/theme/drawerItemCardTypeClass';
 import { GameBadge } from '@/components/molecules/drawer/GameBadge';
 
 // -- Component Imports --
-import { KeptFileNote } from '@/components/molecules/drawer/KeptFileNote';
+import { DrawerItemNote } from '@/components/molecules/drawer/DrawerItemNote';
 import { ItemDateLabel } from '@/components/molecules/drawer/ItemDateLabel';
 import { IconTooltip } from '@/components/molecules/drawer/IconTooltip';
 
@@ -53,7 +53,7 @@ export function DrawerListRow({ itemId, type, name, game, createdAt, updatedAt, 
          <div className="flex items-center gap-2">
             {/* A leading identity tile carries per-type recognition down a long list; tooltips name the
                 otherwise-unlabelled indicator icons (type + game). */}
-            <IconTooltip label={t(`Drawer.filters.itemType.${type}`)}>
+            <IconTooltip label={t(getItemTypeNameKey(type))}>
                <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md', !badgeStyle && accent.badge)} style={badgeStyle ?? undefined}>
                   {/* eslint-disable-next-line react-hooks/static-components */}
                   <Icon className="h-4 w-4" />
@@ -68,7 +68,7 @@ export function DrawerListRow({ itemId, type, name, game, createdAt, updatedAt, 
                className="min-w-16 shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground"
             />
          </div>
-         {type === 'KEPT_FILE' && <KeptFileNote itemId={itemId} className="pl-9" />}
+         <DrawerItemNote itemId={itemId} type={type} className="pl-9" />
          {tagRow}
       </div>
    );

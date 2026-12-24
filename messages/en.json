@@ -1417,7 +1417,8 @@
          "journalPageCount": "{{count}} page(s)",
          "pdfPageCount": "{{count}} page(s)",
          "cards": "Card(s)",
-         "trackers": "Tracker(s)"
+         "trackers": "Tracker(s)",
+         "unknownItem": "Unknown item"
       }
    },
    "Cards": {
@@ -3159,5 +3160,20 @@
       "cannotDisplay": "This item can't be displayed.",
       "itemCount_one": "{{count}} item",
       "itemCount_other": "{{count}} items"
+   },
+   "Unavailable": {
+      "maps": "Maps are not available in this version.",
+      "pdfs": "PDFs are not available in this version.",
+      "newer": "Made with a newer version of the app.",
+      "itemToast": {
+         "maps": "Maps are not available in this version. This map is safe in your Drawer and in your full backups.",
+         "pdfs": "PDFs are not available in this version. This item stays in your Drawer. Full backups do not include PDF files.",
+         "newer": "Made with a newer version of the app. This item stays in your Drawer as it is."
+      },
+      "keptFileToast": {
+         "maps": "Maps are not available in this version. The file is kept as is, and you can export it at any time.",
+         "pdfs": "PDFs are not available in this version. The file is kept as is, and you can export it at any time.",
+         "newer": "Made with a newer version of the app. The file is kept as is, and you can export it at any time."
+      }
    }
 }

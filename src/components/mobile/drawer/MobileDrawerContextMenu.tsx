@@ -39,7 +39,8 @@ import { hasDrawerItemCapability } from '@/lib/drawer/drawerItemCapabilities';
 
 // -- Utils Imports --
 import { exportStoredDrawer } from '@/lib/drawer/exportDrawerTree';
-import { openKeptFile } from '@/lib/keptFiles/openKeptFile';
+import { openFromDrawer } from '@/lib/drawer/openUnavailableItem';
+import { itemUnavailableReason } from '@/lib/drawer/unavailableReason';
 import { canExportPdfMarkup, exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
 import { FEATURE_DRAWER } from '@/features/drawer';
 
@@ -129,9 +130,10 @@ export default function MobileDrawerContextMenu({
 	if (!target) return null;
 
 	const isFolder = target.type === 'folder';
-	// The targeted item record (folders carry their id/name on `target`). Null on a folder target so no
-	// item-only control reads the previous item's still-resolved record - e.g. "Load character" on a folder.
-	const item = isFolder ? null : resolvedItem;
+	// The targeted item record (folders carry their id/name on `target`). Null on a folder target, and until
+	// the record read is this item's, so no control reads the previous item's - e.g. "Load character" on a folder.
+	const item = !isFolder && resolvedItem?.id === target.id ? resolvedItem : null;
+	const unavailable = item ? itemUnavailableReason(item.type) : null;
 
 	const handleRename = () => {
 		setNewName(target.name);
@@ -289,12 +291,12 @@ export default function MobileDrawerContextMenu({
                   </Button>
                )}
 
-               {/* Open (a file kept as is only) */}
-               {item?.type === 'KEPT_FILE' && (
+               {/* Open (a file kept as is, or an item of a missing feature, which says so) */}
+               {item && (item.type === 'KEPT_FILE' || unavailable === 'maps' || unavailable === 'pdfs') && (
                   <Button
                      variant="ghost"
                      className="w-full justify-start cursor-pointer"
-                     onClick={() => { void openKeptFile(item.id, t); onClose(); }}
+                     onClick={() => { openFromDrawer(item, t); onClose(); }}
                   >
                      <FileIcon className="w-4 h-4 mr-3" />
                      {t('Drawer.Actions.open')}
@@ -358,14 +360,16 @@ export default function MobileDrawerContextMenu({
                )}
 
                {/* Export */}
-               <Button
-                  variant="ghost"
-                  className="w-full justify-start cursor-pointer"
-                  onClick={handleExport}
-               >
-                  <Download className="w-4 h-4 mr-3" />
-                  {t('Drawer.Actions.export')}
-               </Button>
+               {unavailable !== 'maps' && unavailable !== 'newer' && (
+                  <Button
+                     variant="ghost"
+                     className="w-full justify-start cursor-pointer"
+                     onClick={handleExport}
+                  >
+                     <Download className="w-4 h-4 mr-3" />
+                     {t('Drawer.Actions.export')}
+                  </Button>
+               )}
 
                {/* Export annotations (a marked-up PDF only): the bytes-free markup share file. */}
                {item && canExportPdfMarkup(item) && (
@@ -380,14 +384,16 @@ export default function MobileDrawerContextMenu({
                )}
 
                {/* Delete */}
-               <Button
-                  variant="danger"
-                  className="w-full justify-start cursor-pointer"
-                  onClick={handleDelete}
-               >
-                  <Trash2 className="w-4 h-4 mr-3" />
-                  {t('Drawer.Actions.delete')}
-               </Button>
+               {unavailable !== 'maps' && (
+                  <Button
+                     variant="danger"
+                     className="w-full justify-start cursor-pointer"
+                     onClick={handleDelete}
+                  >
+                     <Trash2 className="w-4 h-4 mr-3" />
+                     {t('Drawer.Actions.delete')}
+                  </Button>
+               )}
             </div>
          </div>
 

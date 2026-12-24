@@ -8,7 +8,7 @@ import { DragStaticWrapper } from '@/components/dnd';
 // -- Hook Imports --
 import { useInView } from '@/hooks/useInView';
 import { useDrawerItemContent } from '@/hooks/drawer/useDrawerItemContent';
-import { useKeptFileOpen } from '@/hooks/drawer/useKeptFileOpen';
+import { useUnavailableOpen } from '@/hooks/drawer/useUnavailableOpen';
 import { useResultDraggable } from '@/hooks/drawer/useResultDraggable';
 
 // -- Component Imports --
@@ -89,7 +89,7 @@ function SummaryRow(props: DrawerSearchResultEntryProps) {
 function DraggableResultRow(props: DrawerSearchResultEntryProps & { item: DrawerItemRecord }) {
    const { summary, item } = props;
    const { attributes, listeners, setNodeRef, isDragging } = useResultDraggable(summary, item);
-   const openProps = useKeptFileOpen(summary);
+   const openProps = useUnavailableOpen(summary);
    const [menuOpen, setMenuOpen] = useState(false);
    return (
       <DragStaticWrapper isBeingDragged={isDragging}>

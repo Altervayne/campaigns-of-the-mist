@@ -9,11 +9,11 @@ import { DragStaticWrapper } from '@/components/dnd';
 // -- Hook Imports --
 import { useInView } from '@/hooks/useInView';
 import { useDrawerItemContent } from '@/hooks/drawer/useDrawerItemContent';
-import { useKeptFileOpen } from '@/hooks/drawer/useKeptFileOpen';
+import { useUnavailableOpen } from '@/hooks/drawer/useUnavailableOpen';
 import { useResultDraggable } from '@/hooks/drawer/useResultDraggable';
 
 // -- Utils Imports --
-import { getItemTypeIcon } from '@/lib/utils/drawer-icons';
+import { getItemTypeIcon, getItemTypeNameKey } from '@/lib/utils/drawer-icons';
 import { GameBadge } from '@/components/molecules/drawer/GameBadge';
 
 // -- Component Imports --
@@ -67,7 +67,7 @@ function ResultCardShell(props: DrawerSearchResultEntryProps & { removed?: boole
    const meta = (
       <>
          {/* Hover labels name the indicator icons (type + game), so they aren't a guess. */}
-         <IconTooltip label={t(`Drawer.filters.itemType.${summary.type}`)}>{getItemTypeIcon(summary.type)}</IconTooltip>
+         <IconTooltip label={t(getItemTypeNameKey(summary.type))}>{getItemTypeIcon(summary.type)}</IconTooltip>
          {summary.game !== 'NEUTRAL' && <IconTooltip label={t(`Drawer.Types.${summary.game}`)}><GameBadge game={summary.game} /></IconTooltip>}
          <ItemDateLabel type={summary.type} createdAt={summary.createdAt} updatedAt={summary.updatedAt} className="truncate" />
       </>
@@ -102,7 +102,7 @@ function ResultCardShell(props: DrawerSearchResultEntryProps & { removed?: boole
 function DraggableResultCard(props: DrawerSearchResultEntryProps & { item: DrawerItemRecord }) {
    const { summary, item } = props;
    const { attributes, listeners, setNodeRef, isDragging } = useResultDraggable(summary, item);
-   const openProps = useKeptFileOpen(summary);
+   const openProps = useUnavailableOpen(summary);
    const [menuOpen, setMenuOpen] = useState(false);
 
    return (

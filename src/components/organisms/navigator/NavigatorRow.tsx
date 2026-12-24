@@ -88,9 +88,10 @@ export function NavigatorRow({
 
    // Dead ONLY on a confirmed miss; an unresolved (undefined) target reads live, so a resolving row never flashes dead.
    const dead = metadata?.exists === false;
+   const unavailable = metadata?.unavailable;
    const seenAbove = node.seenAbove;
    // No caret on a leaf, a dead target, or a branch that already resolved to zero children (a dead end).
-   const showTwisty = node.crawlable && !dead && !node.childless;
+   const showTwisty = node.crawlable && !dead && !unavailable && !node.childless;
    // A dead row offers bulk re-point only when its target keys on an id the rewrite can swap (entity/element).
    const canRePoint = dead && onRePoint !== undefined && rePointableTargetId(node.target) !== undefined;
 
@@ -109,7 +110,7 @@ export function NavigatorRow({
    const displayName = name ?? t('Common.untitled');
 
    // The row's hover title: the dead reason, the cycle hint, else the (possibly-truncated) name.
-   const title = dead ? t('Notifications.link.targetNotFound') : seenAbove ? t('Navigator.seenAboveHint') : displayName;
+   const title = unavailable ? t(`Unavailable.${unavailable}`) : dead ? t('Notifications.link.targetNotFound') : seenAbove ? t('Navigator.seenAboveHint') : displayName;
 
    // A coarse pointer has no reliable double-tap, so the primary tap jumps (the navigator's purpose);
    // fine keeps single-click select / double-click jump. Back-edges still jump on coarse (activate handles them).
@@ -176,6 +177,7 @@ export function NavigatorRow({
                dead && 'text-muted-foreground line-through decoration-dotted opacity-60',
                seenAbove && 'italic',
                untitled && !dead && 'italic text-muted-foreground',
+               unavailable && 'text-muted-foreground',
             )}
          >
             {displayName}

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 
 // -- Other Library Imports --
 import { motion, useReducedMotion } from 'framer-motion';
-import toast from 'react-hot-toast';
 
 // -- Icon Imports --
 import { ArrowLeft, ChevronRight, FileType, LayoutGrid, Map as MapIcon, NotebookPen, User, X, type LucideIcon } from 'lucide-react';
@@ -18,6 +17,8 @@ import { Scroller } from '@/components/ui/Scroller';
 
 // -- Portals Imports --
 import { openEntityTab } from '@/lib/portals/openEntityTab';
+import { toastLinkFailure } from '@/lib/portals/linkFailureToast';
+import { entityUnavailableReason } from '@/lib/drawer/unavailableReason';
 
 // -- Store Imports --
 import { useTabManagerActions, useTabManagerStore } from '@/lib/character/tabManagerStore';
@@ -26,6 +27,7 @@ import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { TabType } from '@/lib/character/tabManagerStore';
+import type { UnavailableReason } from '@/lib/drawer/unavailableReason';
 
 /*
  * The PORTAL TRAIL: a docked breadcrumb BAR that sits in its own row UNDER the tab strip and OVER the work
@@ -63,13 +65,14 @@ export function PortalTrailBar() {
    /** Reactivates one entry; on a dead target toasts + drops it. Returns whether the tab opened. */
    const reactivate = useCallback(
       async (tabKind: TabType, entityId: string): Promise<boolean> => {
-         // Maps are not portal targets yet, so a map crumb can never enter the trail; guard narrows the kind.
-         if (tabKind === 'map') return false;
+         // Maps are not portal targets yet. Without maps, a map crumb says so like any other missing feature.
+         if (tabKind === 'map' && !entityUnavailableReason(tabKind)) return false;
          // A pdf reopens at page 1 (the trail records no page); `openEntityTab` focuses-or-imports it by id.
          let missed = false;
-         await openEntityTab(tabKind, entityId, { actions, onMissing: () => { missed = true; } });
+         let why: UnavailableReason | undefined;
+         await openEntityTab(tabKind, entityId, { actions, onMissing: (reason) => { missed = true; why = reason; } });
          if (missed) {
-            toast.error(t('Notifications.link.targetNotFound'));
+            toastLinkFailure(t, why);
             actions.dropJourneyEntry(entityId);
             return false;
          }

@@ -131,12 +131,13 @@ describe.each([
       if (hasMaps) expect((await import('@/lib/stores/mapStore')).useMapStore.getState().tool).toBe('poi');
    });
 
-   it.each([['map', MAP_ITEM, hasMaps], ['pdf', PDF_ITEM, hasPdf]] as const)('draws a %s drawer item, as a plain one without the feature', async (_type, item, present) => {
+   it.each([['map', MAP_ITEM, hasMaps], ['pdf', PDF_ITEM, hasPdf]] as const)('draws a %s drawer item, saying why without the feature', async (type, item, present) => {
       const before = structuredClone(item);
       const { container } = render(<app.TooltipProvider><app.DrawerItemPreview item={item} /></app.TooltipProvider>);
       await act(async () => {});
       expect(screen.getAllByText(item.name).length).toBeGreaterThan(0);
-      expect(screen.queryByText('Drawer.Types.unavailablePreview') === null).toBe(present);
+      expect(screen.queryByText(`Unavailable.${type}s`) === null).toBe(present);
+      expect(screen.queryByText('Drawer.Types.unavailablePreview')).toBeNull();
       if (!present) expect(container.querySelector('[role="status"]')).toBeNull();
       expect(item).toEqual(before);
    });

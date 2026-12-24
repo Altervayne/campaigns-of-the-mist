@@ -7,14 +7,14 @@ import { MoreHorizontal } from 'lucide-react';
 // -- Component Imports --
 import { DrawerItemPreview } from '@/components/organisms/drawer/DrawerItemPreview';
 import { DrawerListTagRow } from '@/components/molecules/tags/DrawerListTagRow';
-import { KeptFileNote } from '@/components/molecules/drawer/KeptFileNote';
+import { DrawerItemNote } from '@/components/molecules/drawer/DrawerItemNote';
 import { GameTag } from '@/components/molecules/GameTag';
 
 // -- DnD Component Imports --
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
 
 // -- Hook Imports --
-import { useKeptFileOpen } from '@/hooks/drawer/useKeptFileOpen';
+import { useUnavailableOpen } from '@/hooks/drawer/useUnavailableOpen';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -66,7 +66,7 @@ export default function MobileDrawerItem({
 }: MobileDrawerItemProps) {
 	const { t } = useTranslation();
 
-	const openProps = useKeptFileOpen(item);
+	const openProps = useUnavailableOpen(item);
 	const Icon = getItemTypeIconComponent(item.type);
 
 	// Shared context-menu button used by both layouts. Stops touch events from
@@ -123,7 +123,7 @@ export default function MobileDrawerItem({
 											{/* NEUTRAL items are game-agnostic: GameTag renders nothing for them. */}
 											<GameTag game={item.game} />
 										</div>
-										{item.type === 'KEPT_FILE' && <KeptFileNote itemId={item.id} />}
+										<DrawerItemNote itemId={item.id} type={item.type} />
 										{/* Read-only tag chips, aligned with the name; the row grows a line only when tagged. */}
 										<DrawerListTagRow entityType="drawerItem" entityId={item.id} indent="" />
 									</div>

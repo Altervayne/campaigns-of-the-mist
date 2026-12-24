@@ -12,6 +12,7 @@ import { characterElementSpec } from '@/lib/board/embedDrawerItem';
 
 // -- Utils Imports --
 import { openDrawerItemTab } from '@/hooks/character-sheet/dnd/openDrawerItemTab';
+import { sayIfUnavailable } from '@/lib/drawer/openUnavailableItem';
 
 // -- Type Imports --
 import type { DragEndEvent } from '@dnd-kit/core';
@@ -34,11 +35,12 @@ import type { DrawerItem } from '@/lib/types/drawer';
 export function routeGenerousTabLane(
    event: DragEndEvent,
    { wasOverTabLane, dragKind }: DragEndSnapshot,
-   { openCharacterTab, openBoardTab, openNoteTab, openPdfTab, openMapTab, setActiveTab, setContextualGame, contractIfExpanded }: DragEndDeps,
+   { openCharacterTab, openBoardTab, openNoteTab, openPdfTab, openMapTab, setActiveTab, setContextualGame, contractIfExpanded, tNotifications }: DragEndDeps,
 ): boolean {
    if (!wasOverTabLane || (dragKind !== 'drawer-character' && dragKind !== 'drawer-openable')) return false;
 
    const draggedItem = event.active.data.current?.item as DrawerItem | undefined;
+   if (draggedItem && sayIfUnavailable(draggedItem, tNotifications)) return true;
    if (draggedItem?.type === 'FULL_CHARACTER_SHEET') {
       const characterData = draggedItem.content as Character;
       openCharacterTab(characterData, draggedItem.id); // append-or-focus

@@ -6,6 +6,7 @@ import { hashBytes } from '@/lib/assets/processImage';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
 import { rebuildFolderTree } from '@/lib/drawer/drawerFolderTree';
 import { getItem } from '@/lib/drawer/drawerRepository';
+import { keptFileUnavailableReason } from '@/lib/drawer/unavailableReason';
 import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { useTagsStore } from '@/lib/stores/tagsStore';
 import { isDemoDrawerActive } from '@/lib/tutorial/demo/demoDrawerBackend';
@@ -75,7 +76,8 @@ async function open(itemId: string, t: TFunction): Promise<void> {
       const type = content.sourceType === 'PDF' ? 'application/pdf' : '';
       const converted = await convertKeptItem(item, new File([stored.blob], content.fileName, { type }));
       if (!converted) {
-         say('Notifications.drawer.keptFileNotOpened');
+         const reason = keptFileUnavailableReason(content);
+         say(reason ? `Unavailable.keptFileToast.${reason}` : 'Notifications.drawer.keptFileNotOpened');
          return;
       }
       // Older entries describe the item as the kept file it was: undoing or redoing one would delete what it is now.

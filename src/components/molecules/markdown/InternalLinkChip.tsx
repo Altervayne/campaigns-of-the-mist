@@ -48,6 +48,9 @@ export const INTERNAL_LINK_CHIP_DEAD = 'opacity-60';
 /** Added to the chip TEXT when the target is a confirmed miss - a dotted strike. Shared with the live widget. */
 export const INTERNAL_LINK_TEXT_DEAD = 'line-through decoration-dotted';
 
+/** Added to the chip CONTAINER when this build cannot open the target: quieter, and not struck. */
+export const INTERNAL_LINK_CHIP_UNAVAILABLE = 'bg-transparent opacity-70';
+
 /** The lucide icon component for a shared {@link LinkIconChoice} - the Reading half of the single-sourced choice. */
 export function iconForChoice(choice: LinkIconChoice): LucideIcon {
    switch (choice.kind) {
@@ -101,6 +104,7 @@ export function InternalLinkChip({ target, href, headings, authorLabel, deadTool
    const { t } = useTranslation();
    const metadata = useLinkMetadata(target, headings);
    const dead = metadata?.exists === false;
+   const unavailable = metadata?.unavailable;
    // An element chip whose type a window can host advertises the window action and the Alt reveal.
    const windowCapable = useCanOpenInWindow(target.kind === 'element' ? metadata?.itemType : undefined);
    const advertisesWindow = !!opensWindows && windowCapable;
@@ -122,8 +126,8 @@ export function InternalLinkChip({ target, href, headings, authorLabel, deadTool
    return (
       <a
          href={href}
-         className={cn('pointer-events-auto cursor-pointer', INTERNAL_LINK_CHIP, dead && INTERNAL_LINK_CHIP_DEAD)}
-         title={dead ? deadTooltip : advertisesWindow ?t('ElementWindow.portalHint') : undefined}
+         className={cn('pointer-events-auto cursor-pointer', INTERNAL_LINK_CHIP, dead && INTERNAL_LINK_CHIP_DEAD, unavailable && INTERNAL_LINK_CHIP_UNAVAILABLE)}
+         title={unavailable ? t(`Unavailable.${unavailable}`) : dead ? deadTooltip : advertisesWindow ?t('ElementWindow.portalHint') : undefined}
          onPointerDown={(event) => event.stopPropagation()}
          onClick={(event) => {
             event.preventDefault();

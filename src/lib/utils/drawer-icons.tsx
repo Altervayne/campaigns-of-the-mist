@@ -1,6 +1,7 @@
 import { File, FileUser, IdCard, FileText, FileType, FileHeart, CreditCard, RectangleEllipsis, WalletCards, Image, LayoutGrid, Skull, StickyNote, NotebookText, NotebookPen, ListOrdered, Map as MapIcon } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { GameSystem, GeneralItemType } from '@/lib/types/drawer';
+import { isDrawerItemType } from '@/lib/utils/importCompatibility';
 
 /**
  * Returns the lucide icon *component* for a drawer item type, so callers can size
@@ -14,6 +15,7 @@ export function getItemTypeIconComponent(type: GeneralItemType): LucideIcon {
       case 'FULL_CHARACTER_SHEET':
          return IdCard;
       case 'CHARACTER_THEME':
+      case 'LOADOUT_THEME':
          return FileText;
       case 'GROUP_THEME':
          return FileHeart;
@@ -44,7 +46,7 @@ export function getItemTypeIconComponent(type: GeneralItemType): LucideIcon {
       case 'KEPT_FILE':
          return File;
       default:
-         return FileText;
+         return File;
    }
 }
 
@@ -55,9 +57,15 @@ export function getItemTypeIconComponent(type: GeneralItemType): LucideIcon {
  * label key, not one per game.
  */
 export function getItemTypeLabelKey(game: GameSystem, type: GeneralItemType): string {
+   if (!isDrawerItemType(type)) return 'unknownItem';
    return type === 'IMAGE_CARD' || type === 'FULL_BOARD' || type === 'POST_IT' || type === 'JOURNAL' || type === 'NOTE' || type === 'ROLL_TABLE' || type === 'PDF' || type === 'MAP' || type === 'KEPT_FILE'
       ? type
       : `${game}_${type}`;
+}
+
+/** The full i18n key of a type's name, whatever its game. */
+export function getItemTypeNameKey(type: GeneralItemType): string {
+   return isDrawerItemType(type) ? `Drawer.filters.itemType.${type}` : 'Drawer.Types.unknownItem';
 }
 
 /**

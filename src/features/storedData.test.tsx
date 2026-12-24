@@ -188,10 +188,26 @@ describe.each([
       };
       const itemIds = () => app.drawerDatabase.items.toCollection().primaryKeys();
 
+      /** The phone menu does not offer what this build would refuse. */
+      const offersNoDelete = async (item: DrawerItemRecord) => {
+         render(
+            <app.ActiveCharacterStoreProvider>
+               <app.MobileDrawerContextMenu isOpen onClose={() => {}} target={{ type: 'item', id: item.id, name: item.name }} />
+            </app.ActiveCharacterStoreProvider>,
+         );
+         await waitFor(() => expect(screen.queryByText('Drawer.Actions.delete')).toBeNull());
+         expect(screen.getByText('Drawer.Actions.rename')).toBeTruthy();
+      };
+
       it('takes a map with its whole tree, or refuses without maps', async () => {
          const openTabs = hasMaps && surface === 'desktop' ? [{ id: 'm1', type: 'map' as const, title: 'Atlas' }] : [];
          app.useTabManagerStore.setState({ openTabs, activeTabId: null });
          const before = await everything();
+         if (!hasMaps && surface === 'the phone') {
+            await offersNoDelete(MAP_ITEM);
+            expect(await everything()).toEqual(before);
+            return;
+         }
          await removeAndSettle(MAP_ITEM);
          if (hasMaps) {
             expect(toast.success).toHaveBeenCalledWith('Notifications.drawer.itemDeleted');
@@ -206,6 +222,11 @@ describe.each([
 
       it('takes a map item that points at nothing, or refuses without maps', async () => {
          const before = await everything();
+         if (!hasMaps && surface === 'the phone') {
+            await offersNoDelete(POINTERLESS_ITEM);
+            expect(await everything()).toEqual(before);
+            return;
+         }
          await removeAndSettle(POINTERLESS_ITEM);
          if (hasMaps) {
             expect(toast.success).toHaveBeenCalledWith('Notifications.drawer.itemDeleted');

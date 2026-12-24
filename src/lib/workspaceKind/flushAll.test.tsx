@@ -85,7 +85,7 @@ function NoteBody({ live }: { live: boolean }) {
    const [value, setValue] = useInputDebouncer(body, noteActions().updateBody);
    const props: ComponentProps<typeof NoteEditor> = {
       value, onChange: setValue, title: '', onTitleChange: () => {}, onCoverChange: () => {}, onHistoryChange: () => {}, live,
-      coverController: callbacks, formatController: callbacks, linkEditController: callbacks, tableController: { labels: {}, openContextMenu: () => {} } as never, deadLinkTooltip: '',
+      coverController: callbacks, formatController: callbacks, linkEditController: callbacks, tableController: { labels: {}, openContextMenu: () => {} } as never, linkTooltips: { dead: '', maps: '', pdfs: '', newer: '' },
    };
    return <NoteEditor {...props} />;
 }

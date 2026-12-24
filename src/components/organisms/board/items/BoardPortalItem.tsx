@@ -104,7 +104,8 @@ export function BoardPortalItem({ item, content, isSelected, toolbarSlot, onRequ
    // The outcome tooltip names the ACTION, and the caption (when any) trails it: "Open board: The Keep". An
    // icon-only portal folds its label into this title + aria, its only text home. A dead portal names its state.
    const outcome = t(portalOutcomeKey(target));
-   const tooltip = dead ? t('NoteView.linkDead') : style.label ? `${outcome}: ${style.label}` : outcome;
+   const unavailable = metadata?.unavailable && t(`Unavailable.${metadata.unavailable}`);
+   const tooltip = unavailable ?? (dead ? t('NoteView.linkDead') : style.label ? `${outcome}: ${style.label}` : outcome);
 
    return (
       <div
@@ -123,8 +124,8 @@ export function BoardPortalItem({ item, content, isSelected, toolbarSlot, onRequ
              dead activation still fires - it toasts via the services' `onMissing`. */}
          <button
             type="button"
-            title={outcome}
-            aria-label={outcome}
+            title={unavailable ?? outcome}
+            aria-label={unavailable ?? outcome}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => { event.stopPropagation(); activate(); }}
             className="absolute left-1 top-1 flex items-center justify-center rounded p-0.5 text-primary opacity-0 transition-opacity hover:bg-primary/10 group-hover:opacity-100"

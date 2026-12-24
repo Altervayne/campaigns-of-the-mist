@@ -83,9 +83,9 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe.each(SHOWN)('%s', (_label, node) => {
-   it('says the file is kept as is', async () => {
+   it('says the file comes from a newer version', async () => {
       mount(node);
-      expect(await screen.findByText('Drawer.Types.keptAsIs')).toBeTruthy();
+      expect(await screen.findByText('Unavailable.newer')).toBeTruthy();
       expect(screen.getAllByText('World').length).toBeGreaterThan(0);
    });
 
@@ -100,7 +100,7 @@ describe.each(ROWS)('opening %s', (_label, node) => {
    it('takes a click or Enter, not Space, and not a press on its menu', async () => {
       const { container } = mount(node);
       const line = await waitFor(() => {
-         const shown = screen.getByText('Drawer.Types.keptAsIs');
+         const shown = screen.getByText('Unavailable.newer');
          // A found item takes presses once its content is loaded.
          expect(shown.closest('[role="button"]')).not.toBeNull();
          return shown;

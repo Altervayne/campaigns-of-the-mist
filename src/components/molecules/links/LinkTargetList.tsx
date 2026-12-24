@@ -20,7 +20,7 @@ import { folderPathNames, getDrawerFolderTreeVersion, subscribeDrawerFolderTree 
 
 // -- Feature Imports --
 import { FEATURE_UI } from '@features/ui';
-import { hasItemFeature } from '@/features/itemFeature';
+import { itemUnavailableReason } from '@/lib/drawer/unavailableReason';
 
 // -- Portals Imports --
 import { detectExternalUrl, entityForItemType } from '@/lib/portals/buildLinkToken';
@@ -104,7 +104,7 @@ export function LinkTargetList({ onPick, sections, fill }: LinkTargetListProps) 
    useEffect(() => {
       let alive = true;
       void queryItems({ sort: { by: 'updatedAt', direction: 'desc' } }).then((list) => {
-         if (alive) setResults(list.filter((item) => hasItemFeature(item.type)));
+         if (alive) setResults(list.filter((item) => !itemUnavailableReason(item.type)));
       });
       for (const { type, linkPicker } of FEATURE_UI) {
          void linkPicker.group?.load().then((sources) => {

@@ -1,5 +1,6 @@
 // -- Utils Imports --
 import { harmonizeData } from '@/lib/harmonization';
+import { itemUnavailableReason } from '@/lib/drawer/unavailableReason';
 import { isUsableCard, isUsableTracker } from './componentShape';
 
 // -- Type Imports --
@@ -58,10 +59,10 @@ function cardFitsGame(card: Card, game: GameSystem): boolean {
 /**
  * Whether a drawer item may go on a sheet of `game`, as {@link addComponent} will decide on the drop. Only a
  * card is held to its own game and a tracker has none; any other type goes by its wrapper.
- * A file kept as is fits none.
+ * A file kept as is fits none, nor does an item this build cannot open.
  */
 export function drawerItemFitsGame({ type, content, game: wrapperGame }: DrawerItem, game: GameSystem): boolean {
-   if (type === 'KEPT_FILE') return false;
+   if (type === 'KEPT_FILE' || itemUnavailableReason(type)) return false;
    if (content && 'cardType' in content) return cardFitsGame(content, game);
    if (content && 'trackerType' in content) return true;
    return wrapperGame === 'NEUTRAL' || wrapperGame === game;

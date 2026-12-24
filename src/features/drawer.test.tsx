@@ -234,7 +234,7 @@ describe.each([
    ])('dropping an item on %s', (_label, zone) => {
       const contractIfExpanded = vi.fn();
       const drop = (item: DrawerItem) => {
-         const deps = { ...app.useTabManagerStore.getState().actions, contractIfExpanded } as never;
+         const deps = { ...app.useTabManagerStore.getState().actions, contractIfExpanded, tNotifications: t } as never;
          const event = { active: { id: item.id, data: { current: { item } } }, over: null } as never;
          return zone
             ? app.routeDrawerDrag(event, { over: { id: zone }, activeType: 'drawer-item', overType: '', overIdStr: zone } as never, deps)
@@ -260,6 +260,7 @@ describe.each([
             await new Promise((resolve) => setTimeout(resolve, 50));
             expect(app.useTabManagerStore.getState()).toMatchObject({ openTabs: [], activeTabId: null });
             expect(await everything()).toEqual(before);
+            expect(toast).toHaveBeenCalledExactlyOnceWith(`Unavailable.itemToast.${type}s`);
          }
          expect(contractIfExpanded).toHaveBeenCalledTimes(present ? 1 : 0);
       });
@@ -270,15 +271,17 @@ describe.each([
 
       it('names a map and a place on it, and never calls it dead without maps', async () => {
          await app.drawerDatabase.mapPins.put({ id: 'poi-1', mapId: 'm1', kind: 'poi', name: 'Gate', x: 0, y: 0, createdAt: 1, updatedAt: 1 } as MapPoi);
-         expect(await load('map', 'm1')).toEqual(hasMaps ? { exists: true, displayName: 'Atlas' } : { exists: true });
-         expect(await load('map', 'm1', 'poi-1')).toEqual(hasMaps ? { exists: true, displayName: 'Atlas — Gate' } : { exists: true });
-         expect(await load('map', 'm1', 'gone')).toEqual(hasMaps ? { exists: true, displayName: 'Atlas' } : { exists: true });
-         expect(await load('map', 'gone')).toEqual({ exists: !hasMaps });
+         const noMaps = { exists: true, unavailable: 'maps' };
+         expect(await load('map', 'm1')).toEqual(hasMaps ? { exists: true, displayName: 'Atlas' } : noMaps);
+         expect(await load('map', 'm1', 'poi-1')).toEqual(hasMaps ? { exists: true, displayName: 'Atlas — Gate' } : noMaps);
+         expect(await load('map', 'm1', 'gone')).toEqual(hasMaps ? { exists: true, displayName: 'Atlas' } : noMaps);
+         expect(await load('map', 'gone')).toEqual(hasMaps ? { exists: false } : noMaps);
       });
 
       it('names a pdf after its drawer item, and never calls it dead without the reader', async () => {
-         expect(await load('pdf', 'p1')).toEqual({ exists: true, displayName: 'Rules', itemType: 'PDF', drawerItemId: 'i-pdf' });
-         expect(await load('pdf', 'gone')).toEqual({ exists: !hasPdf });
+         const noPdfs = hasPdf ? {} : { unavailable: 'pdfs' };
+         expect(await load('pdf', 'p1')).toEqual({ exists: true, displayName: 'Rules', itemType: 'PDF', drawerItemId: 'i-pdf', ...noPdfs });
+         expect(await load('pdf', 'gone')).toEqual(hasPdf ? { exists: false } : { exists: true, ...noPdfs });
          expect(await load('note', 'gone')).toEqual({ exists: false });
       });
    });

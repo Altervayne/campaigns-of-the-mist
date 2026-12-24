@@ -1417,7 +1417,8 @@
          "journalPageCount": "{{count}} page(s)",
          "pdfPageCount": "{{count}} page(s)",
          "cards": "Carte(s)",
-         "trackers": "Suivi(s)"
+         "trackers": "Suivi(s)",
+         "unknownItem": "[TO COMPLETE]"
       }
    },
    "Cards": {
@@ -3159,5 +3160,20 @@
       "cannotDisplay": "Cet élément ne peut pas être affiché.",
       "itemCount_one": "{{count}} élément",
       "itemCount_other": "{{count}} éléments"
+   },
+   "Unavailable": {
+      "maps": "[TO COMPLETE]",
+      "pdfs": "[TO COMPLETE]",
+      "newer": "[TO COMPLETE]",
+      "itemToast": {
+         "maps": "[TO COMPLETE]",
+         "pdfs": "[TO COMPLETE]",
+         "newer": "[TO COMPLETE]"
+      },
+      "keptFileToast": {
+         "maps": "[TO COMPLETE]",
+         "pdfs": "[TO COMPLETE]",
+         "newer": "[TO COMPLETE]"
+      }
    }
 }

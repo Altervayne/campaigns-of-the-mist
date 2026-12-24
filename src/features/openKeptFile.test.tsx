@@ -32,7 +32,7 @@ async function loadApp(build: keyof typeof LISTS) {
    const { FEATURES } = await LISTS[build]();
    vi.doMock('@features', () => ({ FEATURES }));
    return {
-      ...(await import('@/components/molecules/drawer/KeptFileNote')),
+      ...(await import('@/components/molecules/drawer/DrawerItemNote')),
       ...(await import('@/hooks/drawer/useDrawerFileImport')),
       ...(await import('@/lib/drawer/drawerDatabase')),
       ...(await import('@/lib/keptFiles/openKeptFile')),
@@ -55,9 +55,9 @@ const ATLAS = () => envelope({
 const RULES = () => new File(['%PDF-1.7 rules'], 'Rules.pdf');
 
 describe.each([
-   { build: 'web', file: ATLAS, type: 'MAP' },
-   { build: 'core', file: RULES, type: 'PDF' },
-] as const)('a $type kept by the $build build', ({ build, file, type }) => {
+   { build: 'web', file: ATLAS, type: 'MAP', reason: 'maps' },
+   { build: 'core', file: RULES, type: 'PDF', reason: 'pdfs' },
+] as const)('a $type kept by the $build build', ({ build, file, type, reason }) => {
    let before: App;
    let full: App;
 
@@ -92,7 +92,7 @@ describe.each([
    it('stays a kept file there, and becomes the real item in the full build', async () => {
       const kept = await keep();
       await before.openKeptFile(kept.id, t);
-      expect(toast).toHaveBeenLastCalledWith('Notifications.drawer.keptFileNotOpened');
+      expect(toast).toHaveBeenLastCalledWith(`Unavailable.keptFileToast.${reason}`);
       expect(await full.drawerDatabase.items.toArray()).toEqual([kept]);
 
       toast.success.mockClear();
@@ -131,10 +131,10 @@ describe.each([
 
    it('says in each build whether it may be opened', async () => {
       const { id } = await keep();
-      render(<before.KeptFileNote itemId={id} />);
-      expect(await screen.findByText('Drawer.Types.keptAsIs')).toBeTruthy();
+      render(<before.DrawerItemNote itemId={id} type="KEPT_FILE" />);
+      expect(await screen.findByText(`Unavailable.${reason}`)).toBeTruthy();
       cleanup();
-      render(<full.KeptFileNote itemId={id} />);
+      render(<full.DrawerItemNote itemId={id} type="KEPT_FILE" />);
       expect(await screen.findByText('Drawer.Types.keptMayOpen')).toBeTruthy();
    });
 });
