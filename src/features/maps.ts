@@ -1,4 +1,6 @@
 // -- Local Imports --
+import { exportMapById } from '@/lib/maps/mapExport';
+import { importMapTree } from '@/lib/maps/mapImport';
 import { mapKind } from '@/lib/workspaceKind/mapKind';
 
 // -- Type Imports --
@@ -8,4 +10,5 @@ import type { Feature } from './feature';
 export const mapsFeature: Feature = {
    kind: mapKind,
    loadView: () => import('@/components/organisms/map/MapWorkspace').then((m) => ({ default: m.MapWorkspace })),
+   drawer: { importMap: importMapTree, exportMap: exportMapById },
 };

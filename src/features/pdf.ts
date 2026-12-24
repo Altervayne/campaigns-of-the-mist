@@ -1,4 +1,7 @@
 // -- Local Imports --
+import { importPdfFile } from '@/lib/pdf/importPdfFile';
+import { exportPdfMarkup } from '@/lib/pdf/pdfMarkupTransfer';
+import { importPdf } from '@/lib/pdf/pdfRepository';
 import { pdfKind } from '@/lib/workspaceKind/pdfKind';
 
 // -- Type Imports --
@@ -8,4 +11,5 @@ import type { Feature } from './feature';
 export const pdfFeature: Feature = {
    kind: pdfKind,
    loadView: () => import('@/components/organisms/pdf/PdfView').then((m) => ({ default: m.PdfView })),
+   drawer: { importPdf: importPdfFile, restorePdf: importPdf, exportPdfMarkup },
 };

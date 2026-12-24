@@ -9,13 +9,12 @@ import toast from 'react-hot-toast';
 import { useFileDrop } from '@/hooks/useFileDrop';
 
 // -- Utils Imports --
+import { FEATURE_DRAWER } from '@/features/drawer';
 import { deriveDrawerFolderName, exportDrawer, importFromFile, readFileAsText } from '@/lib/utils/export-import';
 import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { harmonizeData } from '@/lib/harmonization';
 import { noteFromMarkdown } from '@/lib/notes/noteMarkdownFile';
 import { ACCEPT_DRAWER_IMPORT } from '@/lib/utils/fileAccept';
-import { importPdfFile } from '@/lib/pdf/importPdfFile';
-import { importMapTree } from '@/lib/maps/mapImport';
 import { estimateStorageUsage, STORAGE_SOFT_CAP_BYTES } from '@/lib/assets/assetGarbageCollector';
 
 // -- Store Imports --
@@ -70,9 +69,14 @@ export function useDrawerFileImport(currentFolderId: string | null) {
          // corrupt or encrypted PDF throws before any asset is stored - no orphan bytes, no item. Parsing +
          // hashing + storing a rulebook takes real time, so a loading toast stands in for it, then resolves.
          if (name.endsWith('.pdf')) {
+            const { importPdf } = FEATURE_DRAWER;
+            if (!importPdf) {
+               toast.error(tNotifications('Notifications.general.importFailed'));
+               return;
+            }
             const toastId = toast.loading(tNotifications('Notifications.pdf.importing'));
             try {
-               const pdfDoc = await importPdfFile(file);
+               const pdfDoc = await importPdf(file);
                await addImportedItem(pdfDoc, 'PDF', 'NEUTRAL', currentFolderId ?? undefined);
                toast.success(tNotifications('Notifications.drawer.importSuccess'), { id: toastId });
                // PDFs are the first tens-of-MB item, so a few rulebooks approach the soft cap. A gentle,
@@ -87,7 +91,8 @@ export function useDrawerFileImport(currentFolderId: string | null) {
             return;
          }
 
-         const importedData = await importFromFile(file);
+         const { importMap } = FEATURE_DRAWER;
+         const importedData = await importFromFile(file, (fileType) => fileType !== 'FULL_MAP' || !!importMap);
          // Harmonize the parsed payload BEFORE persisting - file import is the only path 1.x data
          // takes into 2.0, so a drawer / folder / loose item must be migrated the same way the
          // character path migrates its sheet. `harmonizeData` recurses into the drawer / folder
@@ -114,7 +119,7 @@ export function useDrawerFileImport(currentFolderId: string | null) {
             case 'FULL_MAP':
                // A map is a durable tree, not an inline item copy: materialize it into the map repositories and
                // mint its reference in the open folder (no tab opened - a drawer import lands in the drawer).
-               await importMapTree(importedData.content as FullMap, currentFolderId ?? null, importedData.tags);
+               await importMap?.(importedData.content as FullMap, currentFolderId ?? null, importedData.tags);
                await reloadCurrentFolder();
                toast.success(tNotifications('Notifications.map.fileImported'));
                break;

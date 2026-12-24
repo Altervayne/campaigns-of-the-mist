@@ -2,10 +2,9 @@
 import toast from 'react-hot-toast';
 
 // -- Utils Imports --
+import { FEATURE_DRAWER } from '@/features/drawer';
 import { deriveExportHandle, exportPdfBytes, exportToFile, generateExportFilename, toExportableItemContent } from '@/lib/utils/export-import';
-import { exportPdfMarkup } from '@/lib/pdf/pdfMarkupTransfer';
 import { hasAnnotations } from '@/lib/pdf/annotations';
-import { exportMapById } from '@/lib/maps/mapExport';
 import { collectExportedTags } from '@/lib/tags/tagPortability';
 
 // -- Type Imports --
@@ -30,7 +29,11 @@ export async function exportDrawerItem(item: Pick<DrawerItem, 'id' | 'content' |
       if (type === 'MAP') {
          // A MAP item is a reference; its `.cotm` reads the tree from the repositories by root id. The item id
          // carries the map's own drawer-item tag membership alongside its locations' tags.
-         await exportMapById((content as MapReferenceContent).rootMapId, item.id);
+         if (!FEATURE_DRAWER.exportMap) {
+            toast.error(t('Notifications.general.exportError'));
+            return;
+         }
+         await FEATURE_DRAWER.exportMap((content as MapReferenceContent).rootMapId, item.id);
          toast.success(t('Notifications.drawer.itemExported'));
          return;
       }
@@ -49,17 +52,18 @@ export async function exportDrawerItem(item: Pick<DrawerItem, 'id' | 'content' |
    }
 }
 
-/** Whether a drawer item is a PDF carrying markup - the gate for the "export annotations" action. */
+/** Whether a drawer item is a PDF carrying markup this build can export - the gate for the "export annotations" action. */
 export function canExportPdfMarkup(item: Pick<DrawerItem, 'content' | 'type'>): boolean {
-   return item.type === 'PDF' && hasAnnotations(item.content as PdfDocument);
+   return !!FEATURE_DRAWER.exportPdfMarkup && item.type === 'PDF' && hasAnnotations(item.content as PdfDocument);
 }
 
 /**
  * Exports a PDF drawer item's ANNOTATIONS as a bytes-free `.cotm` markup file (no PDF bytes, the
- * licensing-safe share path) and toasts. No-op for a non-PDF item.
+ * licensing-safe share path) and toasts. No-op for a non-PDF item, and without the PDF feature.
  */
 export function exportDrawerItemMarkup(item: Pick<DrawerItem, 'content' | 'type' | 'name'>, t: TFunction): void {
-   if (item.type !== 'PDF') return;
+   const { exportPdfMarkup } = FEATURE_DRAWER;
+   if (item.type !== 'PDF' || !exportPdfMarkup) return;
    try {
       exportPdfMarkup(item.content as PdfDocument, item.name);
       toast.success(t('Notifications.pdf.markupExported'));

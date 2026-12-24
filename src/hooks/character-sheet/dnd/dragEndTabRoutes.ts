@@ -27,10 +27,10 @@ import type { DrawerItem } from '@/lib/types/drawer';
 // ##################################################
 // ###   Generous tab lane (character / openable) ###
 // ##################################################
-// A character, board, note, or pdf released anywhere in the padded top band opens/focuses
+// A character, board, note, pdf, or map released anywhere in the padded top band opens/focuses
 // its tab, even when @dnd-kit's thin `tab-strip-drop-zone` was missed (so this runs BEFORE
-// the `over` null-guard). The kind guard keeps it to items that open as a tab. Boards, notes
-// and pdfs go through openDrawerItemTab, so an already-open tab's live state is never clobbered.
+// the `over` null-guard). The kind guard keeps it to items that open as a tab. Boards, notes,
+// pdfs and maps go through openDrawerItemTab, so an already-open tab's live state is never clobbered.
 export function routeGenerousTabLane(
    event: DragEndEvent,
    { wasOverTabLane, dragKind }: DragEndSnapshot,
@@ -44,13 +44,7 @@ export function routeGenerousTabLane(
       openCharacterTab(characterData, draggedItem.id); // append-or-focus
       setContextualGame(characterData.game);
       contractIfExpanded();
-   } else if (openDrawerItemTab(draggedItem, { setActiveTab, openBoardTab, openNoteTab, openPdfTab })) {
-      contractIfExpanded();
-   } else if (draggedItem?.type === 'MAP') {
-      // A MAP item is a REFERENCE (`content = { rootMapId }`), so it opens DIRECTLY - no import step, unlike
-      // board/note/pdf. `openMapTab` focuses-or-opens the same durable map tree by its root id.
-      const rootMapId = (draggedItem.content as { rootMapId: string }).rootMapId;
-      void openMapTab(rootMapId);
+   } else if (openDrawerItemTab(draggedItem, { setActiveTab, openBoardTab, openNoteTab, openPdfTab, openMapTab })) {
       contractIfExpanded();
    }
    return true;

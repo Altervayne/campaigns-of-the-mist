@@ -170,12 +170,7 @@ export function routeDrawerDrag(
          openCharacterTab(characterData, draggedItem.id);
          setContextualGame(characterData.game);
          contractIfExpanded();
-      } else if (openDrawerItemTab(draggedItem, { setActiveTab, openBoardTab, openNoteTab, openPdfTab })) {
-         contractIfExpanded();
-      } else if (draggedItem?.type === 'MAP') {
-         // A MAP item is a REFERENCE (`content = { rootMapId }`), so it opens DIRECTLY by its root id - no
-         // import step (the durable map tree already lives in `db.maps`). `openMapTab` focuses-or-opens it.
-         void openMapTab((draggedItem.content as { rootMapId: string }).rootMapId);
+      } else if (openDrawerItemTab(draggedItem, { setActiveTab, openBoardTab, openNoteTab, openPdfTab, openMapTab })) {
          contractIfExpanded();
       }
       return true;
@@ -192,11 +187,7 @@ export function routeDrawerDrag(
          openCharacterTab(characterData, draggedItem.id); // append-or-focus
          setContextualGame(characterData.game);
          contractIfExpanded();
-      } else if (openDrawerItemTab(draggedItem, { setActiveTab, openBoardTab, openNoteTab, openPdfTab })) {
-         contractIfExpanded();
-      } else if (draggedItem?.type === 'MAP') {
-         // A MAP item is a REFERENCE, so it opens DIRECTLY by its root id - no import step (see SCENARIO 1.1).
-         void openMapTab((draggedItem.content as { rootMapId: string }).rootMapId);
+      } else if (openDrawerItemTab(draggedItem, { setActiveTab, openBoardTab, openNoteTab, openPdfTab, openMapTab })) {
          contractIfExpanded();
       }
       return true;
