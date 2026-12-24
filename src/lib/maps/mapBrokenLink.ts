@@ -3,7 +3,8 @@ import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
 
 // -- Map Data Imports --
 import { createMap, getMap } from './mapRepository';
-import { DEFAULT_CHILD_NAME, getRegion, listAllRegions, setRegionTarget } from './mapRegionRepository';
+import { listAllRegions } from './listAllPlaces';
+import { DEFAULT_CHILD_NAME, getRegion, setRegionTarget } from './mapRegionRepository';
 import { linkMapToRegion } from './mapExtractLink';
 import { MapRepositoryError } from './mapErrors';
 

@@ -13,9 +13,9 @@ import type { TagAssignmentRecord } from '@/lib/tags/tagRecords';
 /*
  * Framework-agnostic data-access layer for map pins. Pure persistence: no React, no zustand, no toasts, no
  * console. A pin is a flat row keyed by `mapId` (the board-item model); nothing outside this module (and
- * `mapCascade`) touches `db.mapPins`. A POI's global tags ride the shared Phase-A join (`tagAssignments`,
- * `entityType: 'mapLocation'`) - deleting a POI reaps its assignments in the same transaction so no dangling
- * tag links survive. Rows lacking a usable kind + position are ignored on read (never a crash).
+ * `mapCascade`, `listAllPlaces`) touches `db.mapPins`. A POI's global tags ride the shared Phase-A join
+ * (`tagAssignments`, `entityType: 'mapLocation'`) - deleting a POI reaps its assignments in the same transaction
+ * so no dangling tag links survive. Rows lacking a usable kind + position are ignored on read (never a crash).
  *
  * A demo pin (owned by the tutorial engine's in-memory backend, classified by a reverse index since pin
  * ids are cuids) routes here to that backend, touching Dexie for NOTHING; a demo node id (the sentinel
@@ -205,11 +205,6 @@ export function restorePin(pin: MapPin, assignments: TagAssignmentRecord[]): Pro
       await db.mapPins.put(pin);
       await restoreAssignments(assignments);
    });
-}
-
-/** Lists EVERY pin, for the asset GC's cover-reference scan. Reads the whole table (rare path). */
-export function listAllPins(): Promise<MapPin[]> {
-   return db.mapPins.toArray();
 }
 
 /** Deletes every pin row (powers "Reset app"). Tag assignments are reaped by the tag layer's own clear. */

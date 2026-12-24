@@ -14,7 +14,7 @@ import type { PdfDocument } from '@/lib/types/pdf';
  * zustand, no toasts, no console. A PDF is read-only, so the whole aggregate lives in one
  * `pdfDocs` row and `title` is the only field that ever changes. Mirrors the note
  * repository's create / load / save / link / import / clear surface, minus the note's edit
- * buffer. Nothing outside this module touches `db.pdfDocs`.
+ * buffer. Nothing outside this module and `listAllPdfs` touches `db.pdfDocs`.
  */
 
 /** Creates a new pdf row from a freshly imported asset and returns the stored record. */
@@ -186,16 +186,6 @@ export async function importPdf(doc: PdfDocument, drawerItemId: string | null): 
       schemaVersion: PDF_SCHEMA_VERSION,
    };
    await db.pdfDocs.put(record);
-}
-
-/**
- * Lists EVERY working pdf aggregate, for the asset GC's reference scan (an unsaved open
- * pdf's blob would be reclaimed if the sweep never saw its `assetHash`). Reads the whole
- * `pdfDocs` table; the sweep runs rarely, so the full read is fine.
- */
-export async function listAllPdfs(): Promise<PdfDocument[]> {
-   const records = await db.pdfDocs.toArray();
-   return records.map(recordToPdfDocument);
 }
 
 /** Deletes every pdf row (powers "Reset app"), mirroring `clearAllNotes`. */

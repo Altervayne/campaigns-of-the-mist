@@ -14,7 +14,7 @@ import type { MapNode, MapRegion, RegionShape, RegionTarget, RegionTransform } f
  * Framework-agnostic data-access layer for map regions and the child maps they open. Pure persistence:
  * no React, no zustand, no toasts, no console. A region is a rectangle on a parent node that opens a child
  * node; the child is a normal `maps` row with `parentMapId` set, so it garbage-collects by reference like
- * any other map. Nothing outside this module (and `mapCascade`) touches `db.mapRegions`.
+ * any other map. Nothing outside this module (and `mapCascade`, `listAllPlaces`) touches `db.mapRegions`.
  *
  * A demo region (owned by the tutorial engine's in-memory backend, classified by a reverse index since
  * region ids are cuids) routes here to that backend, touching Dexie for NOTHING. A demo parent (the
@@ -139,11 +139,6 @@ export function getRegionByChild(childMapId: string): Promise<MapRegion | undefi
       })
       .first()
       .then((row) => (row ? normalizeRegionTarget(row) : undefined));
-}
-
-/** Lists EVERY region, for the reference scan / cascade collection. Reads the whole table (rare path). */
-export async function listAllRegions(): Promise<MapRegion[]> {
-   return (await db.mapRegions.toArray()).map(normalizeRegionTarget);
 }
 
 /** Deletes every region row (powers "Reset app"). */

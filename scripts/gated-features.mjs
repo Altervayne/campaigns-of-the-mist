@@ -6,7 +6,7 @@
 //
 // `shared` lists the model, which every build keeps so stored rows and imported files stay readable: the record
 // shapes, the storage of image and pdf bytes, the pure readers of a document, the import and export transforms, and
-// the collectors that mark what the asset sweeps must keep. Types in `src/lib/types/` and the Dexie schema are
+// the table reads that tell the image sweep which covers to keep. Types in `src/lib/types/` and the Dexie schema are
 // shared by not being listed at all.
 
 import { readdirSync } from 'node:fs';
@@ -38,7 +38,7 @@ const FEATURES = {
          'src/hooks/useSaveMapToDrawer.ts',
       ],
       shared: [
-         'src/lib/maps/collectReferencedMapHashes.ts',
+         'src/lib/maps/listAllPlaces.ts',
          'src/lib/maps/mapAssetCollect.ts',
          'src/lib/maps/mapAssetRecords.ts',
          'src/lib/maps/mapAssetRepository.ts',
@@ -70,7 +70,8 @@ const FEATURES = {
       ],
       shared: [
          'src/lib/pdf/annotations.ts',
-         'src/lib/pdf/collectReferencedPdfHashes.ts',
+         'src/lib/pdf/isPdfContent.ts',
+         'src/lib/pdf/listAllPdfs.ts',
          'src/lib/pdf/pdfAssetRecords.ts',
          'src/lib/pdf/pdfAssetRepository.ts',
          'src/lib/pdf/pdfErrors.ts',

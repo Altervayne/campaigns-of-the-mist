@@ -4,12 +4,11 @@ import { listAllItemContents } from '@/lib/drawer/drawerRepository';
 import { listAllBoardItems } from '@/lib/board/boardRepository';
 import { listAllNotes } from '@/lib/notes/noteRepository';
 import { listStencils } from '@/lib/assets/stencilRepository';
-import { listAllPdfs } from '@/lib/pdf/pdfRepository';
-import { isPdfContent } from '@/lib/pdf/collectReferencedPdfHashes';
+import { listAllPdfs } from '@/lib/pdf/listAllPdfs';
+import { isPdfContent } from '@/lib/pdf/isPdfContent';
 import { collectFromNote } from '@/lib/notes/noteAssets';
 import { listAllTags } from '@/lib/tags/tagRepository';
-import { listAllRegions } from '@/lib/maps/mapRegionRepository';
-import { listAllPins } from '@/lib/maps/mapPinRepository';
+import { listAllPins, listAllRegions } from '@/lib/maps/listAllPlaces';
 
 // -- Type Imports --
 import type { Card, Character } from '@/lib/types/character';
@@ -23,7 +22,8 @@ import type { TagRecord } from '@/lib/tags/tagRecords';
  * The "mark" side of asset garbage collection: walks every place an asset id can
  * appear and returns the set of referenced hashes. Sources its data through the
  * repositories (never raw `db`), so a new reference domain (e.g. the Board) registers
- * its read + extractor here, in one place.
+ * its read + extractor here, in one place. It reads the map and pdf tables in every build: a build without
+ * one of them still holds its covers.
  *
  * A reference is any card's `details.assetId` that is a non-null string. It is a
  * pure presence check, NOT gated on `cardType`: the `IMAGE_CARD` type does not exist
