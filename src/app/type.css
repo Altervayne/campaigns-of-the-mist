@@ -1,0 +1,42 @@
+/*
+ * The type roles, one class each. Titles are set in the serif, which ships in the regular weight only, so those
+ * three fix their weight. The Inter roles leave weight to the call site. `cn` knows these names (lib/utils).
+ */
+@theme inline {
+   --font-title: 'Domitian', 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', P052, Georgia, serif;
+}
+
+@utility type-page-title {
+   font-family: var(--font-title);
+   font-size: 2.5rem;
+   line-height: 3rem;
+   letter-spacing: -0.012em;
+   font-weight: 400;
+   text-wrap-style: balance;
+}
+@utility type-document-title {
+   font-family: var(--font-title);
+   font-size: 1.5rem;
+   line-height: 2rem;
+   letter-spacing: 0;
+   font-weight: 400;
+}
+@utility type-section-title {
+   font-family: var(--font-title);
+   font-size: 1.25rem;
+   line-height: 1.75rem;
+   letter-spacing: 0;
+   font-weight: 400;
+}
+@utility type-name {
+   font-size: 0.9375rem;
+   line-height: 1.4375rem;
+}
+@utility type-interface {
+   font-size: 0.8125rem;
+   line-height: 1.3125rem;
+}
+@utility type-detail {
+   font-size: 0.75rem;
+   line-height: 1.25rem;
+}

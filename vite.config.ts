@@ -120,34 +120,7 @@ export default defineConfig(({ mode }) => ({
         // client-side routes keep working without a server round-trip.
         navigateFallback: 'index.html',
         // Drop precaches from previous deployments once the new SW activates.
-        cleanupOutdatedCaches: true,
-        runtimeCaching: [
-          {
-            // Google Fonts stylesheet: revalidate in the background so updated
-            // font definitions are picked up while staying available offline.
-            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'google-fonts-stylesheets'
-            }
-          },
-          {
-            // Google Fonts files: immutable and hashed, so cache-first with a
-            // long expiry keeps the Inter typeface available offline.
-            urlPattern: ({ url }) => url.origin === 'https://fonts.gstatic.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: {
-                maxEntries: 30,
-                maxAgeSeconds: 60 * 60 * 24 * 365
-              },
-              cacheableResponse: {
-                statuses: [0, 200]
-              }
-            }
-          }
-        ]
+        cleanupOutdatedCaches: true
       }
     })
   ],
