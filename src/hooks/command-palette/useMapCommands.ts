@@ -12,15 +12,17 @@ import { Layers, X, MapPin as MapPinIcon, SquareDashedMousePointer, CornerLeftUp
 import { exportActiveMap } from '@/lib/maps/exportActiveMap';
 
 // -- Store and Hook Imports --
+import { useSaveMapToDrawer } from '@/hooks/useSaveMapToDrawer';
 import { useMapStore } from '@/lib/stores/mapStore';
 import { useTabManagerActions } from '@/lib/character/tabManagerStore';
 
 // -- Type Imports --
-import type { FeatureCommands, FeatureUi } from '@/features/ui/featureUi';
+import type { FeatureCommands } from '@/features/ui/featureUi';
 import type { ScopedCommand } from '@/hooks/useCommandPaletteActions';
 
-export function useMapCommands({ saveMapToDrawer }: Parameters<FeatureUi['useCommands']>[0]): FeatureCommands {
+export function useMapCommands(): FeatureCommands {
    const { t: t } = useTranslation();
+   const { saveMapToDrawer } = useSaveMapToDrawer();
    const { createMapTab } = useTabManagerActions();
 
    // The selected region drives the Extract/Link commands (map scope): both need a region selected in Edit mode,

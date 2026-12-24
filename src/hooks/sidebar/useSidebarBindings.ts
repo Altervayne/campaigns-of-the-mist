@@ -72,7 +72,7 @@ export function useSidebarBindings({ pickFile, isEditing, onToggleEditing, onExp
    const boardIO = useBoardFileIO();
    const noteIO = useNoteFileIO(onImportNoteMarkdownFile);
    // The list is fixed per build, so these hooks run in a constant order.
-   const features = FEATURE_UI.map((feature) => ({ type: feature.type, ...feature.useSidebar({ saves, pickFile }) }));
+   const features = FEATURE_UI.map((feature) => ({ type: feature.type, ...feature.useSidebar({ pickFile }) }));
 
    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
 

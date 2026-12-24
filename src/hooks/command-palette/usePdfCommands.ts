@@ -17,18 +17,20 @@ import { hasAnnotations } from '@/lib/pdf/annotations';
 import { revealDrawerItem } from '@/lib/portals/revealDrawerItem';
 
 // -- Store and Hook Imports --
+import { useSavePdfToDrawer } from '@/hooks/useSavePdfToDrawer';
 import { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
 import { useActivePdfInstance } from '@/lib/pdf/ActivePdfStoreContext';
 
 // -- Type Imports --
-import type { FeatureCommands, FeatureUi } from '@/features/ui/featureUi';
+import type { FeatureCommands } from '@/features/ui/featureUi';
 import type { ScopedCommand } from '@/hooks/useCommandPaletteActions';
 
-export function usePdfCommands({ savePdfToDrawer }: Parameters<FeatureUi['useCommands']>[0]): FeatureCommands {
+export function usePdfCommands(): FeatureCommands {
    const { t: t } = useTranslation();
    const { t: tNotifications } = useTranslation();
    const { requestPdfMarkupApply, requestDrawerImport } = useAppGeneralStateActions();
    const activePdf = useActivePdfInstance();
+   const { savePdfToDrawer } = useSavePdfToDrawer();
 
    // Export the active pdf's ANNOTATIONS as a bytes-free markup file (no PDF bytes) - the licensing-safe share path.
    const handleExportPdfMarkup = () => {

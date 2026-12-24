@@ -17,17 +17,20 @@ vi.mock('react-i18next', () => ({
 }));
 
 const LISTS = {
-   full: async () => ({ ...(await import('../full')), ...(await import('./full')) }),
-   web: async () => ({ ...(await import('../web')), ...(await import('./web')) }),
-   core: async () => ({ ...(await import('../core')), ...(await import('./core')) }),
-};
+   full: [() => import('../full'), () => import('./full')],
+   web: [() => import('../web'), () => import('./web')],
+   core: [() => import('../core'), () => import('./core')],
+} as const;
 type Build = keyof typeof LISTS;
 
 /** Loads a fresh copy of the app over the lists of `build`. */
 async function loadApp(build: Build) {
    vi.resetModules();
-   const { FEATURES, FEATURE_UI } = await LISTS[build]();
+   const [loadFeatures, loadFeatureUi] = LISTS[build];
+   const { FEATURES } = await loadFeatures();
    vi.doMock('@features', () => ({ FEATURES }));
+   // The interface parts load the tab store, which reads the list above.
+   const { FEATURE_UI } = await loadFeatureUi();
    vi.doMock('@features/ui', () => ({ FEATURE_UI }));
    return {
       FEATURES,

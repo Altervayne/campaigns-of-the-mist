@@ -70,7 +70,7 @@ export function useCommandPaletteActions({ onToggleEditMode, onToggleDrawer, onO
    const activeWorkspace = openTabs.find((tab) => tab.id === activeTabId)?.type ?? 'menu';
 
    // The list is fixed per build, so these hooks run in a constant order.
-   const featureCommands = FEATURE_UI.map((feature) => feature.useCommands(saves));
+   const featureCommands = FEATURE_UI.map((feature) => feature.useCommands());
    const fromFeatures = (place: keyof FeatureCommands) => featureCommands.flatMap((commands) => commands[place] ?? []);
    const generalCommands = useGeneralCommands({ onToggleEditMode, onToggleDrawer, onOpenSettings, onImportFile, featureImports: fromFeatures('import') });
    const tabCommands = useTabCommands({ openTabs, activeTabId, featureTabs: fromFeatures('newTab') });

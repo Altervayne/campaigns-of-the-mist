@@ -18,7 +18,6 @@ vi.mock('@/lib/pdf/pdfjsLoader', () => ({
 
 // -- Local Imports --
 import { PdfTab } from './PdfTab';
-import { ActiveCharacterStoreProvider } from '@/lib/character/ActiveCharacterStoreProvider';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
@@ -27,7 +26,7 @@ import { getPdf, importPdf, patchPdf } from '@/lib/pdf/pdfRepository';
 import { disposePdfInstance, getOrCreatePdfInstance, peekPdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { flushAll } from '@/lib/workspaceKind/flushAll';
-import { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
+import { useSavePdfToDrawer } from '@/hooks/useSavePdfToDrawer';
 
 // -- Type Imports --
 import type { PdfDocument } from '@/lib/types/pdf';
@@ -134,7 +133,7 @@ describe('closing a pdf whose drawer item was deleted while it was open', () => 
    });
 
    it('files it again with its annotations on Save, then closes quietly', async () => {
-      const { result } = renderHook(() => useSaveToDrawer(), { wrapper: ActiveCharacterStoreProvider });
+      const { result } = renderHook(() => useSavePdfToDrawer());
       await act(() => result.current.savePdfToDrawer());
       const pending = useDrawerStore.getState().pendingItem!;
 

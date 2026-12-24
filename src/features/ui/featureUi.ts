@@ -6,13 +6,13 @@ import type { ScopedCommand } from '@/hooks/useCommandPaletteActions';
 import type { KindBindings } from '@/hooks/sidebar/useSidebarBindings';
 import type { PickFile } from '@/hooks/sidebar/useFilePicker';
 import type { FileOpeners } from '@/hooks/sidebar/sidebarFiles';
-import type { useSaveToDrawer } from '@/hooks/useSaveToDrawer';
 import type { ConfirmDialog } from '@/components/organisms/sidebar/SidebarUpdateDialogs';
 import type { DemoHandle, DemoKind } from '@/lib/tutorial/demo/demoContentHandler';
 import type { TutorialAction, TutorialDefinition } from '@/lib/tutorial/tutorialTypes';
 import type { DrawerItem, GeneralItemType } from '@/lib/types/drawer';
 import type { OpenTab } from '@/lib/character/tabManagerStore';
 import type { TabType } from '@/lib/workspaceKind/tabTypes';
+import type { FeatureLinkPicker } from './linkPicker';
 
 /*
  * What a feature adds to the interface. `@features/ui` resolves to the list of the build's mode, like `@features`,
@@ -20,8 +20,6 @@ import type { TabType } from '@/lib/workspaceKind/tabTypes';
  *
  * A build's list never changes, so calling a hook of every entry in a loop keeps a constant order.
  */
-
-type SaveToDrawer = ReturnType<typeof useSaveToDrawer>;
 
 /** The document a feature shows in the active tab, and its saved drawer item. */
 export interface ActiveDocument {
@@ -71,10 +69,11 @@ export interface FeatureUi {
    /** Its card in the new tab chooser. */
    readonly WorkspaceCard: ComponentType<{ onChoose?: () => void }>;
    readonly drawerPreview: FeatureDrawerPreview;
+   readonly linkPicker: FeatureLinkPicker;
    /** `null` while the active tab is not one of its own. */
    readonly useActiveDocument: () => ActiveDocument | null;
-   readonly useCommands: (saves: SaveToDrawer) => FeatureCommands;
-   readonly useSidebar: (args: { saves: SaveToDrawer; pickFile: PickFile }) => FeatureSidebar;
+   readonly useCommands: () => FeatureCommands;
+   readonly useSidebar: (args: { pickFile: PickFile }) => FeatureSidebar;
    readonly tutorial?: FeatureTutorial;
 }
 

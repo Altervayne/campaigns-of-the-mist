@@ -21,6 +21,8 @@ const { toast, exportPdfMarkup } = vi.hoisted(() => ({
    exportPdfMarkup: vi.fn(),
 }));
 vi.mock('@/hooks/useSaveToDrawer', () => ({ useSaveToDrawer: () => saves }));
+vi.mock('@/hooks/useSavePdfToDrawer', () => ({ useSavePdfToDrawer: () => saves }));
+vi.mock('@/hooks/useSaveMapToDrawer', () => ({ useSaveMapToDrawer: () => saves }));
 vi.mock('@/lib/utils/export-import', async (importOriginal) => ({ ...(await importOriginal<object>()), ...files }));
 vi.mock('@/lib/pdf/pdfMarkupTransfer', async (importOriginal) => ({ ...(await importOriginal<object>()), exportPdfMarkup }));
 vi.mock('react-hot-toast', () => ({ default: toast }));

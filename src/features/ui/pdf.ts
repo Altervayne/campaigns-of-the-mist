@@ -2,6 +2,7 @@
 import { FileType } from 'lucide-react';
 
 // -- Component Imports --
+import { PdfLinkStep } from '@/components/molecules/links/PdfLinkStep';
 import { PdfUndoRedoControls } from '@/components/molecules/PdfUndoRedoControls';
 import { PdfWorkspaceCard } from '@/components/molecules/workspace-picker/PdfWorkspaceCard';
 import { PdfPreview, PdfPreviewBadges } from '@/components/organisms/drawer/PdfPreview';
@@ -27,6 +28,7 @@ export const pdfUi: FeatureUi = {
    UndoRedoControls: PdfUndoRedoControls,
    WorkspaceCard: PdfWorkspaceCard,
    drawerPreview: { itemType: 'PDF', Preview: PdfPreview, Badges: PdfPreviewBadges },
+   linkPicker: { itemType: 'PDF', Step: PdfLinkStep },
    useActiveDocument: useActivePdfDocument,
    useCommands: usePdfCommands,
    useSidebar: usePdfSidebar,
