@@ -14,12 +14,14 @@ import { MoreHorizontal } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
+import { openKeptFile } from '@/lib/keptFiles/keptFileActions';
 import { drawerItemMenuActions } from '@/lib/drawer/drawerMenuActions';
 import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 
 // -- Hook Imports --
 import { useDrawerRowReveal } from '@/hooks/drawer/useDrawerRowReveal';
+import { useKeptFileOpen } from '@/hooks/drawer/useKeptFileOpen';
 import { useCanOpenInWindow } from '@/hooks/elementWindow/useCanOpenInWindow';
 
 // -- Component Imports --
@@ -49,6 +51,7 @@ export function DrawerCompactItemEntry({ item, parentFolderId, onRename, onDelet
       exportDrawerItemMarkup(item, t);
    };
 
+   const openProps = useKeptFileOpen(item);
    const canOpenInWindow = useCanOpenInWindow(item.type);
    const handleOpenInWindow = () => openDrawerItemWindow(item.id, item.name, revealRef.current);
 
@@ -79,6 +82,7 @@ export function DrawerCompactItemEntry({ item, parentFolderId, onRename, onDelet
                            <DrawerActionMenuItems
                               actions={drawerItemMenuActions(item, { canOpenInWindow })}
                               handlers={{
+                                 OPEN: () => void openKeptFile(item.id, t),
                                  OPEN_IN_WINDOW: handleOpenInWindow,
                                  RENAME: onRename,
                                  MOVE: onMove,
@@ -94,8 +98,9 @@ export function DrawerCompactItemEntry({ item, parentFolderId, onRename, onDelet
                >
                   {/* The whole row is the drag handle; the menu overlays it on hover (a sibling, so a menu
                       click never starts a drag). */}
-                  <div {...dragAttributes} {...dragListeners} data-drawer-item-id={item.id} className="cursor-grab">
+                  <div {...dragAttributes} {...dragListeners} {...openProps(dragListeners, isBeingDragged)} data-drawer-item-id={item.id} className="cursor-grab">
                      <DrawerListRow
+                        itemId={item.id}
                         type={item.type}
                         name={item.name}
                         game={item.game}

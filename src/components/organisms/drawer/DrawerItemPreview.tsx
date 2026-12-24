@@ -30,6 +30,7 @@ import { RollTableReadView } from '@/components/organisms/board/items/rolltable/
 import { computeEntryLabels, normalizeRollTableContent } from '@/lib/rolltable/rollTableDisplay';
 import { DrawerCardFrame } from '@/components/molecules/drawer/DrawerCardFrame';
 import { drawerPreviewStage, PREVIEW_PAGE, PREVIEW_PAGE_WIDTH } from '@/components/molecules/drawer/drawerPreviewStage';
+import { KeptFilePreview } from '@/components/molecules/drawer/KeptFileNote';
 import { ItemDateLabel } from '@/components/molecules/drawer/ItemDateLabel';
 import { IconTooltip } from '@/components/molecules/drawer/IconTooltip';
 import { DrawerCardTagRow } from '@/components/molecules/tags/DrawerCardTagRow';
@@ -387,6 +388,7 @@ export function DrawerItemPreview({
 
    const renderSnapshot = () => {
       const { content, type, game } = item;
+      if (type === 'KEPT_FILE') return <KeptFilePreview itemId={item.id} />;
 
       // Game items (Legends/City/Otherscape) and NEUTRAL items (e.g. a portrait image
       // card) have previews; the card mapping is delegated to CardRenderer,

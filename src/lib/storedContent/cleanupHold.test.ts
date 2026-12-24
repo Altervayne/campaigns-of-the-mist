@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // -- Local Imports --
 import { isPeriodicSweepWarranted, runSweep } from '@/lib/assets/assetGarbageCollector';
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
+import { isPeriodicKeptFileSweepWarranted, runKeptFileSweep } from '@/lib/keptFiles/keptFileGarbageCollector';
 import { isPeriodicMapSweepWarranted, runMapSweep } from '@/lib/maps/mapGarbageCollector';
 import { isPeriodicMapTileSweepWarranted, runMapTileSweep } from '@/lib/maps/mapTileGarbageCollector';
 import { isPeriodicPdfSweepWarranted, runPdfSweep } from '@/lib/pdf/pdfGarbageCollector';
@@ -12,11 +13,12 @@ import { emptyStoredReferences } from './classifyStoredContent';
 import { findCleanupHold, readCleanupHold } from './cleanupHold';
 import { KNOWN_BOARD_CONTENTS, KNOWN_DRAWER_CONTENTS } from './storedContentFixtures';
 
-/* The four sweeps over content that cannot be read: together they delete nothing, or keep what it names. */
+/* The five sweeps over content that cannot be read: together they delete nothing, or keep what it names. */
 
 const SWEEPS = [
    { store: 'assets', row: 'assetsLastSwept', run: runSweep, isWarranted: isPeriodicSweepWarranted },
    { store: 'pdfAssets', row: 'pdfAssetsLastSwept', run: runPdfSweep, isWarranted: isPeriodicPdfSweepWarranted },
+   { store: 'keptFiles', row: 'keptFilesLastSwept', run: runKeptFileSweep, isWarranted: isPeriodicKeptFileSweepWarranted },
    { store: 'mapAssets', row: 'mapAssetsLastSwept', run: runMapSweep, isWarranted: isPeriodicMapSweepWarranted },
    { store: 'mapTiles', row: 'mapTilesLastSwept', run: runMapTileSweep, isWarranted: isPeriodicMapTileSweepWarranted },
 ] as const;
@@ -28,6 +30,7 @@ async function storeFile(hash: string) {
    const file = { hash, blob: new NodeBlob(['bytes']) as unknown as Blob, byteSize: 5, createdAt: 1 };
    await db.assets.put({ ...file, mimeType: 'image/webp', width: 1, height: 1 });
    await db.pdfAssets.put({ ...file, mimeType: 'application/pdf' });
+   await db.keptFiles.put(file);
    await db.mapAssets.put({ ...file, mime: 'image/webp', width: 1, height: 1 });
    await db.mapTiles.put({ key: hash, sourceHash: hash, blob: file.blob, byteSize: 5, createdAt: 1 });
 }
@@ -89,14 +92,15 @@ it('never holds over every known kind, and deletes exactly what none of them use
    const contents = [...KNOWN_DRAWER_CONTENTS, ...KNOWN_BOARD_CONTENTS];
    const images = [...new Set(contents.flatMap((entry) => entry.images ?? []))].sort();
    const pdfFiles = [...new Set(contents.flatMap((entry) => entry.pdfFiles ?? []))].sort();
-   for (const hash of [...images, ...pdfFiles, 'image-m']) await storeFile(hash);
+   const keptFiles = [...new Set(contents.flatMap((entry) => entry.keptFiles ?? []))].sort();
+   for (const hash of [...images, ...pdfFiles, ...keptFiles, 'image-m']) await storeFile(hash);
    await db.maps.put({ id: 'm', name: 'Atlas', parentMapId: null, order: 0, imageAssetHash: 'image-m', dims: null, viewport: null, createdAt: 1, updatedAt: 1 });
    await Promise.all(KNOWN_DRAWER_CONTENTS.map(({ type, content }, index) => putItem(`d${index}`, type, content)));
    await Promise.all(KNOWN_BOARD_CONTENTS.map(({ content }, index) => putBoardItem(`i${index}`, content)));
 
    for (const { run } of SWEEPS) expect((await run('startup')).held).toBeUndefined();
 
-   expect(await keys()).toEqual({ assets: images, pdfAssets: pdfFiles, mapAssets: ['image-m'], mapTiles: ['image-m'] });
+   expect(await keys()).toEqual({ assets: images, pdfAssets: pdfFiles, keptFiles, mapAssets: ['image-m'], mapTiles: ['image-m'] });
 });
 
 describe.each(SWEEPS)('the periodic gate of $store', ({ row, run, isWarranted }) => {

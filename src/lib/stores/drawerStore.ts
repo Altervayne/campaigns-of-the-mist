@@ -40,6 +40,7 @@ import type { DrawerItemQuery, DrawerItemSummary } from '@/lib/drawer/drawerRepo
 import type { DrawerItemRecord } from '@/lib/drawer/drawerRecords';
 import type { Drawer, Folder, DrawerItemContent, GeneralItemType, GameSystem } from '@/lib/types/drawer';
 import type { ExportedTagChannel } from '@/lib/utils/export-import';
+import type { KeptFile, KeptFileInput } from '@/lib/keptFiles/keptFileRecords';
 
 /*
  * Drawer store - the React-facing facade over the normalized Dexie repository and
@@ -105,10 +106,10 @@ export interface DrawerState {
    isSearching: boolean;
    actions: {
       // Drawer-level
-      importDrawerAsFolder: (newDrawer: Drawer, folderName: string, tags?: ExportedTagChannel) => Promise<void>;
+      importDrawerAsFolder: (newDrawer: Drawer, folderName: string, tags?: ExportedTagChannel, keptFiles?: readonly KeptFileInput[]) => Promise<void>;
       // Folder actions
       addFolder: (name: string, parentFolderId?: string) => Promise<string>;
-      addImportedFolder: (folder: Folder, parentFolderId?: string, tags?: ExportedTagChannel) => Promise<void>;
+      addImportedFolder: (folder: Folder, parentFolderId?: string, tags?: ExportedTagChannel, keptFiles?: readonly KeptFileInput[]) => Promise<void>;
       renameFolder: (folderId: string, newName: string) => Promise<void>;
       deleteFolder: (folderId: string) => Promise<void>;
       moveFolder: (folderId: string, destinationFolderId?: string) => Promise<void>;
@@ -116,6 +117,8 @@ export interface DrawerState {
       // Item actions
       addItem: (name: string, game: GameSystem, type: GeneralItemType, content: DrawerItemContent, parentFolderId?: string, presetId?: string) => Promise<string>;
       addImportedItem: (itemContent: DrawerItemContent, itemType: GeneralItemType, game: GameSystem, parentFolderId?: string, tags?: ExportedTagChannel) => Promise<string>;
+      /** Files a file this version cannot open, as is, under its own name. */
+      addKeptFile: (kept: KeptFile, parentFolderId?: string) => Promise<string>;
       renameItem: (itemId: string, newName: string) => Promise<void>;
       deleteItem: (itemId: string) => Promise<void>;
       moveItem: (itemId: string, destinationFolderId?: string) => Promise<void>;
@@ -266,8 +269,8 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
          // ==================
          //  Drawer-level
          // ==================
-         importDrawerAsFolder: async (newDrawer, folderName, tags) => {
-            const command = createImportDrawerAsFolderCommand(newDrawer, folderName, null);
+         importDrawerAsFolder: async (newDrawer, folderName, tags, keptFiles) => {
+            const command = createImportDrawerAsFolderCommand(newDrawer, folderName, null, keptFiles);
             await runMutation(command);
             await applyImportedTreeTags(tags, command.getItemIdMap());
          },
@@ -280,8 +283,8 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
             await runMutation(command);
             return command.getCreatedFolderId() ?? '';
          },
-         addImportedFolder: async (folder, parentFolderId, tags) => {
-            const command = createImportFolderCommand(folder, parentFolderId ?? null);
+         addImportedFolder: async (folder, parentFolderId, tags, keptFiles) => {
+            const command = createImportFolderCommand(folder, parentFolderId ?? null, keptFiles);
             await runMutation(command);
             await applyImportedTreeTags(tags, command.getItemIdMap());
          },
@@ -349,6 +352,12 @@ export const useDrawerStore = create<DrawerState>()((set, get) => {
                }
             }
             return newItemId ?? '';
+         },
+         addKeptFile: async ({ content, file }, parentFolderId) => {
+            const name = content.fileName.replace(/\.[^.]+$/, '') || content.fileName;
+            const command = createCreateItemCommand({ name, game: 'NEUTRAL', type: 'KEPT_FILE', content, parentFolderId: parentFolderId ?? null, keptFiles: [file] });
+            await runMutation(command);
+            return command.getCreatedItemId() ?? '';
          },
          renameItem: async (itemId, newName) => {
             await runMutation(createRenameItemCommand(itemId, newName));

@@ -25,7 +25,8 @@ import {
 	UserRoundCheck,
 	Highlighter,
 	Tag,
-	X
+	X,
+	File as FileIcon
 } from 'lucide-react';
 
 // -- Store Imports --
@@ -33,11 +34,12 @@ import { useDrawerActions } from '@/lib/stores/drawerStore';
 import { useCharacterStore } from '@/lib/stores/characterStore';
 
 // -- Drawer Data Layer Imports --
-import { exportFolderAsNestedTree, getItem } from '@/lib/drawer/drawerRepository';
+import { getItem } from '@/lib/drawer/drawerRepository';
 import { hasDrawerItemCapability } from '@/lib/drawer/drawerItemCapabilities';
 
 // -- Utils Imports --
-import { exportFolder } from '@/lib/utils/export-import';
+import { exportStoredDrawer } from '@/lib/drawer/exportDrawerTree';
+import { openKeptFile } from '@/lib/keptFiles/keptFileActions';
 import { canExportPdfMarkup, exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
 import { FEATURE_DRAWER } from '@/features/drawer';
 
@@ -177,14 +179,7 @@ export default function MobileDrawerContextMenu({
 
 	const handleExport = async () => {
 		if (isFolder) {
-			try {
-				// Reassemble the folder's full subtree before exporting.
-				const nestedFolder = await exportFolderAsNestedTree(target.id);
-				await exportFolder(nestedFolder);
-				toast.success(t('Notifications.drawer.folderExported'));
-			} catch {
-				toast.error(t('Notifications.general.exportError'));
-			}
+			await exportStoredDrawer(target.id, t);
 		} else if (item) {
 			await exportDrawerItem(item, t);
 		}
@@ -291,6 +286,18 @@ export default function MobileDrawerContextMenu({
                   >
                      <CornerUpRight className="w-4 h-4 mr-3" />
                      {t('Drawer.search.jumpTo')}
+                  </Button>
+               )}
+
+               {/* Open (a file kept as is only) */}
+               {item?.type === 'KEPT_FILE' && (
+                  <Button
+                     variant="ghost"
+                     className="w-full justify-start cursor-pointer"
+                     onClick={() => { void openKeptFile(item.id, t); onClose(); }}
+                  >
+                     <FileIcon className="w-4 h-4 mr-3" />
+                     {t('Drawer.Actions.open')}
                   </Button>
                )}
 

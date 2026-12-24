@@ -18,11 +18,28 @@ export interface MapReferenceContent {
    rootMapId: string;
 }
 
+/**
+ * A `KEPT_FILE` drawer item stands for a file this version cannot open. The file itself, byte for byte, is the
+ * `keptFiles` row under `payloadHash`; the row can be missing, for one whose file a backup left out.
+ */
+export interface KeptFileContent {
+   /** The `fileType` the file declares, or `PDF` for a raw pdf. */
+   sourceType: string;
+   /** The app version that wrote the file, when it says so. */
+   sourceVersion: string | null;
+   /** SHA-256 of the original bytes, as a hex string. */
+   payloadHash: string;
+   byteSize: number;
+   /** The name the file came with, given back to it on export. */
+   fileName: string;
+}
+
 // A drawer item wraps one saved aggregate: a card, a tracker, a whole character
 // (`FULL_CHARACTER_SHEET`), a whole board (`FULL_BOARD`), a post-it (`POST_IT`), a
 // journal (`JOURNAL`), a note (`NOTE`), a roll table (`ROLL_TABLE`), or a PDF (`PDF`) - or, for a `MAP`,
-// a REFERENCE to a durable map tree ({@link MapReferenceContent}) rather than a copy.
-export type DrawerItemContent = Card | Tracker | Character | Board | PostItNote | Journal | Note | RollTableContent | PdfDocument | MapReferenceContent;
+// a REFERENCE to a durable map tree ({@link MapReferenceContent}) rather than a copy. A `KEPT_FILE` points at a
+// file this version cannot open ({@link KeptFileContent}).
+export type DrawerItemContent = Card | Tracker | Character | Board | PostItNote | Journal | Note | RollTableContent | PdfDocument | MapReferenceContent | KeptFileContent;
 
 export interface DrawerItem {
    id: string;

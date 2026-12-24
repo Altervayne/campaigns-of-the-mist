@@ -1,5 +1,6 @@
 // -- React Imports --
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import { MoreHorizontal } from 'lucide-react';
 
 // -- Utils Imports --
 import { drawerItemMenuActions } from '@/lib/drawer/drawerMenuActions';
+import { openKeptFile } from '@/lib/keptFiles/keptFileActions';
 import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
 
 // -- Hook Imports --
@@ -48,6 +50,7 @@ interface DrawerResultMenuProps {
 }
 
 export function DrawerResultMenu({ onJumpTo, onRename, onDelete, onMove, summary, triggerClassName, open, onOpenChange }: DrawerResultMenuProps) {
+   const { t } = useTranslation();
    const triggerRef = useRef<HTMLButtonElement>(null);
    const canOpenInWindow = useCanOpenInWindow(summary.type);
    const handleOpenInWindow = () => openDrawerItemWindow(summary.id, summary.name, triggerRef.current?.closest('[data-drawer-row]') ?? null);
@@ -67,6 +70,7 @@ export function DrawerResultMenu({ onJumpTo, onRename, onDelete, onMove, summary
             <DrawerActionMenuItems
                actions={drawerItemMenuActions(summary, { canOpenInWindow, withJumpTo: true, withExport: false })}
                handlers={{
+                  OPEN: () => void openKeptFile(summary.id, t),
                   OPEN_IN_WINDOW: handleOpenInWindow,
                   JUMP_TO: onJumpTo,
                   RENAME: onRename,

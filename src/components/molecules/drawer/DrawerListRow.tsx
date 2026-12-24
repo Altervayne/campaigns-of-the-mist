@@ -9,6 +9,7 @@ import { cardTypeBadgeStyle } from '@/lib/theme/drawerItemCardTypeClass';
 import { GameBadge } from '@/components/molecules/drawer/GameBadge';
 
 // -- Component Imports --
+import { KeptFileNote } from '@/components/molecules/drawer/KeptFileNote';
 import { ItemDateLabel } from '@/components/molecules/drawer/ItemDateLabel';
 import { IconTooltip } from '@/components/molecules/drawer/IconTooltip';
 
@@ -26,6 +27,7 @@ import type { GeneralItemType, GameSystem } from '@/lib/types/drawer';
 
 
 interface DrawerListRowProps {
+   itemId: string;
    type: GeneralItemType;
    name: string;
    game: GameSystem;
@@ -39,7 +41,7 @@ interface DrawerListRowProps {
    tagRow?: ReactNode;
 }
 
-export function DrawerListRow({ type, name, game, createdAt, updatedAt, className, cardTypeClass, tagRow }: DrawerListRowProps) {
+export function DrawerListRow({ itemId, type, name, game, createdAt, updatedAt, className, cardTypeClass, tagRow }: DrawerListRowProps) {
    const { t } = useTranslation();
    const accent = getItemIdentityAccent(type, game);
    // A card-bearing item wears its own palette header color; others keep the fixed accent.
@@ -66,6 +68,7 @@ export function DrawerListRow({ type, name, game, createdAt, updatedAt, classNam
                className="min-w-16 shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground"
             />
          </div>
+         {type === 'KEPT_FILE' && <KeptFileNote itemId={itemId} className="pl-9" />}
          {tagRow}
       </div>
    );

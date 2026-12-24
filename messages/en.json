@@ -941,6 +941,7 @@
          "importFailedWrongGameChallenge": "This challenge is for a different game.",
          "importFailedUnknownType": "Nothing was imported. The file contains something this version of the app does not know. Update the app, then try again.",
          "importFailedNewerVersion": "Nothing was imported. The file was made with a newer version of the app. Update the app, then try again.",
+         "importFailedKeepInDrawer": "This version cannot open that file. Import it in the Drawer to keep it safe.",
          "exportSuccess": "File exported.",
          "exportError": "Export failed.",
          "invalidExportType": "This object cannot be exported.",
@@ -1081,7 +1082,14 @@
          "legacyBackupDownloaded": "Backup downloaded.",
          "legacyBackupRemoved": "Old drawer backup removed.",
          "legacyBackupExportFailed": "Backup download failed. The old copy was not removed.",
-         "itemNotInDrawer": "This item is no longer in the Drawer."
+         "itemNotInDrawer": "This item is no longer in the Drawer.",
+         "fileKept": "This version cannot open that file. It is kept as is in your Drawer.",
+         "fileNotKept": "The file could not be kept. Nothing was added to the Drawer.",
+         "keptFileNotOpened": "This version cannot open this file. It is kept as is, and you can export it at any time.",
+         "keptFileMissing": "The file of this item is missing, so there is nothing to open or export. If you still have the file, import it again.",
+         "leftOut": "Not included: {{names}}.",
+         "leftOutMore_one": "{{names}} and {{count}} more",
+         "leftOutMore_other": "{{names}} and {{count}} more"
       },
       "migration": {
          "legacyDataDownloaded": "Legacy data download sent.",
@@ -1293,7 +1301,8 @@
             "JOURNAL": "Journal",
             "ROLL_TABLE": "Roll table",
             "PDF": "PDF",
-            "MAP": "Map"
+            "MAP": "Map",
+            "KEPT_FILE": "File kept as is"
          }
       },
       "toggleView": "Toggle view mode between rich preview and list entry for Drawer Items",
@@ -1323,6 +1332,7 @@
          "createFolder": "Create Folder",
          "addToCharacter": "Add to current Character",
          "loadCharacter": "Load character in sheet",
+         "open": "Open",
          "selectFolder": "Select a destination",
          "selectRoot": "Move to Root",
          "nameItemTitle": "What would you like to name this Item?",
@@ -1394,6 +1404,9 @@
          "ROLL_TABLE": "Roll table",
          "PDF": "PDF",
          "MAP": "Map",
+         "KEPT_FILE": "File kept as is",
+         "keptAsIs": "Kept as is. This version cannot open it.",
+         "keptFileMissing": "The file is missing.",
          "boardItemCount": "{{count}} item(s)",
          "journalPageCount": "{{count}} page(s)",
          "pdfPageCount": "{{count}} page(s)",

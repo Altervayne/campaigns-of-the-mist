@@ -21,6 +21,8 @@ export interface StoredReferences {
    readonly images: Set<string>;
    /** Hashes in the pdf store. */
    readonly pdfFiles: Set<string>;
+   /** Hashes in the store of files kept as is. */
+   readonly keptFiles: Set<string>;
    /** Hashes named by content this build cannot read. Which store they are in is unknown, so every store keeps them. */
    readonly anyStore: Set<string>;
    /** The unreadable pieces that name no file: what each belongs to, by the path of ids down to it. */
@@ -41,7 +43,7 @@ type Fields = Record<string, unknown>;
 type Reader = (content: Fields, into: StoredReferences, piece: StoredPiece) => boolean;
 
 export function emptyStoredReferences(): StoredReferences {
-   return { images: new Set(), pdfFiles: new Set(), anyStore: new Set(), unreadable: new Map() };
+   return { images: new Set(), pdfFiles: new Set(), keptFiles: new Set(), anyStore: new Set(), unreadable: new Map() };
 }
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -123,6 +125,9 @@ const readPdf: Reader = ({ assetHash, coverAssetHash }, into) =>
 /** A map item only points at the map tables, which are read on their own. One that lost its pointer holds nothing else. */
 const readMap: Reader = (content) => typeof content.rootMapId === 'string' || Object.keys(content).every((key) => key === 'rootMapId');
 
+/** What a kept file itself uses is unknown to this build, but it carries it inside. */
+const readKeptFile: Reader = ({ payloadHash }, into) => typeof payloadHash === 'string' && addHash(payloadHash, into.keptFiles);
+
 const readPostIt: Reader = ({ text }) => typeof text === 'string';
 const readJournal: Reader = ({ pages }) => Array.isArray(pages);
 const readRollTable: Reader = ({ entries }) => Array.isArray(entries);
@@ -145,6 +150,7 @@ const DRAWER_READERS: Record<DrawerContentType, Reader> = {
    MAP: readMap,
    FULL_CHARACTER_SHEET: readCharacter,
    FULL_BOARD: readBoard,
+   KEPT_FILE: readKeptFile,
 };
 
 // ---- Board items ----

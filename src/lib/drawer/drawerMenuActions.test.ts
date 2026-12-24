@@ -59,6 +59,11 @@ describe('drawerItemMenuActions', () => {
       expect(drawerItemMenuActions(card, { canOpenInWindow: true })).not.toContain('EXPORT_ANNOTATIONS');
    });
 
+   it('offers Open only for a file kept as is', () => {
+      expect(drawerItemMenuActions({ type: 'KEPT_FILE' }, { canOpenInWindow: false })).toEqual(['OPEN', 'RENAME', 'MOVE', 'TAGS', 'EXPORT', 'DELETE']);
+      expect(drawerItemMenuActions(card, { canOpenInWindow: true })).not.toContain('OPEN');
+   });
+
    it('always ends with Delete', () => {
       expect(drawerItemMenuActions(card, { canOpenInWindow: true, withJumpTo: true }).at(-1)).toBe('DELETE');
    });

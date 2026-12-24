@@ -49,7 +49,6 @@ export function useMapFileIO() {
       fileType: 'FULL_MAP',
       hasTarget: () => !!useMapStore.getState().activeMapId,
       stash: ({ content }) => setPending(content as FullMap),
-      errorKey: () => 'Notifications.general.importFailed',
    }, t);
 
    const confirmUpdate = async () => {

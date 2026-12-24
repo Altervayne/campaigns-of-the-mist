@@ -11,6 +11,7 @@ import { reIdImportedFolderTree } from './reIdImportedContent';
 import { drawerDatabase as db } from './drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from './drawerRecords';
 import { listMembers, reapEntityAssignments, reapEntityAssignmentsBulk, reapAllAssignmentsOfKind } from '@/lib/tags/tagRepository';
+import { putKeptFiles } from '@/lib/keptFiles/keptFileRepository';
 import { isTagFilterActive, resolveTaggedCandidates } from '@/lib/tags/tagFilter';
 import { DrawerInvalidOperationError, DrawerNotFoundError, DrawerTransactionError } from './drawerErrors';
 import { emitDrawerItemChanges } from './drawerItemChangeBus';
@@ -25,6 +26,7 @@ import type { Drawer, DrawerItem, DrawerItemContent, Folder, GameSystem, General
 import type { Character } from '@/lib/types/character';
 import type { Note } from '@/lib/types/board';
 import type { PdfDocument } from '@/lib/types/pdf';
+import type { KeptFileInput } from '@/lib/keptFiles/keptFileRecords';
 
 /*
  * Framework-agnostic data-access layer for the normalized drawer. Pure persistence:
@@ -95,6 +97,15 @@ async function runReadTransaction<T>(tables: Table[], work: () => Promise<T>): P
          { cause: error },
       );
    }
+}
+
+/** Runs `work` in one write transaction with the kept files its items use, so neither is stored without the other. */
+function writeWithKeptFiles<T>(tables: Table[], keptFiles: readonly KeptFileInput[], work: () => Promise<T>): Promise<T> {
+   if (keptFiles.length === 0) return runWriteTransaction(tables, work);
+   return runWriteTransaction([...tables, db.keptFiles], async () => {
+      await putKeptFiles(keptFiles);
+      return work();
+   });
 }
 
 // ==================
@@ -641,7 +652,7 @@ export function reorderFolders(parentFolderId: string | null, oldIndex: number, 
  * caller-supplied `id` is honoured when present (preset-id support, e.g. linking
  * a loaded character to its drawer item); otherwise a fresh id is generated. The
  * `content` is persisted verbatim - id-regeneration for duplication is the
- * import operations' concern, not create's.
+ * import operations' concern, not create's. `keptFiles` are stored with it.
  */
 export function createItem(input: {
    id?: string;
@@ -650,10 +661,11 @@ export function createItem(input: {
    type: GeneralItemType;
    content: DrawerItemContent;
    parentFolderId: string | null;
+   keptFiles?: readonly KeptFileInput[];
 }): Promise<DrawerItemRecord> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.createItem(input);
    const storedParentId = toStoredParentId(input.parentFolderId);
-   return runWriteTransaction([db.items], async () => {
+   return writeWithKeptFiles([db.items], input.keptFiles ?? [], async () => {
       const order = await db.items.where('parentFolderId').equals(storedParentId).count();
       const now = Date.now();
       const record: DrawerItemRecord = {
@@ -764,10 +776,11 @@ export function reorderItems(parentFolderId: string | null, oldIndex: number, ne
 export function importNestedFolderAsRecords(
    folder: Folder,
    parentFolderId: string | null,
+   keptFiles: readonly KeptFileInput[] = [],
 ): Promise<{ record: DrawerFolderRecord; itemIdMap: Map<string, string> }> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.refuseImport();
    const storedParentId = toStoredParentId(parentFolderId);
-   return runWriteTransaction([db.folders, db.items], async () => {
+   return writeWithKeptFiles([db.folders, db.items], keptFiles, async () => {
       const { tree: freshFolder, itemIdMap } = reIdImportedFolderTree(folder);
       const appendOrder = await db.folders.where('parentFolderId').equals(storedParentId).count();
       await writeFolderSubtree(freshFolder, storedParentId, appendOrder);
@@ -789,10 +802,11 @@ export function importDrawerAsFolder(
    drawer: Drawer,
    folderName: string,
    parentFolderId: string | null = null,
+   keptFiles: readonly KeptFileInput[] = [],
 ): Promise<{ record: DrawerFolderRecord; itemIdMap: Map<string, string> }> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.refuseImport();
    const storedParentId = toStoredParentId(parentFolderId);
-   return runWriteTransaction([db.folders, db.items], async () => {
+   return writeWithKeptFiles([db.folders, db.items], keptFiles, async () => {
       const syntheticFolder: Folder = {
          id: cuid(),
          name: folderName,
@@ -865,13 +879,15 @@ export async function clearAllDrawerData(): Promise<void> {
  * and order), in one transaction. Used to undo a delete and to redo a create/
  * import without regenerating ids. Adds (not puts) - the records are expected to
  * be absent (just deleted/undone); a collision is a programming error and throws.
+ * `keptFiles` are put back with the items that use them: a sweep may have deleted them in between.
  */
 export function restoreRecords(
    folderRecords: DrawerFolderRecord[],
    itemRecords: DrawerItemRecord[],
+   keptFiles: readonly KeptFileInput[] = [],
 ): Promise<void> {
    if (demoDrawerBackend.isDemoDrawerActive()) return demoDrawerBackend.restoreRecords(folderRecords, itemRecords);
-   return runWriteTransaction([db.folders, db.items], async () => {
+   return writeWithKeptFiles([db.folders, db.items], keptFiles, async () => {
       if (folderRecords.length > 0) await db.folders.bulkAdd(folderRecords);
       if (itemRecords.length > 0) await db.items.bulkAdd(itemRecords);
    });

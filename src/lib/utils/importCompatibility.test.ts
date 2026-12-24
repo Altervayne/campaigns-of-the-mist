@@ -6,7 +6,7 @@ import { inc, major, minor } from 'semver';
 
 // -- Local Imports --
 import { importFromFile } from './export-import';
-import { importErrorKey } from './importCompatibility';
+import { IncompatibleFileError, importErrorKey } from './importCompatibility';
 import { APP_VERSION } from '@/lib/config';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 
@@ -14,7 +14,7 @@ import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 const EXPORTED_TYPES = [
    'FULL_DRAWER', 'FOLDER', 'CHARACTER_CARD', 'CHARACTER_THEME', 'GROUP_THEME', 'LOADOUT_THEME', 'IMAGE_CARD',
    'CHALLENGE_CARD', 'STATUS_TRACKER', 'STORY_TAG_TRACKER', 'STORY_THEME_TRACKER', 'POST_IT', 'JOURNAL', 'NOTE',
-   'ROLL_TABLE', 'PDF', 'FULL_CHARACTER_SHEET', 'FULL_BOARD', 'CUSTOM_THEME', 'CARD_PALETTE', 'STENCIL',
+   'ROLL_TABLE', 'PDF', 'KEPT_FILE', 'FULL_CHARACTER_SHEET', 'FULL_BOARD', 'CUSTOM_THEME', 'CARD_PALETTE', 'STENCIL',
 ];
 const ITEM_TYPES = EXPORTED_TYPES.filter((type) => !['FULL_DRAWER', 'FOLDER', 'CUSTOM_THEME', 'CARD_PALETTE', 'STENCIL'].includes(type));
 
@@ -32,6 +32,8 @@ const refusal = (envelope: object) => read(envelope).then(() => 'accepted', (err
 
 const UNKNOWN = 'Notifications.general.importFailedUnknownType';
 const NEWER_FILE = 'Notifications.general.importFailedNewerVersion';
+const KEEP = 'Notifications.general.importFailedKeepInDrawer';
+const SETTINGS_TYPES = ['CUSTOM_THEME', 'CARD_PALETTE', 'STENCIL', 'TAG', 'TAG_LIBRARY'];
 
 beforeEach(() => drawerDatabase.assets.clear());
 
@@ -57,20 +59,31 @@ describe('files this version can read', () => {
 
 describe('files this version cannot read', () => {
    it.each(['CONTAINER', 'WORLD', 'constructor', 7])('refuses unknown type %s and stores nothing', async (fileType) => {
-      expect(await refusal({ fileType, assets: { hash: asset } })).toBe(UNKNOWN);
+      expect(await refusal({ fileType, assets: { hash: asset } })).toBe(typeof fileType === 'string' ? KEEP : UNKNOWN);
       expect(await drawerDatabase.assets.count()).toBe(0);
    });
 
    it('refuses a container holding an unknown type at any depth', async () => {
-      expect(await refusal({ fileType: 'FOLDER', content: folder('CONTAINER') })).toBe(UNKNOWN);
-      expect(await refusal({ fileType: 'FOLDER', content: folder('CONTAINER', 3) })).toBe(UNKNOWN);
-      expect(await refusal({ fileType: 'FULL_DRAWER', content: { rootItems: [item('CONTAINER')], folders: [] } })).toBe(UNKNOWN);
+      expect(await refusal({ fileType: 'FOLDER', content: folder('CONTAINER') })).toBe(KEEP);
+      expect(await refusal({ fileType: 'FOLDER', content: folder('CONTAINER', 3) })).toBe(KEEP);
+      expect(await refusal({ fileType: 'FULL_DRAWER', content: { rootItems: [item('CONTAINER')], folders: [] } })).toBe(KEEP);
    });
 
    it.each([NEXT_MINOR, `${NEXT_MINOR}-beta.1`, NEXT_MAJOR])('refuses a file from version %s and stores nothing', async (version) => {
-      expect(await refusal({ fileType: 'NOTE', version, assets: { hash: asset } })).toBe(NEWER_FILE);
-      expect(await refusal({ fileType: 'CONTAINER', version })).toBe(NEWER_FILE);
+      expect(await refusal({ fileType: 'NOTE', version, assets: { hash: asset } })).toBe(KEEP);
+      expect(await refusal({ fileType: 'CONTAINER', version })).toBe(KEEP);
       expect(await drawerDatabase.assets.count()).toBe(0);
+   });
+
+   it.each(SETTINGS_TYPES)('never says the Drawer keeps %s', async (fileType) => {
+      expect(await refusal({ fileType, version: NEXT_MAJOR })).toBe(NEWER_FILE);
+   });
+
+   it('says what the file is, for the Drawer to note', async () => {
+      const error = await read({ fileType: 'WORLD', version: NEXT_MAJOR }).catch((reason: unknown) => reason);
+      expect((error as IncompatibleFileError).keptSource).toEqual({ sourceType: 'WORLD', sourceVersion: NEXT_MAJOR });
+      const unstamped = await read({ fileType: 'WORLD', version: undefined }).catch((reason: unknown) => reason);
+      expect((unstamped as IncompatibleFileError).keptSource).toEqual({ sourceType: 'WORLD', sourceVersion: null });
    });
 
    it('keeps the general message for a damaged file', async () => {

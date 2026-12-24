@@ -6,6 +6,9 @@ import { blobToBase64, downloadTextFile, rehydrateEmbeddedAssets, rehydrateEmbed
 import { WORKSPACE_KEY } from '@/lib/character/workspaceSession';
 import { APP_SETTINGS_STORAGE_KEY } from '@/lib/stores/appSettingsStore';
 import { RECENT_COLORS_KEY } from '@/lib/recentColors';
+import { sumBase64 } from '@/lib/keptFiles/embeddedFileLimit';
+import { buildKeptFileRows, namesLeftOutOfBackup, readKeptFileRows } from '@/lib/keptFiles/keptFileBackup';
+import { putKeptFiles } from '@/lib/keptFiles/keptFileRepository';
 
 // -- Type Imports --
 import type { AssetRecord } from '@/lib/assets/assetRecords';
@@ -22,7 +25,8 @@ import type { PdfRecord } from '@/lib/pdf/pdfRecords';
  * `{}` under `JSON.stringify`, so any blob store captured as plain JSON silently corrupts the backup. Every
  * blob-bearing store must be listed below as base64'd or deliberately excluded; `assertBlobTablesHandled`
  * fails loudly if a future one is neither.
- *   - base64'd (round-trip the bytes): `assets` (shared images) and `mapAssets` (map source images).
+ *   - base64'd (round-trip the bytes): `assets` (shared images), `mapAssets` (map source images) and
+ *     `keptFiles` (files kept as is, maybe the only copy; those that do not fit are left out and named).
  *   - excluded: `mapTiles` (derived from the map source, regenerated on open) and `pdfAssets` (large; PDF
  *     bytes are not archived - a restored PDF degrades to its "needs file" placeholder).
  * Every other store is captured as plain JSON. `meta` is also excluded - it holds migration bookkeeping that
@@ -40,6 +44,9 @@ const ASSETS_TABLE = 'assets';
 /** The map-source-image store; blob rows base64'd on the way out, rehydrated through `storeMapAsset` on the way in. */
 const MAP_ASSETS_TABLE = 'mapAssets';
 
+/** The store of files kept as is; its rows are built and read by `keptFileBackup`. */
+const KEPT_FILES_TABLE = 'keptFiles';
+
 /** The map-node store; restored with every oversized node's tileset reset to `pending` so tiles regenerate from the restored source. */
 const MAPS_TABLE = 'maps';
 
@@ -47,7 +54,7 @@ const MAPS_TABLE = 'maps';
 const PDF_DOCS_TABLE = 'pdfDocs';
 
 /** Blob stores base64'd into the file and rehydrated through their re-store path (never raw `bulkAdd`, which loses the re-hash). */
-export const BASE64_BLOB_TABLES: readonly string[] = [ASSETS_TABLE, MAP_ASSETS_TABLE];
+export const BASE64_BLOB_TABLES: readonly string[] = [ASSETS_TABLE, MAP_ASSETS_TABLE, KEPT_FILES_TABLE];
 
 /** Blob stores deliberately left out of the file: tiles regenerate from the source, PDF bytes are not archived. */
 export const EXCLUDED_BLOB_TABLES: readonly string[] = ['mapTiles', 'pdfAssets'];
@@ -57,7 +64,7 @@ export const EXCLUDED_BLOB_TABLES: readonly string[] = ['mapTiles', 'pdfAssets']
  * blob store MUST be registered here. `assertBlobTablesHandled` then forces a base64/excluded decision for it,
  * so it can never reach `JSON.stringify` as a raw row (where its blob would silently become `{}`).
  */
-export const BLOB_BEARING_TABLES: readonly string[] = [ASSETS_TABLE, MAP_ASSETS_TABLE, 'mapTiles', 'pdfAssets'];
+export const BLOB_BEARING_TABLES: readonly string[] = [ASSETS_TABLE, MAP_ASSETS_TABLE, KEPT_FILES_TABLE, 'mapTiles', 'pdfAssets'];
 
 /**
  * Fails loudly if any blob-bearing store is neither base64'd nor explicitly excluded - the guard against a
@@ -165,7 +172,7 @@ export async function buildFullBackup(): Promise<FullBackupFile> {
 
    for (const table of drawerDatabase.tables) {
       // `meta` is origin-specific; the excluded blob stores regenerate or are not archived (never serialized raw).
-      if (table.name === META_TABLE || EXCLUDED_BLOB_TABLES.includes(table.name)) continue;
+      if (table.name === META_TABLE || table.name === KEPT_FILES_TABLE || EXCLUDED_BLOB_TABLES.includes(table.name)) continue;
       const rows = await table.toArray();
       if (table.name === ASSETS_TABLE) {
          indexeddb[table.name] = await Promise.all((rows as AssetRecord[]).map(assetRowToEmbedded));
@@ -175,6 +182,11 @@ export async function buildFullBackup(): Promise<FullBackupFile> {
          indexeddb[table.name] = rows;
       }
    }
+
+   // Last, since what fits depends on the images.
+   indexeddb[KEPT_FILES_TABLE] = await buildKeptFileRows(
+      sumBase64(indexeddb[ASSETS_TABLE] as EmbeddedBackupAsset[], indexeddb[MAP_ASSETS_TABLE] as EmbeddedBackupAsset[]),
+   );
 
    const localStorageSnapshot: Record<string, string> = {};
    for (const key of BACKUP_LOCAL_STORAGE_KEYS) {
@@ -193,12 +205,13 @@ export async function buildFullBackup(): Promise<FullBackupFile> {
    };
 }
 
-/** Builds the backup and triggers a browser download as `campaigns-of-the-mist-backup-<date>.cotmbak`. */
-export async function exportFullBackup(): Promise<void> {
+/** Downloads a backup as `campaigns-of-the-mist-backup-<date>.cotmbak`. Returns the names of the kept files left out. */
+export async function exportFullBackup(): Promise<string[]> {
    const backup = await buildFullBackup();
    const date = new Date().toISOString().slice(0, 10);
    const fileName = `campaigns-of-the-mist-backup-${date}.${BACKUP_EXTENSION}`;
    downloadTextFile(fileName, JSON.stringify(backup), 'application/json');
+   return namesLeftOutOfBackup(backup.indexeddb[KEPT_FILES_TABLE]);
 }
 
 /** A valid backup whose rows come from a newer database than this version has. */
@@ -257,10 +270,14 @@ export async function applyFullBackup(backup: FullBackupFile): Promise<void> {
    const targetTables = nonMetaTables();
    const skipBulkAdd = new Set<string>([...BASE64_BLOB_TABLES, ...EXCLUDED_BLOB_TABLES]);
 
-   // Clear everything and restore the plain-JSON stores in one transaction; the base64 blob stores restore
+   // Checked before anything is cleared, and stored along with the items that use them.
+   const keptFiles = await readKeptFileRows(backup.indexeddb[KEPT_FILES_TABLE]);
+
+   // Clear everything and restore the plain-JSON stores in one transaction; the image stores restore
    // after (their rehydrate path opens its own write transactions).
    await drawerDatabase.transaction('rw', targetTables, async () => {
       for (const table of targetTables) await table.clear();
+      await putKeptFiles(keptFiles);
       for (const table of targetTables) {
          if (skipBulkAdd.has(table.name)) continue;
          const rows = backup.indexeddb[table.name];

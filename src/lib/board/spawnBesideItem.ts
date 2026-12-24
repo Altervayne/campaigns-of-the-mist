@@ -4,6 +4,9 @@ import cuid from 'cuid';
 // -- Repository Imports --
 import { getItem } from '@/lib/drawer/drawerRepository';
 
+// -- Portals Imports --
+import { revealDrawerItem } from '@/lib/portals/revealDrawerItem';
+
 // -- Board Imports --
 import { embeddedSpecForDrawerItem } from './embedDrawerItem';
 import { getActiveBoardStore } from './boardStoreRegistry';
@@ -71,6 +74,11 @@ export async function spawnDrawerItemBeside(drawerItemId: string, originItemId: 
       const item = await getItem(drawerItemId);
       if (!item) {
          onMissing();
+         return;
+      }
+      // A file kept as is has nothing to put on a board, but it is there: show where.
+      if (item.type === 'KEPT_FILE') {
+         await revealDrawerItem(drawerItemId, { onMissing });
          return;
       }
       const spec: EmbeddedBoardSpec | null = embeddedSpecForDrawerItem(item);

@@ -22,12 +22,12 @@ const readOnBoard = (content: unknown, kind: unknown = (content as { kind?: unkn
 const known = (label: string) => [...KNOWN_DRAWER_CONTENTS, ...KNOWN_BOARD_CONTENTS].find((entry) => entry.label === label)!.content;
 
 describe('known content', () => {
-   it.each(KNOWN_DRAWER_CONTENTS)('reads $label from the drawer', ({ type, content, images = [], pdfFiles = [] }) => {
-      expect(read(type, content)).toEqual({ images: new Set(images), pdfFiles: new Set(pdfFiles), anyStore: new Set(), unreadable: new Map() });
+   it.each(KNOWN_DRAWER_CONTENTS)('reads $label from the drawer', ({ type, content, images = [], pdfFiles = [], keptFiles = [] }) => {
+      expect(read(type, content)).toEqual({ images: new Set(images), pdfFiles: new Set(pdfFiles), keptFiles: new Set(keptFiles), anyStore: new Set(), unreadable: new Map() });
    });
 
    it.each(KNOWN_BOARD_CONTENTS)('reads $label from a board', ({ content, images = [] }) => {
-      expect(readOnBoard(content)).toEqual({ images: new Set(images), pdfFiles: new Set(), anyStore: new Set(), unreadable: new Map() });
+      expect(readOnBoard(content)).toEqual({ images: new Set(images), pdfFiles: new Set(), keptFiles: new Set(), anyStore: new Set(), unreadable: new Map() });
    });
 
    it('goes by its own references, whatever `assetRefs` says', () => {
@@ -56,6 +56,7 @@ const UNREADABLE: [string, string, unknown][] = [
    ['a journal filed as a note', 'NOTE', known('a journal')],
    ['a roll table without entries', 'ROLL_TABLE', { title: '' }],
    ['a pdf without its hash', 'PDF', withValue(known('a pdf'), 'assetHash')],
+   ['a kept file without its hash', 'KEPT_FILE', withValue(known('a file kept as is'), 'payloadHash')],
    ['a map holding something else', 'MAP', { opaque: true }],
    ['a character without cards', 'FULL_CHARACTER_SHEET', withValue(known('a character'), 'cards')],
    ['a board without items', 'FULL_BOARD', withValue(KNOWN_BOARD, 'items')],

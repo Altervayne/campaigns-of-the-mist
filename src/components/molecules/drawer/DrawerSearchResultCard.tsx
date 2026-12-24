@@ -9,6 +9,7 @@ import { DragStaticWrapper } from '@/components/dnd';
 // -- Hook Imports --
 import { useInView } from '@/hooks/useInView';
 import { useDrawerItemContent } from '@/hooks/drawer/useDrawerItemContent';
+import { useKeptFileOpen } from '@/hooks/drawer/useKeptFileOpen';
 import { useResultDraggable } from '@/hooks/drawer/useResultDraggable';
 
 // -- Utils Imports --
@@ -101,12 +102,13 @@ function ResultCardShell(props: DrawerSearchResultEntryProps & { removed?: boole
 function DraggableResultCard(props: DrawerSearchResultEntryProps & { item: DrawerItemRecord }) {
    const { summary, item } = props;
    const { attributes, listeners, setNodeRef, isDragging } = useResultDraggable(summary, item);
+   const openProps = useKeptFileOpen(summary);
    const [menuOpen, setMenuOpen] = useState(false);
 
    return (
       <DragStaticWrapper isBeingDragged={isDragging}>
          <div ref={setNodeRef} data-drawer-row className="relative" onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}>
-            <div {...attributes} {...listeners} className="cursor-grab">
+            <div {...attributes} {...listeners} {...openProps(listeners, isDragging)} className="cursor-grab">
                <DrawerItemPreview item={item} tags="show" />
             </div>
             <div className="absolute right-1 top-1 z-10">{resultMenu(props, menuOpen, setMenuOpen)}</div>

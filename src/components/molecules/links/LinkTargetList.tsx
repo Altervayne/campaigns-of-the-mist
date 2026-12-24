@@ -63,7 +63,8 @@ function categoryForType(type: GeneralItemType): PickerCategory {
       case 'STORY_TAG_TRACKER':
       case 'STORY_THEME_TRACKER': return 'trackers';
       case 'POST_IT':
-      case 'JOURNAL': return 'other';
+      case 'JOURNAL':
+      case 'KEPT_FILE': return 'other';
       default: return 'cards';
    }
 }

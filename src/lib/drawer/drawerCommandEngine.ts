@@ -28,7 +28,11 @@ import {
    updateItemContent,
 } from './drawerRepository';
 
+// -- Kept File Imports --
+import { getKeptFilesOf } from '@/lib/keptFiles/keptFileRepository';
+
 // -- Type Imports --
+import type { KeptFileInput } from '@/lib/keptFiles/keptFileRecords';
 import type { DrawerFolderRecord, DrawerItemRecord } from './drawerRecords';
 import type { Drawer, DrawerItemContent, Folder, GameSystem, GeneralItemType } from '@/lib/types/drawer';
 
@@ -149,6 +153,7 @@ export function createMoveFolderCommand(folderId: string, destinationParentFolde
  */
 export function createDeleteFolderCommand(folderId: string): DrawerCommand {
    let capturedSubtree: { folderRecords: DrawerFolderRecord[]; itemRecords: DrawerItemRecord[] } | null = null;
+   let capturedKeptFiles: KeptFileInput[] = [];
    let sourceParentFolderId: string | null = null;
    let sourceSiblingOrderIds: string[] = [];
    return {
@@ -158,12 +163,13 @@ export function createDeleteFolderCommand(folderId: string): DrawerCommand {
          if (!folder) throw new DrawerNotFoundError(`Drawer folder not found: ${folderId}`);
          sourceParentFolderId = toApiParent(folder.parentFolderId);
          capturedSubtree = await getFolderSubtreeRecords(folderId);
+         capturedKeptFiles = await getKeptFilesOf(capturedSubtree.itemRecords);
          sourceSiblingOrderIds = (await getFolderChildren(sourceParentFolderId)).folders.map((sibling) => sibling.id);
          await deleteFolder(folderId);
       },
       async undo() {
          if (!capturedSubtree) return;
-         await restoreRecords(capturedSubtree.folderRecords, capturedSubtree.itemRecords);
+         await restoreRecords(capturedSubtree.folderRecords, capturedSubtree.itemRecords, capturedKeptFiles);
          await applyFolderOrder(sourceParentFolderId, sourceSiblingOrderIds);
       },
    };
@@ -183,12 +189,13 @@ export function createCreateItemCommand(input: {
    type: GeneralItemType;
    content: DrawerItemContent;
    parentFolderId: string | null;
+   keptFiles?: readonly KeptFileInput[];
 }): DrawerCreateItemCommand {
    let createdItem: DrawerItemRecord | null = null;
    return {
       label: 'create-item',
       async do() {
-         if (createdItem) await restoreRecords([], [createdItem]);
+         if (createdItem) await restoreRecords([], [createdItem], input.keptFiles);
          else createdItem = await createItem(input);
       },
       async undo() {
@@ -238,6 +245,7 @@ export function createMoveItemCommand(itemId: string, destinationParentFolderId:
 /** Delete an item. Captures the record and source order; undo restores both. */
 export function createDeleteItemCommand(itemId: string): DrawerCommand {
    let capturedRecord: DrawerItemRecord | null = null;
+   let capturedKeptFiles: KeptFileInput[] = [];
    let sourceParentFolderId: string | null = null;
    let sourceSiblingOrderIds: string[] = [];
    return {
@@ -246,13 +254,14 @@ export function createDeleteItemCommand(itemId: string): DrawerCommand {
          const item = await getItem(itemId);
          if (!item) throw new DrawerNotFoundError(`Drawer item not found: ${itemId}`);
          capturedRecord = item;
+         capturedKeptFiles = await getKeptFilesOf([item]);
          sourceParentFolderId = toApiParent(item.parentFolderId);
          sourceSiblingOrderIds = (await getFolderChildren(sourceParentFolderId)).items.map((sibling) => sibling.id);
          await deleteItem(itemId);
       },
       async undo() {
          if (!capturedRecord) return;
-         await restoreRecords([], [capturedRecord]);
+         await restoreRecords([], [capturedRecord], capturedKeptFiles);
          await applyItemOrder(sourceParentFolderId, sourceSiblingOrderIds);
       },
    };
@@ -354,7 +363,11 @@ export interface DrawerImportCommand extends DrawerCommand {
  * imports (deep-re-ID'd) on first run and captures the created subtree; undo
  * deletes it; redo restores the captured records verbatim (id-stable).
  */
-export function createImportFolderCommand(folder: Folder, parentFolderId: string | null = null): DrawerImportCommand {
+export function createImportFolderCommand(
+   folder: Folder,
+   parentFolderId: string | null = null,
+   keptFiles: readonly KeptFileInput[] = [],
+): DrawerImportCommand {
    let createdTopFolderId: string | null = null;
    let itemIdMap: Map<string, string> | null = null;
    let capturedSubtree: { folderRecords: DrawerFolderRecord[]; itemRecords: DrawerItemRecord[] } | null = null;
@@ -362,9 +375,9 @@ export function createImportFolderCommand(folder: Folder, parentFolderId: string
       label: 'import-folder',
       async do() {
          if (capturedSubtree) {
-            await restoreRecords(capturedSubtree.folderRecords, capturedSubtree.itemRecords);
+            await restoreRecords(capturedSubtree.folderRecords, capturedSubtree.itemRecords, keptFiles);
          } else {
-            const created = await importNestedFolderAsRecords(folder, parentFolderId);
+            const created = await importNestedFolderAsRecords(folder, parentFolderId, keptFiles);
             createdTopFolderId = created.record.id;
             itemIdMap = created.itemIdMap;
             capturedSubtree = await getFolderSubtreeRecords(createdTopFolderId);
@@ -385,6 +398,7 @@ export function createImportDrawerAsFolderCommand(
    drawer: Drawer,
    folderName: string,
    parentFolderId: string | null = null,
+   keptFiles: readonly KeptFileInput[] = [],
 ): DrawerImportCommand {
    let createdTopFolderId: string | null = null;
    let itemIdMap: Map<string, string> | null = null;
@@ -393,9 +407,9 @@ export function createImportDrawerAsFolderCommand(
       label: 'import-drawer-as-folder',
       async do() {
          if (capturedSubtree) {
-            await restoreRecords(capturedSubtree.folderRecords, capturedSubtree.itemRecords);
+            await restoreRecords(capturedSubtree.folderRecords, capturedSubtree.itemRecords, keptFiles);
          } else {
-            const created = await importDrawerAsFolder(drawer, folderName, parentFolderId);
+            const created = await importDrawerAsFolder(drawer, folderName, parentFolderId, keptFiles);
             createdTopFolderId = created.record.id;
             itemIdMap = created.itemIdMap;
             capturedSubtree = await getFolderSubtreeRecords(createdTopFolderId);

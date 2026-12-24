@@ -7,10 +7,14 @@ import { MoreHorizontal } from 'lucide-react';
 // -- Component Imports --
 import { DrawerItemPreview } from '@/components/organisms/drawer/DrawerItemPreview';
 import { DrawerListTagRow } from '@/components/molecules/tags/DrawerListTagRow';
+import { KeptFileNote } from '@/components/molecules/drawer/KeptFileNote';
 import { GameTag } from '@/components/molecules/GameTag';
 
 // -- DnD Component Imports --
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
+
+// -- Hook Imports --
+import { useKeptFileOpen } from '@/hooks/drawer/useKeptFileOpen';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -62,6 +66,7 @@ export default function MobileDrawerItem({
 }: MobileDrawerItemProps) {
 	const { t } = useTranslation();
 
+	const openProps = useKeptFileOpen(item);
 	const Icon = getItemTypeIconComponent(item.type);
 
 	// Shared context-menu button used by both layouts. Stops touch events from
@@ -101,6 +106,7 @@ export default function MobileDrawerItem({
 							<div
 								{...dragAttributes}
 								{...dragListeners}
+								{...openProps(dragListeners, isBeingDragged)}
 								data-tutorial="drawer-item-body"
 								className="flex flex-1 min-w-0 cursor-grab active:cursor-grabbing select-none"
 							>
@@ -117,6 +123,7 @@ export default function MobileDrawerItem({
 											{/* NEUTRAL items are game-agnostic: GameTag renders nothing for them. */}
 											<GameTag game={item.game} />
 										</div>
+										{item.type === 'KEPT_FILE' && <KeptFileNote itemId={item.id} />}
 										{/* Read-only tag chips, aligned with the name; the row grows a line only when tagged. */}
 										<DrawerListTagRow entityType="drawerItem" entityId={item.id} indent="" />
 									</div>
@@ -133,6 +140,7 @@ export default function MobileDrawerItem({
 						<div
 							{...dragAttributes}
 							{...dragListeners}
+							{...openProps(dragListeners, isBeingDragged)}
 							data-tutorial="drawer-item-body"
 							className="cursor-grab active:cursor-grabbing select-none"
 						>

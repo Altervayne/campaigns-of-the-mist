@@ -51,6 +51,7 @@ const FILTERABLE_ITEM_TYPES: GeneralItemType[] = [
    'ROLL_TABLE',
    'PDF',
    'MAP',
+   'KEPT_FILE',
 ];
 
 /** The games offered as filters: the three systems plus NEUTRAL (game-agnostic items). */

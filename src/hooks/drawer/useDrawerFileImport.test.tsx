@@ -53,6 +53,8 @@ async function importEnvelope(envelope: object): Promise<void> {
 const countRows = async () => ({ items: await drawerDatabase.items.count(), folders: await drawerDatabase.folders.count() });
 
 beforeEach(async () => {
+   // jsdom's `File` cannot read its own bytes.
+   File.prototype.arrayBuffer = async () => new ArrayBuffer(4);
    vi.clearAllMocks();
    vi.spyOn(console, 'error').mockImplementation(() => {});
    await drawerDatabase.items.clear();
@@ -81,14 +83,25 @@ describe('useDrawerFileImport', () => {
    });
 
    it.each([
-      ['an unknown type', { fileType: 'CONTAINER', content: { id: 'x' } }, 'importFailedUnknownType'],
-      ['a folder holding an unknown type', { fileType: 'FOLDER', content: { id: 'f', name: 'F', folders: [], items: [{ id: 'i', type: 'CONTAINER', content: {} }] } }, 'importFailedUnknownType'],
-      ['a newer file', { fileType: 'NOTE', version: '99.0.0', content: ITEM_CONTENT.NOTE }, 'importFailedNewerVersion'],
+      ['a file of app settings', { fileType: 'CUSTOM_THEME', version: '99.0.0', content: { id: 'x' } }, 'importFailedNewerVersion'],
+      ['what stands for a kept file', { fileType: 'KEPT_FILE', content: { payloadHash: 'a' } }, 'importFailed'],
    ])('refuses %s with nothing written', async (_label, envelope, key) => {
       await importEnvelope(envelope);
 
       expect(toast.success).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledWith(`Notifications.general.${key}`);
       expect(await countRows()).toEqual({ items: 0, folders: 0 });
+   });
+
+   it.each([
+      ['an unknown type', { fileType: 'CONTAINER', content: { id: 'x' } }],
+      ['a folder holding an unknown type', { fileType: 'FOLDER', content: { id: 'f', name: 'F', folders: [], items: [{ id: 'i', type: 'CONTAINER', content: {} }] } }],
+      ['a newer file', { fileType: 'NOTE', version: '99.0.0', content: ITEM_CONTENT.NOTE }],
+   ])('keeps %s as one item', async (_label, envelope) => {
+      await importEnvelope(envelope);
+
+      expect(toast.success).toHaveBeenCalledWith('Notifications.drawer.fileKept');
+      expect((await drawerDatabase.items.toArray()).map(({ type, name }) => [type, name])).toEqual([['KEPT_FILE', 'scratch']]);
+      expect(await countRows()).toEqual({ items: 1, folders: 0 });
    });
 });

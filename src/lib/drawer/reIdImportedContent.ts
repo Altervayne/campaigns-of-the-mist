@@ -29,7 +29,8 @@ import type { Character } from '@/lib/types/character';
  */
 export function reIdImportedItemContent(type: GeneralItemType, content: DrawerItemContent): DrawerItemContent {
    // A MAP item is a REFERENCE (`{ rootMapId }`); reminting that pointer would orphan it, so keep it verbatim.
-   if (type === 'FULL_BOARD' || type === 'JOURNAL' || type === 'NOTE' || type === 'ROLL_TABLE' || type === 'PDF' || type === 'MAP') return content;
+   // A KEPT_FILE points at its file by hash and has no id.
+   if (type === 'FULL_BOARD' || type === 'JOURNAL' || type === 'NOTE' || type === 'ROLL_TABLE' || type === 'PDF' || type === 'MAP' || type === 'KEPT_FILE') return content;
    if (type === 'FULL_CHARACTER_SHEET') return reIdCharacterAggregate(content as Character);
    return deepReId(content);
 }

@@ -2,9 +2,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-// -- Other Library Imports --
-import toast from 'react-hot-toast';
-
 // -- DnD Component Imports --
 import { Sortable, DragStaticWrapper } from '@/components/dnd';
 
@@ -25,8 +22,7 @@ import { Folder, MoreHorizontal, GripVertical, ChevronRight } from 'lucide-react
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { DRAWER_MENU_TRIGGER_CLASS } from '@/components/molecules/drawer/drawerMenuTrigger';
-import { exportFolder } from '@/lib/utils/export-import';
-import { exportFolderAsNestedTree } from '@/lib/drawer/drawerRepository';
+import { exportStoredDrawer } from '@/lib/drawer/exportDrawerTree';
 import { drawerFolderMenuActions } from '@/lib/drawer/drawerMenuActions';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 
@@ -41,17 +37,9 @@ export function DrawerFolderEntry({ folder, parentFolderId, isOver, isSpringTarg
    // gesture drive the same menu the "..." button does.
    const [menuOpen, setMenuOpen] = React.useState(false);
 
-   // The folder row is now a flat record; reassemble its full subtree from the
-   // repository before exporting it to the nested `.cotm` shape.
    const handleExport = async (e: React.MouseEvent) => {
       e.stopPropagation();
-      try {
-         const nestedFolder = await exportFolderAsNestedTree(folder.id);
-         await exportFolder(nestedFolder);
-         toast.success(t('Notifications.drawer.folderExported'));
-      } catch {
-         toast.error(t('Notifications.drawer.actionFailed'));
-      }
+      await exportStoredDrawer(folder.id, t);
    };
 
    return (

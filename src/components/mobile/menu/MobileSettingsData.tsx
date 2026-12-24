@@ -2,9 +2,6 @@
 import { useRef, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-// -- Other Library Imports --
-import toast from 'react-hot-toast';
-
 // -- Basic UI Imports --
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -23,8 +20,7 @@ import { StoragePersistenceIndicator } from '@/components/molecules/StoragePersi
 
 // -- Store and Hook Imports --
 import { useDataSettingsActions } from '@/hooks/useDataSettingsActions';
-import { exportEntireDrawerAsNestedTree } from '@/lib/drawer/drawerRepository';
-import { exportDrawer } from '@/lib/utils/export-import';
+import { exportStoredDrawer } from '@/lib/drawer/exportDrawerTree';
 import { ACCEPT_BACKUP_RESTORE } from '@/lib/utils/fileAccept';
 
 interface MobileSettingsDataProps {
@@ -57,17 +53,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 		event.target.value = '';
 	};
 
-	const handleExportDrawer = () => {
-		void (async () => {
-			try {
-				const drawer = await exportEntireDrawerAsNestedTree();
-				exportDrawer(drawer);
-				toast.success(t('Notifications.drawer.exported'));
-			} catch {
-				toast.error(t('Notifications.drawer.actionFailed'));
-			}
-		})();
-	};
+	const handleExportDrawer = () => void exportStoredDrawer(null, t);
 
 	return (
 		<MobileSettingsSubScreen title={t('SettingsShell.sections.data')} onBack={onBack}>

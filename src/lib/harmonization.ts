@@ -194,6 +194,21 @@ const MIGRATIONS: Record<string, Partial<Record<GeneralItemType, MigrationFuncti
 
 const MIGRATION_VERSIONS = Object.keys(MIGRATIONS).sort(compare);
 
+/** Runs every migration of `dataType` newer than the data, oldest first, each on what the one before returned. */
+export function runMigrations(data: unknown, dataType: string, migrations: typeof MIGRATIONS = MIGRATIONS): unknown {
+   let migrated = data;
+   let currentVersion = (isVersionable(migrated) && migrated.version) || '1.0.0';
+
+   for (const targetVersion of Object.keys(migrations).sort(compare)) {
+      if (compare(targetVersion, currentVersion) <= 0) continue;
+      const migrate = migrations[targetVersion][dataType as GeneralItemType];
+      if (migrate) migrated = migrate(migrated);
+      if (isVersionable(migrated)) migrated.version = targetVersion;
+      currentVersion = targetVersion;
+   }
+   return migrated;
+}
+
 const hasRegisteredMigration = (dataType: GeneralItemType): boolean =>
    MIGRATION_VERSIONS.some((version) => MIGRATIONS[version][dataType] !== undefined);
 
@@ -206,6 +221,8 @@ export function harmonizeData<T extends object>(data: T, dataType: GeneralItemTy
    if (!data || typeof data !== 'object') {
       return data;
    }
+   // What describes a kept file is no app content, whatever its fields look like.
+   if (dataType === 'KEPT_FILE') return data;
 
    let harmonizedData: unknown = data;
 
@@ -218,23 +235,7 @@ export function harmonizeData<T extends object>(data: T, dataType: GeneralItemTy
    // re-runs its migrations on every load - migration functions for those types
    // must therefore be idempotent.
    if (isVersionable(harmonizedData) || isCharacter(harmonizedData) || isDrawer(harmonizedData) || hasRegisteredMigration(dataType as GeneralItemType)) {
-      let currentVersion = (isVersionable(harmonizedData) && harmonizedData.version) || '1.0.0';
-
-      for (const targetVersion of MIGRATION_VERSIONS) {
-         if (compare(targetVersion, currentVersion) > 0) {
-            const versionMigrations = MIGRATIONS[targetVersion];
-            const migrate = versionMigrations[dataType as GeneralItemType];
-
-            if (migrate) {
-               harmonizedData = migrate(data);
-            }
-
-            if (isVersionable(harmonizedData)) {
-                harmonizedData.version = targetVersion;
-            }
-            currentVersion = targetVersion;
-         }
-      }
+      harmonizedData = runMigrations(harmonizedData, dataType);
 
       if (!isVersionable(harmonizedData) || !harmonizedData.version || compare(APP_VERSION, harmonizedData.version) > 0) {
          if(isVersionable(harmonizedData)) {

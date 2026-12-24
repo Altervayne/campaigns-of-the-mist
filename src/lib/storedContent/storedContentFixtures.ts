@@ -14,6 +14,7 @@ export interface KnownContent {
    content: unknown;
    images?: string[];
    pdfFiles?: string[];
+   keptFiles?: string[];
 }
 
 const without = (source: object, ...fields: string[]) => Object.fromEntries(Object.entries(source).filter(([key]) => !fields.includes(key)));
@@ -90,6 +91,7 @@ export const KNOWN_DRAWER_CONTENTS: KnownContent[] = [
    { label: 'a pdf', type: 'PDF', content: pdf, images: ['pdf-cover'], pdfFiles: ['pdf-bytes'] },
    { label: 'an older pdf', type: 'PDF', content: { ...without(pdf, 'coverAssetHash'), assetHash: 'older-bytes' }, pdfFiles: ['older-bytes'] },
    { label: 'a pdf awaiting its file', type: 'PDF', content: { ...pdf, assetHash: null, coverAssetHash: null } },
+   { label: 'a file kept as is', type: 'KEPT_FILE', content: { sourceType: 'WORLD', sourceVersion: '9.0.0', payloadHash: 'kept-bytes', byteSize: 5, fileName: 'World.cotm' }, keptFiles: ['kept-bytes'] },
    { label: 'a map', type: 'MAP', content: { rootMapId: 'm' } },
    { label: 'a map that lost its pointer', type: 'MAP', content: {} },
    { label: 'a character', type: 'FULL_CHARACTER_SHEET', content: sheet, images: ['sheet-portrait'] },

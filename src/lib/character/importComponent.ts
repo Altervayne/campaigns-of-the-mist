@@ -58,8 +58,10 @@ function cardFitsGame(card: Card, game: GameSystem): boolean {
 /**
  * Whether a drawer item may go on a sheet of `game`, as {@link addComponent} will decide on the drop. Only a
  * card is held to its own game and a tracker has none; any other type goes by its wrapper.
+ * A file kept as is fits none.
  */
-export function drawerItemFitsGame({ content, game: wrapperGame }: DrawerItem, game: GameSystem): boolean {
+export function drawerItemFitsGame({ type, content, game: wrapperGame }: DrawerItem, game: GameSystem): boolean {
+   if (type === 'KEPT_FILE') return false;
    if (content && 'cardType' in content) return cardFitsGame(content, game);
    if (content && 'trackerType' in content) return true;
    return wrapperGame === 'NEUTRAL' || wrapperGame === game;

@@ -18,6 +18,7 @@ import { getLegacyBlobRemovalState } from '@/lib/drawer/runDrawerMigration';
 import { getCharacterLegacyBlobRemovalState } from '@/lib/character/runCharacterMigration';
 import { useLegacyBlobRemovable } from '@/hooks/useLegacyBlobRemovable';
 import { clearAllNonMetaTables, exportFullBackup, parseFullBackup, applyFullBackup, NewerBackupError, type FullBackupFile } from '@/lib/backup/fullBackup';
+import { toastWithLeftOut } from '@/lib/keptFiles/leftOutToast';
 import { readFileAsText } from '@/lib/utils/export-import';
 
 /*
@@ -59,8 +60,8 @@ export function useDataSettingsActions() {
 
    const handleExportBackup = async () => {
       try {
-         await exportFullBackup();
-         toast.success(t('Notifications.backup.exported'));
+         const leftOut = await exportFullBackup();
+         toastWithLeftOut(t('Notifications.backup.exported'), leftOut, t);
       } catch {
          toast.error(t('Notifications.backup.exportFailed'));
       }

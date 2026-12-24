@@ -49,6 +49,7 @@ export function MobileTagMembersSection({ tagId }: { tagId: string }) {
                   <div key={member.id} className="flex items-center gap-1 rounded pr-1">
                      <DrawerListRow
                         className="min-w-0 flex-1"
+                        itemId={member.id}
                         type={member.type}
                         name={member.name}
                         game={member.game}

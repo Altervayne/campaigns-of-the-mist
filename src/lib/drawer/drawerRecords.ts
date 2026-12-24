@@ -102,7 +102,8 @@ export interface DrawerMetaRecord {
       | 'pdfAssetsLastSwept'
       | 'mapAssetsLastSwept'
       | 'mapTilesLastSwept'
-      | 'mapTilesLastAccess';
+      | 'mapTilesLastAccess'
+      | 'keptFilesLastSwept';
    /** The stored value for `key`. */
    value: unknown;
 }

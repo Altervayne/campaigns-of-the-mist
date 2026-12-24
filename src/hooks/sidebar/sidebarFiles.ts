@@ -31,18 +31,16 @@ interface UpdateRequest {
    hasTarget: () => boolean;
    /** Keeps the file for the confirm. */
    stash: (file: ExportFile) => void;
-   /** The message key for a file that cannot be read. */
-   errorKey?: (error: unknown) => string;
 }
 
 /** Reads the file picked to update the open document and stashes it. Reports any other type, and any failure. */
-export async function readUpdateFile(file: File, { fileType, hasTarget, stash, errorKey = importErrorKey }: UpdateRequest, t: TFunction): Promise<void> {
+export async function readUpdateFile(file: File, { fileType, hasTarget, stash }: UpdateRequest, t: TFunction): Promise<void> {
    try {
       const imported = await importFromFile(file);
       if (imported.fileType === fileType && hasTarget()) stash(imported);
       else toast.error(t('Notifications.general.importFailed'));
    } catch (error) {
       console.error('Failed to read update file:', error);
-      toast.error(t(errorKey(error)));
+      toast.error(t(importErrorKey(error)));
    }
 }

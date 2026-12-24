@@ -22,7 +22,8 @@ export type GeneralItemType =
    | 'PDF'
    | 'MAP'
    | 'FULL_CHARACTER_SHEET'
-   | 'FULL_BOARD';
+   | 'FULL_BOARD'
+   | 'KEPT_FILE';
 
 /**
  * Drag-and-drop type utilities

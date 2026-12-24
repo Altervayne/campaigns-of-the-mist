@@ -282,7 +282,7 @@ describe('full backup blob stores', () => {
       }
       // Every store the live schema declares with a native `Blob` column must be a known blob store, so a
       // future blob store can't be added without a base64/excluded decision here.
-      expect([...BLOB_BEARING_TABLES].sort()).toEqual(['assets', 'mapAssets', 'mapTiles', 'pdfAssets'].sort());
+      expect([...BLOB_BEARING_TABLES].sort()).toEqual(['assets', 'keptFiles', 'mapAssets', 'mapTiles', 'pdfAssets'].sort());
    });
 
    it('never serializes a raw Blob: the envelope carries no `blob` property anywhere', async () => {

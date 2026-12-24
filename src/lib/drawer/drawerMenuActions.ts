@@ -13,6 +13,7 @@ import type { DrawerItem } from '@/lib/types/drawer';
 
 /** One entry of the drawer actions menu. */
 export type DrawerMenuAction =
+   | 'OPEN'
    | 'OPEN_IN_WINDOW'
    | 'JUMP_TO'
    | 'RENAME'
@@ -38,6 +39,7 @@ type DrawerMenuSubject = Pick<DrawerItem, 'type'> & Partial<Pick<DrawerItem, 'co
 export function drawerItemMenuActions(item: DrawerMenuSubject, options: DrawerItemMenuOptions): DrawerMenuAction[] {
    const { canOpenInWindow, withJumpTo = false, withExport = true } = options;
    const actions: DrawerMenuAction[] = [];
+   if (item.type === 'KEPT_FILE') actions.push('OPEN');
    if (canOpenInWindow) actions.push('OPEN_IN_WINDOW');
    if (withJumpTo) actions.push('JUMP_TO');
    actions.push('RENAME', 'MOVE', 'TAGS');

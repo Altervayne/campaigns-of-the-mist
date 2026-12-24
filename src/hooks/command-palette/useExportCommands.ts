@@ -13,14 +13,15 @@ import { FileUp, FileDown, Save, SaveAll, DatabaseBackup } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 // -- Utils Imports --
-import { exportCharacterSheet, exportDrawer, exportToFile, generateExportFilename } from '@/lib/utils/export-import';
+import { exportCharacterSheet, exportToFile, generateExportFilename } from '@/lib/utils/export-import';
 import { exportFullBackup } from '@/lib/backup/fullBackup';
+import { toastWithLeftOut } from '@/lib/keptFiles/leftOutToast';
 import { collectBoardEmbeddedEntities } from '@/lib/board/collectBoardEmbeddedEntities';
 import { collectExportedTags } from '@/lib/tags/tagPortability';
 
 // -- Store and Hook Imports --
 import { useAppGeneralStateActions } from '@/lib/stores/appGeneralStateStore';
-import { exportEntireDrawerAsNestedTree } from '@/lib/drawer/drawerRepository';
+import { exportStoredDrawer } from '@/lib/drawer/exportDrawerTree';
 import { getActiveBoardStore } from '@/lib/board/boardStoreRegistry';
 
 // -- Type Imports --
@@ -53,20 +54,12 @@ export function useExportCommands({ character, onExportNoteMarkdown, saveCharact
       }
    };
 
-   const handleExportDrawer = async () => {
-      try {
-         const drawer = await exportEntireDrawerAsNestedTree();
-         await exportDrawer(drawer);
-         toast.success(tNotifications('Notifications.drawer.exported'));
-      } catch {
-         toast.error(tNotifications('Notifications.drawer.actionFailed'));
-      }
-   };
+   const handleExportDrawer = () => exportStoredDrawer(null, tNotifications);
 
    const handleExportBackup = async () => {
       try {
-         await exportFullBackup();
-         toast.success(tNotifications('Notifications.backup.exported'));
+         const leftOut = await exportFullBackup();
+         toastWithLeftOut(tNotifications('Notifications.backup.exported'), leftOut, tNotifications);
       } catch {
          toast.error(tNotifications('Notifications.backup.exportFailed'));
       }

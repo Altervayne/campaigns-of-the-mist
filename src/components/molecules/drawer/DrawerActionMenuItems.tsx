@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 // -- Icon Imports --
-import { AppWindow, CornerUpRight, Highlighter, Move, Pencil, Tag, Trash2, Upload } from 'lucide-react';
+import { AppWindow, CornerUpRight, File, Highlighter, Move, Pencil, Tag, Trash2, Upload } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 // -- Type Imports --
@@ -18,6 +18,7 @@ import type { DrawerMenuAction } from '@/lib/drawer/drawerMenuActions';
  */
 
 const ACTION_VIEW: Record<DrawerMenuAction, { icon: LucideIcon; labelKey: string }> = {
+   OPEN: { icon: File, labelKey: 'Drawer.Actions.open' },
    OPEN_IN_WINDOW: { icon: AppWindow, labelKey: 'Common.openInWindow' },
    JUMP_TO: { icon: CornerUpRight, labelKey: 'Drawer.search.jumpTo' },
    RENAME: { icon: Pencil, labelKey: 'Drawer.Actions.rename' },

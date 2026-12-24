@@ -64,10 +64,11 @@ const HASH = 'a'.repeat(64);
 const ink = { id: 'ink-1', kind: 'ink' as const, page: 1, color: '#fff', createdAt: 1, points: [0.1, 0.1], width: 0.01 };
 const mapRow = { id: 'm1', name: 'Atlas', parentMapId: null, order: 0, imageAssetHash: HASH, dims: null, viewport: null, createdAt: 1, updatedAt: 1 };
 const pdf: PdfDocument = { id: 'p1', title: 'Rules', assetHash: HASH, coverAssetHash: null, pageCount: 4, annotations: { 'ink-1': ink } };
-const row = (id: string, type: 'MAP' | 'PDF' | 'NOTE', name: string, content: object) =>
+const row = (id: string, type: 'MAP' | 'PDF' | 'NOTE' | 'KEPT_FILE', name: string, content: object) =>
    ({ id, parentFolderId: 'root', order: 0, game: 'NEUTRAL', type, name, createdAt: 0, updatedAt: 0, content }) as unknown as DrawerItem & DrawerItemRecord;
 const MAP_ITEM = row('i-map', 'MAP', 'Atlas', { rootMapId: 'm1' });
 const PDF_ITEM = row('i-pdf', 'PDF', 'Rules', pdf);
+const KEPT_ITEM = row('i-kept', 'KEPT_FILE', 'World', { sourceType: 'WORLD', sourceVersion: '9.0.0', payloadHash: HASH, byteSize: 5, fileName: 'World.cotm' });
 const mapAssets = { [HASH]: { mimeType: 'image/webp', width: 8, height: 8, base64: btoa('image') } };
 
 beforeAll(() => {
@@ -120,9 +121,9 @@ describe.each([
          await waitFor(() => expect(toast.success.mock.calls.length + toast.error.mock.calls.length).toBe(1), { timeout: 4000 });
       };
 
-      it('takes a pdf only with the reader', async () => {
+      it('takes a pdf with the reader, and keeps it as is without', async () => {
          const before = await everything();
-         await importFile(new File(['%PDF'], 'Rules.pdf'));
+         await importFile(new File(['%PDF-1.7'], 'Rules.pdf'));
          if (hasPdf) {
             expect(toast.loading).toHaveBeenCalledWith('Notifications.pdf.importing');
             expect(toast.success).toHaveBeenCalledWith('Notifications.drawer.importSuccess', { id: 'loading' });
@@ -130,9 +131,21 @@ describe.each([
             expect(await app.drawerDatabase.pdfAssets.count()).toBe(1);
          } else {
             expect(toast.loading).not.toHaveBeenCalled();
-            expect(toast.error).toHaveBeenCalledWith('Notifications.general.importFailed');
-            expect(await everything()).toEqual(before);
+            expect(toast.success).toHaveBeenCalledWith('Notifications.drawer.fileKept');
+            const { items, keptFiles, ...rest } = await everything();
+            const { items: itemsBefore, keptFiles: _none, ...restBefore } = before;
+            expect(rest).toEqual(restBefore);
+            expect(items).toHaveLength(itemsBefore.length + 1);
+            expect(items).toContainEqual(expect.objectContaining({ type: 'KEPT_FILE', name: 'Rules', content: expect.objectContaining({ sourceType: 'PDF', sourceVersion: null, fileName: 'Rules.pdf' }) }));
+            expect(keptFiles).toHaveLength(1);
          }
+      });
+
+      if (!hasPdf) it('refuses a file that only claims to be a pdf', async () => {
+         const before = await everything();
+         await importFile(new File(['Hello'], 'Rules.pdf'));
+         expect(toast.error).toHaveBeenCalledWith('Notifications.general.importFailed');
+         expect(await everything()).toEqual(before);
       });
 
       if (hasPdf) it('reads a pdf before storing any of it', async () => {
@@ -143,7 +156,7 @@ describe.each([
          expect(await everything()).toEqual(before);
       });
 
-      it('takes a map file only with maps', async () => {
+      it('takes a map file with maps, and keeps it as is without', async () => {
          const before = await everything();
          const content = { rootId: 'm9', name: 'Coast', maps: [{ ...mapRow, id: 'm9', name: 'Coast' }], regions: [], pins: [] };
          await importFile(new File([JSON.stringify({ fileType: 'FULL_MAP', game: 'NEUTRAL', version: app.APP_VERSION, content, mapAssets })], 'coast.cotm'));
@@ -153,9 +166,19 @@ describe.each([
             expect((await app.drawerDatabase.items.toArray()).map(({ name }) => name)).toContain('Coast');
             expect(await app.drawerDatabase.mapAssets.count()).toBe(1);
          } else {
-            expect(toast.error).toHaveBeenCalledWith('Notifications.general.importFailed');
-            expect(await everything()).toEqual(before);
+            expect(toast.success).toHaveBeenCalledWith('Notifications.drawer.fileKept');
+            const { items, mapAssets: images, maps } = await everything();
+            expect(items).toContainEqual(expect.objectContaining({ type: 'KEPT_FILE', name: 'coast', content: expect.objectContaining({ sourceType: 'FULL_MAP', sourceVersion: app.APP_VERSION }) }));
+            expect({ images, maps }).toEqual({ images: before.mapAssets, maps: before.maps });
          }
+      });
+
+      it('keeps a newer file and an unknown one as they are', async () => {
+         await importFile(new File([JSON.stringify({ fileType: 'NOTE', game: 'NEUTRAL', version: '99.0.0', content: {} })], 'later.cotm'));
+         toast.success.mockClear();
+         await importFile(new File([JSON.stringify({ fileType: 'WORLD', game: 'NEUTRAL', version: app.APP_VERSION, content: {} })], 'world.cotm'));
+         const kept = await app.drawerDatabase.items.where('type').equals('KEPT_FILE').toArray();
+         expect(kept.map(({ name }) => name).sort()).toEqual(['later', 'world']);
       });
 
       it('stores the map images a drawer file carries', async () => {
@@ -217,6 +240,15 @@ describe.each([
             ? app.routeDrawerDrag(event, { over: { id: zone }, activeType: 'drawer-item', overType: '', overIdStr: zone } as never, deps)
             : app.routeGenerousTabLane(event, { wasOverTabLane: true, dragKind: 'drawer-openable' } as never, deps);
       };
+
+      it('leaves a file kept as is where it is', async () => {
+         await app.drawerDatabase.items.put(KEPT_ITEM);
+         const before = await everything();
+         drop(KEPT_ITEM);
+         await new Promise((resolve) => setTimeout(resolve, 50));
+         expect(app.useTabManagerStore.getState()).toMatchObject({ openTabs: [], activeTabId: null });
+         expect(await everything()).toEqual(before);
+      });
 
       it.each([['pdf', PDF_ITEM, hasPdf, 'p1'], ['map', MAP_ITEM, hasMaps, 'm1']] as const)('opens a %s only with its feature', async (type, item, present, id) => {
          const before = await everything();

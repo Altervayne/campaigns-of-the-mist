@@ -334,8 +334,8 @@ describe('importing a document', () => {
          [envelope('ROLL_TABLE', { id: 'x' }), NOTIFY.general.importFailed],
          [envelope('CUSTOM_THEME', { id: 'x' }), NOTIFY.general.importFailed],
          [FILES.unreadable(), NOTIFY.general.importFailed],
-         [FILES.newer(), NOTIFY.general.importFailedNewerVersion],
-         [FILES.unknown(), NOTIFY.general.importFailedUnknownType],
+         [FILES.newer(), NOTIFY.general.importFailedKeepInDrawer],
+         [FILES.unknown(), NOTIFY.general.importFailedKeepInDrawer],
       ];
       // The menu opens every kind of document; the others open their own.
       if (surface !== 'menu') {
@@ -421,8 +421,8 @@ describe('importing a component', () => {
       await mountOn('character');
       for (const [file, message] of [
          [FILES.unreadable(), NOTIFY.general.importFailed],
-         [FILES.newer(), NOTIFY.general.importFailedNewerVersion],
-         [FILES.unknown(), NOTIFY.general.importFailedUnknownType],
+         [FILES.newer(), NOTIFY.general.importFailedKeepInDrawer],
+         [FILES.unknown(), NOTIFY.general.importFailedKeepInDrawer],
       ] as const) {
          choose(LABELS.importComponent, file);
          expect(await nextToasts()).toEqual([['error', message]]);
@@ -558,9 +558,8 @@ describe('updating the open document from a file', () => {
       const refused: [File, string][] = [
          [envelope('ROLL_TABLE', { id: 'x' }), NOTIFY.general.importFailed],
          [FILES.unreadable(), NOTIFY.general.importFailed],
-         // A map reports every refusal the same way.
-         [FILES.newer(), type === 'map' ? NOTIFY.general.importFailed : NOTIFY.general.importFailedNewerVersion],
-         [FILES.unknown(), type === 'map' ? NOTIFY.general.importFailed : NOTIFY.general.importFailedUnknownType],
+         [FILES.newer(), NOTIFY.general.importFailedKeepInDrawer],
+         [FILES.unknown(), NOTIFY.general.importFailedKeepInDrawer],
       ];
       for (const [other] of ALL_UPDATES) if (other !== type) refused.push([FILES[other](), NOTIFY.general.importFailed]);
       if (type !== 'note') refused.push([FILES.markdown(), NOTIFY.general.importFailed]);

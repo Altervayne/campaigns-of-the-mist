@@ -8,6 +8,7 @@ import { DragStaticWrapper } from '@/components/dnd';
 // -- Hook Imports --
 import { useInView } from '@/hooks/useInView';
 import { useDrawerItemContent } from '@/hooks/drawer/useDrawerItemContent';
+import { useKeptFileOpen } from '@/hooks/drawer/useKeptFileOpen';
 import { useResultDraggable } from '@/hooks/drawer/useResultDraggable';
 
 // -- Component Imports --
@@ -67,6 +68,7 @@ function SummaryRow(props: DrawerSearchResultEntryProps) {
          onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
       >
          <DrawerListRow
+            itemId={summary.id}
             type={summary.type}
             name={summary.name}
             game={summary.game}
@@ -87,6 +89,7 @@ function SummaryRow(props: DrawerSearchResultEntryProps) {
 function DraggableResultRow(props: DrawerSearchResultEntryProps & { item: DrawerItemRecord }) {
    const { summary, item } = props;
    const { attributes, listeners, setNodeRef, isDragging } = useResultDraggable(summary, item);
+   const openProps = useKeptFileOpen(summary);
    const [menuOpen, setMenuOpen] = useState(false);
    return (
       <DragStaticWrapper isBeingDragged={isDragging}>
@@ -95,8 +98,9 @@ function DraggableResultRow(props: DrawerSearchResultEntryProps & { item: Drawer
             menu={resultMenu(props, menuOpen, setMenuOpen)}
             onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
          >
-            <div {...attributes} {...listeners} className="cursor-grab">
+            <div {...attributes} {...listeners} {...openProps(listeners, isDragging)} className="cursor-grab">
                <DrawerListRow
+                  itemId={summary.id}
                   type={summary.type}
                   name={summary.name}
                   game={summary.game}

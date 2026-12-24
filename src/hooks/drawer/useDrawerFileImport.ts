@@ -10,20 +10,24 @@ import { useFileDrop } from '@/hooks/useFileDrop';
 
 // -- Utils Imports --
 import { FEATURE_DRAWER } from '@/features/drawer';
-import { deriveDrawerFolderName, exportDrawer, importFromFile, readFileAsText } from '@/lib/utils/export-import';
+import { deriveDrawerFolderName, readFileAsText } from '@/lib/utils/export-import';
 import { importErrorKey } from '@/lib/utils/importCompatibility';
 import { harmonizeData } from '@/lib/harmonization';
+import { toastWithLeftOut } from '@/lib/keptFiles/leftOutToast';
+import { restoreKeptFiles } from '@/lib/keptFiles/keptFileTree';
+import { rawPdfSource, readDrawerFile, toKeptFile } from '@/lib/keptFiles/readDrawerFile';
 import { noteFromMarkdown } from '@/lib/notes/noteMarkdownFile';
 import { ACCEPT_DRAWER_IMPORT } from '@/lib/utils/fileAccept';
 import { estimateStorageUsage, STORAGE_SOFT_CAP_BYTES } from '@/lib/assets/assetGarbageCollector';
 
 // -- Store Imports --
 import { useDrawerActions } from '@/lib/stores/drawerStore';
-import { exportEntireDrawerAsNestedTree } from '@/lib/drawer/drawerRepository';
+import { exportStoredDrawer } from '@/lib/drawer/exportDrawerTree';
 
 // -- Type Imports --
 import type { Folder as FolderType, DrawerItemContent, Drawer as DrawerType } from '@/lib/types/drawer';
 import type { FullMap } from '@/lib/types/map';
+import type { KeptSource } from '@/lib/utils/importCompatibility';
 
 
 
@@ -32,7 +36,7 @@ import type { FullMap } from '@/lib/types/map';
  *
  * Handles dropped or picked .cotm/.json files: a full drawer replaces the
  * current drawer, while a folder or item is imported into the currently open
- * folder. Exposes root props for the drag-and-drop zone, a change
+ * folder. A file this version cannot open is kept as is in that folder. Exposes root props for the drag-and-drop zone, a change
  * handler for the hidden file input (which it resets via `formRef` after a pick),
  * and a full-drawer export handler. Owns `fileInputRef` (bound to the hidden file
  * input and triggered by the import button) so the file-picker ref is dedicated
@@ -46,10 +50,21 @@ import type { FullMap } from '@/lib/types/map';
  */
 export function useDrawerFileImport(currentFolderId: string | null) {
    const { t: tNotifications } = useTranslation();
-   const { importDrawerAsFolder, addImportedFolder, addImportedItem, reloadCurrentFolder } = useDrawerActions();
+   const { importDrawerAsFolder, addImportedFolder, addImportedItem, addKeptFile, reloadCurrentFolder } = useDrawerActions();
 
    const formRef = useRef<HTMLFormElement>(null);
    const fileInputRef = useRef<HTMLInputElement>(null);
+
+   /** Files `file` whole. Nothing is stored when it fails. */
+   const keepFile = useCallback(async (file: File, source: KeptSource) => {
+      try {
+         await addKeptFile(await toKeptFile(file, source), currentFolderId ?? undefined);
+         toast.success(tNotifications('Notifications.drawer.fileKept'));
+      } catch (error) {
+         toast.error(tNotifications('Notifications.drawer.fileNotKept'));
+         console.error('Failed to keep file:', error);
+      }
+   }, [addKeptFile, currentFolderId, tNotifications]);
 
    const processFile = useCallback(async (file?: File) => {
       if (!file) return;
@@ -71,7 +86,9 @@ export function useDrawerFileImport(currentFolderId: string | null) {
          if (name.endsWith('.pdf')) {
             const { importPdf } = FEATURE_DRAWER;
             if (!importPdf) {
-               toast.error(tNotifications('Notifications.general.importFailed'));
+               const source = await rawPdfSource(file);
+               if (source) await keepFile(file, source);
+               else toast.error(tNotifications('Notifications.general.importFailed'));
                return;
             }
             const toastId = toast.loading(tNotifications('Notifications.pdf.importing'));
@@ -91,8 +108,12 @@ export function useDrawerFileImport(currentFolderId: string | null) {
             return;
          }
 
-         const { importMap } = FEATURE_DRAWER;
-         const importedData = await importFromFile(file, (fileType) => fileType !== 'FULL_MAP' || !!importMap);
+         const read = await readDrawerFile(file);
+         if ('keptSource' in read) {
+            await keepFile(file, read.keptSource);
+            return;
+         }
+         const importedData = read.data;
          // Harmonize the parsed payload BEFORE persisting - file import is the only path 1.x data
          // takes into 2.0, so a drawer / folder / loose item must be migrated the same way the
          // character path migrates its sheet. `harmonizeData` recurses into the drawer / folder
@@ -100,26 +121,31 @@ export function useDrawerFileImport(currentFolderId: string | null) {
          const migratedContent = harmonizeData(importedData.content, importedData.fileType);
 
          switch (importedData.fileType) {
-            case 'FULL_DRAWER':
+            case 'FULL_DRAWER': {
+               const { tree, files, leftOut } = await restoreKeptFiles(migratedContent as DrawerType, importedData.keptFiles);
                // Re-applies the tag membership the file carried onto the minted items (defs re-link by identity
                // or are created; each item's in-file id re-points onto its fresh id).
                await importDrawerAsFolder(
-                  migratedContent as DrawerType,
+                  tree,
                   deriveDrawerFolderName(file.name, tNotifications('Drawer.importedDrawerDefaultName')),
                   importedData.tags,
+                  files,
                );
-               toast.success(tNotifications('Notifications.drawer.importedAsFolder'));
+               toastWithLeftOut(tNotifications('Notifications.drawer.importedAsFolder'), leftOut, tNotifications);
                break;
+            }
 
-            case 'FOLDER':
-               await addImportedFolder(migratedContent as FolderType, currentFolderId ?? undefined, importedData.tags);
-               toast.success(tNotifications('Notifications.drawer.importSuccess'));
+            case 'FOLDER': {
+               const { tree, files, leftOut } = await restoreKeptFiles(migratedContent as FolderType, importedData.keptFiles);
+               await addImportedFolder(tree, currentFolderId ?? undefined, importedData.tags, files);
+               toastWithLeftOut(tNotifications('Notifications.drawer.importSuccess'), leftOut, tNotifications);
                break;
+            }
 
             case 'FULL_MAP':
                // A map is a durable tree, not an inline item copy: materialize it into the map repositories and
                // mint its reference in the open folder (no tab opened - a drawer import lands in the drawer).
-               await importMap?.(importedData.content as FullMap, currentFolderId ?? null, importedData.tags);
+               await FEATURE_DRAWER.importMap?.(importedData.content as FullMap, currentFolderId ?? null, importedData.tags);
                await reloadCurrentFolder();
                toast.success(tNotifications('Notifications.map.fileImported'));
                break;
@@ -130,9 +156,11 @@ export function useDrawerFileImport(currentFolderId: string | null) {
             case 'TAG':
             case 'TAG_LIBRARY':
             case 'PDF':
+            case 'KEPT_FILE':
                // Themes, card palettes, stencils, tags, and tag libraries live in app settings (imported from
                // their own manager), not the drawer. A PDF is not a `.cotm` type at all - it imports as a raw
-               // `.pdf` file (handled above). Reject all of them here.
+               // `.pdf` file (handled above), and what stands for a kept file is worth nothing without it. Reject
+               // all of them here.
                toast.error(tNotifications('Notifications.general.importFailed'));
                break;
 
@@ -148,7 +176,7 @@ export function useDrawerFileImport(currentFolderId: string | null) {
          toast.error(tNotifications(importErrorKey(error)));
          console.error("Failed to import file:", error);
       }
-   }, [currentFolderId, addImportedFolder, addImportedItem, importDrawerAsFolder, reloadCurrentFolder, tNotifications]);
+   }, [currentFolderId, addImportedFolder, addImportedItem, importDrawerAsFolder, keepFile, reloadCurrentFolder, tNotifications]);
 
    const onFiles = useCallback((files: File[]) => {
       processFile(files[0]);
@@ -167,15 +195,7 @@ export function useDrawerFileImport(currentFolderId: string | null) {
       formRef.current?.reset();
    };
 
-   const handleExportDrawer = async () => {
-      try {
-         const drawer = await exportEntireDrawerAsNestedTree();
-         await exportDrawer(drawer);
-         toast.success(tNotifications('Notifications.drawer.exported'));
-      } catch {
-         toast.error(tNotifications('Notifications.drawer.actionFailed'));
-      }
-   };
+   const handleExportDrawer = () => exportStoredDrawer(null, tNotifications);
 
    return { getRootProps, isDragActive, handleFileSelected, handleExportDrawer, formRef, fileInputRef };
 }

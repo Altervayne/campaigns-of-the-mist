@@ -46,6 +46,7 @@ const OFFERS_ADD_TO_CHARACTER: Record<GeneralItemType, boolean> = {
    MAP: false,
    FULL_CHARACTER_SHEET: false,
    FULL_BOARD: false,
+   KEPT_FILE: false,
 };
 
 const mocks = vi.hoisted(() => ({

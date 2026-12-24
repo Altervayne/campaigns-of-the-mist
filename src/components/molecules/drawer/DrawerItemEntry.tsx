@@ -14,12 +14,14 @@ import { MoreHorizontal } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { exportDrawerItem, exportDrawerItemMarkup } from '@/lib/drawer/exportDrawerItem';
+import { openKeptFile } from '@/lib/keptFiles/keptFileActions';
 import { drawerItemMenuActions } from '@/lib/drawer/drawerMenuActions';
 import { openDrawerItemWindow } from '@/lib/drawer/openDrawerItemWindow';
 import { DRAG_TYPES } from '@/lib/constants/dragDrop';
 
 // -- Hook Imports --
 import { useDrawerRowReveal } from '@/hooks/drawer/useDrawerRowReveal';
+import { useKeptFileOpen } from '@/hooks/drawer/useKeptFileOpen';
 import { useCanOpenInWindow } from '@/hooks/elementWindow/useCanOpenInWindow';
 
 // -- Component Imports --
@@ -50,6 +52,7 @@ export function DrawerItemEntry({ item, parentFolderId, onRename, onDelete, onMo
       exportDrawerItemMarkup(item, t);
    };
 
+   const openProps = useKeptFileOpen(item);
    const canOpenInWindow = useCanOpenInWindow(item.type);
    const handleOpenInWindow = () => openDrawerItemWindow(item.id, item.name, revealRef.current);
 
@@ -71,7 +74,7 @@ export function DrawerItemEntry({ item, parentFolderId, onRename, onDelete, onMo
                   className={cn('relative group/item rounded-md data-[state=open]:bg-muted', isRevealed && 'motion-safe:animate-drawer-reveal')}
                   onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
                >
-                  <div {...dragAttributes} {...dragListeners} className="cursor-grab">
+                  <div {...dragAttributes} {...dragListeners} {...openProps(dragListeners, isBeingDragged)} className="cursor-grab">
                      <DrawerItemPreview item={item} lazy tags="apply" />
                   </div>
                   <div className="absolute top-1 right-1 z-10">
@@ -89,6 +92,7 @@ export function DrawerItemEntry({ item, parentFolderId, onRename, onDelete, onMo
                            <DrawerActionMenuItems
                               actions={drawerItemMenuActions(item, { canOpenInWindow })}
                               handlers={{
+                                 OPEN: () => void openKeptFile(item.id, t),
                                  OPEN_IN_WINDOW: handleOpenInWindow,
                                  RENAME: onRename,
                                  MOVE: onMove,

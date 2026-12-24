@@ -30,11 +30,11 @@ export function findCleanupHold({ unreadable }: StoredReferences): CleanupHold |
    return { count: owners.length, names, others: owners.filter((name) => !names.includes(name)).length };
 }
 
-const SWEEP_ROWS: DrawerMetaRecord['key'][] = ['assetsLastSwept', 'pdfAssetsLastSwept', 'mapAssetsLastSwept', 'mapTilesLastSwept'];
+const SWEEP_ROWS: DrawerMetaRecord['key'][] = ['assetsLastSwept', 'pdfAssetsLastSwept', 'mapAssetsLastSwept', 'mapTilesLastSwept', 'keptFilesLastSwept'];
 
 /**
  * The hold the latest sweep ended on, or null. A periodic tick may run only some of the sweeps, so the most
- * recent of the four rows is the one that counts. Rows written before holds existed have none.
+ * recent of the rows is the one that counts. Rows written before holds existed have none.
  */
 export async function readCleanupHold(): Promise<CleanupHold | null> {
    const rows = await db.meta.bulkGet(SWEEP_ROWS);

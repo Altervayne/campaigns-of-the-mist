@@ -56,6 +56,7 @@ export function TagMembersSection({ tagId }: { tagId: string }) {
                   <div key={member.id} className="group/row flex items-center gap-1 rounded pr-1 hover:bg-muted">
                      <DrawerListRow
                         className="min-w-0 flex-1"
+                        itemId={member.id}
                         type={member.type}
                         name={member.name}
                         game={member.game}

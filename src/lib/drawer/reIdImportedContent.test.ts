@@ -58,6 +58,11 @@ describe('reIdImportedItemContent', () => {
       expect(reIdImportedItemContent('FULL_BOARD', board)).toBe(board);
    });
 
+   it('leaves a file kept as is untouched, its hash with it', () => {
+      const content = { sourceType: 'WORLD', sourceVersion: null, payloadHash: 'h', byteSize: 1, fileName: 'World.cotm' };
+      expect(reIdImportedItemContent('KEPT_FILE', content)).toEqual(content);
+   });
+
    it('deep-re-IDs a cross-ref-free card (fresh id, independent copy)', () => {
       const card = { id: 'c', title: '', isFlipped: false, cardType: 'CHARACTER_THEME', details: { game: 'LEGENDS' } } as unknown as DrawerItemContent;
       const fresh = reIdImportedItemContent('CHARACTER_THEME', card) as { id: string };

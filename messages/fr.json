@@ -941,6 +941,7 @@
          "importFailedWrongGameChallenge": "Ce défi est pour un jeu différent.",
          "importFailedUnknownType": "Rien n'a été importé. Le fichier contient un élément que cette version de l'application ne connaît pas. Mettez à jour l'application, puis réessayez.",
          "importFailedNewerVersion": "Rien n'a été importé. Le fichier a été créé avec une version plus récente de l'application. Mettez à jour l'application, puis réessayez.",
+         "importFailedKeepInDrawer": "[TO COMPLETE]",
          "exportSuccess": "Fichier exporté.",
          "exportError": "Échec de l'exportation.",
          "invalidExportType": "Cet objet ne peut pas être exporté.",
@@ -1081,7 +1082,14 @@
          "legacyBackupDownloaded": "Sauvegarde téléchargée.",
          "legacyBackupRemoved": "Sauvegarde de l'ancien tiroir supprimée.",
          "legacyBackupExportFailed": "Téléchargement de la sauvegarde échouée. L'ancienne copie n'a pas été supprimée.",
-         "itemNotInDrawer": "Cet objet n'est plus dans le Tiroir."
+         "itemNotInDrawer": "Cet objet n'est plus dans le Tiroir.",
+         "fileKept": "[TO COMPLETE]",
+         "fileNotKept": "[TO COMPLETE]",
+         "keptFileNotOpened": "[TO COMPLETE]",
+         "keptFileMissing": "[TO COMPLETE]",
+         "leftOut": "[TO COMPLETE]",
+         "leftOutMore_one": "[TO COMPLETE]",
+         "leftOutMore_other": "[TO COMPLETE]"
       },
       "migration": {
          "legacyDataDownloaded": "Données anciennes téléchargées avec succès.",
@@ -1293,7 +1301,8 @@
             "JOURNAL": "Journal",
             "ROLL_TABLE": "Table aléatoire",
             "PDF": "PDF",
-            "MAP": "[TO COMPLETE]"
+            "MAP": "[TO COMPLETE]",
+            "KEPT_FILE": "[TO COMPLETE]"
          }
       },
       "toggleView": "Change la vue des Objets du tiroir entre prévisualisation riche et liste simple",
@@ -1323,6 +1332,7 @@
          "createFolder": "Créer le Dossier",
          "addToCharacter": "Ajouter à la Fiche active",
          "loadCharacter": "Charger le personnage dans votre fiche",
+         "open": "[TO COMPLETE]",
          "selectFolder": "Sélectionner une destination",
          "selectRoot": "Déposer à la Racine",
          "nameItemTitle": "Quel nom voulez-vous attribuer à cet Objet ?",
@@ -1394,6 +1404,9 @@
          "ROLL_TABLE": "Table aléatoire",
          "PDF": "PDF",
          "MAP": "[TO COMPLETE]",
+         "KEPT_FILE": "[TO COMPLETE]",
+         "keptAsIs": "[TO COMPLETE]",
+         "keptFileMissing": "[TO COMPLETE]",
          "boardItemCount": "{{count}} élément(s)",
          "journalPageCount": "{{count}} page(s)",
          "pdfPageCount": "{{count}} page(s)",

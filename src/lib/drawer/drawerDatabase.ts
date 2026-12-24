@@ -18,6 +18,7 @@ import type { TagRecord, TagAssignmentRecord } from '@/lib/tags/tagRecords';
 import type { MapAssetRecord } from '@/lib/maps/mapAssetRecords';
 import type { MapTileRecord } from '@/lib/maps/mapTileRecords';
 import type { MapNode, MapRegion, MapPin } from '@/lib/types/map';
+import type { KeptFileRecord } from '@/lib/keptFiles/keptFileRecords';
 
 /**
  * The Dexie database for the normalized drawer.
@@ -68,6 +69,9 @@ import type { MapNode, MapRegion, MapPin } from '@/lib/types/map';
  *   as a `bounds` rect, migrated to `shape`+`transform` in `version(13)`).
  * - `mapPins`: one row per pin (a `kind`-discriminated POI / quick-pin), keyed by `id`, indexed on `mapId`
  *   (a node's pins); position + POI fields stored inline (added in `version(14)`).
+ * - `keptFiles`: one row per content-addressed file this version cannot open, keyed by `hash` (the SHA-256 of
+ *   its original bytes), indexed on `createdAt` for the GC grace window; the blob stored inline (added in
+ *   `version(15)`).
  *
  * Despite the database name, it holds both the drawer and the character domains:
  * keeping them in one database lets a save-character-to-drawer update both the
@@ -115,6 +119,8 @@ export class DrawerDatabase extends Dexie {
    mapRegions!: EntityTable<MapRegion, 'id'>;
    /** One row per pin (POI / quick-pin), keyed by `id`, indexed on `mapId` (version(14)). */
    mapPins!: EntityTable<MapPin, 'id'>;
+   /** One row per file kept as is, keyed by `hash` (version(15)). */
+   keptFiles!: EntityTable<KeptFileRecord, 'hash'>;
 
    constructor(versionGuard = new DatabaseVersionGuard()) {
       super('CharactersOfTheMistDrawerDatabase', { indexedDB: versionGuard.indexedDB });
@@ -241,6 +247,13 @@ export class DrawerDatabase extends Dexie {
       // shared `tagAssignments` join, not here. An existing database upgrades by creating one empty store.
       this.version(14).stores({
          mapPins: 'id, mapId',
+      });
+
+      // version(15): purely additive - declares only the NEW `keptFiles` store. `hash` (primary key) and
+      // `createdAt` (the GC grace window) are indexed; the blob is stored unindexed. An existing database
+      // upgrades by creating one empty store with no transform of existing data.
+      this.version(15).stores({
+         keptFiles: 'hash, createdAt',
       });
 
       versionGuard.attach(this);

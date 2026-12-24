@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { harmonizeData } from './harmonization';
+import { harmonizeData, runMigrations } from './harmonization';
 import { LEGACY_IMAGE_CARD_SIZE } from './constants/imageCard';
 
 // -- Type Imports --
@@ -356,6 +356,25 @@ describe('harmonization: drawer file-import path', () => {
  * CITY_OF_MIST `nemeses` legs of the 1.3.0 tag-list upgrade were covered code with no test - a regression
  * could have silently disabled them. These lock them in.
  */
+describe('harmonization: every migration builds on the one before', () => {
+   it('hands each one the result of the last, oldest first, from the version of the data on', () => {
+      const step = (name: string) => (data: unknown) => ({ ...(data as { steps: string[] }), steps: [...(data as { steps: string[] }).steps, name] });
+      const migrations = Object.fromEntries(['3.0.0', '2.0.0', '10.0.0', '1.0.0'].map((version) => [version, { NOTE: step(version) }]));
+      const data = { version: '1.5.0', steps: [] };
+      expect(runMigrations(data, 'NOTE', migrations as never)).toEqual({ version: '10.0.0', steps: ['2.0.0', '3.0.0', '10.0.0'] });
+      expect(runMigrations({ ...data }, 'JOURNAL', migrations as never)).toEqual({ version: '10.0.0', steps: [] });
+   });
+});
+
+describe('harmonization: a file kept as is', () => {
+   it('is returned untouched, alone and in a drawer', () => {
+      const content = Object.freeze({ sourceType: 'WORLD', sourceVersion: '1.0.0', payloadHash: 'h', byteSize: 1, fileName: 'World.cotm' });
+      expect(harmonizeData(content, 'KEPT_FILE')).toBe(content);
+      const drawer = { rootItems: [{ id: 'k', name: 'World', game: 'NEUTRAL', type: 'KEPT_FILE', content }], folders: [] } as Drawer;
+      expect(harmonizeData(drawer, 'FULL_DRAWER').rootItems[0]).toEqual({ id: 'k', name: 'World', game: 'NEUTRAL', type: 'KEPT_FILE', content });
+   });
+});
+
 describe('harmonization: 1.0.2 storyThemes backfill', () => {
    it('adds an empty storyThemes array to a pre-1.0.2 sheet whose trackers lack it', () => {
       const sheet = {

@@ -6,7 +6,7 @@ import { LegacyBackupDialog } from '@/components/organisms/dialogs/LegacyBackupD
 
 // -- Drawer Data Layer Imports --
 import { getLegacyDrawerForBackup, removeLegacyDrawerBlob } from '@/lib/drawer/runDrawerMigration';
-import { exportDrawer } from '@/lib/utils/export-import';
+import { exportDrawer } from '@/lib/drawer/exportDrawerTree';
 
 
 

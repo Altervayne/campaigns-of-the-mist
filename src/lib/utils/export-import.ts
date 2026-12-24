@@ -8,6 +8,7 @@ import type { RollTableContent } from '@/lib/rolltable/types';
 import type { PdfDocument } from '@/lib/types/pdf';
 import type { FullMap } from '@/lib/types/map';
 import type { TagDisplayMode, TaggableEntityType } from '@/lib/tags/tagRecords';
+import type { KeptFileChannel } from '@/lib/keptFiles/keptFileChannel';
 import { APP_VERSION } from '../config';
 import { assertCompatibleFile } from './importCompatibility';
 import { plainText } from './plainText';
@@ -17,7 +18,6 @@ import { getPdfBlob } from '@/lib/pdf/pdfAssetRepository';
 import { hashBytes } from '@/lib/assets/processImage';
 import type { ProcessedImage } from '@/lib/assets/processImage';
 import { collectFromNote } from '@/lib/notes/noteAssets';
-import { collectExportedTags } from '@/lib/tags/tagPortability';
 import { listActiveTags } from '@/lib/tags/tagRepository';
 
 // `CUSTOM_THEME` is a 2.0-native type (themes live in app settings, not the drawer); it rides the same
@@ -134,6 +134,8 @@ export interface ExportFile {
     * exactly as before.
     */
    tags?: ExportedTagChannel;
+   /** The bytes of the files kept as is in an exported folder or Drawer, by hash. Every other export omits it. */
+   keptFiles?: KeptFileChannel;
 };
 
 /**
@@ -284,7 +286,8 @@ export function deriveExportHandle(content: ExportableContent, fallback?: string
 export function toExportableItemContent(type: GeneralItemType, content: DrawerItemContent): ExportableContent | null {
    // PDF exports its raw file separately; a MAP item is a REFERENCE (`{ rootMapId }`), not a copy, so it has no
    // in-place payload - its `.cotm` export reads the tree from the repositories via `exportMapById`, never this.
-   if (type === 'PDF' || type === 'MAP') return null;
+   // A KEPT_FILE downloads its original file.
+   if (type === 'PDF' || type === 'MAP' || type === 'KEPT_FILE') return null;
    return content as ExportableContent;
 }
 
@@ -526,6 +529,8 @@ export async function rehydrateEmbeddedMapAssets(assets: Record<string, Embedded
  *
  * `tags` carries the exported entities' tag membership (collected by the caller via `collectExportedTags`)
  * so a shared element re-applies its tags on import; its tag-image hashes fold into the same `assets` map.
+ *
+ * `complete` adds to the file once its assets are in, when what still fits is known.
  */
 export async function exportToFile(
    item: ExportableContent,
@@ -534,6 +539,7 @@ export async function exportToFile(
    fileName: string,
    embedded?: EmbeddedEntities,
    tags?: { channel: ExportedTagChannel; imageHashes: Set<string> },
+   complete?: (file: ExportFile) => Promise<void>,
 ) {
    const exportData: ExportFile = {
       fileType: type,
@@ -559,6 +565,7 @@ export async function exportToFile(
    }
    const assets = await buildEmbeddedAssets(ids);
    if (assets) exportData.assets = assets;
+   await complete?.(exportData);
 
    const jsonString = JSON.stringify(exportData, null, 2);
    triggerBlobDownload(`${fileName}.cotm`, new Blob([jsonString], { type: 'application/json' }));
@@ -596,7 +603,7 @@ export async function exportPdfBytes(content: PdfDocument, fileName: string): Pr
 };
 
 /** Reads a picked file's contents as plain text (no parsing), for raw formats like `.md`. */
-export function readFileAsText(file: File): Promise<string> {
+export function readFileAsText(file: Blob): Promise<string> {
    return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (event) => {
@@ -619,59 +626,6 @@ export function readFileAsText(file: File): Promise<string> {
 export async function exportCharacterSheet(character: Character) {
    const fileName = generateExportFilename(character.game, 'FULL_CHARACTER_SHEET', character.name);
    await exportToFile(character, 'FULL_CHARACTER_SHEET', character.game, fileName);
-};
-
-/**
- * Collects every contained item's wrapper id as a taggable `drawerItem` ref, recursing sub-folders. Only items
- * carry tags (folders do not), so a folder/drawer export walks its tree to gather the refs `collectExportedTags`
- * reads. Accepts either a nested {@link Folder} or a whole {@link Drawer}. MAP items aren't in the export tree
- * (they're references, dropped upstream), so their tags travel via the map export path, not here.
- */
-export function collectItemTagRefs(content: Folder | Drawer): Array<{ entityType: TaggableEntityType; entityId: string }> {
-   const refs: Array<{ entityType: TaggableEntityType; entityId: string }> = [];
-   const walkFolder = (folder: Folder): void => {
-      for (const item of folder.items) refs.push({ entityType: 'drawerItem', entityId: item.id });
-      for (const sub of folder.folders) walkFolder(sub);
-   };
-   if ('rootItems' in content) {
-      for (const item of content.rootItems) refs.push({ entityType: 'drawerItem', entityId: item.id });
-      for (const folder of content.folders) walkFolder(folder);
-   } else {
-      walkFolder(content);
-   }
-   return refs;
-}
-
-/**
- * Collects the tag channel for a folder/drawer tree (its items' membership + image hashes), swallowing a read
- * hiccup so a tag problem never blocks the file download (a full-drawer backup is user-data safety critical).
- */
-async function collectTreeTags(content: Folder | Drawer): Promise<{ channel: ExportedTagChannel; imageHashes: Set<string> } | undefined> {
-   try {
-      return await collectExportedTags(collectItemTagRefs(content));
-   } catch (error) {
-      console.error('Export: failed to collect tree tags; exporting without them:', error);
-      return undefined;
-   }
-}
-
-/**
- * Exports the entire drawer - all your characters, folders, and components in one file.
- * Perfect for backups or transferring your whole collection to another device. Carries every item's tag
- * membership so the tags re-apply on import.
- */
-export async function exportDrawer(drawer: Drawer) {
-   const drawerFileName = generateExportFilename('NEUTRAL', 'FULL_DRAWER', 'Full Drawer');
-   await exportToFile(drawer, 'FULL_DRAWER', 'NEUTRAL', drawerFileName, undefined, await collectTreeTags(drawer));
-};
-
-/**
- * Exports a reassembled folder subtree to a `.cotm` file, carrying its items' tag membership so the tags
- * re-apply on import. A folder is game-agnostic (NEUTRAL); the filename is derived from the folder's name.
- */
-export async function exportFolder(folder: Folder) {
-   const fileName = generateExportFilename('NEUTRAL', 'FOLDER', folder.name);
-   await exportToFile(folder, 'FOLDER', 'NEUTRAL', fileName, undefined, await collectTreeTags(folder));
 };
 
 /**
@@ -826,6 +780,10 @@ export function isExportedTagLibrary(file: ExportFile): boolean {
    });
 }
 
+/** Whether this build reads map files; asked for one only. Loaded when needed: the features import this module. */
+const hasMaps = async (fileType: unknown): Promise<boolean> =>
+   fileType !== 'FULL_MAP' || !!(await import('@/features/drawer')).FEATURE_DRAWER.importMap;
+
 /**
  * Imports a .cotm file and parses it into an ExportFile structure.
  * Returns a promise that resolves with the parsed data, or rejects if the file is invalid.
@@ -835,10 +793,8 @@ export function isExportedTagLibrary(file: ExportFile): boolean {
  * Side effect: any embedded `assets` are re-stored (dedup-aware) BEFORE the promise
  * resolves, so every import path resolves its asset references locally. An asset-free
  * (or pre-embedding) file skips this and behaves exactly as before.
- *
- * `accepts` turns a type of file away before anything of it is stored.
  */
-export function importFromFile(file: File, accepts: (fileType: ExportableItemType) => boolean = () => true): Promise<ExportFile> {
+export function importFromFile(file: File): Promise<ExportFile> {
    return new Promise((resolve, reject) => {
       const reader = new FileReader();
 
@@ -851,13 +807,12 @@ export function importFromFile(file: File, accepts: (fileType: ExportableItemTyp
 
             const parsedData = JSON.parse(result);
 
-            if (!parsedData.fileType || !parsedData.content) {
+            if (!parsedData.fileType || !parsedData.content || typeof parsedData.content !== 'object') {
                throw new Error('Invalid file format: Missing required properties.');
             }
 
             // Checked before the embedded assets are stored, so a refused file writes nothing.
-            assertCompatibleFile(parsedData);
-            if (!accepts(parsedData.fileType)) throw new Error(`Files of type ${parsedData.fileType} are not taken here.`);
+            assertCompatibleFile(parsedData, await hasMaps(parsedData.fileType));
 
             const file = parsedData as ExportFile;
             if (file.assets) await rehydrateEmbeddedAssets(file.assets);
