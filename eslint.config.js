@@ -194,6 +194,13 @@ export default defineConfig([
       'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
     },
   },
+  // Mist: one primitive per file.
+  {
+    files: ['src/components/mist/**/*.{ts,tsx}'],
+    rules: {
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+    },
+  },
   // Same guard for the element-window module: the host, its window and bodies, the open-set logic, and the
   // hooks stay small.
   {

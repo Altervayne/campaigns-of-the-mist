@@ -6,8 +6,17 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 
 // -- Component Imports --
+import { MistBank } from '@/components/mist/MistBank';
+import type { MistLayer } from '@/components/mist/MistBank';
 import { TabTypeChooser } from '@/components/molecules/TabTypeChooser';
 import { Scroller } from '@/components/ui/Scroller';
+
+/** Slow enough to read as weather rather than motion. */
+const MIST_LAYERS: readonly MistLayer[] = [
+   { edge: 0.3, rest: 0.16, top: 135, rise: 150, seconds: 200, blur: 3 },
+   { edge: 0.3, rest: 0.16, top: 230, rise: 140, seconds: 160, blur: 1 },
+   { edge: 0.32, rest: 0.18, top: 320, rise: 120, seconds: 230 },
+];
 
 const MainMenu: React.FC = () => {
    const { t } = useTranslation();
@@ -45,7 +54,7 @@ const MainMenu: React.FC = () => {
             className="relative z-10 flex w-full max-w-6xl flex-col items-center gap-10 p-8 pt-12"
          >
             {/* Header */}
-            <div className="flex flex-col items-center gap-6 text-center">
+            <div className="flex w-full flex-col items-center gap-6 text-center">
                {/* Wordmark banner, masked so it takes the theme foreground colour and reads on any theme. */}
                <motion.div
                   initial={{ scale: 0.95, opacity: 0 }}
@@ -85,43 +94,7 @@ const MainMenu: React.FC = () => {
 
        {/* Mist: stuck to the bottom of the scrollport so it stays in view at any scroll depth. */}
        <div className="pointer-events-none sticky bottom-0 z-0 h-0 w-full">
-          <div className="absolute bottom-0 left-0 right-0 h-[34rem] overflow-hidden">
-             {/* Wave Layer 1 - Bottom */}
-             <motion.div
-                className="absolute bottom-0 left-0 right-0 h-[34rem] opacity-[0.12]"
-                initial={{ x: 0 }}
-                animate={{ x: [-20, 20, -20] }}
-                transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-             >
-                <svg className="absolute bottom-0 w-[110%] h-full -left-[5%]" preserveAspectRatio="none" viewBox="0 0 1200 120">
-                   <path d="M0,50 C300,80 400,20 600,50 C800,80 900,20 1200,50 L1200,120 L0,120 Z" fill="currentColor" className="text-muted-foreground" />
-                </svg>
-             </motion.div>
-
-             {/* Wave Layer 2 - Middle */}
-             <motion.div
-                className="absolute bottom-0 left-0 right-0 h-[28rem] opacity-[0.09]"
-                initial={{ x: 0 }}
-                animate={{ x: [20, -20, 20] }}
-                transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
-             >
-                <svg className="absolute bottom-0 w-[110%] h-full -left-[5%]" preserveAspectRatio="none" viewBox="0 0 1200 120">
-                   <path d="M0,60 C250,90 450,30 650,60 C850,90 1000,30 1200,60 L1200,120 L0,120 Z" fill="currentColor" className="text-muted-foreground/70" />
-                </svg>
-             </motion.div>
-
-             {/* Wave Layer 3 - Top */}
-             <motion.div
-                className="absolute bottom-0 left-0 right-0 h-[22rem] opacity-[0.06]"
-                initial={{ x: 0 }}
-                animate={{ x: [-15, 15, -15] }}
-                transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-             >
-                <svg className="absolute bottom-0 w-[110%] h-full -left-[5%]" preserveAspectRatio="none" viewBox="0 0 1200 120">
-                   <path d="M0,70 C200,100 500,40 700,70 C900,100 1050,40 1200,70 L1200,120 L0,120 Z" fill="currentColor" className="text-muted-foreground/50" />
-                </svg>
-             </motion.div>
-          </div>
+          <MistBank seed={2} layers={MIST_LAYERS} fade={200} className="top-auto h-[34rem]" />
        </div>
 
        {/* Scroll cue: a soft shadow along the bottom edge while more content sits below the fold. */}
