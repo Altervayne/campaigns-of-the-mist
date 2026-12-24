@@ -342,6 +342,36 @@ describe('full backup blob stores', () => {
       expect(await drawerDatabase.pdfAssets.count()).toBe(0);
    });
 
+   it('keeps the pdf files on this device, and the pdfs of the backup that use them', async () => {
+      const { pdfHash } = await seedBlobStores();
+      const savedPdf = (id: string, assetHash: string): DrawerItemRecord => ({
+         id, name: id, parentFolderId: 'root', order: 0, game: 'NEUTRAL', type: 'PDF', createdAt: 1, updatedAt: 1,
+         content: { id: `doc-${id}`, title: id, assetHash, coverAssetHash: null, pageCount: 1 },
+      });
+      await drawerDatabase.items.bulkAdd([savedPdf('here', pdfHash), savedPdf('elsewhere', 'f'.repeat(64))]);
+      const fileText = JSON.stringify(await buildFullBackup());
+
+      await applyFullBackup(parseFullBackup(fileText));
+
+      const asset = await drawerDatabase.pdfAssets.get(pdfHash);
+      expect(Array.from(new Uint8Array(await asset!.blob.arrayBuffer()))).toEqual(Array.from(PDF_BYTES));
+      expect((await drawerDatabase.pdfDocs.get('pdf-1'))!.assetHash).toBe(pdfHash);
+      expect((await drawerDatabase.items.get('here'))!.content).toMatchObject({ assetHash: pdfHash });
+      expect((await drawerDatabase.items.get('elsewhere'))!.content).toMatchObject({ assetHash: null, title: 'elsewhere' });
+   });
+
+   it('asks for the file of a saved pdf on a device that does not have it', async () => {
+      const { pdfHash } = await seedBlobStores();
+      await drawerDatabase.items.add({
+         id: 'saved', name: 'Rulebook', parentFolderId: 'root', order: 0, game: 'NEUTRAL', type: 'PDF', createdAt: 1, updatedAt: 1,
+         content: { id: 'pdf-1', title: 'Rulebook', assetHash: pdfHash, coverAssetHash: null, pageCount: 12 },
+      });
+      const fileText = JSON.stringify(await buildFullBackup());
+      await wipeAll();
+      await applyFullBackup(parseFullBackup(fileText));
+      expect((await drawerDatabase.items.get('saved'))!.content).toMatchObject({ assetHash: null, pageCount: 12 });
+   });
+
    it('tolerates an old backup whose map/pdf blob rows are corrupt `{}` (no throw, map simply has no image)', async () => {
       // An old file: mapAssets/mapTiles/pdfAssets as RAW rows with empty-object blobs, plus a referencing map.
       const tileset: MapTileset = { tileSize: 2048, cols: 5, rows: 3, overview: { width: 4096, height: 2731 }, status: 'ready' };

@@ -1911,9 +1911,11 @@
       "backup": {
          "label": "Sauvegarde",
          "description": "Une sauvegarde capture toute votre application dans un seul fichier. La restauration remplace tout sur cet appareil.",
+         "pdfNote": "[TO COMPLETE]",
          "exportButton": "Exporter une Sauvegarde",
          "restoreDialog": {
             "description": "Ceci remplace TOUTES les données actuelles de cet appareil par le contenu du fichier de sauvegarde. Exportez d'abord une sauvegarde si vous avez un doute.",
+            "pdfNote": "[TO COMPLETE]",
             "confirm": "Oui, tout remplacer"
          }
       },

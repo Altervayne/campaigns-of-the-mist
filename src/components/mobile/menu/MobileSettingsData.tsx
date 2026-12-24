@@ -115,7 +115,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 					<span className="flex-1 text-left truncate">{t('Common.restoreFromBackup')}</span>
 					<ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
 				</Button>
-				<p className="text-xs text-muted-foreground">{t('SettingsDialog.backup.description')}</p>
+				<p className="text-xs text-muted-foreground">{t('SettingsDialog.backup.description')} {t('SettingsDialog.backup.pdfNote')}</p>
 				<input ref={restoreInputRef} type="file" accept={ACCEPT_BACKUP_RESTORE} onChange={onRestoreFileChange} className="hidden" />
 			</div>
 
@@ -205,7 +205,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 				onOpenChange={setIsRestoreBackupDialogOpen}
 				onConfirm={handleConfirmRestore}
 				title={t('Common.restoreFromBackup')}
-				description={t('SettingsDialog.backup.restoreDialog.description')}
+				description={`${t('SettingsDialog.backup.restoreDialog.description')} ${t('SettingsDialog.backup.restoreDialog.pdfNote')}`}
 				confirmationText="REPLACE ALL MY DATA"
 				confirmButtonText={t('SettingsDialog.backup.restoreDialog.confirm')}
 			/>

@@ -1910,10 +1910,12 @@
       },
       "backup": {
          "label": "Backup",
-         "description": "A backup captures your entire app in one file. Restoring replaces everything on this device.",
+         "description": "A backup captures your app in one file. Restoring replaces everything on this device.",
+         "pdfNote": "PDF files are not included, only their names, covers and notes. Keep your own copies.",
          "exportButton": "Export a Backup",
          "restoreDialog": {
             "description": "This replaces ALL current data on this device with the contents of the backup file. Export a backup first if you're unsure.",
+            "pdfNote": "PDF files are not in the backup. Those on this device stay if the backup uses them. Any others will ask for their file.",
             "confirm": "Yes, replace everything"
          }
       },

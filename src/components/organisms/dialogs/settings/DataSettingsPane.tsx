@@ -159,7 +159,7 @@ export function DataSettingsPane() {
                      <Upload className="mr-2 h-4 w-4 shrink-0" />
                      <span className="truncate">{t('Common.restoreFromBackup')}</span>
                   </Button>
-                  <p className="text-xs text-muted-foreground">{t('SettingsDialog.backup.description')}</p>
+                  <p className="text-xs text-muted-foreground">{t('SettingsDialog.backup.description')} {t('SettingsDialog.backup.pdfNote')}</p>
                   <input ref={restoreInputRef} type="file" accept={ACCEPT_BACKUP_RESTORE} onChange={onRestoreFileChange} className="hidden" />
                </div>
             </div>
@@ -263,7 +263,7 @@ export function DataSettingsPane() {
             onOpenChange={setIsRestoreBackupDialogOpen}
             onConfirm={handleConfirmRestore}
             title={t('Common.restoreFromBackup')}
-            description={t('SettingsDialog.backup.restoreDialog.description')}
+            description={`${t('SettingsDialog.backup.restoreDialog.description')} ${t('SettingsDialog.backup.restoreDialog.pdfNote')}`}
             confirmationText="REPLACE ALL MY DATA"
             confirmButtonText={t('SettingsDialog.backup.restoreDialog.confirm')}
          />

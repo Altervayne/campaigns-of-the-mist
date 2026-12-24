@@ -9,12 +9,14 @@ import { RECENT_COLORS_KEY } from '@/lib/recentColors';
 import { sumBase64 } from '@/lib/keptFiles/embeddedFileLimit';
 import { buildKeptFileRows, namesLeftOutOfBackup, readKeptFileRows } from '@/lib/keptFiles/keptFileBackup';
 import { putKeptFiles } from '@/lib/keptFiles/keptFileRepository';
+import { listPdfFilesHere, restorePdfItem, restorePdfRow } from './restorePdfs';
 
 // -- Type Imports --
 import type { AssetRecord } from '@/lib/assets/assetRecords';
 import type { MapAssetRecord } from '@/lib/maps/mapAssetRecords';
 import type { MapNode } from '@/lib/types/map';
 import type { PdfRecord } from '@/lib/pdf/pdfRecords';
+import type { DrawerItemRecord } from '@/lib/drawer/drawerRecords';
 
 /*
  * Full app backup: one self-contained file capturing the ENTIRE app state, and the restore that
@@ -27,8 +29,8 @@ import type { PdfRecord } from '@/lib/pdf/pdfRecords';
  * fails loudly if a future one is neither.
  *   - base64'd (round-trip the bytes): `assets` (shared images), `mapAssets` (map source images) and
  *     `keptFiles` (files kept as is, maybe the only copy; those that do not fit are left out and named).
- *   - excluded: `mapTiles` (derived from the map source, regenerated on open) and `pdfAssets` (large; PDF
- *     bytes are not archived - a restored PDF degrades to its "needs file" placeholder).
+ *   - excluded: `mapTiles` (derived from the map source, regenerated on open) and `pdfAssets` (large; not
+ *     archived, so a restore leaves the ones on the device alone - see `restorePdfs`).
  * Every other store is captured as plain JSON. `meta` is also excluded - it holds migration bookkeeping that
  * is origin-specific and wrong on a restored device. localStorage is a fixed closed set of durable keys (app
  * settings incl. custom themes, the open-tabs workspace, recent colors, and the chosen language); everything
@@ -50,8 +52,11 @@ const KEPT_FILES_TABLE = 'keptFiles';
 /** The map-node store; restored with every oversized node's tileset reset to `pending` so tiles regenerate from the restored source. */
 const MAPS_TABLE = 'maps';
 
-/** The working-PDF store; restored as byteless placeholders (`assetHash: null`) since `pdfAssets` bytes are never archived. */
+/** The working-PDF store and the drawer items: a restored pdf keeps its file only when that is on this device. */
 const PDF_DOCS_TABLE = 'pdfDocs';
+const ITEMS_TABLE = 'items';
+/** The pdf files. A restore never clears them: the backup cannot bring them back. */
+const PDF_ASSETS_TABLE = 'pdfAssets';
 
 /** Blob stores base64'd into the file and rehydrated through their re-store path (never raw `bulkAdd`, which loses the re-hash). */
 export const BASE64_BLOB_TABLES: readonly string[] = [ASSETS_TABLE, MAP_ASSETS_TABLE, KEPT_FILES_TABLE];
@@ -249,22 +254,16 @@ function resetMapTilesetStatus(node: MapNode): MapNode {
    return node.tileset ? { ...node, tileset: { ...node.tileset, status: 'pending' } } : node;
 }
 
-/** Points a restored PDF at no bytes (`assetHash: null`) so it reads as a "needs file" placeholder; its cover rides the `assets` store. */
-function toPdfPlaceholderRow(row: PdfRecord): PdfRecord {
-   return { ...row, assetHash: null };
-}
-
 /**
- * REPLACES all app data with the backup: clears every non-`meta` store and restores each verbatim (ids
+ * REPLACES all app data with the backup: clears every non-`meta` store but the pdf files, restores each verbatim (ids
  * preserved, so every cross-table reference holds), base64 blob stores last through their re-hash rehydrate
  * path, then rewrites the durable localStorage keys - Dexie first, so boot reads a workspace whose rows
- * already exist. The caller reloads afterwards; live zustand stores are not hot-swapped. Operates on the open
- * singleton connection (clear + bulkAdd), never a delete-and-reopen.
+ * already exist. The caller reloads afterwards; live stores are not hot-swapped. Never a delete-and-reopen.
  *
- * Two stores are transformed on the way in: map nodes get their tileset reset to `pending` (tiles are derived
- * and regenerate from the restored source), and PDFs restore as byteless placeholders (`pdfAssets` are not
- * archived). The base64 stores and the excluded blob stores are skipped by `bulkAdd` - the former restore
- * through their rehydrate path, the latter are cleared and left empty, dropping any old backup's corrupt rows.
+ * Two things are transformed on the way in: map nodes get their tileset reset to `pending` (tiles are derived
+ * and regenerate from the restored source), and PDFs whose file is not on this device become placeholders. The
+ * base64 stores and the excluded blob stores are skipped by `bulkAdd` - the former restore through their
+ * rehydrate path, the latter take nothing from the file, which drops any old backup's corrupt rows.
  */
 export async function applyFullBackup(backup: FullBackupFile): Promise<void> {
    const targetTables = nonMetaTables();
@@ -276,14 +275,16 @@ export async function applyFullBackup(backup: FullBackupFile): Promise<void> {
    // Clear everything and restore the plain-JSON stores in one transaction; the image stores restore
    // after (their rehydrate path opens its own write transactions).
    await drawerDatabase.transaction('rw', targetTables, async () => {
-      for (const table of targetTables) await table.clear();
+      const pdfFilesHere = await listPdfFilesHere();
+      for (const table of targetTables) if (table.name !== PDF_ASSETS_TABLE) await table.clear();
       await putKeptFiles(keptFiles);
       for (const table of targetTables) {
          if (skipBulkAdd.has(table.name)) continue;
          const rows = backup.indexeddb[table.name];
          if (!rows || rows.length === 0) continue;
          if (table.name === MAPS_TABLE) await table.bulkAdd((rows as MapNode[]).map(resetMapTilesetStatus));
-         else if (table.name === PDF_DOCS_TABLE) await table.bulkAdd((rows as PdfRecord[]).map(toPdfPlaceholderRow));
+         else if (table.name === PDF_DOCS_TABLE) await table.bulkAdd((rows as PdfRecord[]).map((row) => restorePdfRow(row, pdfFilesHere)));
+         else if (table.name === ITEMS_TABLE) await table.bulkAdd((rows as DrawerItemRecord[]).map((item) => restorePdfItem(item, pdfFilesHere)));
          else await table.bulkAdd(rows);
       }
    });
