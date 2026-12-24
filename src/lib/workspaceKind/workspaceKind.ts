@@ -2,6 +2,8 @@
 import type { OpenTab, TabType, useTabManagerActions } from '@/lib/character/tabManagerStore';
 import type { WindowOwnerName } from '@/lib/elementWindow/elementWindowToasts';
 import type { UndoTarget } from '@/lib/elementWindow/elementWindowUndo';
+import type { LinkMetadata } from '@/lib/portals/linkMetadata';
+import type { OpenEntityDeps } from '@/lib/portals/openEntityTab';
 import type { WorkspaceContribution } from './contributions';
 
 /*
@@ -45,6 +47,14 @@ export interface WorkspaceKind {
    open: (id: string, show: (label?: TabLabel) => void) => Promise<void>;
    /** Finds a closed item by id, working row first, then drawer copy. `null` when neither exists. */
    findStored: (id: string) => Promise<StoredCopy | null>;
+
+   // -- Links --
+   /** Names the target of a link. Absent when its drawer item does. */
+   loadLinkMetadata?: (id: string, pin?: string) => Promise<LinkMetadata>;
+   /** Follows a link in full. Absent when its id is that of the tab, which the caller then focuses or reopens. */
+   openLink?: (id: string, pin: string | undefined, deps: OpenEntityDeps) => Promise<void>;
+   /** Shows `page` in the active instance, just opened from a link. */
+   showPage?: (page: number) => void;
 
    // -- Live instance --
    /**

@@ -18,10 +18,9 @@
 import { getItem, findEntityDrawerItem } from '@/lib/drawer/drawerRepository';
 import { getBoard } from '@/lib/board/boardRepository';
 import { getNote } from '@/lib/notes/noteRepository';
-import { getMap } from '@/lib/maps/mapRepository';
-import { getPin } from '@/lib/maps/mapPinRepository';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
 import { isDemoId } from '@/lib/tutorial/demo/demoSentinels';
+import { getWorkspaceKind } from '@/lib/workspaceKind/registry';
 
 // -- Type Imports --
 import type { LinkTarget } from './linkTarget';
@@ -95,32 +94,23 @@ async function resolveDemoEntity(target: Extract<LinkTarget, { kind: 'entity' }>
 }
 
 /**
- * Reads a map link's metadata from the map repositories (maps are NOT drawer aggregates). The `id` is a tree
- * NODE; a missing node is a confirmed miss. When a POI is addressed, the label reads `node — pin` (a resolvable
- * pin), else the node name alone; an unresolvable pin degrades to the node name, never a miss (the node exists).
+ * Reads the drawer to build an entity/element target's metadata; a missing row resolves to a confirmed miss,
+ * except for a kind this build does not have: a dead link offers to point it at something else.
  */
-async function loadMapMetadata(target: Extract<LinkTarget, { kind: 'entity' }>): Promise<LinkMetadata> {
-   const node = await getMap(target.id);
-   if (!node) return { exists: false };
-   if (!target.pin) return { exists: true, displayName: node.name };
-   const pin = await getPin(target.pin);
-   const pinName = pin && pin.kind === 'poi' ? pin.name : undefined;
-   return { exists: true, displayName: pinName ? `${node.name} — ${pinName}` : node.name };
-}
-
-/** Reads the drawer to build an entity/element target's metadata; a missing row resolves to a confirmed miss. */
 async function loadFromDrawer(target: LinkTarget): Promise<LinkMetadata> {
    if (target.kind === 'element') {
       const record = await getItem(target.drawerItemId);
       return record ? { exists: true, displayName: record.name, itemType: record.type, drawerItemId: record.id } : { exists: false };
    }
    if (target.kind === 'entity') {
-      // A map resolves against the map repos, never the drawer.
-      if (target.entity === 'map') return loadMapMetadata(target);
+      const kind = getWorkspaceKind(target.entity);
+      if (kind?.loadLinkMetadata) return kind.loadLinkMetadata(target.id, target.pin);
+      // A map is never found in the drawer by its node id.
+      if (target.entity === 'map') return { exists: true };
       const demo = await resolveDemoEntity(target);
       if (demo) return demo;
       const record = await findEntityDrawerItem(target.entity, target.id);
-      return record ? { exists: true, displayName: record.name, itemType: ENTITY_ITEM_TYPE[target.entity], drawerItemId: record.id } : { exists: false };
+      return record ? { exists: true, displayName: record.name, itemType: ENTITY_ITEM_TYPE[target.entity], drawerItemId: record.id } : { exists: !kind };
    }
    return { exists: false };
 }

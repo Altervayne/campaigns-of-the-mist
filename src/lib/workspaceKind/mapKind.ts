@@ -3,6 +3,8 @@ import { activeEngineForRouting, useMapStore } from '@/lib/stores/mapStore';
 
 // -- Repository Imports --
 import { createMap, getMap } from '@/lib/maps/mapRepository';
+import { loadMapLinkMetadata } from '@/lib/maps/mapLinkMetadata';
+import { openMapTarget } from '@/lib/maps/openMapTarget';
 import { deleteMapSubtree } from '@/lib/maps/mapCascade';
 import { reconcileMapItemOnPark, reloadDrawerIfOpen } from '@/lib/maps/mapDrawerItem';
 import { getMapItemIdMap } from '@/lib/drawer/drawerRepository';
@@ -50,6 +52,10 @@ export const mapKind = {
       if (map) show({ title: map.name });
    },
    findStored: async (id) => ((await getMap(id)) ? { reopen: (actions) => actions.openMapTab(id) } : null),
+
+   // A link's id is a tree NODE, not the tab key: the open resolves the root, focuses its tab, then jumps.
+   loadLinkMetadata: loadMapLinkMetadata,
+   openLink: openMapTarget,
 
    hydrate: async (id) => (await getMap(id)) !== undefined,
    load: async () => {},

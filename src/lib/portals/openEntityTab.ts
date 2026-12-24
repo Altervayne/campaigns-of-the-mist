@@ -1,6 +1,4 @@
-// -- Repository Imports --
-import { getActivePdfStore } from '@/lib/pdf/pdfStoreRegistry';
-import { openMapTarget } from '@/lib/maps/openMapTarget';
+// -- Store and Registry Imports --
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { getWorkspaceKind } from '@/lib/workspaceKind/registry';
 
@@ -42,11 +40,7 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
    const kind = getWorkspaceKind(entity);
    if (!kind) return deps.onMissing();
 
-   if (entity === 'map') {
-      // A map `id` is a tree NODE, not the tab key; the map open resolves the root, focuses its tab, then jumps.
-      await openMapTarget(id, pin, deps);
-      return;
-   }
+   if (kind.openLink) return kind.openLink(id, pin, deps);
 
    // An open tab is focused without a lookup, so its edits are never re-imported over.
    let stored: StoredCopy | null = null;
@@ -64,6 +58,6 @@ export async function openEntityTab(entity: LinkEntity, id: string, deps: OpenEn
    }
 
    // A page link jumps the now-active reader; a bare link leaves it where it is.
-   if (entity === 'pdf' && page) getActivePdfStore()?.getState().actions.requestPage(page);
+   if (page) kind.showPage?.(page);
    deps.onNavigated?.();
 }

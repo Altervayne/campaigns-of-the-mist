@@ -52,6 +52,8 @@ export const pdfKind = {
       };
    },
 
+   showPage: (page) => void getActivePdfStore()?.getState().actions.requestPage(page),
+
    hydrate,
    load: async (id) => void (await hydrate(id)),
    ensureInstance: (id) => void getOrCreatePdfInstance(id),

@@ -7,7 +7,9 @@ import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 import { importBoard, loadBoard } from '@/lib/board/boardRepository';
 import { saveCharacter } from '@/lib/character/characterRepository';
 import { disposeInstance, getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
+import { createPoi } from '@/lib/maps/mapPinRepository';
 import { getNote, importNote } from '@/lib/notes/noteRepository';
+import { useMapStore } from '@/lib/stores/mapStore';
 import { getPdf, importPdf } from '@/lib/pdf/pdfRepository';
 import { disposePdfInstance, getPdfInstanceIds, peekPdfInstance } from '@/lib/pdf/pdfStoreRegistry';
 import { useTabManagerStore } from '@/lib/character/tabManagerStore';
@@ -19,7 +21,7 @@ import type { Character } from '@/lib/types/character';
 import type { PdfDocument } from '@/lib/types/pdf';
 import type { OpenEntityDeps } from './openEntityTab';
 
-/* Following a link to a note, a board, a character, or a pdf: focus an open tab, reopen a closed item, report a dead one. */
+/* Following a link to a note, a board, a character, a pdf, or a map: focus an open tab, reopen a closed item, report a dead one. */
 
 const makeDeps = () => {
    const calls: string[] = [];
@@ -212,5 +214,36 @@ describe('a link to a pdf', () => {
       await openEntityTab('pdf', 'gone', deps, 2);
       expect(deps.onMissing).toHaveBeenCalledOnce();
       expect(calls).toEqual([]);
+   });
+});
+
+describe('a link to a map', () => {
+   const node = (id: string, parentMapId: string | null) => ({ id, parentMapId, name: id, imageAssetHash: null, dims: null, viewport: null, order: 0, createdAt: 1, updatedAt: 1 });
+   const follow = async (id: string, pin?: string) => {
+      const deps = { actions: useTabManagerStore.getState().actions, onMissing: vi.fn(), onNavigated: vi.fn() };
+      await openEntityTab('map', id, deps, undefined, pin);
+      return deps;
+   };
+
+   beforeEach(async () => {
+      await Promise.all([drawerDatabase.maps.clear(), drawerDatabase.mapPins.clear()]);
+      await drawerDatabase.maps.bulkPut([node('root', null), node('cellar', 'root')]);
+   });
+   afterEach(() => useMapStore.getState().actions.point(null));
+
+   it('opens the tab of its tree, at the linked node, with the linked place selected', async () => {
+      const poi = await createPoi({ mapId: 'cellar', x: 3, y: 4, name: 'Barrel' });
+      const { onMissing, onNavigated } = await follow('cellar', poi.id);
+      expect(useTabManagerStore.getState()).toMatchObject({ activeTabId: 'root', openTabs: [{ id: 'root', type: 'map' }] });
+      expect(useMapStore.getState()).toMatchObject({ nav: { currentNodeId: 'cellar' }, selectedPinId: poi.id });
+      expect(onNavigated).toHaveBeenCalledOnce();
+      expect(onMissing).not.toHaveBeenCalled();
+   });
+
+   it('reports a node that no longer exists', async () => {
+      const { onMissing, onNavigated } = await follow('gone');
+      expect(onMissing).toHaveBeenCalledOnce();
+      expect(onNavigated).not.toHaveBeenCalled();
+      expect(useTabManagerStore.getState().openTabs).toEqual([]);
    });
 });
