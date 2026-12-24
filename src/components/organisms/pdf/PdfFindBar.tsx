@@ -93,7 +93,7 @@ export function PdfFindBar({ navPanelOpen, commentsPanelOpen, query, status, sca
                         onClose();
                      }
                   }}
-                  className="w-56 rounded border border-border bg-muted px-2 py-1 text-sm outline-none focus:border-ring"
+                  className="w-56 rounded border border-field bg-muted px-2 py-1 text-sm outline-none focus:border-ring"
                />
                <span className="min-w-16 shrink-0 whitespace-nowrap px-0.5 text-center text-xs tabular-nums text-muted-foreground">{statusText}</span>
                <Divider />

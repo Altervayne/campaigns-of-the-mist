@@ -66,7 +66,7 @@ export function MapRegionExtractDialog({ regionLabel, activeMapId, onExtract, on
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } }}
-                  className="w-full rounded-sm border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
+                  className="w-full rounded-sm border border-field bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
                />
             </label>
 

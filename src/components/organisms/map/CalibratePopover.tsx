@@ -57,7 +57,7 @@ export function CalibratePopover({ style, onConfirm, onCancel }: CalibratePopove
                   onKeyDown={(event) => { if (event.key === 'Enter') confirm(); }}
                   placeholder={t('MapView.scale.lengthPlaceholder')}
                   aria-label={t('MapView.scale.lengthLabel')}
-                  className="h-8 rounded-sm border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-8 rounded-sm border border-field bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                />
             </label>
 
@@ -70,7 +70,7 @@ export function CalibratePopover({ style, onConfirm, onCancel }: CalibratePopove
                   onKeyDown={(event) => { if (event.key === 'Enter') confirm(); }}
                   placeholder={t('MapView.scale.unitPlaceholder')}
                   aria-label={t('MapView.scale.unitLabel')}
-                  className="h-8 rounded-sm border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-8 rounded-sm border border-field bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                />
             </label>
 

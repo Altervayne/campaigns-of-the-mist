@@ -62,7 +62,7 @@ export function CommandPopover({ triggerLabel, placeholder, applyLabel, errorLab
                   className={cn(
                      'min-w-0 flex-1 rounded border bg-transparent px-1.5 py-1 font-mono text-xs outline-none placeholder:font-sans placeholder:text-muted-foreground/60',
                      isMobile && 'py-2 text-sm',
-                     error ? 'border-destructive' : 'border-border',
+                     error ? 'border-destructive' : 'border-field',
                   )}
                />
                <button

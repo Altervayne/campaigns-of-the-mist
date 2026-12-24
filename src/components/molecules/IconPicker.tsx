@@ -28,7 +28,7 @@ export function IconPicker({ value, onPick }: { value: string; onPick: (name: st
             value={search}
             placeholder={t('BoardView.portalIconSearch')}
             onChange={(event) => setSearch(event.target.value)}
-            className="rounded-sm border border-border bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            className="rounded-sm border border-field bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
          />
          {filtered.length === 0 ? (
             <div className="px-2 py-6 text-center text-sm text-muted-foreground">{t('BoardView.portalNoIcons')}</div>

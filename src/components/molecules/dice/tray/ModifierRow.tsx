@@ -61,7 +61,7 @@ export function ModifierRow({
             onPointerDown={stopDrag}
             placeholder={placeholder}
             className={cn(
-               'min-w-0 flex-1 rounded border border-border bg-transparent px-1.5 py-0.5 text-xs outline-none placeholder:text-muted-foreground/60',
+               'min-w-0 flex-1 rounded border border-field bg-transparent px-1.5 py-0.5 text-xs outline-none placeholder:text-muted-foreground/60',
                isMobile && 'h-9 px-2 text-sm',
             )}
          />

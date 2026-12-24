@@ -130,7 +130,7 @@ export function RollTableEntryRow({
                   onFocus={onFieldFocus}
                   onBlur={handleEndBlur}
                   onPointerDown={stopDrag}
-                  className="w-9 rounded border border-border bg-transparent px-1 py-1 text-center text-foreground outline-none focus:border-primary"
+                  className="w-9 rounded border border-field bg-transparent px-1 py-1 text-center text-foreground outline-none focus:border-primary"
                />
             </div>
          ) : (
@@ -144,7 +144,7 @@ export function RollTableEntryRow({
                   onFocus={onFieldFocus}
                   onBlur={handleWeightBlur}
                   onPointerDown={stopDrag}
-                  className="w-10 shrink-0 rounded border border-border bg-transparent px-1 py-1 text-center text-xs tabular-nums outline-none focus:border-primary"
+                  className="w-10 shrink-0 rounded border border-field bg-transparent px-1 py-1 text-center text-xs tabular-nums outline-none focus:border-primary"
                />
                {display === 'percent' && hint !== undefined && (
                   <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{hint}</span>
@@ -159,7 +159,7 @@ export function RollTableEntryRow({
             onBlur={onCommit}
             onPointerDown={stopDrag}
             placeholder={textPlaceholder}
-            className="min-w-0 flex-1 rounded border border-border bg-transparent px-1.5 py-1 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-primary"
+            className="min-w-0 flex-1 rounded border border-field bg-transparent px-1.5 py-1 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-primary"
          />
          <div className="flex shrink-0 flex-col">
             <button

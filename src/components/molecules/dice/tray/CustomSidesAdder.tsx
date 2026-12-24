@@ -27,7 +27,7 @@ export function CustomSidesAdder({ placeholder, addLabel, onAdd, isMobile = fals
             onChange={(event) => setRaw(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } }}
             placeholder={placeholder}
-            className={cn('w-16 rounded border border-border bg-transparent px-1.5 py-0.5 text-xs outline-none placeholder:text-muted-foreground/60', isMobile && 'w-20 px-2 py-1.5 text-sm')}
+            className={cn('w-16 rounded border border-field bg-transparent px-1.5 py-0.5 text-xs outline-none placeholder:text-muted-foreground/60', isMobile && 'w-20 px-2 py-1.5 text-sm')}
          />
          <button
             type="button"

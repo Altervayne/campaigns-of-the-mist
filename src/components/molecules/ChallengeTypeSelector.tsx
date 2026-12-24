@@ -33,8 +33,8 @@ const VARIANT_SKINS: Record<ChallengeTypeSelectorVariant, {
       selected: 'border-primary bg-primary text-primary-foreground',
       unselected: 'border-border hover:border-foreground',
       chip: 'border-primary bg-primary text-primary-foreground',
-      input: 'h-8 w-full min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-      addButton: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
+      input: 'h-8 w-full min-w-0 flex-1 rounded-md border border-field bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+      addButton: 'border border-line bg-background hover:bg-accent hover:text-accent-foreground',
    },
    card: {
       selected: 'border-card-accent bg-card-accent text-card-paper-bg',

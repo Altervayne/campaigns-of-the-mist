@@ -52,7 +52,7 @@ export function PdfLinkStep({ source, fill, onPick, onBack }: LinkPickerStepProp
             <div className="flex items-center gap-2 px-2 py-1.5">
                <span className="shrink-0 text-xs font-medium text-muted-foreground">{t('NoteView.linkPicker.pdfPage.pageLabel')}</span>
                {/* A bespoke stepper, not a native number input - no OS spinner chrome. */}
-               <div className="flex min-w-0 flex-1 items-center rounded-md border border-border focus-within:border-primary">
+               <div className="flex min-w-0 flex-1 items-center rounded-md border border-field focus-within:border-primary">
                   <button
                      type="button"
                      aria-label={t('NoteView.linkPicker.pdfPage.decrement')}

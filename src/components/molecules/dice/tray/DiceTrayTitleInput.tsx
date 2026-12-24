@@ -47,7 +47,7 @@ export function DiceTrayTitleInput({
          onPointerDown={stopDrag}
          placeholder={placeholder}
          className={cn(
-            'shrink-0 border-b border-border bg-transparent px-2 py-1.5 text-sm font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground/60',
+            'shrink-0 border-b border-field bg-transparent px-2 py-1.5 text-sm font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground/60',
             editable ? 'pointer-events-auto' : 'pointer-events-none',
          )}
       />

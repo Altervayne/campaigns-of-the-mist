@@ -133,7 +133,7 @@ function TextureScaleSlider({ scale, onInput, onCommit }: { scale: number; onInp
                   onBlur={commitText}
                   onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
                   aria-label={t('MapView.region.textureScaleLabel')}
-                  className="w-14 rounded-sm border border-border bg-transparent px-1.5 py-0.5 text-right text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  className="w-14 rounded-sm border border-field bg-transparent px-1.5 py-0.5 text-right text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                />
                <span className="text-sm text-muted-foreground">×</span>
             </div>

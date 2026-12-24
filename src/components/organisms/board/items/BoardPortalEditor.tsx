@@ -308,7 +308,7 @@ export function BoardPortalEditor({ content, onCommitStyle, onToggleShowTags, on
                      placeholder={t('BoardView.portalLabelPlaceholder')}
                      onChange={(event) => setLabel(event.target.value)}
                      onBlur={commitLabel}
-                     className="max-h-40 min-h-[5.75rem] resize-none rounded-sm border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                     className="max-h-40 min-h-[5.75rem] resize-none rounded-sm border border-field bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                   />
                </label>
                {isComposedKind(mode) && (

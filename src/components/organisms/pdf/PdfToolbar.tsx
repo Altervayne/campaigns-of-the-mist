@@ -202,7 +202,7 @@ function PageInput({ current, total, onJump }: { current: number; total: number;
                   event.currentTarget.blur();
                }
             }}
-            className="w-8 rounded border border-border bg-muted px-1 py-0.5 text-center tabular-nums outline-none focus:border-ring"
+            className="w-8 rounded border border-field bg-muted px-1 py-0.5 text-center tabular-nums outline-none focus:border-ring"
          />
          <span className="text-muted-foreground">{t('PdfView.pageTotal', { total })}</span>
       </div>

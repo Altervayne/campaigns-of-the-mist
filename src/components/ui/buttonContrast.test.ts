@@ -61,7 +61,7 @@ const SURFACES = ['background', 'card', 'popover'];
 // Rest, hover and pressed, as the foreground share of the derived tints.
 const STATES = [0, 0.07, 0.13];
 
-describe('button contrast in the preset themes', () => {
+describe('control contrast in the preset themes', () => {
    it('covers the four presets in both modes', () => {
       expect(themes).toHaveLength(8);
    });
@@ -76,6 +76,15 @@ describe('button contrast in the preset themes', () => {
          for (const tint of STATES) {
             expect(ratio(danger, mix(tokens.foreground, tokens[surface], tint))).toBeGreaterThanOrEqual(AA_CONTRAST_FLOOR);
          }
+      }
+   });
+
+   it.each(themes)('keeps a field edge visible on every surface: $name', ({ tokens }) => {
+      const share = css.match(/--color-field:\s*var\(--field-edge, color-mix\(in srgb, var\(--border\) (\d+)%, var\(--muted-foreground\)\)\);/);
+      if (!share) throw new Error('field mix not found');
+      const edge = mix(tokens.border, tokens['muted-foreground'], Number(share[1]) / 100);
+      for (const surface of [...SURFACES, 'muted']) {
+         expect(ratio(edge, tokens[surface])).toBeGreaterThanOrEqual(3);
       }
    });
 

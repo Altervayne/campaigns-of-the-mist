@@ -38,6 +38,8 @@
 
    /* Derived from the theme tokens, never stored, so every custom theme has them. */
    --color-line:                    color-mix(in srgb, var(--border) 78%, var(--muted-foreground));
+   /* The edge of a field: 3:1 or more on every surface. */
+   --color-field:                   var(--field-edge, color-mix(in srgb, var(--border) 20%, var(--muted-foreground)));
    --color-hover:                   var(--hover-tint, color-mix(in srgb, var(--foreground) 7%, transparent));
    --color-pressed:                 var(--press-tint, color-mix(in srgb, var(--foreground) 13%, transparent));
    --color-danger:                  var(--danger-ink, var(--danger-mix, color-mix(in oklab, var(--destructive) 65%, var(--foreground))));
@@ -77,12 +79,14 @@
 .dark { --danger-mix: color-mix(in oklab, var(--destructive) 48%, var(--destructive-foreground)); }
 .light { --danger-mix: color-mix(in oklab, var(--destructive) 65%, var(--foreground)); }
 
-/* Game cards and paper keep their own corners, and their danger text stays the plain destructive red. */
+/* Game cards and paper keep their own corners and field edges, and their danger text stays the plain
+   destructive red. */
 :is([class*="card-type-"], [class*="bg-paper-background"], [class*="bg-card-paper-bg"]) {
    --corner-sm: calc(var(--radius) - 4px);
    --corner-md: calc(var(--radius) - 2px);
    --corner-lg: var(--radius);
    --danger-ink: var(--destructive);
+   --field-edge: var(--input);
 }
 /* A button on those surfaces hovers in the accent. */
 :is([class*="card-type-"], [class*="bg-paper-background"], [class*="bg-card-paper-bg"]) [data-slot="button"],
