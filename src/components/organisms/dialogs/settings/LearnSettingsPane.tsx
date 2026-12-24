@@ -31,7 +31,7 @@ export function LearnSettingsPane() {
       <div className="grid gap-6">
          <div className="grid grid-cols-3 items-center gap-4">
             <Label className="text-left">{t('SettingsDialog.onboarding')}</Label>
-            <Button onClick={handleReplayOnboarding} title={t('SettingsDialog.onboardingButton')} className="col-span-2 cursor-pointer min-w-0">
+            <Button variant="outline" onClick={handleReplayOnboarding} title={t('SettingsDialog.onboardingButton')} className="col-span-2 cursor-pointer min-w-0">
                <RotateCcw className="mr-2 h-4 w-4 shrink-0" />
                <span className="truncate">{t('SettingsDialog.onboardingButton')}</span>
             </Button>

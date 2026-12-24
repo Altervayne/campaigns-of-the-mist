@@ -64,7 +64,7 @@ export default function MobileTagEditor({ tagId, onBack }: MobileTagEditorProps)
 		return (
 			<div className="h-full flex flex-col items-center justify-center gap-4 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
 				<p className="text-center text-muted-foreground">{t('SettingsDialog.tags.empty')}</p>
-				<Button onClick={onBack} className="cursor-pointer">{t('Common.back')}</Button>
+				<Button variant="outline" onClick={onBack} className="cursor-pointer">{t('Common.back')}</Button>
 			</div>
 		);
 	}

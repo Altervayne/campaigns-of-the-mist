@@ -164,7 +164,7 @@ export function DataSettingsPane() {
 
             <div className="grid grid-cols-3 items-center gap-4">
                <Label className="text-left">{t('SettingsDialog.migration.label')}</Label>
-               <Button onClick={() => setIsMigrationDialogOpen(true)} title={t('SettingsDialog.migration.button')} className="col-span-2 cursor-pointer min-w-0">
+               <Button variant="outline" onClick={() => setIsMigrationDialogOpen(true)} title={t('SettingsDialog.migration.button')} className="col-span-2 cursor-pointer min-w-0">
                   <DatabaseBackup className="mr-2 h-4 w-4 shrink-0" />
                   <span className="truncate">{t('SettingsDialog.migration.button')}</span>
                </Button>
@@ -172,7 +172,7 @@ export function DataSettingsPane() {
 
             {/* Danger Zone: fenced at the bottom of the section - a destructive-tinted block, walled off so it
                 never sits inline with the everyday controls above it. */}
-            <div className="space-y-4 rounded-lg border-2 border-destructive bg-destructive/5 p-4">
+            <div className="space-y-4 rounded-md border-2 border-destructive bg-destructive/5 p-4">
                <div className="flex items-center gap-4">
                   <AlertTriangle className="h-6 w-6 text-destructive shrink-0" />
                   <div>
@@ -183,7 +183,7 @@ export function DataSettingsPane() {
 
                <div className="flex gap-2">
                   <Button
-                     variant="destructive"
+                     variant="danger"
                      className="cursor-pointer flex-1 min-w-0"
                      onClick={() => setIsDeleteDrawerDialogOpen(true)}
                      title={t('SettingsDialog.dangerZone.deleteDrawerButton')}
@@ -192,7 +192,7 @@ export function DataSettingsPane() {
                      <span className="truncate">{t('SettingsDialog.dangerZone.deleteDrawerButton')}</span>
                   </Button>
                   <Button
-                     variant="destructive"
+                     variant="danger"
                      className="cursor-pointer flex-1 min-w-0"
                      onClick={() => setIsResetAppDialogOpen(true)}
                      title={t('SettingsDialog.dangerZone.resetButton')}

@@ -64,7 +64,7 @@ export function DiceRow({ dice, editable, isMobile, stopDrag, faceOf, onAddDie, 
                   title={t('BoardView.diceAddDie')}
                   aria-label={t('BoardView.diceAddDie')}
                   onPointerDown={stopDrag}
-                  className={cn('flex h-11 w-11 items-center justify-center rounded-md border-2 border-dashed border-border text-muted-foreground hover:border-foreground hover:text-foreground cursor-pointer', isMobile && 'h-13 w-13')}
+                  className={cn('flex h-11 w-11 items-center justify-center rounded-sm border-2 border-dashed border-border text-muted-foreground hover:border-foreground hover:text-foreground cursor-pointer', isMobile && 'h-13 w-13')}
                >
                   <Plus className={isMobile ? 'h-6 w-6' : 'h-5 w-5'} />
                </button>

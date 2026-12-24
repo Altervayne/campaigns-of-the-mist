@@ -34,7 +34,7 @@ export function RollFooter({ displayTotal, displayModifiers, isMobile, stopDrag,
                onPointerDown={stopDrag}
                onClick={onRoll}
                className={cn(
-                  'flex flex-1 items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer',
+                  'flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer',
                   isMobile && 'gap-2 py-2 text-base',
                )}
             >

@@ -15,6 +15,7 @@ import { useMapActions } from '@/lib/stores/mapStore';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { MapPath, MapPathLineStyle } from '@/lib/types/map';
@@ -30,7 +31,7 @@ const LINE_STYLES: readonly MapPathLineStyle[] = ['solid', 'dashed', 'dotted'];
 
 /** The compact-toggle chrome shared by the line-style buttons (mirrors the sub-strip's SubToggle). */
 const TOGGLE_CLASS =
-   'flex h-7 shrink-0 items-center justify-center rounded-md px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+   'flex h-7 shrink-0 items-center justify-center rounded-sm px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function MapPathEditControls({ path }: { path: MapPath }) {
    const { t } = useTranslation();
@@ -53,7 +54,7 @@ export function MapPathEditControls({ path }: { path: MapPath }) {
             title={t('MapView.path.showLength')}
             aria-label={t('MapView.path.showLength')}
             aria-pressed={showLength}
-            className={cn(TOGGLE_CLASS, showLength ? 'bg-muted text-foreground ring-1 ring-inset ring-ring/40' : 'text-muted-foreground hover:text-foreground')}
+            className={cn(TOGGLE_CLASS, showLength ? ON_LOOK : 'text-muted-foreground hover:text-foreground')}
          >
             <Ruler className="h-3.5 w-3.5" />
          </button>
@@ -66,7 +67,7 @@ export function MapPathEditControls({ path }: { path: MapPath }) {
                title={styleLabel[style]}
                aria-label={styleLabel[style]}
                aria-pressed={path.lineStyle === style}
-               className={cn(TOGGLE_CLASS, path.lineStyle === style ? 'bg-muted text-foreground ring-1 ring-inset ring-ring/40' : 'text-muted-foreground hover:text-foreground')}
+               className={cn(TOGGLE_CLASS, path.lineStyle === style ? ON_LOOK : 'text-muted-foreground hover:text-foreground')}
             >
                <LineStyleGlyph style={style} />
             </button>
@@ -110,7 +111,7 @@ export function MapPathEditControls({ path }: { path: MapPath }) {
                      <button
                         type="button"
                         onClick={() => void clearPathHandles(path.id)}
-                        className="rounded-md border border-border px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="rounded-sm border border-border px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                      >
                         {t('MapView.path.resetCurves')}
                      </button>

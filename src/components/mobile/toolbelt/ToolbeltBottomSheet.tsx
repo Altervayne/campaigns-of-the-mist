@@ -100,10 +100,10 @@ export default function ToolbeltBottomSheet({
 					if (!action.keepOpen) onOpenChange(false);
 				}}
 				className={cn(
-					"flex flex-col items-center justify-center gap-1.5 rounded-lg p-2 min-h-20 text-center transition-colors",
+					"flex flex-col items-center justify-center gap-1.5 rounded-md p-2 min-h-20 text-center transition-colors",
 					action.variant === 'destructive'
-						? "text-destructive hover:bg-destructive/10"
-						: "text-foreground hover:bg-accent"
+						? "text-danger hover:bg-hover"
+						: "text-foreground hover:bg-hover"
 				)}
 			>
 				<Icon className="h-6 w-6 shrink-0" />

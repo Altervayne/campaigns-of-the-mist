@@ -44,7 +44,7 @@ export function CommandPopover({ triggerLabel, placeholder, applyLabel, errorLab
                title={triggerLabel}
                aria-label={triggerLabel}
                onPointerDown={stopDrag}
-               className={cn('flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer', isMobile && 'h-13 w-13')}
+               className={cn('flex h-11 w-11 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer', isMobile && 'h-13 w-13')}
             >
                <Terminal className={isMobile ? 'h-6 w-6' : 'h-5 w-5'} />
             </button>

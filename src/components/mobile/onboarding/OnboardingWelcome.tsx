@@ -44,6 +44,7 @@ export default function OnboardingWelcome({ onNext, onSkip }: OnboardingWelcomeP
 				</Button>
 
 				<Button
+					size="lg"
 					variant="ghost"
 					onClick={onSkip}
 					className="w-full cursor-pointer text-muted-foreground"

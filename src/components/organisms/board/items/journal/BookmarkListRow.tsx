@@ -104,7 +104,7 @@ export function BookmarkListRow({
                aria-label={removeLabel}
                onClick={onRemove}
                className={cn(
-                  'flex shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background/50 hover:text-destructive cursor-pointer',
+                  'flex shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background/50 hover:text-danger cursor-pointer',
                   touch ? 'h-11 w-11' : 'p-0.5',
                )}
             >

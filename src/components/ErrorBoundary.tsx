@@ -131,20 +131,20 @@ function ErrorFallback({ error, resetError }: { error: Error; resetError?: () =>
             </CardHeader>
 
             <CardContent className="space-y-4">
-               <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+               <div className="rounded-md bg-destructive/10 border border-destructive/20 p-4">
                   <p className="font-semibold text-sm text-destructive mb-2">Error Message</p>
                   <p className="text-sm font-mono wrap-break-word">{errorMessage}</p>
                </div>
 
                {errorDetails && (
-                  <Scroller className="rounded-lg bg-muted max-h-64" viewportClassName="p-4">
+                  <Scroller className="rounded-md bg-muted max-h-64" viewportClassName="p-4">
                      <p className="font-semibold text-sm mb-2">Technical Details</p>
                      <pre className="text-xs font-mono whitespace-pre-wrap wrap-break-word">{errorDetails}</pre>
                   </Scroller>
                )}
 
                {Object.keys(appSettings).length > 0 && (
-                  <div className="rounded-lg bg-muted/50 border border-muted p-4">
+                  <div className="rounded-md bg-muted/50 border border-muted p-4">
                      <p className="font-semibold text-sm mb-2">App Settings</p>
                      <div className="text-xs font-mono space-y-1">
                         {Object.entries(appSettings).map(([key, value]) => (

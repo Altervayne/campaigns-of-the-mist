@@ -153,7 +153,7 @@ export function SeedPanel({ theme, isMobile = false }: { theme: CustomTheme; isM
                />
 
                {/* Declare light/dark separately: doubles only the SEEDS; the tier + axes stay shared. */}
-               <Button variant={separateModes ? 'default' : 'outline'} size="sm" onClick={() => setSeparateModes((value) => !value)} className={cn('w-full cursor-pointer', isMobile && 'h-11')}>
+               <Button aria-pressed={separateModes} variant="outline" size="sm" onClick={() => setSeparateModes((value) => !value)} className={cn('w-full cursor-pointer', isMobile && 'h-11')}>
                   {t('SettingsDialog.themes.seeds.separateModes')}
                </Button>
 

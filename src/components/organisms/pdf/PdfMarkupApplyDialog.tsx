@@ -45,7 +45,7 @@ export function PdfMarkupApplyDialog({
             )}
             <DialogFooter>
                <Button variant="outline" onClick={onCancel}>{t('Common.cancel')}</Button>
-               <Button variant="secondary" onClick={onReplace}>{t('PdfMarkup.apply.replace')}</Button>
+               <Button variant="danger" onClick={onReplace}>{t('PdfMarkup.apply.replace')}</Button>
                <Button onClick={onAdd}>{t('PdfMarkup.apply.add')}</Button>
             </DialogFooter>
          </DialogContent>

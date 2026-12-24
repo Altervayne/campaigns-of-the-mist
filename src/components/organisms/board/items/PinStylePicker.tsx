@@ -45,7 +45,7 @@ export function PinStylePicker({ value, color, onPick }: PinStylePickerProps) {
                title={t('BoardView.pinStyle')}
                aria-label={t('BoardView.pinStyle')}
                onPointerDown={(event) => event.stopPropagation()}
-               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-border"
+               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm border border-border"
             >
                <span className="block h-4 w-4">
                   <BoardPinGlyph style={value} color={color} />
@@ -70,7 +70,7 @@ export function PinStylePicker({ value, color, onPick }: PinStylePickerProps) {
                      aria-label={t(styleNameKey(style))}
                      onClick={() => { onPick(style); setOpen(false); }}
                      className={cn(
-                        'flex h-8 w-8 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'flex h-8 w-8 items-center justify-center rounded-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         value === style ? 'border-ring bg-accent' : 'border-border hover:bg-accent',
                      )}
                   >

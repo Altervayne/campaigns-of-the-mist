@@ -58,7 +58,7 @@ export function MapMinimap({ viewport, clip, dims, baseUrl }: { viewport: Viewpo
    };
 
    return (
-      <div className={cn('absolute right-4 top-3 z-20 rounded-lg p-1', MAP_FROST)}>
+      <div className={cn('absolute right-4 top-3 z-20 rounded-md p-1', MAP_FROST)}>
          <div
             ref={boxRef}
             className="relative cursor-pointer overflow-hidden rounded"

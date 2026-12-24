@@ -33,7 +33,7 @@ export function QuickPinPicker() {
    const showEditor = creating || legend.length === 0;
 
    return (
-      <div className={cn('w-72 rounded-lg p-2', MAP_FROST)} data-tutorial="map-tool-quick">
+      <div className={cn('w-72 rounded-md p-2', MAP_FROST)} data-tutorial="map-tool-quick">
          {showEditor ? (
             <>
                <p className="mb-2 px-0.5 text-xs font-medium text-muted-foreground">{t('MapView.quickPin.newType')}</p>
@@ -55,7 +55,7 @@ export function QuickPinPicker() {
                         aria-pressed={armedLegendKey === type.key}
                         title={type.label}
                         className={cn(
-                           'flex max-w-full items-center gap-1.5 rounded-md border px-1.5 py-1 text-xs transition-colors',
+                           'flex max-w-full items-center gap-1.5 rounded-sm border px-1.5 py-1 text-xs transition-colors',
                            armedLegendKey === type.key ? 'border-ring bg-accent text-foreground' : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground',
                         )}
                      >
@@ -66,7 +66,7 @@ export function QuickPinPicker() {
                   <button
                      type="button"
                      onClick={() => setCreating(true)}
-                     className="flex items-center gap-1 rounded-md border border-dashed border-border px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                     className="flex items-center gap-1 rounded-sm border border-dashed border-border px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
                   >
                      <Plus className="h-3.5 w-3.5" />
                      {t('MapView.quickPin.newType')}

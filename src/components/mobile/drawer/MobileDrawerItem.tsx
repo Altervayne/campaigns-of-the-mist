@@ -94,7 +94,7 @@ export default function MobileDrawerItem({
 						// the handedness-leading edge.
 						<div
 							className={cn(
-								"flex items-center rounded-lg border border-border bg-card overflow-hidden",
+								"flex items-center rounded-md border border-border bg-card overflow-hidden",
 								isLeftHanded && "flex-row-reverse"
 							)}
 						>

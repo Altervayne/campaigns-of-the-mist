@@ -60,7 +60,7 @@ export function ConnectionToolbar({ connectionId, style, x, y, zoom, zIndex, eff
          style={{ left: x, top: y, zIndex, transform: `translate(-50%, -50%) scale(${1 / zoom}) translateY(-${lift}px)` }}
          onPointerDown={(event) => event.stopPropagation()}
       >
-         <div className="flex items-center gap-1 rounded-lg border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm">
+         <div className="flex items-center gap-1 rounded-md border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm">
             <ConnectionPathPopover pathType={pathType} onChange={(next) => commit({ ...style, pathType: next })} />
 
             <div className="h-5 w-px bg-border" />
@@ -92,7 +92,7 @@ export function ConnectionToolbar({ connectionId, style, x, y, zoom, zIndex, eff
                aria-label={t('BoardView.deleteConnection')}
                title={t('BoardView.deleteConnection')}
                onClick={() => onDelete(connectionId)}
-               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded bg-destructive text-destructive-foreground hover:bg-destructive/90"
+               className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-danger hover:bg-hover"
             >
                <Trash2 className="h-3.5 w-3.5" />
             </button>

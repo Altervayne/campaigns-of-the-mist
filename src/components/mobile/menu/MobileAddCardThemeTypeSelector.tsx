@@ -33,8 +33,9 @@ export function MobileAddCardThemeTypeSelector({ themeTypes, themeType, onChange
 			<div className="grid grid-cols-1 gap-2">
 				{themeTypes.map(type => (
 					<Button
+						aria-pressed={themeType === type}
 						key={type}
-						variant={themeType === type ? 'default' : 'outline'}
+						variant="ghost"
 						onClick={() => onChange(type)}
 						className="h-auto min-h-12 text-base justify-start"
 					>

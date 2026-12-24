@@ -23,7 +23,7 @@ interface SidebarSubmenuTogglesProps {
 }
 
 // The panel toggles (Drawer + Dice Tray + Navigator) lead every context, side by side and identical wherever
-// you are. Each goes muted while its panel is open.
+// you are. Each shows as pressed while its panel is open.
 export function SidebarSubmenuToggles({ isCollapsed, isDrawerOpen, onToggleDrawer }: SidebarSubmenuTogglesProps) {
    const { t } = useTranslation();
 
@@ -40,13 +40,13 @@ export function SidebarSubmenuToggles({ isCollapsed, isDrawerOpen, onToggleDrawe
          "flex flex-col items-center gap-2 py-2 bg-popover border-b border-border",
          isCollapsed ? "px-0" : "px-2"
       )}>
-         <SidebarButton data-tutorial="drawer-toggle" isCollapsed={isCollapsed} onClick={onToggleDrawer} variant={isDrawerOpen ? 'secondary' : 'default'} Icon={BookUser}>
+         <SidebarButton data-tutorial="drawer-toggle" isCollapsed={isCollapsed} onClick={onToggleDrawer} aria-pressed={isDrawerOpen} Icon={BookUser}>
             {t('Common.drawer')}
          </SidebarButton>
-         <SidebarButton data-tutorial="dice-tray-button" isCollapsed={isCollapsed} onClick={toggleDiceTray} variant={isDiceTrayOpen ? 'secondary' : 'default'} Icon={Dices}>
+         <SidebarButton data-tutorial="dice-tray-button" isCollapsed={isCollapsed} onClick={toggleDiceTray} aria-pressed={isDiceTrayOpen} Icon={Dices}>
             {t('Common.diceTray')}
          </SidebarButton>
-         <SidebarButton data-tutorial="navigator-button" isCollapsed={isCollapsed} onClick={toggleNavigator} variant={navigatorOpen ? 'secondary' : 'default'} Icon={Waypoints}>
+         <SidebarButton data-tutorial="navigator-button" isCollapsed={isCollapsed} onClick={toggleNavigator} aria-pressed={navigatorOpen} Icon={Waypoints}>
             {t('Common.navigator')}
          </SidebarButton>
       </motion.section>

@@ -62,7 +62,7 @@ export function DrawerCardFrame({
    const duration = reduceMotion ? 0 : 0.25;
 
    return (
-      <div ref={rootRef} className={cn('flex flex-col gap-2 rounded-lg border border-border bg-card p-2 shadow-sm transition-[transform,box-shadow] hover:shadow-md motion-safe:hover:-translate-y-px', accentBar && 'relative overflow-hidden')}>
+      <div ref={rootRef} className={cn('flex flex-col gap-2 rounded-md border border-border bg-card p-2 shadow-sm transition-[transform,box-shadow] hover:shadow-md motion-safe:hover:-translate-y-px', accentBar && 'relative overflow-hidden')}>
          {/* A thin identity spine over the left padding, behind the content, full height. */}
          {accentBar && <span aria-hidden className={cn('absolute inset-y-0 left-0 w-[3px]', accentBar)} />}
          <div className={cn('relative aspect-[4/3] w-full overflow-hidden rounded-md', stageClassName)}>

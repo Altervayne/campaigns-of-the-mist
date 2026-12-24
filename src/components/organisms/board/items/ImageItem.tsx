@@ -231,7 +231,7 @@ function ImageControl({
          aria-label={title}
          onPointerDown={(event: ReactPointerEvent) => event.stopPropagation()}
          onClick={onClick}
-         className={cn(destructive ? 'flex cursor-pointer items-center justify-center rounded p-1 text-destructive hover:bg-destructive/15' : IMAGE_TOOLBAR_BUTTON_CLASS)}
+         className={cn(destructive ? 'flex cursor-pointer items-center justify-center rounded p-1 text-danger hover:bg-hover' : IMAGE_TOOLBAR_BUTTON_CLASS)}
       >
          {children}
       </button>

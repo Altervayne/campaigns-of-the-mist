@@ -77,7 +77,7 @@ export function ModifierRow({
             onPointerDown={stopDrag}
             onClick={onRemove}
             className={cn(
-               'flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-destructive hover:text-destructive-foreground cursor-pointer',
+               'flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-danger cursor-pointer',
                isMobile && 'h-9 w-9',
             )}
          >

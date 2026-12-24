@@ -22,6 +22,7 @@ import { CARD_TYPES_BY_GAME, cardPaletteFieldsEqual } from '@/lib/theme/cardPale
 
 // -- Store Imports --
 import { useAppSettingsActions, useAppSettingsStore } from '@/lib/stores/appSettingsStore';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { ReactNode } from 'react';
@@ -93,10 +94,10 @@ export function CardPaletteEditor({ palette, headerLeft, headerRight }: { palett
                            type="button"
                            onClick={() => setSlug(def.slug)}
                            className={cn(
-                              'touch-target cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors',
+                              'touch-target cursor-pointer rounded-sm border px-2.5 py-1 text-xs transition-colors',
                               isActive
-                                 ? 'border-primary bg-primary text-primary-foreground'
-                                 : 'border-border bg-muted text-muted-foreground hover:text-foreground',
+                                 ? ['border-transparent', ON_LOOK]
+                                 : 'border-transparent text-muted-foreground hover:bg-hover hover:text-foreground',
                            )}
                         >
                            {t(def.labelKey)}

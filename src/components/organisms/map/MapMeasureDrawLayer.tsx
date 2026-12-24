@@ -65,7 +65,7 @@ export function MapMeasureDrawLayer({ kind, start, cursor, viewport, scale }: {
          </svg>
 
          {/* Live reading near the cursor: distance (ruler), or radius + area (compass). */}
-         <div className={cn('absolute -translate-y-full rounded-lg px-2 py-1', MAP_FROST)} style={{ left: b.x + 10, top: b.y - 6 }}>
+         <div className={cn('absolute -translate-y-full rounded-md px-2 py-1', MAP_FROST)} style={{ left: b.x + 10, top: b.y - 6 }}>
             <span className="text-xs font-medium tabular-nums text-foreground">{distanceText}</span>
             {kind === 'compass' ? <span className="mt-0.5 block text-[11px] tabular-nums text-foreground/90">{areaText}</span> : null}
             {!scale ? <span className="mt-0.5 block text-[10px] text-foreground/80">{t('MapView.measure.setScaleNudge')}</span> : null}

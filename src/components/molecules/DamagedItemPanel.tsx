@@ -34,7 +34,7 @@ export function DamagedItemPanel({ name, isCompact = false, action, className, s
       <div
          style={style}
          className={cn(
-            'flex items-center overflow-hidden rounded-lg border-2 border-border bg-card text-card-foreground',
+            'flex items-center overflow-hidden rounded-md border-2 border-border bg-card text-card-foreground',
             isCompact ? 'gap-2 px-2 py-1' : 'flex-col gap-2 p-4 text-center',
             className,
          )}

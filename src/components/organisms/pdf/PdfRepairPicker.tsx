@@ -68,7 +68,7 @@ export function PdfRepairPicker({
                         <button
                            type="button"
                            onClick={() => onPick(pdf.assetHash as string, pdf.pageCount)}
-                           className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm text-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
+                           className="flex w-full items-center gap-3 rounded-sm px-2 py-2 text-left text-sm text-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
                         >
                            <PdfGlyph className="h-5 w-5 shrink-0 opacity-70" />
                            <span className="flex min-w-0 flex-1 flex-col">

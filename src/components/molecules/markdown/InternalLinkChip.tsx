@@ -163,7 +163,7 @@ function BrokenLinkChip({ target, deadTooltip, onRePoint, children }: {
          <PopoverContent
             align="start"
             sideOffset={6}
-            className="w-64 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md"
+            className="w-64 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
             onPointerDown={(event) => event.stopPropagation()}
          >
             <p className="text-sm font-medium">{t('NoteView.linkRepair.brokenTitle')}</p>
@@ -171,7 +171,7 @@ function BrokenLinkChip({ target, deadTooltip, onRePoint, children }: {
             <button
                type="button"
                onClick={() => { setOpen(false); onRePoint(target); }}
-               className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+               className="mt-3 inline-flex items-center gap-1.5 rounded-sm bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
             >
                <Wrench className="h-3.5 w-3.5" aria-hidden />
                {t('NoteView.linkRepair.rePoint')}

@@ -72,7 +72,7 @@ export function PdfFindBar({ navPanelOpen, commentsPanelOpen, query, status, sca
       // over the visible pages. `left`/`right` (the wrapper's own edges), not padding, moves the absolute child.
       <div className={cn('pointer-events-none absolute inset-y-0 transition-[left,right] duration-200 ease-out', navPanelOpen ? 'left-80' : 'left-0', commentsPanelOpen ? 'right-88' : 'right-0')}>
          <div className="absolute inset-x-0 top-4 flex justify-center">
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-border bg-card/95 px-2 py-1.5 text-card-foreground shadow-md backdrop-blur-sm">
+            <div className="pointer-events-auto flex items-center gap-1.5 rounded-md border border-border bg-card/95 px-2 py-1.5 text-card-foreground shadow-md backdrop-blur-sm">
                <input
                   ref={inputRef}
                   type="text"

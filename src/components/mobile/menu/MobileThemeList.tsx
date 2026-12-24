@@ -142,7 +142,7 @@ export function MobileThemeList({ onOpenEditor }: MobileThemeListProps) {
             key={entry.value}
             onClick={() => { if (!isActive) setTheme(entry.value); }}
             className={cn(
-               'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3',
+               'flex min-h-14 cursor-pointer items-center gap-3 rounded-md border px-3',
                isActive ? 'border-primary bg-accent text-accent-foreground' : 'border-border hover:bg-muted',
             )}
          >
@@ -176,7 +176,7 @@ export function MobileThemeList({ onOpenEditor }: MobileThemeListProps) {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                            onClick={() => setPendingDelete(customThemes.find((theme) => theme.id === customId) ?? null)}
-                           className="cursor-pointer text-destructive"
+                           variant="destructive" className="cursor-pointer"
                         >
                            <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.themes.delete')}</span>
                         </DropdownMenuItem>

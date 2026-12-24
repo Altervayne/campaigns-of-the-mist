@@ -81,7 +81,7 @@ export function MapColorSwatch() {
                   <button
                      type="button"
                      aria-label={t('MapView.activeColor.label')}
-                     className="h-7 w-7 shrink-0 rounded-md border border-border transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                     className="h-7 w-7 shrink-0 rounded-sm border border-border transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                      style={{ backgroundColor: (open ? pendingColor : reflected) || MAP_ACCENT_HEX }}
                   />
                </TooltipTrigger>

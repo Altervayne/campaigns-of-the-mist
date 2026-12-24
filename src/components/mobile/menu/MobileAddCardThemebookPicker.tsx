@@ -11,6 +11,7 @@ import { Check } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { ThemeTypeUnion } from '@/lib/types/creation';
@@ -71,7 +72,7 @@ export function MobileAddCardThemebookPicker({ filteredThemebooks, themeType, th
 								className={cn(
 									"w-full px-4 py-3 text-left text-base transition-colors flex items-center gap-3",
 									themebook.toLowerCase() === book.value.toLowerCase()
-										? "bg-primary text-primary-foreground"
+										? ON_LOOK
 										: "hover:bg-muted"
 								)}
 							>

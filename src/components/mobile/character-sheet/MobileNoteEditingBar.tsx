@@ -178,7 +178,7 @@ function EditingBarButton({
          disabled={disabled}
          onMouseDown={(event) => event.preventDefault()}
          onClick={onClick}
-         className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-foreground active:bg-muted disabled:opacity-40 disabled:active:bg-transparent"
+         className="grid h-9 w-9 shrink-0 place-items-center rounded-sm text-foreground active:bg-muted disabled:opacity-40 disabled:active:bg-transparent"
       >
          {children}
       </button>

@@ -41,7 +41,7 @@ export function DeletedTagsSection({ deletedTags, onRestore, onPurge }: DeletedT
          <button
             type="button"
             onClick={() => setExpanded((open) => !open)}
-            className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+            className="flex w-full items-center gap-1.5 rounded-sm px-1 py-1 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
          >
             <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform', expanded && 'rotate-90')} />
             {t('SettingsDialog.tags.deletedHeading', { count: deletedTags.length })}
@@ -65,12 +65,12 @@ export function DeletedTagsSection({ deletedTags, onRestore, onPurge }: DeletedT
                         <RotateCcw className="mr-1 h-4 w-4" />{t('SettingsDialog.tags.restore')}
                      </Button>
                      <Button
-                        variant="ghost"
+                        variant="danger"
                         size="icon"
                         onClick={() => setPendingPurge(tag)}
                         title={t('SettingsDialog.tags.purge')}
                         aria-label={t('SettingsDialog.tags.purge')}
-                        className="mr-1 h-7 w-7 shrink-0 cursor-pointer text-destructive"
+                        className="mr-1 h-7 w-7 shrink-0 cursor-pointer"
                      >
                         <Trash2 className="h-4 w-4" />
                      </Button>

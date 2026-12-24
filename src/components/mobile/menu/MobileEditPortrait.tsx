@@ -21,6 +21,7 @@ import { useImageUpload } from '@/hooks/useImageUpload';
 import { cn } from '@/lib/utils';
 import { IMAGE_CARD_PRESETS, LEGACY_IMAGE_CARD_SIZE, clampCardHeight, clampCardWidth } from '@/lib/constants/imageCard';
 import { ACCEPT_IMAGE } from '@/lib/utils/fileAccept';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { ImageCardDetails } from '@/lib/types/character';
@@ -72,7 +73,7 @@ export default function MobileEditPortrait({ onBack }: MobileEditPortraitProps) 
       return (
          <div className="h-full flex flex-col items-center justify-center gap-4 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
             <p className="text-center text-muted-foreground">{t('MobileEditPortrait.missing')}</p>
-            <Button onClick={onBack} className="cursor-pointer">{t('MobileEditPortrait.back')}</Button>
+            <Button variant="outline" onClick={onBack} className="cursor-pointer">{t('MobileEditPortrait.back')}</Button>
          </div>
       );
    }
@@ -139,8 +140,8 @@ export default function MobileEditPortrait({ onBack }: MobileEditPortraitProps) 
                         type="button"
                         onClick={() => setCardSize(portrait.id, a.preset.width, a.preset.height)}
                         className={cn(
-                           'rounded-md border px-3 py-2 text-sm cursor-pointer transition-colors',
-                           activeAspect === a.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground',
+                           'rounded-sm border px-3 py-2 text-sm cursor-pointer transition-colors',
+                           activeAspect === a.id ? ['border-transparent', ON_LOOK] : 'border-transparent text-muted-foreground hover:bg-hover hover:text-foreground',
                         )}
                      >
                         {t(a.labelKey)}
@@ -155,7 +156,7 @@ export default function MobileEditPortrait({ onBack }: MobileEditPortraitProps) 
                   {isReplacing ? <MistSpinner variant="disc" size={16} className="mr-1" /> : <ImageUp className="mr-1 h-4 w-4" />}
                   {t('MobileEditPortrait.replaceImage')}
                </Button>
-               <Button variant="destructive" onClick={() => setConfirmDelete(true)} className="w-full h-11 cursor-pointer">
+               <Button variant="danger" onClick={() => setConfirmDelete(true)} className="w-full h-11 cursor-pointer">
                   <Trash2 className="mr-1 h-4 w-4" />
                   {t('MobileEditPortrait.delete')}
                </Button>

@@ -75,7 +75,7 @@ export function BoardItemToolbar({ zoom, onMoveStart, onConnectStart, onBringToF
       >
          {/* The padding is the screen-constant gap above the item (it scales with the bar). */}
          <div className="pb-2">
-            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm">
+            <div className="flex items-center gap-0.5 rounded-md border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm">
                {/* Move grip: owns the move gesture. A separate element from connect so the two
                    drags never get confused. */}
                <div
@@ -164,7 +164,7 @@ function ToolbarButton({ title, destructive = false, onClick, children }: { titl
          onClick={onClick}
          className={cn(
             'flex cursor-pointer items-center justify-center rounded p-1',
-            destructive ? 'text-destructive hover:bg-destructive/15' : 'text-popover-foreground hover:bg-muted',
+            destructive ? 'text-danger hover:bg-hover' : 'text-popover-foreground hover:bg-muted',
          )}
       >
          {children}

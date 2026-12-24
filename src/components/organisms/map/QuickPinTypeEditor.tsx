@@ -72,12 +72,12 @@ export function QuickPinTypeEditor({ initial, submitLabel, onSubmit, onCancel }:
                recentLabel={t('BoardView.recentColors')}
                onApply={(next) => { if (next) setColor(next); }}
                trigger={
-                  <button type="button" title={t('MapView.quickPin.colorLabel')} aria-label={t('MapView.quickPin.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: color }} />
+                  <button type="button" title={t('MapView.quickPin.colorLabel')} aria-label={t('MapView.quickPin.colorLabel')} className="h-8 w-8 shrink-0 rounded-sm border border-border" style={{ backgroundColor: color }} />
                }
             />
             <Popover open={iconOpen} onOpenChange={setIconOpen}>
                <PopoverTrigger asChild>
-                  <button type="button" className="flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-sm text-foreground hover:bg-accent">
+                  <button type="button" className="flex h-8 items-center gap-1.5 rounded-sm border border-border px-2 text-sm text-foreground hover:bg-accent">
                      {IconPreview ? (
                         // eslint-disable-next-line react-hooks/static-components
                         <IconPreview className="h-4 w-4" style={{ color: readableTextColor(color) }} />
@@ -104,14 +104,14 @@ export function QuickPinTypeEditor({ initial, submitLabel, onSubmit, onCancel }:
             placeholder={t('MapView.quickPin.namePlaceholder')}
             aria-label={t('MapView.quickPin.nameLabel')}
             autoFocus
-            className="h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-8 rounded-sm border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
          />
 
          <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={onCancel} className="rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={onCancel} className="rounded-sm px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
                {t('Common.cancel')}
             </button>
-            <button type="button" onClick={submit} disabled={!trimmed} className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground disabled:opacity-50">
+            <button type="button" onClick={submit} disabled={!trimmed} className="rounded-sm bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground disabled:opacity-50">
                {submitLabel}
             </button>
          </div>

@@ -133,7 +133,7 @@ export function MapAssembleToolbar({ onBake }: { onBake: () => void }) {
                <button
                   type="button"
                   onClick={() => useMapStore.getState().selectedAssemblyIds.forEach((id) => removeAssemblyImage(id))}
-                  className={cn(seg(false), 'hover:text-destructive')}
+                  className={cn(seg(false), 'hover:text-danger')}
                   title={t('MapView.assemble.removeLayer')}
                   aria-label={t('MapView.assemble.removeLayer')}
                >
@@ -147,7 +147,7 @@ export function MapAssembleToolbar({ onBake }: { onBake: () => void }) {
             type="button"
             onClick={onBake}
             disabled={layerCount === 0}
-            className="flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+            className="flex h-7 items-center gap-1.5 rounded-sm bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
             title={t('MapView.assemble.finalize')}
             aria-label={t('MapView.assemble.finalize')}
          >

@@ -40,7 +40,7 @@ export function MobileNoteLinkPickerSheet({ isOpen, getEditor, editSeed, onClose
             <h2 className="type-section-title text-foreground">
                {editSeed ? t('NoteView.linkEdit.changeTarget') : t('NoteView.toolbar.insertLink')}
             </h2>
-            <IconButton variant="ghost" size="sm" onClick={onClose} aria-label={t('Common.close')}>
+            <IconButton className="touch-target" variant="ghost" onClick={onClose} aria-label={t('Common.close')}>
                <X className="h-5 w-5" />
             </IconButton>
          </div>

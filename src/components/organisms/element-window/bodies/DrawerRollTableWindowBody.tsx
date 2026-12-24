@@ -71,7 +71,7 @@ export function DrawerRollTableWindowBody({ windowKey, table, editing, sink, onC
    return (
       <ActiveCharacterStoreContext.Provider value={getReadonlyEmbedStore('NEUTRAL')}>
          <ActiveBoardStoreContext.Provider value={null}>
-            <div className="relative flex w-full flex-col overflow-hidden rounded-lg border border-border">
+            <div className="relative flex w-full flex-col overflow-hidden rounded-md border border-border">
                <RollTableItem
                   item={WINDOW_HOST_RECT}
                   content={content}

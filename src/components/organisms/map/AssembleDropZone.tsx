@@ -6,6 +6,7 @@ import { Layers } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 /*
  * Visual layer for adding images to an assembly. The actual file-drop handlers live on the surface root (so
@@ -38,13 +39,9 @@ export function AssembleDropZone({ empty, dragActive, onPick }: AssembleDropZone
                      <span className="type-page-title text-foreground">{t('MapView.assemble.emptyTitle')}</span>
                      <span className="text-sm text-muted-foreground">{t('MapView.assemble.emptySubtitle')}</span>
                   </div>
-                  <button
-                     type="button"
-                     onClick={onPick}
-                     className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
+                  <Button type="button" onClick={onPick}>
                      {t('MapView.assemble.addImages')}
-                  </button>
+                  </Button>
                </div>
             </div>
          ) : null}

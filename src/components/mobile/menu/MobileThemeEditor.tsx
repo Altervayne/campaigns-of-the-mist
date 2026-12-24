@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { TOKEN_GROUPS, PAPER_GROUPS, customThemeIdFromClass, themeEditorFieldsEqual } from '@/lib/theme/themeTokens';
 import { lowContrastPairs } from '@/lib/theme/contrastWarnings';
 import { useAppSettingsStore, useAppSettingsActions } from '@/lib/stores/appSettingsStore';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { ChromeTokenKey, PaperTokenKey, TokenSet } from '@/lib/theme/themeTokens';
@@ -81,7 +82,7 @@ export default function MobileThemeEditor({ onBack }: MobileThemeEditorProps) {
       return (
          <div className="h-full flex flex-col items-center justify-center gap-4 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
             <p className="text-center text-muted-foreground">{t('SettingsDialog.themes.noActiveCustom')}</p>
-            <Button onClick={onBack} className="cursor-pointer">{t('SettingsDialog.dangerZone.resetDialog.cancel')}</Button>
+            <Button variant="outline" onClick={onBack} className="cursor-pointer">{t('SettingsDialog.dangerZone.resetDialog.cancel')}</Button>
          </div>
       );
    }
@@ -117,7 +118,7 @@ export default function MobileThemeEditor({ onBack }: MobileThemeEditorProps) {
       <button
          type="button"
          onClick={() => setEditorMode(mode)}
-         className={cn('flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm cursor-pointer', editorMode === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}
+         className={cn('flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm cursor-pointer', editorMode === mode ? ON_LOOK : 'text-muted-foreground')}
       >
          {icon}{label}
       </button>

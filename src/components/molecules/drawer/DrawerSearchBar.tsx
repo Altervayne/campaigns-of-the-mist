@@ -76,7 +76,8 @@ export function DrawerSearchBar({ wide = false, isMobile = false }: { wide?: boo
                )}
             </div>
             <Button
-               variant={filtersOpen ? 'secondary' : 'ghost'}
+               aria-pressed={filtersOpen}
+               variant="ghost"
                size="icon"
                className={cn('relative h-9 w-9 shrink-0 cursor-pointer', touch && 'h-11 w-11')}
                aria-label={t('Drawer.filters.title')}

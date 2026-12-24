@@ -57,7 +57,7 @@ export function BoardTagFilterPanel({ store, inUseTagIds, onClose }: BoardTagFil
       <div
          // The panel sits inside the board clip; stop the pointer so interacting with it never pans.
          onPointerDown={(event) => event.stopPropagation()}
-         className={cn('absolute left-4 top-3 z-40 flex max-h-[calc(100%-1.5rem)] w-56 flex-col rounded-lg', BOARD_FROST)}
+         className={cn('absolute left-4 top-3 z-40 flex max-h-[calc(100%-1.5rem)] w-56 flex-col rounded-md', BOARD_FROST)}
       >
          <div className="flex items-center gap-2 px-2.5 py-1.5">
             <Tags className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />

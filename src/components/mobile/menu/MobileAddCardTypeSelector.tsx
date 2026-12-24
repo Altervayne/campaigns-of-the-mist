@@ -49,7 +49,8 @@ export function MobileAddCardTypeSelector({ game, mode, cardType, onSelect, onSe
 			<Label className="text-sm font-semibold">{t('CreateCardDialog.cardTypeLabel')}</Label>
 			<div className="grid grid-cols-1 gap-2">
 				<Button
-					variant={cardType === 'CHARACTER_THEME' ? 'default' : 'outline'}
+					aria-pressed={cardType === 'CHARACTER_THEME'}
+					variant="ghost"
 					onClick={() => onSelect('CHARACTER_THEME')}
 					disabled={mode === 'edit'}
 					className="h-auto min-h-12 text-base justify-start"
@@ -59,7 +60,8 @@ export function MobileAddCardTypeSelector({ game, mode, cardType, onSelect, onSe
 
 				{(game === 'LEGENDS' || game === 'CITY_OF_MIST' || game === 'OTHERSCAPE') && (
 					<Button
-						variant={cardType === 'GROUP_THEME' ? 'default' : 'outline'}
+						aria-pressed={cardType === 'GROUP_THEME'}
+						variant="ghost"
 						onClick={() => onSelect('GROUP_THEME')}
 						disabled={mode === 'edit'}
 						className="h-auto min-h-12 text-base justify-start"
@@ -70,7 +72,8 @@ export function MobileAddCardTypeSelector({ game, mode, cardType, onSelect, onSe
 
 				{game === 'OTHERSCAPE' && (
 					<Button
-						variant={cardType === 'LOADOUT_THEME' ? 'default' : 'outline'}
+						aria-pressed={cardType === 'LOADOUT_THEME'}
+						variant="ghost"
 						onClick={() => onSelect('LOADOUT_THEME')}
 						disabled={mode === 'edit'}
 						className="h-auto min-h-12 text-base justify-start"

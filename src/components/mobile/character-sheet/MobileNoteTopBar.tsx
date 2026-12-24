@@ -68,14 +68,14 @@ export function MobileNoteTopBar({
 
          {/* Action cluster: outline, plus the Reading/Edit toggle + Source overflow in docks mode. FAB mode
              moves those two toggles into the toolbelt, so they drop off the bar here. */}
-         <IconButton variant="ghost" size="sm" onClick={onOpenOutline} aria-label={t('NoteView.outline.toggle')}>
+         <IconButton className="touch-target" variant="ghost" onClick={onOpenOutline} aria-label={t('NoteView.outline.toggle')}>
             <ListTree className="h-5 w-5" />
          </IconButton>
          {!isMobileFABMode && (
             <>
                <IconButton
+                  className="touch-target"
                   variant="ghost"
-                  size="sm"
                   onClick={onToggleReadEdit}
                   aria-label={isEditing ? t('NoteView.mobile.read') : t('Common.edit')}
                >
@@ -83,11 +83,11 @@ export function MobileNoteTopBar({
                </IconButton>
                <Popover open={isMoreOpen} onOpenChange={setIsMoreOpen}>
                   <PopoverTrigger asChild>
-                     <IconButton variant="ghost" size="sm" aria-label={t('Common.moreOptions')}>
+                     <IconButton className="touch-target" variant="ghost" aria-label={t('Common.moreOptions')}>
                         <MoreHorizontal className="h-5 w-5" />
                      </IconButton>
                   </PopoverTrigger>
-                  <PopoverContent align="end" sideOffset={6} className="w-auto rounded-lg border border-border bg-popover p-1 shadow-md">
+                  <PopoverContent align="end" sideOffset={6} className="w-auto rounded-md border border-border bg-popover p-1 shadow-md">
                      {/* Source is the demoted third mode: a plain toggle here rather than a primary segment. */}
                      <button
                         type="button"
@@ -104,11 +104,10 @@ export function MobileNoteTopBar({
 
          {/* Layers trigger: the switcher opener, on the leading edge (matching the sheet). */}
          <IconButton
-            variant="secondary"
-            size="sm"
+            variant="ghost"
             onClick={onOpenSwitcher}
             aria-label={t('Workspace.openSwitcher')}
-            className={cn('shrink-0', isLeftHanded ? 'mr-1' : 'ml-1')}
+            className={cn('touch-target', 'shrink-0', isLeftHanded ? 'mr-1' : 'ml-1')}
          >
             <Layers className="h-5 w-5" />
          </IconButton>

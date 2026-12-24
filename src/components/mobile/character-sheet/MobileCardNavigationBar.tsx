@@ -65,7 +65,7 @@ export function MobileCardNavigationBar({ items, safeCardIndex, isLeftHanded, on
 	// card actions stay thumb-reachable next to the dot row.
 	const flipButton = activeItem?.kind === 'card' ? (
 		<IconButton
-			variant="outline"
+			variant="ghost"
 			size="sm"
 			onClick={onFlip}
 			aria-label={t('Toolbelt.flipCard')}
@@ -80,7 +80,7 @@ export function MobileCardNavigationBar({ items, safeCardIndex, isLeftHanded, on
 	// single-item sheet still needs a route to it.
 	const overviewButton = items.length >= 1 ? (
 		<IconButton
-			variant="outline"
+			variant="ghost"
 			size="sm"
 			onClick={onReorder}
 			aria-label={t('Toolbelt.cardOverview')}
@@ -104,7 +104,7 @@ export function MobileCardNavigationBar({ items, safeCardIndex, isLeftHanded, on
 			data-tutorial="card-navigation-bar"
 		>
 			<IconButton
-				variant="outline"
+				variant="ghost"
 				size="sm"
 				onClick={onPrevious}
 				disabled={safeCardIndex === 0}
@@ -158,7 +158,7 @@ export function MobileCardNavigationBar({ items, safeCardIndex, isLeftHanded, on
 			{!isLeftHanded && leadingControls}
 
 			<IconButton
-				variant="outline"
+				variant="ghost"
 				size="sm"
 				onClick={onNext}
 				disabled={safeCardIndex === items.length - 1}

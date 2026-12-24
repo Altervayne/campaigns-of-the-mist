@@ -466,7 +466,7 @@ export const BoardItemBox = memo(function BoardItemBox({
          {isZone && !isCollapsedZone && (
             <div
                onPointerDown={handleBodyPointerDown}
-               className={cn('pointer-events-auto absolute inset-0 cursor-default rounded-lg border', !zoneColor && 'border-border bg-foreground/[0.04]')}
+               className={cn('pointer-events-auto absolute inset-0 cursor-default rounded-md border', !zoneColor && 'border-border bg-foreground/[0.04]')}
                style={zoneColor ? { backgroundColor: `${zoneColor}1f`, borderColor: zoneColor } : undefined}
             />
          )}
@@ -518,14 +518,14 @@ export const BoardItemBox = memo(function BoardItemBox({
                        !zoneColor && (isSelected ? 'border-primary' : 'border-border'),
                     )
                   : isZone
-                     ? cn('pointer-events-none rounded-lg', isSelected && 'outline outline-primary')
+                     ? cn('pointer-events-none rounded-md', isSelected && 'outline outline-primary')
                      : isPin
                         ? cn('rounded-full', isSelected && 'outline outline-primary')
                         : isEmbed
                            // Match the ring radius to the embed's own corners: a card is rounded-xl; a portal
                            // is rounded-md; a bare text element or drawing layer hugs tight (rounded-sm); a
-                           // tracker, character, or note tile is rounded-lg.
-                           ? cn(item.kind === 'card' ? 'rounded-xl' : item.kind === 'portal' ? 'rounded-md' : item.kind === 'text' || item.kind === 'drawing' ? 'rounded-sm' : 'rounded-lg', isSelected && 'outline outline-primary')
+                           // tracker, character, or note tile is rounded-md.
+                           ? cn(item.kind === 'card' ? 'rounded-xl' : item.kind === 'portal' ? 'rounded-md' : item.kind === 'text' || item.kind === 'drawing' ? 'rounded-sm' : 'rounded-md', isSelected && 'outline outline-primary')
                            : isMaskedImage || isFramedImage
                               ? cn('rounded-md', isSelected && 'outline outline-primary')
                               // A plain image's shadow is opt-in via its style (imageBoxShadow), so no chrome

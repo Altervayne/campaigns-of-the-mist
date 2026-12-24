@@ -228,9 +228,9 @@ const ImageCardContent = React.memo(
                         <DropdownMenu>
                            <DropdownMenuTrigger asChild>
                               <Button
-                                 variant="secondary"
+                                 variant="ghost"
                                  size="icon"
-                                 className="h-8 w-8 cursor-pointer opacity-90"
+                                 className="h-8 w-8 cursor-pointer opacity-90 bg-secondary text-secondary-foreground hover:bg-secondary/80 hover:text-secondary-foreground"
                                  title={t('ImageCard.resize')}
                               >
                                  <Scaling className="h-4 w-4" />
@@ -254,9 +254,9 @@ const ImageCardContent = React.memo(
                      )}
                      {interactive && url && (
                         <Button
-                           variant="secondary"
+                           variant="ghost"
                            size="icon"
-                           className="h-8 w-8 cursor-pointer opacity-90"
+                           className="h-8 w-8 cursor-pointer opacity-90 bg-secondary text-secondary-foreground hover:bg-secondary/80 hover:text-secondary-foreground"
                            title={t('ImageCard.change')}
                            onClick={openPicker}
                         >
@@ -276,9 +276,9 @@ const ImageCardContent = React.memo(
                      )}
                      {url && (
                         <Button
-                           variant="secondary"
+                           variant="ghost"
                            size="icon"
-                           className="h-8 w-8 cursor-pointer opacity-90"
+                           className="h-8 w-8 cursor-pointer opacity-90 bg-secondary text-secondary-foreground hover:bg-secondary/80 hover:text-secondary-foreground"
                            title={t('ImageCard.download')}
                            onClick={handleDownloadImage}
                         >

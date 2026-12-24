@@ -75,7 +75,7 @@ export function BoardGroupToolbar({ zoom, onMoveStart, onDuplicate, onDelete, al
       <div ref={measureRef} className="pointer-events-auto absolute left-0" style={{ bottom, transformOrigin: '0 100%', transform }}>
          {/* The padding is the screen-constant gap above the selection (it scales with the bar). */}
          <div className="pb-2">
-            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm">
+            <div className="flex items-center gap-0.5 rounded-md border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm">
                <div
                   onPointerDown={(event) => {
                      event.stopPropagation();
@@ -146,7 +146,7 @@ function GroupButton({ title, destructive = false, onClick, children }: { title:
          onClick={onClick}
          className={cn(
             'flex cursor-pointer items-center justify-center rounded p-1',
-            destructive ? 'text-destructive hover:bg-destructive/15' : 'text-popover-foreground hover:bg-muted',
+            destructive ? 'text-danger hover:bg-hover' : 'text-popover-foreground hover:bg-muted',
          )}
       >
          {children}

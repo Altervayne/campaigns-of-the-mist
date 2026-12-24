@@ -56,7 +56,8 @@ export function GeneralSettingsPane() {
             <Label className="text-left">{t('SettingsDialog.cardView.title')}</Label>
             <div className="col-span-2 flex items-center space-x-2">
                <Button
-                  variant={!isSideBySideView ? 'default' : 'outline'}
+                  aria-pressed={!isSideBySideView}
+                  variant="ghost"
                   onClick={() => setSideBySideView(false)}
                   title={t('SettingsDialog.cardView.flipping')}
                   className="flex-1 min-w-0 cursor-pointer"
@@ -65,7 +66,8 @@ export function GeneralSettingsPane() {
                   <span className="truncate">{t('SettingsDialog.cardView.flipping')}</span>
                </Button>
                <Button
-                  variant={isSideBySideView ? 'default' : 'outline'}
+                  aria-pressed={isSideBySideView}
+                  variant="ghost"
                   onClick={() => setSideBySideView(true)}
                   title={t('SettingsDialog.cardView.sideBySide')}
                   className="flex-1 min-w-0 cursor-pointer"
@@ -80,7 +82,8 @@ export function GeneralSettingsPane() {
             <Label className="text-left">{t('SettingsDialog.trackerEdit.title')}</Label>
             <div className="col-span-2 flex items-center space-x-2">
                <Button
-                  variant={!isTrackersAlwaysEditable ? 'default' : 'outline'}
+                  aria-pressed={!isTrackersAlwaysEditable}
+                  variant="ghost"
                   onClick={() => setTrackersAlwaysEditable(false)}
                   title={t('SettingsDialog.trackerEdit.unlocked')}
                   className="flex-1 min-w-0 cursor-pointer"
@@ -89,7 +92,8 @@ export function GeneralSettingsPane() {
                   <span className="truncate">{t('SettingsDialog.trackerEdit.unlocked')}</span>
                </Button>
                <Button
-                  variant={isTrackersAlwaysEditable ? 'default' : 'outline'}
+                  aria-pressed={isTrackersAlwaysEditable}
+                  variant="ghost"
                   onClick={() => setTrackersAlwaysEditable(true)}
                   title={t('SettingsDialog.trackerEdit.locked')}
                   className="flex-1 min-w-0 cursor-pointer"
@@ -106,7 +110,8 @@ export function GeneralSettingsPane() {
                <Label className="text-left">{t('SettingsDialog.mobileFABMode.title')}</Label>
                <div className="col-span-2 flex items-center space-x-2">
                   <Button
-                     variant={!isMobileFABMode ? 'default' : 'outline'}
+                     aria-pressed={!isMobileFABMode}
+                     variant="ghost"
                      onClick={() => setMobileFABMode(false)}
                      title={t('SettingsDialog.mobileFABMode.bottomTabs')}
                      className="flex-1 min-w-0 cursor-pointer"
@@ -115,7 +120,8 @@ export function GeneralSettingsPane() {
                      <span className="truncate">{t('SettingsDialog.mobileFABMode.bottomTabs')}</span>
                   </Button>
                   <Button
-                     variant={isMobileFABMode ? 'default' : 'outline'}
+                     aria-pressed={isMobileFABMode}
+                     variant="ghost"
                      onClick={() => setMobileFABMode(true)}
                      title={t('Common.floatingButtons')}
                      className="flex-1 min-w-0 cursor-pointer"

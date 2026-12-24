@@ -66,7 +66,7 @@ export function MapRegionExtractDialog({ regionLabel, activeMapId, onExtract, on
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } }}
-                  className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
+                  className="w-full rounded-sm border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
                />
             </label>
 
@@ -76,10 +76,10 @@ export function MapRegionExtractDialog({ regionLabel, activeMapId, onExtract, on
             </label>
 
             <div className="mt-1 flex justify-end gap-2">
-               <button type="button" onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+               <button type="button" onClick={onClose} className="rounded-sm border border-border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted">
                   {t('Common.cancel')}
                </button>
-               <button type="button" onClick={submit} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90">
+               <button type="button" onClick={submit} className="rounded-sm bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90">
                   {t('MapView.extract.confirm')}
                </button>
             </div>

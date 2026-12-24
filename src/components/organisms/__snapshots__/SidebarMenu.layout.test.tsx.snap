@@ -2,236 +2,236 @@
 
 exports[`the sidebar on BOARD > lists its sections and buttons (collapsed: false) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save Board | lucide-save | default
-   Save Board As... | lucide-save-all | default
-   Export Board | lucide-upload | default
-   Import Board | lucide-download | default
-   Update Board from File | lucide-refresh-cw | default
+   Save Board | lucide-save | plain
+   Save Board As... | lucide-save-all | plain
+   Export Board | lucide-upload | plain
+   Import Board | lucide-download | plain
+   Update Board from File | lucide-refresh-cw | plain
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Clear Board | lucide-eraser | destructive
+   Clear Board | lucide-eraser | danger
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on BOARD > lists its sections and buttons (collapsed: true) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save Board | lucide-save | default
-   Save Board As... | lucide-save-all | default
-   Export Board | lucide-upload | default
-   Import Board | lucide-download | default
-   Update Board from File | lucide-refresh-cw | default
+   Save Board | lucide-save | plain
+   Save Board As... | lucide-save-all | plain
+   Export Board | lucide-upload | plain
+   Import Board | lucide-download | plain
+   Update Board from File | lucide-refresh-cw | plain
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Clear Board | lucide-eraser | destructive
+   Clear Board | lucide-eraser | danger
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on MAIN_MENU > lists its sections and buttons (collapsed: false) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Create Workspace from File | lucide-file-up | default
+   Create Workspace from File | lucide-file-up | plain
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-border]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on MAIN_MENU > lists its sections and buttons (collapsed: true) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Create Workspace from File | lucide-file-up | default
+   Create Workspace from File | lucide-file-up | plain
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-border]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on MAP > lists its sections and buttons (collapsed: false) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Edit Mode | lucide-pencil | secondary | #map-mode-toggle
+   Edit Mode | lucide-pencil | plain | on | #map-mode-toggle
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save Map | lucide-save | default
-   Save Map As... | lucide-save-all | default
-   Export Map | lucide-upload | default
-   Import Map | lucide-download | default
-   Update Map from File | lucide-refresh-cw | default
+   Save Map | lucide-save | plain
+   Save Map As... | lucide-save-all | plain
+   Export Map | lucide-upload | plain
+   Import Map | lucide-download | plain
+   Update Map from File | lucide-refresh-cw | plain
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on MAP > lists its sections and buttons (collapsed: true) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Edit Mode | lucide-pencil | secondary | #map-mode-toggle
+   Edit Mode | lucide-pencil | plain | on | #map-mode-toggle
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save Map | lucide-save | default
-   Save Map As... | lucide-save-all | default
-   Export Map | lucide-upload | default
-   Import Map | lucide-download | default
-   Update Map from File | lucide-refresh-cw | default
+   Save Map | lucide-save | plain
+   Save Map As... | lucide-save-all | plain
+   Export Map | lucide-upload | plain
+   Import Map | lucide-download | plain
+   Update Map from File | lucide-refresh-cw | plain
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on NOTE > lists its sections and buttons (collapsed: false) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save Note | lucide-save | default
-   Save Note As... | lucide-save-all | default
-   Export Note | lucide-upload | default
-   Import Note | lucide-download | default
-   Export as Markdown | lucide-file-up | default
-   Update Note from File | lucide-refresh-cw | default
+   Save Note | lucide-save | plain
+   Save Note As... | lucide-save-all | plain
+   Export Note | lucide-upload | plain
+   Import Note | lucide-download | plain
+   Export as Markdown | lucide-file-up | plain
+   Update Note from File | lucide-refresh-cw | plain
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on NOTE > lists its sections and buttons (collapsed: true) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save Note | lucide-save | default
-   Save Note As... | lucide-save-all | default
-   Export Note | lucide-upload | default
-   Import Note | lucide-download | default
-   Export as Markdown | lucide-file-up | default
-   Update Note from File | lucide-refresh-cw | default
+   Save Note | lucide-save | plain
+   Save Note As... | lucide-save-all | plain
+   Export Note | lucide-upload | plain
+   Import Note | lucide-download | plain
+   Export as Markdown | lucide-file-up | plain
+   Update Note from File | lucide-refresh-cw | plain
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on PDF > lists its sections and buttons (collapsed: false) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save PDF | lucide-save | default
-   Export PDF | lucide-upload | default
-   Export annotations | lucide-highlighter | default
-   Apply annotations | lucide-file-down | default
+   Save PDF | lucide-save | plain
+   Export PDF | lucide-upload | plain
+   Export annotations | lucide-highlighter | plain
+   Apply annotations | lucide-file-down | plain
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on PDF > lists its sections and buttons (collapsed: true) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save PDF | lucide-save | default
-   Export PDF | lucide-upload | default
-   Export annotations | lucide-highlighter | default
-   Apply annotations | lucide-file-down | default
+   Save PDF | lucide-save | plain
+   Export PDF | lucide-upload | plain
+   Export annotations | lucide-highlighter | plain
+   Apply annotations | lucide-file-down | plain
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on PLAY_AREA > lists its sections and buttons (collapsed: false) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section #menu-edit-drawer-buttons [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-2]
-   Edit Mode | lucide-square-pen | default | #edit-mode-toggle
+   Edit Mode | lucide-square-pen | plain | #edit-mode-toggle
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save Character | lucide-save | default | #save-character-button
-   Save Character As... | lucide-save-all | default | #save-character-as-button
-   Export Character | lucide-upload | default | #export-character-button
-   Export PDF | lucide-file-down | default | #export-character-pdf-button
-   Import Character | lucide-download | default | #import-character-button
-   Update Character from File | lucide-refresh-cw | default
-   Import Component | lucide-layers | default | #import-component-button
+   Save Character | lucide-save | plain | #save-character-button
+   Save Character As... | lucide-save-all | plain | #save-character-as-button
+   Export Character | lucide-upload | plain | #export-character-button
+   Export PDF | lucide-file-down | plain | #export-character-pdf-button
+   Import Character | lucide-download | plain | #import-character-button
+   Update Character from File | lucide-refresh-cw | plain
+   Import Component | lucide-layers | plain | #import-component-button
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Reset Character | lucide-trash2 lucide-trash-2 | destructive | #reset-character-button
+   Reset Character | lucide-trash2 lucide-trash-2 | danger | #reset-character-button
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;
 
 exports[`the sidebar on PLAY_AREA > lists its sections and buttons (collapsed: true) 1`] = `
 "section [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Drawer | lucide-book-user | default | #drawer-toggle
-   Dice Tray | lucide-dices | default | #dice-tray-button
-   Navigator | lucide-waypoints | default | #navigator-button
+   Drawer | lucide-book-user | plain | #drawer-toggle
+   Dice Tray | lucide-dices | plain | #dice-tray-button
+   Navigator | lucide-waypoints | plain | #navigator-button
 section #menu-edit-drawer-buttons [flex flex-col items-center gap-2 py-2 bg-popover border-b border-border px-0]
-   Edit Mode | lucide-square-pen | default | #edit-mode-toggle
+   Edit Mode | lucide-square-pen | plain | #edit-mode-toggle
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Save Character | lucide-save | default | #save-character-button
-   Save Character As... | lucide-save-all | default | #save-character-as-button
-   Export Character | lucide-upload | default | #export-character-button
-   Export PDF | lucide-file-down | default | #export-character-pdf-button
-   Import Character | lucide-download | default | #import-character-button
-   Update Character from File | lucide-refresh-cw | default
-   Import Component | lucide-layers | default | #import-component-button
+   Save Character | lucide-save | plain | #save-character-button
+   Save Character As... | lucide-save-all | plain | #save-character-as-button
+   Export Character | lucide-upload | plain | #export-character-button
+   Export PDF | lucide-file-down | plain | #export-character-pdf-button
+   Import Character | lucide-download | plain | #import-character-button
+   Update Character from File | lucide-refresh-cw | plain
+   Import Component | lucide-layers | plain | #import-component-button
 section [flex flex-col items-center gap-2 p-2 bg-popover border-b border-border]
-   Reset Character | lucide-trash2 lucide-trash-2 | destructive | #reset-character-button
+   Reset Character | lucide-trash2 lucide-trash-2 | danger | #reset-character-button
 section [flex flex-col items-center gap-2 p-2 bg-card border-t-2 border-b border-border]
-   Open main menu | lucide-square-menu | default | #open-menu-button
+   Open main menu | lucide-square-menu | plain | #open-menu-button
 section [flex flex-col items-center gap-2 p-2 bg-card]
-   Settings | lucide-settings | default | #settings-button
-   What's new | lucide-sparkles | default | #whats-new-button
-   Help | lucide-life-buoy | default | #help-button"
+   Settings | lucide-settings | plain | #settings-button
+   What's new | lucide-sparkles | plain | #whats-new-button
+   Help | lucide-life-buoy | plain | #help-button"
 `;

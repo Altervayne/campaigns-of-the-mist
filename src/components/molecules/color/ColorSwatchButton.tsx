@@ -19,7 +19,7 @@ export function ColorSwatchButton({ color, isActive, onPick }: ColorSwatchButton
          title={color}
          onPointerDown={(event) => event.stopPropagation()}
          onClick={() => onPick(color)}
-         className="cursor-pointer rounded-md transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+         className="cursor-pointer rounded-sm transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
          style={{
             width: 22,
             height: 22,

@@ -30,7 +30,7 @@ function toastWithReopen(message: string, onReopen: () => void): void {
          <button
             type="button"
             onClick={() => { onReopen(); toast.dismiss(instance.id); }}
-            className="shrink-0 rounded-md border border-border px-2 py-0.5 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="shrink-0 rounded-sm border border-border px-2 py-0.5 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
          >
             {i18n.t('ElementWindow.toast.reopen')}
          </button>

@@ -254,7 +254,7 @@ export function ThemeManager({ onEnterEditor }: { onEnterEditor?: () => void } =
                         </DropdownMenuItem>
                         <DropdownMenuItem
                            onClick={() => setPendingDelete(customThemes.find((theme) => theme.id === customId) ?? null)}
-                           className="cursor-pointer text-destructive"
+                           variant="destructive" className="cursor-pointer"
                         >
                            <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.themes.delete')}</span>
                         </DropdownMenuItem>

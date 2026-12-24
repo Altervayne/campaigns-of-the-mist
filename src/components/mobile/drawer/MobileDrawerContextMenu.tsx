@@ -275,7 +275,7 @@ export default function MobileDrawerContextMenu({
          <div
             ref={menuRef}
             style={menuStyle}
-            className="bg-card border border-border rounded-lg shadow-lg overflow-hidden min-w-55 layer-panel"
+            className="bg-card border border-border rounded-md shadow-lg overflow-hidden min-w-55 layer-panel"
          >
             <div className="p-2 border-b border-border bg-muted/50">
                <p className="text-sm font-medium truncate px-2">{target?.name}</p>
@@ -374,8 +374,8 @@ export default function MobileDrawerContextMenu({
 
                {/* Delete */}
                <Button
-                  variant="ghost"
-                  className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                  variant="danger"
+                  className="w-full justify-start cursor-pointer"
                   onClick={handleDelete}
                >
                   <Trash2 className="w-4 h-4 mr-3" />

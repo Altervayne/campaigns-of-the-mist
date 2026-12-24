@@ -59,12 +59,12 @@ export function WorkspaceCard({ accentRgb, icon, title, subtitle, onClick, vigne
              label stays a frosted light pill (soft scrim + a hair of blur, not a glass slab). */}
          <span className="relative z-10 flex h-full flex-col items-start justify-between p-3.5">
             <span
-               className="rounded-lg border border-white/15 p-2.5 text-white shadow-sm"
+               className="rounded-md border border-white/15 p-2.5 text-white shadow-sm"
                style={{ backgroundColor: 'rgb(var(--accent))', backgroundImage: 'linear-gradient(rgba(0,0,0,0.14), rgba(0,0,0,0.02))' }}
             >
                {icon}
             </span>
-            <span className="max-w-full rounded-lg border border-border/50 bg-background/90 px-3 py-2 backdrop-blur-[2px]">
+            <span className="max-w-full rounded-md border border-border/50 bg-background/90 px-3 py-2 backdrop-blur-[2px]">
                <span className="block text-base font-semibold text-foreground">{title}</span>
                <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
             </span>

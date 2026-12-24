@@ -57,7 +57,7 @@ export function PdfLinkStep({ source, fill, onPick, onBack }: LinkPickerStepProp
                      type="button"
                      aria-label={t('NoteView.linkPicker.pdfPage.decrement')}
                      onClick={() => stepPage(-1)}
-                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-l-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-l-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
                   >
                      <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -79,7 +79,7 @@ export function PdfLinkStep({ source, fill, onPick, onBack }: LinkPickerStepProp
                      type="button"
                      aria-label={t('NoteView.linkPicker.pdfPage.increment')}
                      onClick={() => stepPage(1)}
-                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-r-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
                   >
                      <Plus className="h-3.5 w-3.5" />
                   </button>

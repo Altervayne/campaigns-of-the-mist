@@ -61,7 +61,7 @@ export function RollTableFooter({ item, content, liveText, isRolling, onRoll, on
                onPointerDown={stopDrag}
                onClick={onRoll}
                className={cn(
-                  'flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer',
+                  'flex w-full items-center justify-center gap-1.5 rounded-sm border border-line px-3 py-1.5 text-sm font-medium text-foreground hover:bg-hover active:bg-pressed cursor-pointer',
                   isEmpty && 'pointer-events-none opacity-50',
                   isRolling && 'opacity-80',
                )}

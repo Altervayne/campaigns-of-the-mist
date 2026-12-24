@@ -16,7 +16,7 @@ export function TagPreviewHeader({ tag }: { tag: TagChipTag }) {
    const { t } = useTranslation();
 
    return (
-      <div className="flex flex-col items-center gap-4 rounded-lg border border-border/60 bg-muted/40 px-4 py-7">
+      <div className="flex flex-col items-center gap-4 rounded-md border border-border/60 bg-muted/40 px-4 py-7">
          <div className="scale-[1.6]">
             <TagChip tag={tag} />
          </div>

@@ -38,7 +38,7 @@ export function AnnouncementsSettingsPane() {
             ) : (
                <ul className="flex flex-col gap-3">
                   {announcements.map((announcement) => (
-                     <li key={announcement.id} className="rounded-lg border border-border bg-card p-4">
+                     <li key={announcement.id} className="rounded-md border border-border bg-card p-4">
                         <div className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">{announcement.date}</div>
                         <h3 className="text-base font-semibold text-foreground">{announcement.title}</h3>
                         <div className="mt-1 [&_p]:mb-0">

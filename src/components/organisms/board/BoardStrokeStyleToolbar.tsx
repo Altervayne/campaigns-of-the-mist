@@ -64,7 +64,7 @@ export function BoardStrokeStyleToolbar({ zoom, fold, onPreviewStyle, onCommitSt
       <div ref={measureRef} className="pointer-events-auto absolute left-0" style={{ bottom, transformOrigin: '0 100%', transform }}>
          {/* The padding is the screen-constant gap above the selection (it scales with the bar). */}
          <div className="pb-2">
-            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm">
+            <div className="flex items-center gap-0.5 rounded-md border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm">
                <InkColorControl
                   color={fold.color === MIXED ? null : fold.color}
                   mixed={fold.color === MIXED}
@@ -124,7 +124,7 @@ function BarButton({ title, destructive = false, onClick, children }: { title: s
          aria-label={title}
          onPointerDown={(event) => event.stopPropagation()}
          onClick={onClick}
-         className={`flex size-6 shrink-0 cursor-pointer items-center justify-center rounded ${destructive ? 'text-destructive hover:bg-destructive/15' : 'text-popover-foreground hover:bg-muted'}`}
+         className={`flex size-6 shrink-0 cursor-pointer items-center justify-center rounded ${destructive ? 'text-danger hover:bg-hover' : 'text-popover-foreground hover:bg-muted'}`}
       >
          {children}
       </button>

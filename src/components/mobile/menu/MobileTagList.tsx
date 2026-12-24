@@ -127,7 +127,7 @@ export function MobileTagList({ onOpenEditor }: { onOpenEditor: (id: string) => 
       <div
          key={tag.id}
          onClick={() => onOpenEditor(tag.id)}
-         className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 hover:bg-muted"
+         className="flex min-h-14 cursor-pointer items-center gap-3 rounded-md border border-border px-3 hover:bg-muted"
       >
          <TagGlyph tag={tag} className="h-9 w-9 shrink-0" />
          <div className="flex min-w-0 flex-1 flex-col">
@@ -153,7 +153,7 @@ export function MobileTagList({ onOpenEditor }: { onOpenEditor: (id: string) => 
                <DropdownMenuItem onClick={() => setMergeSource(tag)} className="cursor-pointer">
                   <Merge className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.tags.merge')}</span>
                </DropdownMenuItem>
-               <DropdownMenuItem onClick={() => deleteOne(tag)} className="cursor-pointer text-destructive">
+               <DropdownMenuItem onClick={() => deleteOne(tag)} variant="destructive" className="cursor-pointer">
                   <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.tags.delete')}</span>
                </DropdownMenuItem>
             </DropdownMenuContent>

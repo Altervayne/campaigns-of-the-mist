@@ -19,14 +19,14 @@ interface ContributionButtonProps {
    disabled?: boolean;
 }
 
-/** The sidebar button of one contribution. A toggle goes muted while it is on. */
+/** The sidebar button of one contribution. A toggle shows as pressed while it is on. */
 export function ContributionButton({ contribution, isCollapsed, onClick, isOn, disabled }: ContributionButtonProps) {
    const { t } = useTranslation();
    const { icon, label } = isOn === false && contribution.whenOff ? contribution.whenOff : contribution;
-   const variant = contribution.section === 'destructive' ? 'destructive' : isOn ? 'secondary' : 'default';
+   const variant = contribution.section === 'destructive' ? 'danger' : 'ghost';
 
    return (
-      <SidebarButton data-tutorial={contribution.tutorialAnchor} isCollapsed={isCollapsed} onClick={onClick} variant={variant} disabled={disabled} Icon={CONTRIBUTION_ICONS[icon]}>
+      <SidebarButton data-tutorial={contribution.tutorialAnchor} isCollapsed={isCollapsed} onClick={onClick} variant={variant} aria-pressed={isOn} disabled={disabled} Icon={CONTRIBUTION_ICONS[icon]}>
          {t(label)}
       </SidebarButton>
    );

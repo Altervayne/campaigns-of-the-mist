@@ -205,7 +205,7 @@ function RadialButton({
          className={cn(
             'absolute flex items-center justify-center rounded-full border shadow-md backdrop-blur-sm cursor-pointer',
             destructive
-               ? 'border-destructive/50 bg-popover/90 text-destructive hover:bg-destructive/20'
+               ? 'border-border bg-popover/90 text-danger hover:bg-muted'
                : 'border-border bg-popover/90 text-popover-foreground hover:bg-muted',
          )}
       >

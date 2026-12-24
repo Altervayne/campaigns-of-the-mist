@@ -62,7 +62,7 @@ export function MapBreadcrumb() {
    };
 
    return (
-      <div className={cn('pointer-events-auto absolute left-[calc(50%+24px)] top-3 z-20 flex max-w-[80%] -translate-x-1/2 items-center gap-1 rounded-lg px-2 py-1', MAP_FROST)} data-tutorial="map-breadcrumb">
+      <div className={cn('pointer-events-auto absolute left-[calc(50%+24px)] top-3 z-20 flex max-w-[80%] -translate-x-1/2 items-center gap-1 rounded-md px-2 py-1', MAP_FROST)} data-tutorial="map-breadcrumb">
          {trail.length > 1 ? (
             <button
                type="button"
@@ -92,7 +92,7 @@ export function MapBreadcrumb() {
                            onBlur={commitEdit}
                            onKeyDown={(event) => { if (event.key === 'Enter') commitEdit(); else if (event.key === 'Escape') setEditing(false); }}
                            aria-label={t('MapView.breadcrumb.rename')}
-                           className="w-[16rem] max-w-[16rem] rounded-md bg-transparent px-2.5 py-0.5 text-base font-semibold text-foreground outline-none ring-1 ring-ring"
+                           className="w-[16rem] max-w-[16rem] rounded-sm bg-transparent px-2.5 py-0.5 text-base font-semibold text-foreground outline-none ring-1 ring-ring"
                         />
                      ) : (
                         <button
@@ -100,7 +100,7 @@ export function MapBreadcrumb() {
                            onClick={isCurrent ? startEdit : () => goToTrailNode(index)}
                            title={isCurrent ? t('MapView.breadcrumb.rename') : undefined}
                            className={cn(
-                              'truncate rounded-md px-2.5 py-0.5 transition-colors',
+                              'truncate rounded-sm px-2.5 py-0.5 transition-colors',
                               isCurrent
                                  ? 'max-w-[18rem] cursor-text text-base font-semibold text-foreground hover:bg-muted/60'
                                  : 'max-w-[12rem] text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

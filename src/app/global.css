@@ -30,9 +30,17 @@
    --color-border:                  var(--border);
    --color-input:                   var(--input);
    --color-ring:                    var(--ring);
-   --radius-lg:                     var(--radius);
-   --radius-md:                     calc(var(--radius) - 2px);
-   --radius-sm:                     calc(var(--radius) - 4px);
+   /* Controls, then tiles and menus, then dialogs: 6, 8 and 12 at the default radius. A card or paper
+      surface keeps tighter corners through the --corner-* overrides below. */
+   --radius-sm:                     var(--corner-sm, calc(var(--radius) - 2px));
+   --radius-md:                     var(--corner-md, var(--radius));
+   --radius-lg:                     var(--corner-lg, calc(var(--radius) + 4px));
+
+   /* Derived from the theme tokens, never stored, so every custom theme has them. */
+   --color-line:                    color-mix(in srgb, var(--border) 78%, var(--muted-foreground));
+   --color-hover:                   var(--hover-tint, color-mix(in srgb, var(--foreground) 7%, transparent));
+   --color-pressed:                 var(--press-tint, color-mix(in srgb, var(--foreground) 13%, transparent));
+   --color-danger:                  var(--danger-ink, var(--danger-mix, color-mix(in oklab, var(--destructive) 65%, var(--foreground))));
 
    --color-card-header-bg:          var(--card-header-bg);
    --color-card-header-fg:          var(--card-header-fg);
@@ -60,6 +68,29 @@
    /* Layout breakpoints. Registers first-class mobile-first `tablet:`/`desk:` variants. */
    --breakpoint-tablet:             48rem;  /* 768; keep in sync with src/lib/breakpoints.ts */
    --breakpoint-desk:               64rem;  /* 1024; keep in sync with src/lib/breakpoints.ts */
+}
+
+/* The danger text leans to the foreground on a light theme, and to the near-white destructive text on a dark one. */
+.dark { --danger-mix: color-mix(in oklab, var(--destructive) 48%, var(--destructive-foreground)); }
+.light { --danger-mix: color-mix(in oklab, var(--destructive) 65%, var(--foreground)); }
+
+/* Game cards and paper keep their own corners, and their danger text stays the plain destructive red. */
+:is([class*="card-type-"], [class*="bg-paper-background"], [class*="bg-card-paper-bg"]) {
+   --corner-sm: calc(var(--radius) - 4px);
+   --corner-md: calc(var(--radius) - 2px);
+   --corner-lg: var(--radius);
+   --danger-ink: var(--destructive);
+}
+/* A button on those surfaces hovers in the accent. */
+:is([class*="card-type-"], [class*="bg-paper-background"], [class*="bg-card-paper-bg"]) [data-slot="button"],
+[data-slot="button"][class*="bg-card-paper-bg"] {
+   --corner-sm: calc(var(--radius) - 2px);
+   --hover-tint: var(--accent);
+   --press-tint: var(--accent);
+   --hover-ink: var(--accent-foreground);
+}
+.dark :is([class*="card-type-"], [class*="bg-paper-background"], [class*="bg-card-paper-bg"]) [data-slot="button"] {
+   --hover-tint: color-mix(in oklab, var(--accent) 50%, transparent);
 }
 
 [class*="card-type-"] input::placeholder,

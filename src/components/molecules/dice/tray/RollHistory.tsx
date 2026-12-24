@@ -79,7 +79,7 @@ export function RollHistory({ entries, editable, label, emptyLabel, restoreLabel
                      onPointerDown={stopDrag}
                      onClick={onClear}
                      className={cn(
-                        'mt-1 flex w-full items-center justify-center gap-1 rounded py-1 text-[0.65rem] text-muted-foreground hover:text-destructive cursor-pointer',
+                        'mt-1 flex w-full items-center justify-center gap-1 rounded py-1 text-[0.65rem] text-muted-foreground hover:text-danger cursor-pointer',
                         isMobile && 'py-2.5 text-xs',
                      )}
                   >

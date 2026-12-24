@@ -136,7 +136,7 @@ export const DrawerModificationWindow = React.forwardRef<HTMLInputElement, Drawe
                <p className="text-sm text-muted-foreground">{t(deleteMessageKey, { name: (action.target && 'name' in action.target) ? action.target.name : '' })}</p>
             )}
             <div className="flex justify-end gap-2 mt-4">
-               <Button variant="ghost" onClick={onClose} className="cursor-pointer">{t('Common.cancel')}</Button>
+               <Button variant="outline" onClick={onClose} className="cursor-pointer">{t('Common.cancel')}</Button>
                <Button variant={isDelete ? 'destructive' : 'default'} onClick={() => onConfirm(inputValue)} className="cursor-pointer">
                   {confirmText}
                </Button>

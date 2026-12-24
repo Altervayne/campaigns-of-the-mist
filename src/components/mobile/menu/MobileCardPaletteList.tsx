@@ -161,7 +161,7 @@ export function MobileCardPaletteList({ game, onOpenEditor }: { game: CardPalett
             key={row.id}
             onClick={() => { if (!isActive) setActiveCardPalette(game, row.id); }}
             className={cn(
-               'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3',
+               'flex min-h-14 cursor-pointer items-center gap-3 rounded-md border px-3',
                isActive ? 'border-primary bg-accent text-accent-foreground' : 'border-border hover:bg-muted',
             )}
          >
@@ -194,7 +194,7 @@ export function MobileCardPaletteList({ game, onOpenEditor }: { game: CardPalett
                         </DropdownMenuItem>
                         <DropdownMenuItem
                            onClick={() => setPendingDelete(customs.find((palette) => palette.id === row.id) ?? null)}
-                           className="cursor-pointer text-destructive"
+                           variant="destructive" className="cursor-pointer"
                         >
                            <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.cardPalettes.delete')}</span>
                         </DropdownMenuItem>

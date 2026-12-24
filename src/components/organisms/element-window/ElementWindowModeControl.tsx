@@ -7,6 +7,7 @@ import { Lock, LockOpen, Pencil } from 'lucide-react';
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 import { HEADER_ICON_BUTTON_CLASS } from './elementWindowStyles';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 export type ElementWindowModeKind = 'pencil' | 'lock';
 
@@ -39,7 +40,7 @@ export function ElementWindowModeControl({
          title={label}
          disabled={disabled}
          onClick={onToggle}
-         className={cn(HEADER_ICON_BUTTON_CLASS, active && 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground')}
+         className={cn(HEADER_ICON_BUTTON_CLASS, active && [ON_LOOK, 'hover:bg-secondary hover:text-secondary-foreground'])}
       >
          <Icon className="size-[15px]" />
       </button>

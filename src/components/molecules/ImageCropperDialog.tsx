@@ -95,13 +95,13 @@ export function ImageCropperDialog({ imageUrl, bitmap, aspect, onCancel, onCompl
 
                {/* Control bar: the rotate pair, then reset set apart. */}
                <div className="flex shrink-0 items-center gap-2 border-t border-border px-4 py-3">
-                  <IconButton type="button" variant="ghost" onClick={() => setRotation((current) => (current + 270) % 360)} aria-label={t('ImageCropper.rotateCcw')} title={t('ImageCropper.rotateCcw')}>
+                  <IconButton className="touch-target" type="button" variant="ghost" onClick={() => setRotation((current) => (current + 270) % 360)} aria-label={t('ImageCropper.rotateCcw')} title={t('ImageCropper.rotateCcw')}>
                      <RotateCcw className="h-5 w-5" />
                   </IconButton>
-                  <IconButton type="button" variant="ghost" onClick={() => setRotation((current) => (current + 90) % 360)} aria-label={t('ImageCropper.rotateCw')} title={t('ImageCropper.rotateCw')}>
+                  <IconButton className="touch-target" type="button" variant="ghost" onClick={() => setRotation((current) => (current + 90) % 360)} aria-label={t('ImageCropper.rotateCw')} title={t('ImageCropper.rotateCw')}>
                      <RotateCw className="h-5 w-5" />
                   </IconButton>
-                  <IconButton type="button" variant="ghost" onClick={reset} className="ml-auto" aria-label={t('ImageCropper.reset')} title={t('ImageCropper.reset')}>
+                  <IconButton type="button" variant="ghost" onClick={reset} className="ml-auto touch-target" aria-label={t('ImageCropper.reset')} title={t('ImageCropper.reset')}>
                      <Undo2 className="h-5 w-5" />
                   </IconButton>
                </div>
@@ -146,13 +146,13 @@ export function ImageCropperDialog({ imageUrl, bitmap, aspect, onCancel, onCompl
 
             {/* Control bar: the rotate pair, then reset set apart. */}
             <div className="flex items-center gap-2 border-t border-border px-4 py-3">
-               <IconButton type="button" variant="ghost" size="sm" onClick={() => setRotation((current) => (current + 270) % 360)} aria-label={t('ImageCropper.rotateCcw')} title={t('ImageCropper.rotateCcw')}>
+               <IconButton className="touch-target" type="button" variant="ghost" onClick={() => setRotation((current) => (current + 270) % 360)} aria-label={t('ImageCropper.rotateCcw')} title={t('ImageCropper.rotateCcw')}>
                   <RotateCcw className="h-4 w-4" />
                </IconButton>
-               <IconButton type="button" variant="ghost" size="sm" onClick={() => setRotation((current) => (current + 90) % 360)} aria-label={t('ImageCropper.rotateCw')} title={t('ImageCropper.rotateCw')}>
+               <IconButton className="touch-target" type="button" variant="ghost" onClick={() => setRotation((current) => (current + 90) % 360)} aria-label={t('ImageCropper.rotateCw')} title={t('ImageCropper.rotateCw')}>
                   <RotateCw className="h-4 w-4" />
                </IconButton>
-               <IconButton type="button" variant="ghost" size="sm" onClick={reset} className="ml-auto" aria-label={t('ImageCropper.reset')} title={t('ImageCropper.reset')}>
+               <IconButton type="button" variant="ghost" onClick={reset} className="ml-auto touch-target" aria-label={t('ImageCropper.reset')} title={t('ImageCropper.reset')}>
                   <Undo2 className="h-4 w-4" />
                </IconButton>
             </div>

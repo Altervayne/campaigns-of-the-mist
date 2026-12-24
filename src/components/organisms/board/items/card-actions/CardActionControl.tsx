@@ -6,6 +6,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 /** Where a card action renders: an icon button in the board toolbar, or a labelled item in a dropdown menu. */
 export type CardActionVariant = 'toolbar' | 'menu';
@@ -43,7 +44,7 @@ export function CardActionControl({ variant, icon, label, active = false, disabl
          onClick={onActivate}
          className={cn(
             'flex cursor-pointer items-center justify-center rounded p-1',
-            active ? 'bg-muted text-primary' : 'text-popover-foreground hover:bg-muted',
+            active ? ON_LOOK : 'text-popover-foreground hover:bg-muted',
          )}
       >
          {icon}

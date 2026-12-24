@@ -139,7 +139,7 @@ export function MapSelectionToolbar({ viewport, clipRect }: {
                <button
                   type="button"
                   onClick={() => void promoteQuickPin(stampId)}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={t('MapView.quickPin.promote')}
                >
                   <MapPin className="h-4 w-4" />
@@ -155,7 +155,7 @@ export function MapSelectionToolbar({ viewport, clipRect }: {
             <button
                type="button"
                onClick={() => void deleteSelection()}
-               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                aria-label={t('MapView.tool.deleteSelection')}
             >
                <Trash2 className="h-4 w-4" />
@@ -168,7 +168,7 @@ export function MapSelectionToolbar({ viewport, clipRect }: {
    return (
       <div
          ref={setBarRef}
-         className={cn('absolute z-30 flex items-center gap-1.5 rounded-lg px-2 py-1.5', MAP_FROST)}
+         className={cn('absolute z-30 flex items-center gap-1.5 rounded-md px-2 py-1.5', MAP_FROST)}
          style={{ left, top, visibility: barSize.width === 0 ? 'hidden' : undefined }}
          // Portal pointer-bubble guard: a press inside never reaches the surface's clear-selection handler.
          onPointerDown={(event) => event.stopPropagation()}

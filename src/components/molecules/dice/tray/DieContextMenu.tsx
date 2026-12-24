@@ -47,12 +47,12 @@ export function DieContextMenu({ die, position, makePenaltyLabel, makeNormalLabe
    return (
       <>
          <div className="fixed inset-0 z-[70]" onClick={onClose} />
-         <div ref={menuRef} style={style} className="z-[71] min-w-44 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg">
+         <div ref={menuRef} style={style} className="z-[71] min-w-44 overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-lg">
             <div className="flex flex-col p-1">
                <button
                   type="button"
                   onClick={onToggle}
-                  className="flex items-center gap-3 rounded-md px-3 py-3 text-left text-sm hover:bg-muted cursor-pointer"
+                  className="flex items-center gap-3 rounded-sm px-3 py-3 text-left text-sm hover:bg-muted cursor-pointer"
                >
                   {die.negative ? <Plus className="h-5 w-5 shrink-0" /> : <Minus className="h-5 w-5 shrink-0" />}
                   {die.negative ? makeNormalLabel : makePenaltyLabel}
@@ -61,7 +61,7 @@ export function DieContextMenu({ die, position, makePenaltyLabel, makeNormalLabe
                <button
                   type="button"
                   onClick={onRemove}
-                  className="flex items-center gap-3 rounded-md px-3 py-3 text-left text-sm text-destructive hover:bg-destructive/10 cursor-pointer"
+                  className="flex items-center gap-3 rounded-sm px-3 py-3 text-left text-sm text-danger hover:bg-hover cursor-pointer"
                >
                   <Trash2 className="h-5 w-5 shrink-0" />
                   {removeLabel}

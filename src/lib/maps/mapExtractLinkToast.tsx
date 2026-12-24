@@ -20,10 +20,10 @@ import i18n from 'i18next';
 const PERSIST = { duration: Infinity } as const;
 
 const ACTION_BUTTON =
-   'shrink-0 rounded-md border border-border px-2 py-0.5 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+   'shrink-0 rounded-sm border border-border px-2 py-0.5 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 const CLOSE_BUTTON =
-   'shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+   'shrink-0 rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** The dismiss control for a persistent toast (no auto-timeout, so a manual close is the only way out besides acting). */
 const closeButton = (id: string) => (

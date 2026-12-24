@@ -210,8 +210,7 @@ export default function MobileCharacterSheet({
 				isLeftHanded={isLeftHanded}
 				trigger={onOpenSwitcher && (
 					<IconButton
-						variant="secondary"
-						size="sm"
+						variant="ghost"
 						onClick={onOpenSwitcher}
 						aria-label={t('Workspace.openSwitcher')}
 						// Clear of the screen edge, on whichever side the trigger docks.

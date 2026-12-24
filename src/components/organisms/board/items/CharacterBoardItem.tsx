@@ -67,7 +67,7 @@ function LiveCharacterSource({ characterId, sourceDrawerItemId }: { characterId:
    // An open character never dangles. A momentary null (device-flip hydration) shows the quiet panel.
    if (!character) return <LoadingPanel />;
 
-   return <CharacterOverviewPanel character={character} onOpen={() => openCharacterTab(character, sourceDrawerItemId)} className="w-full flex-1 rounded-lg shadow-lg" />;
+   return <CharacterOverviewPanel character={character} onOpen={() => openCharacterTab(character, sourceDrawerItemId)} className="w-full flex-1 rounded-md shadow-lg" />;
 }
 
 /**
@@ -99,12 +99,12 @@ function DrawerCharacterSource({ item, content, onCacheLastKnown, onDelete }: Ch
    // Not yet loaded (first read in flight, no cache): a quiet app-themed panel placeholder.
    if (!character) return <LoadingPanel />;
 
-   return <CharacterOverviewPanel character={character} onOpen={() => openCharacterTab(character, content.sourceDrawerItemId)} className="w-full flex-1 rounded-lg shadow-lg" />;
+   return <CharacterOverviewPanel character={character} onOpen={() => openCharacterTab(character, content.sourceDrawerItemId)} className="w-full flex-1 rounded-md shadow-lg" />;
 }
 
 /** A quiet app-themed placeholder shown while the source character is not yet resolved. */
 function LoadingPanel() {
-   return <div className="h-full w-full rounded-lg border border-border bg-popover/95 shadow-lg backdrop-blur-sm" />;
+   return <div className="h-full w-full rounded-md border border-border bg-popover/95 shadow-lg backdrop-blur-sm" />;
 }
 
 /**
@@ -115,14 +115,14 @@ function LoadingPanel() {
 function MissingCharacterPanel({ name, message, onDelete }: { name?: string; message: string; onDelete: () => void }) {
    const { t } = useTranslation();
    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-popover/95 p-3 text-center shadow-lg backdrop-blur-sm">
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-md border border-border bg-popover/95 p-3 text-center shadow-lg backdrop-blur-sm">
          <span className="text-sm font-medium text-foreground">{name || message}</span>
          {name && <span className="text-xs text-muted-foreground">{message}</span>}
          <button
             type="button"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={onDelete}
-            className="cursor-pointer rounded bg-destructive px-2 py-0.5 text-xs text-destructive-foreground hover:bg-destructive/90"
+            className="cursor-pointer rounded px-2 py-0.5 text-xs font-medium text-danger hover:bg-hover"
          >
             {t('BoardView.deleteItem')}
          </button>

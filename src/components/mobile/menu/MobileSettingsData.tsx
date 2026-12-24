@@ -97,7 +97,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 				<Label className="text-sm font-semibold">{t('Drawer.Actions.exportFull')}</Label>
 				<Button
 					onClick={handleExportDrawer}
-					variant="default"
+					variant="outline"
 					className="w-full h-12 text-base justify-start"
 				>
 					<FolderUp className="mr-3 h-5 w-5 shrink-0" />
@@ -136,7 +136,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 				<Label className="text-sm font-semibold">{t('SettingsDialog.migration.label')}</Label>
 				<Button
 					onClick={() => setIsMigrationDialogOpen(true)}
-					variant="default"
+					variant="outline"
 					className="w-full h-12 text-base justify-start"
 				>
 					<DatabaseBackup className="mr-3 h-5 w-5 shrink-0" />
@@ -146,7 +146,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 			</div>
 
 			{/* Danger Zone */}
-			<div className="space-y-3 rounded-lg border-2 border-destructive bg-destructive/5 p-4 mt-8">
+			<div className="space-y-3 rounded-md border-2 border-destructive bg-destructive/5 p-4 mt-8">
 				<div className="flex items-start gap-3">
 					<AlertTriangle className="h-6 w-6 text-destructive shrink-0 mt-0.5" />
 					<div>
@@ -157,7 +157,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 
 				<div className="space-y-2 mt-4">
 					<Button
-						variant="destructive"
+						variant="danger"
 						className="w-full h-12 text-base justify-start"
 						onClick={() => setIsDeleteDrawerDialogOpen(true)}
 					>
@@ -165,7 +165,7 @@ export default function MobileSettingsData({ onBack }: MobileSettingsDataProps) 
 						<span>{t('SettingsDialog.dangerZone.deleteDrawerButton')}</span>
 					</Button>
 					<Button
-						variant="destructive"
+						variant="danger"
 						className="w-full h-12 text-base justify-start"
 						onClick={() => setIsResetAppDialogOpen(true)}
 					>

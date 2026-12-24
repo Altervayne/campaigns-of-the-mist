@@ -80,7 +80,7 @@ export function MobileJournalPagesSheet({
                                  <DragStaticWrapper isBeingDragged={isBeingDragged}>
                                     <div
                                        className={cn(
-                                          'flex items-center gap-3 rounded-lg border p-3',
+                                          'flex items-center gap-3 rounded-md border p-3',
                                           isLeftHanded && 'flex-row-reverse',
                                           page.id === activePageId ? 'border-primary bg-accent text-accent-foreground' : 'border-border bg-card',
                                        )}

@@ -96,7 +96,7 @@ export function MapPoiWindow({ poi, clipRect, viewport, cascadeIndex, zIndex, on
                   <button
                      type="button"
                      onClick={openTarget}
-                     className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent"
+                     className="flex items-center justify-center gap-1.5 rounded-sm border border-line px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-hover"
                   >
                      <Link2Off className="h-4 w-4" />
                      <span className="truncate">{t('MapView.poi.targetMissing')}</span>
@@ -105,7 +105,7 @@ export function MapPoiWindow({ poi, clipRect, viewport, cascadeIndex, zIndex, on
                   <button
                      type="button"
                      onClick={openTarget}
-                     className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+                     className="flex items-center justify-center gap-1.5 rounded-sm bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
                   >
                      <ArrowUpRight className="h-4 w-4" />
                      <span className="truncate">{metadata?.exists ? t('MapView.poi.openNamed', { name: metadata.displayName }) : t('MapView.poi.open')}</span>

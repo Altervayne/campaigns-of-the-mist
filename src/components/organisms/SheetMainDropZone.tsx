@@ -30,7 +30,7 @@ export function SheetMainDropZone({ children }: { children: ReactNode }) {
    return (
       <div ref={setNodeRef} className={cn(
          "flex flex-col items-center gap-8 min-h-full",
-         { "bg-muted/30 rounded-lg border-2 border-primary border-dashed": isOver && !isDrawerItemDrag }
+         { "bg-muted/30 rounded-md border-2 border-primary border-dashed": isOver && !isDrawerItemDrag }
       )}>
          {children}
       </div>

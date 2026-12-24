@@ -35,7 +35,7 @@ export function RegionTexturePicker({ value, color, scale, onPick }: RegionTextu
                onClick={() => onPick(texture)}
                aria-pressed={value === texture}
                className={cn(
-                  'flex items-center justify-center rounded-md border p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex items-center justify-center rounded-sm border p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   value === texture ? 'border-ring bg-accent' : 'border-border hover:bg-accent',
                )}
             >

@@ -137,7 +137,7 @@ export function MapWorkspace() {
          {map?.imageAssetHash && (hasLegend || hasInUseTags) && !assembling ? <MapLegendPanel inUseTagIds={inUseTagIds} /> : null}
          <MapTileProgressChip />
          {tilesetStatus === 'error' ? (
-            <div className={cn('absolute bottom-4 left-4 z-10 rounded-lg px-3 py-1.5 text-xs text-muted-foreground', MAP_FROST)}>
+            <div className={cn('absolute bottom-4 left-4 z-10 rounded-md px-3 py-1.5 text-xs text-muted-foreground', MAP_FROST)}>
                {t('MapView.tilingFailed')}
             </div>
          ) : null}

@@ -201,7 +201,7 @@ export const MigrationDialog: React.FC<MigrationDialogProps> = ({ isOpen, onOpen
             </div>
 
             <DialogFooter>
-               <Button variant="ghost" onClick={() => handleOpenChange(false)} title={t('MigrationDialog.cancel')} className="cursor-pointer">{t('MigrationDialog.cancel')}</Button>
+               <Button variant="outline" onClick={() => handleOpenChange(false)} title={t('MigrationDialog.cancel')} className="cursor-pointer">{t('MigrationDialog.cancel')}</Button>
                <Button onClick={handleMigrate} disabled={files.length === 0} title={t('MigrationDialog.migrateButton')} className="cursor-pointer">{t('MigrationDialog.migrateButton')}</Button>
             </DialogFooter>
          </DialogContent>

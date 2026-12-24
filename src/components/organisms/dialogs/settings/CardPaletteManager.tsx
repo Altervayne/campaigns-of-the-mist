@@ -270,7 +270,7 @@ export function CardPaletteManager({ game, onEnterEditor, guardedSwitch = (proce
                         </DropdownMenuItem>
                         <DropdownMenuItem
                            onClick={() => setPendingDelete(customs.find((palette) => palette.id === row.id) ?? null)}
-                           className="cursor-pointer text-destructive"
+                           variant="destructive" className="cursor-pointer"
                         >
                            <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.cardPalettes.delete')}</span>
                         </DropdownMenuItem>

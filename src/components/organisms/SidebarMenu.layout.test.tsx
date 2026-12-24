@@ -30,7 +30,7 @@ import type { Character } from '@/lib/types/character';
 
 /*
  * What the sidebar shows for each surface: every section with its padding and anchor, and every button with its
- * label, icon, variant, disabled state and anchor, in order. Also pins that a store another surface owns never
+ * label, icon, rank, on state, disabled state and anchor, in order. Also pins that a store another surface owns never
  * re-renders it.
  */
 
@@ -73,14 +73,15 @@ function tree(overrides: Partial<Props>) {
    );
 }
 
-const VARIANT_CLASSES = { default: 'bg-primary', secondary: 'bg-secondary', destructive: 'bg-destructive' };
+const RANK_CLASSES = { filled: 'bg-primary', danger: 'text-danger' };
 
 function describeButton(button: HTMLButtonElement): string {
-   const variant = Object.entries(VARIANT_CLASSES).find(([, name]) => button.classList.contains(name))?.[0];
+   const rank = Object.entries(RANK_CLASSES).find(([, name]) => button.classList.contains(name))?.[0] ?? 'plain';
+   const on = button.getAttribute('aria-pressed') === 'true' && 'on';
    const icon = [...button.querySelector('svg')!.classList].filter((name) => name.startsWith('lucide-')).join(' ');
    const label = button.querySelector('span')?.textContent;
    expect(button.title).toBe(label);
-   return [label, icon, variant, button.disabled && 'disabled', button.dataset.tutorial && `#${button.dataset.tutorial}`].filter(Boolean).join(' | ');
+   return [label, icon, rank, on, button.disabled && 'disabled', button.dataset.tutorial && `#${button.dataset.tutorial}`].filter(Boolean).join(' | ');
 }
 
 /** The sidebar as indented lines, a section followed by its buttons. The header is left out. */
@@ -120,17 +121,17 @@ describe('the states that change a button', () => {
 
    it('shows the sheet edit mode', () => {
       const { rerender } = render(tree({ activeWindow: 'PLAY_AREA', isEditing: false }));
-      expect(buttonLine('Edit Mode')).toEqual(['   Edit Mode | lucide-square-pen | default | #edit-mode-toggle']);
+      expect(buttonLine('Edit Mode')).toEqual(['   Edit Mode | lucide-square-pen | plain | #edit-mode-toggle']);
       rerender(tree({ activeWindow: 'PLAY_AREA', isEditing: true }));
-      expect(buttonLine('Edit Mode')).toEqual(['   Edit Mode | lucide-square-pen | secondary | #edit-mode-toggle']);
+      expect(buttonLine('Edit Mode')).toEqual(['   Edit Mode | lucide-square-pen | plain | on | #edit-mode-toggle']);
    });
 
    it('shows the map view and edit modes', () => {
       render(tree({ activeWindow: 'MAP' }));
       const modeLine = () => readSidebar().split('\n').filter((line) => line.includes('#map-mode-toggle'));
-      expect(modeLine()).toEqual(['   Edit Mode | lucide-pencil | secondary | #map-mode-toggle']);
+      expect(modeLine()).toEqual(['   Edit Mode | lucide-pencil | plain | on | #map-mode-toggle']);
       act(() => useMapStore.setState({ viewLocked: true }));
-      expect(modeLine()).toEqual(['   View Mode | lucide-eye | default | #map-mode-toggle']);
+      expect(modeLine()).toEqual(['   View Mode | lucide-eye | plain | #map-mode-toggle']);
    });
 
    it('disables the reset with no character', () => {
@@ -161,7 +162,7 @@ describe('the states that change a button', () => {
       const after = readSidebar().split('\n');
       expect(after.slice(4, 6)).toEqual([
          expect.stringMatching(/^section \[.*py-2.*px-2.*\]$/),
-         `   ${en.Common.findInDrawer} | lucide-folder-search | default`,
+         `   ${en.Common.findInDrawer} | lucide-folder-search | plain`,
       ]);
       expect([...after.slice(0, 4), ...after.slice(6)]).toEqual(before);
    });

@@ -228,7 +228,7 @@ export function ThemeEditorPlaceholder() {
             type="button"
             onClick={() => guardedSwitch(() => createCustomFrom(source, t('SettingsDialog.themes.copyName', { name: label })))}
             className={cn(
-               'flex h-full w-full cursor-pointer items-center justify-center rounded-md border border-dashed border-border p-6',
+               'flex h-full w-full cursor-pointer items-center justify-center rounded-sm border border-dashed border-border p-6',
                'text-center text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:bg-muted/40 hover:text-foreground',
             )}
          >

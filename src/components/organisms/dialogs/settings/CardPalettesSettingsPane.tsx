@@ -126,7 +126,7 @@ export function CardPalettesSettingsPane() {
                         type="button"
                         onClick={() => guardedSwitch(() => createFrom(game, defaultCardTypesForGame(game), t('SettingsDialog.cardPalettes.newPaletteName')))}
                         className={cn(
-                           'flex h-full w-full cursor-pointer items-center justify-center rounded-md border border-dashed border-border p-6',
+                           'flex h-full w-full cursor-pointer items-center justify-center rounded-sm border border-dashed border-border p-6',
                            'text-center text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:bg-muted/40 hover:text-foreground',
                         )}
                      >

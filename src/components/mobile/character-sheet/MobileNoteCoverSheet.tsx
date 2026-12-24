@@ -74,7 +74,7 @@ export function MobileNoteCoverSheet({ isOpen, cover, onClose, onChange, onRemov
                   <button
                      type="button"
                      onClick={onClose}
-                     className="rounded-md px-3 py-1.5 text-sm font-medium text-foreground active:bg-muted"
+                     className="rounded-sm px-3 py-1.5 text-sm font-medium text-foreground active:bg-muted"
                   >
                      {t('NoteView.tableSheet.done')}
                   </button>
@@ -144,8 +144,8 @@ function CoverSheetButton({
          aria-label={label}
          onClick={onClick}
          className={cn(
-            'flex min-h-16 flex-1 basis-0 flex-col items-center justify-center gap-1 rounded-lg border border-border px-1.5 py-2 text-center text-xs font-medium leading-tight text-foreground active:bg-muted',
-            destructive && 'border-destructive/40 text-destructive active:bg-destructive/10',
+            'flex min-h-16 flex-1 basis-0 flex-col items-center justify-center gap-1 rounded-md border border-border px-1.5 py-2 text-center text-xs font-medium leading-tight text-foreground active:bg-muted',
+            destructive && 'text-danger',
          )}
       >
          <Icon className="h-5 w-5" />
@@ -173,7 +173,7 @@ function CoverSheetChip({
          aria-pressed={active}
          onClick={onClick}
          className={cn(
-            'flex min-h-14 flex-1 basis-0 flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-center text-xs font-medium leading-tight active:bg-muted',
+            'flex min-h-14 flex-1 basis-0 flex-col items-center justify-center gap-1 rounded-md border px-1.5 py-2 text-center text-xs font-medium leading-tight active:bg-muted',
             active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-foreground',
          )}
       >

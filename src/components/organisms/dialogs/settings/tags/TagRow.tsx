@@ -104,7 +104,7 @@ export function TagRow({ tag, dragHandle, onEdit, onDuplicate, onExport, onMerge
                <DropdownMenuItem onClick={() => onMerge(tag)} className="cursor-pointer">
                   <Merge className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.tags.merge')}</span>
                </DropdownMenuItem>
-               <DropdownMenuItem onClick={() => onDelete(tag)} className="cursor-pointer text-destructive">
+               <DropdownMenuItem onClick={() => onDelete(tag)} variant="destructive" className="cursor-pointer">
                   <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.tags.delete')}</span>
                </DropdownMenuItem>
             </DropdownMenuContent>

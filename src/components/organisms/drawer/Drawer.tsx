@@ -409,7 +409,7 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                         </form>
                         <Button
                            data-tutorial="drawer-import"
-                           variant="default"
+                           variant="outline"
                            className="w-full cursor-pointer"
                            onClick={() => fileInputRef.current?.click()}
                         >
@@ -418,7 +418,7 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                         </Button>
                         <Button
                            data-tutorial="drawer-export"
-                           variant="default"
+                           variant="outline"
                            className="w-full cursor-pointer"
                            onClick={handleExportDrawer}
                         >

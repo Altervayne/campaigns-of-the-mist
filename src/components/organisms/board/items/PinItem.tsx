@@ -117,7 +117,7 @@ function PinColorControl({ activeColor, onPreview, onCommit }: { activeColor: st
                title={t('BoardView.pinColor')}
                aria-label={t('BoardView.pinColor')}
                onPointerDown={(event) => event.stopPropagation()}
-               className="h-6 w-6 cursor-pointer rounded-md border border-border"
+               className="h-6 w-6 cursor-pointer rounded-sm border border-border"
                style={{ backgroundColor: activeColor }}
             />
          }

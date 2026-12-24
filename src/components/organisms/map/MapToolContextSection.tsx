@@ -159,7 +159,7 @@ function SubToggle({ active, title, label, shortcut, onClick, children }: { acti
                aria-label={title}
                aria-pressed={active}
                className={cn(
-                  'flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   active ? 'bg-muted text-foreground ring-1 ring-inset ring-ring/40' : 'text-muted-foreground hover:text-foreground',
                )}
             >

@@ -84,7 +84,7 @@ export function MobileWorkspaceRow({ tab, isActive, title, isDirty, onSelect, on
 
 	if (!getWorkspaceKind(tab.type)?.supportedOnMobile) {
 		return (
-			<div className="flex items-center gap-3 rounded-lg border-l-2 border-transparent px-3 py-2.5 opacity-50">
+			<div className="flex items-center gap-3 rounded-md border-l-2 border-transparent px-3 py-2.5 opacity-50">
 				<Crest tab={tab} />
 				<span className="min-w-0 flex-1">
 					<span className="block truncate text-sm font-medium text-foreground">{title}</span>
@@ -97,13 +97,13 @@ export function MobileWorkspaceRow({ tab, isActive, title, isDirty, onSelect, on
 	return (
 		<div
 			className={cn(
-				"flex items-center rounded-lg border-l-2 transition-colors",
+				"flex items-center rounded-md border-l-2 transition-colors",
 				isActive ? "border-primary bg-primary/10" : "border-transparent"
 			)}
 		>
 			<button
 				onClick={onSelect}
-				className="flex min-w-0 flex-1 items-center gap-3 rounded-l-lg py-2.5 pl-3 pr-2 text-left transition-colors active:bg-muted/50"
+				className="flex min-w-0 flex-1 items-center gap-3 rounded-l-md py-2.5 pl-3 pr-2 text-left transition-colors active:bg-muted/50"
 			>
 				<Crest tab={tab} />
 				<span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{title}</span>
@@ -114,7 +114,7 @@ export function MobileWorkspaceRow({ tab, isActive, title, isDirty, onSelect, on
 					type="button"
 					onClick={(event) => { event.stopPropagation(); onRequestClose(); }}
 					aria-label={t('Common.close')}
-					className="mr-1 shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground active:bg-muted/50"
+					className="mr-1 shrink-0 rounded-sm p-1.5 text-muted-foreground transition-colors hover:text-foreground active:bg-muted/50"
 				>
 					<X className="h-4 w-4" />
 				</button>

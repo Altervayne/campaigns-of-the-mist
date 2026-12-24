@@ -31,7 +31,7 @@ export function TagColorField({ value, onChange }: { value: string | null; onCha
                <button
                   type="button"
                   aria-label={t('SettingsDialog.tags.color')}
-                  className="relative h-8 w-8 shrink-0 cursor-pointer rounded-md border border-border"
+                  className="relative h-8 w-8 shrink-0 cursor-pointer rounded-sm border border-border"
                   style={swatch ? { backgroundColor: swatch } : undefined}
                >
                   {!swatch && <NoColorSlash />}

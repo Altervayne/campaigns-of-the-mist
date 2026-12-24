@@ -46,8 +46,9 @@ export function MobileSettingsToggleGroup({ label, options, dataTutorial }: Mobi
 			<div className={`grid ${GRID_COLS[options.length] ?? 'grid-cols-2'} gap-3`}>
 				{options.map((option, index) => (
 					<Button
+						aria-pressed={option.isActive}
 						key={index}
-						variant={option.isActive ? 'default' : 'outline'}
+						variant="ghost"
 						onClick={option.onSelect}
 						className="h-auto min-h-12 text-base whitespace-normal py-3"
 					>

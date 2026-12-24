@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 // -- Component Imports --
 import { StrokeWidthSelector } from '@/components/molecules/board/draw/StrokeWidthSelector';
 import { InkColorControl } from '@/components/molecules/board/draw/InkColorControl';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { PdfHighlightMode, PdfTool } from '@/lib/stores/pdfStore';
@@ -45,7 +46,7 @@ export function PdfMarkupToolbar({ tool, onToolChange, penColor, onPenColorChang
 
    return (
       <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center">
-         <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border bg-card/95 px-1.5 py-1 text-card-foreground shadow-md backdrop-blur-sm">
+         <div className="pointer-events-auto flex items-center gap-1 rounded-md border border-border bg-card/95 px-1.5 py-1 text-card-foreground shadow-md backdrop-blur-sm">
             <ToolButton title={t('PdfMarkup.select')} active={tool === 'select'} onClick={() => onToolChange('select')}>
                <MousePointer2 className="h-4 w-4" />
             </ToolButton>
@@ -112,7 +113,7 @@ function ToolButton({ title, active, onClick, children }: { title: string; activ
          onClick={onClick}
          className={cn(
             'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded text-card-foreground hover:bg-muted',
-            active && 'bg-muted text-primary',
+            active && ON_LOOK,
          )}
       >
          {children}

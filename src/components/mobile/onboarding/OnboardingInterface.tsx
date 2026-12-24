@@ -130,6 +130,7 @@ export default function OnboardingInterface({ onNext, onBack, onSkip }: Onboardi
 			{/* Navigation */}
 			<div className="flex items-center justify-between mt-8 mb-4">
 				<Button
+					size="lg"
 					variant="ghost"
 					onClick={onBack}
 					className="cursor-pointer"
@@ -139,6 +140,7 @@ export default function OnboardingInterface({ onNext, onBack, onSkip }: Onboardi
 				</Button>
 
 				<Button
+					size="lg"
 					variant="ghost"
 					onClick={onSkip}
 					className="cursor-pointer text-muted-foreground"
@@ -147,6 +149,7 @@ export default function OnboardingInterface({ onNext, onBack, onSkip }: Onboardi
 				</Button>
 
 				<Button
+					size="lg"
 					onClick={onNext}
 					className="cursor-pointer"
 				>

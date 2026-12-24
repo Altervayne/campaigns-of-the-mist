@@ -145,10 +145,10 @@ export function ToolbarHandle({ isEditing, isHovered, cardTheme, onDelete,
                <div className={cn(
                   "relative z-0 p-1 flex items-center bg-red",
                   (side === 'left' || side === 'right') ? "flex-col gap-4 border-y-2" : "flex-row gap-4 border-x-2",
-                  side === 'left' && "border-l-2 rounded-l-lg",
-                  side === 'right' && "border-r-2 rounded-r-lg",
-                  side === 'top' && "border-t-2 rounded-t-lg",
-                  side === 'bottom' && "border-b-2 rounded-b-lg",
+                  side === 'left' && "border-l-2 rounded-l-md",
+                  side === 'right' && "border-r-2 rounded-r-md",
+                  side === 'top' && "border-t-2 rounded-t-md",
+                  side === 'bottom' && "border-b-2 rounded-b-md",
                   "bg-card-popover-bg border-card-border"
                )}>
                   { onFlip && (
@@ -248,9 +248,9 @@ export function ToolbarHandle({ isEditing, isHovered, cardTheme, onDelete,
 
                   { isEditing && onDelete &&
                      <Button 
-                        variant="destructive" 
+                        variant="danger" 
                         size="icon" 
-                        className="h-7 w-7 coarse:h-11 coarse:w-11 cursor-pointer border border-card-border hover:bg-destructive/60"
+                        className={cn(TOOLBAR_ACTION_BUTTON_CLASS, 'text-destructive hover:text-destructive')}
                         onClick={onDelete}
                      >
                         <Trash2 className="h-4 w-4 coarse:h-5 coarse:w-5" />

@@ -22,6 +22,7 @@ import { openEntityTab } from '@/lib/portals/openEntityTab';
 // -- Store Imports --
 import { useTabManagerActions, useTabManagerStore } from '@/lib/character/tabManagerStore';
 import { deriveCurrentIndex } from '@/lib/character/journey';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { TabType } from '@/lib/character/tabManagerStore';
@@ -138,7 +139,7 @@ export function PortalTrailBar() {
                         className={cn(
                            'flex max-w-56 items-center gap-1 rounded px-2 py-0.5 cursor-pointer',
                            isCurrent
-                              ? 'bg-primary text-primary-foreground font-medium'
+                              ? [ON_LOOK, 'font-medium']
                               : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                         )}
                      >

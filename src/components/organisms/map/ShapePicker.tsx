@@ -31,7 +31,7 @@ export function ShapePicker({ value, color, onPick }: ShapePickerProps) {
                onClick={() => onPick(shape)}
                aria-pressed={value === shape}
                className={cn(
-                  'flex h-8 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex h-8 items-center justify-center rounded-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   value === shape ? 'border-ring bg-accent' : 'border-border hover:bg-accent',
                )}
             >

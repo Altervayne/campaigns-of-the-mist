@@ -22,7 +22,7 @@ export function CardPalettePreview({ set }: { set: PaperSet }) {
 
    return (
       <div style={style} className="flex justify-center">
-         <div className="w-56 overflow-hidden rounded-lg border-2" style={{ borderColor: 'var(--card-border)' }}>
+         <div className="w-56 overflow-hidden rounded-md border-2" style={{ borderColor: 'var(--card-border)' }}>
             <div
                className="px-3 py-2 text-sm font-semibold"
                style={{ background: 'var(--card-header-bg)', color: 'var(--card-header-fg)' }}

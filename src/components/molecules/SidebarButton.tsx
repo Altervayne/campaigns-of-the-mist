@@ -17,17 +17,18 @@ interface SidebarButtonProps extends Omit<IconButtonProps, 'children'> {
   children: React.ReactNode;
 }
 
-export function SidebarButton({ isCollapsed, Icon, children, ...props }: SidebarButtonProps) {
+export function SidebarButton({ isCollapsed, Icon, children, variant = 'ghost', ...props }: SidebarButtonProps) {
   const buttonText = typeof children === 'string' ? children : '';
 
   return (
      <IconButton
+         variant={variant}
          title={buttonText}
          className={cn(
-            // `h-auto min-h-10 py-2` lets a wrapped label grow the row past the square minimum; `overflow-hidden`
+            // `h-auto min-h-9 py-2` lets a wrapped label grow the row past the square minimum; `overflow-hidden`
             // clips the width collapse. The width morph + color transitions are driven inline (below) so the
             // width can carry the directional delay without lagging the hover/colour transition.
-            "flex h-auto min-h-10 cursor-pointer overflow-hidden py-2",
+            "flex h-auto min-h-9 cursor-pointer overflow-hidden py-2",
             isCollapsed ? "w-10 px-2 justify-center" : "w-56 px-2.5 justify-start min-w-0"
          )}
          style={{
@@ -43,7 +44,7 @@ export function SidebarButton({ isCollapsed, Icon, children, ...props }: Sidebar
 
          <Icon
          className={cn(
-            "shrink-0 transition-all h-5 w-5",
+            "shrink-0 transition-all h-4.5 w-4.5",
             !isCollapsed && "mr-1"
          )}
          />

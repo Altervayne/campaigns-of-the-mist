@@ -274,7 +274,7 @@ export default function ToolbeltFAB({
 															className={cn(
 																"inline-flex items-center justify-center rounded-md h-11 w-11 shadow-lg shrink-0",
 																action.variant === 'destructive'
-																	? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+																	? 'bg-card border border-line text-danger'
 																	: 'bg-primary text-primary-foreground hover:bg-primary/90'
 															)}
 														>
@@ -286,7 +286,7 @@ export default function ToolbeltFAB({
 														    gap + 2x16px px-4 = 5.5rem) and allowed to wrap, so even a
 														    pathologically long label or translation stays within the
 														    viewport instead of clipping. */}
-														<div className="bg-card border border-border rounded-lg px-3 py-2 shadow-lg shrink-0 max-w-[calc(100vw-5.5rem)]">
+														<div className="bg-card border border-border rounded-md px-3 py-2 shadow-lg shrink-0 max-w-[calc(100vw-5.5rem)]">
 															<span className="text-sm font-medium">
 																{action.label}
 															</span>

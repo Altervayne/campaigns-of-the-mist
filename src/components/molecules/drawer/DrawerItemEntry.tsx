@@ -68,7 +68,7 @@ export function DrawerItemEntry({ item, parentFolderId, onRename, onDelete, onMo
                <div
                   ref={revealRef}
                   data-drawer-item-id={item.id}
-                  className={cn('relative group/item rounded-lg data-[state=open]:bg-muted', isRevealed && 'motion-safe:animate-drawer-reveal')}
+                  className={cn('relative group/item rounded-md data-[state=open]:bg-muted', isRevealed && 'motion-safe:animate-drawer-reveal')}
                   onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
                >
                   <div {...dragAttributes} {...dragListeners} className="cursor-grab">

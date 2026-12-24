@@ -31,7 +31,7 @@ export function MapMeasurementsToggle() {
             <button
                type="button"
                onClick={toggleMeasurementsVisible}
-               className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+               className="flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                aria-label={label}
                aria-pressed={!visible}
             >

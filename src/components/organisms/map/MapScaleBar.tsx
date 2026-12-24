@@ -37,7 +37,7 @@ export function MapScaleBar() {
          <button
             type="button"
             onClick={() => setTool('calibrate')}
-            className={cn('absolute bottom-5 right-4 z-20 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', MAP_FROST)}
+            className={cn('absolute bottom-5 right-4 z-20 flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', MAP_FROST)}
             title={t('MapView.scale.setScale')}
          >
             <Ruler className="h-3.5 w-3.5" />
@@ -59,7 +59,7 @@ export function MapScaleBar() {
    // View mode reads the calibrated bar but never re-arms calibrate: a display-only readout, no click.
    if (!editable) {
       return (
-         <div className={cn('absolute bottom-5 right-4 z-20 flex flex-col items-center gap-1 rounded-lg px-3 py-1.5', MAP_FROST)}>
+         <div className={cn('absolute bottom-5 right-4 z-20 flex flex-col items-center gap-1 rounded-md px-3 py-1.5', MAP_FROST)}>
             {barBody}
          </div>
       );
@@ -69,7 +69,7 @@ export function MapScaleBar() {
       <button
          type="button"
          onClick={() => setTool('calibrate')}
-         className={cn('absolute bottom-5 right-4 z-20 flex flex-col items-center gap-1 rounded-lg px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', MAP_FROST)}
+         className={cn('absolute bottom-5 right-4 z-20 flex flex-col items-center gap-1 rounded-md px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', MAP_FROST)}
          title={t('MapView.scale.recalibrate')}
       >
          {barBody}

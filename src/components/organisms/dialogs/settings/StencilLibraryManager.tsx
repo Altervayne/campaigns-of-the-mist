@@ -226,7 +226,7 @@ export function StencilLibraryManager() {
                   <DropdownMenuItem onClick={() => exportOne(entry)} className="cursor-pointer">
                      <Upload className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.stencils.export')}</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setPendingDelete(entry)} className="cursor-pointer text-destructive">
+                  <DropdownMenuItem onClick={() => setPendingDelete(entry)} variant="destructive" className="cursor-pointer">
                      <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.stencils.delete')}</span>
                   </DropdownMenuItem>
                </DropdownMenuContent>

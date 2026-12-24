@@ -337,14 +337,14 @@ function LoadingPanel() {
 function MissingNotePanel({ name, message, onDelete }: { name?: string; message: string; onDelete: () => void }) {
    const { t } = useTranslation();
    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-popover/95 p-3 text-center shadow-lg backdrop-blur-sm">
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-md border border-border bg-popover/95 p-3 text-center shadow-lg backdrop-blur-sm">
          <span className="text-sm font-medium text-foreground">{name || message}</span>
          {name && <span className="text-xs text-muted-foreground">{message}</span>}
          <button
             type="button"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={onDelete}
-            className="cursor-pointer rounded bg-destructive px-2 py-0.5 text-xs text-destructive-foreground hover:bg-destructive/90"
+            className="cursor-pointer rounded px-2 py-0.5 text-xs font-medium text-danger hover:bg-hover"
          >
             {t('BoardView.deleteItem')}
          </button>

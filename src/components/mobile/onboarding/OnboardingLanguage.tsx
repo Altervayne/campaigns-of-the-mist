@@ -69,6 +69,7 @@ export default function OnboardingLanguage({ onNext, onBack, onSkip }: Onboardin
 			{/* Navigation */}
 			<div className="flex items-center justify-between mt-8 mb-4">
 				<Button
+					size="lg"
 					variant="ghost"
 					onClick={onBack}
 					className="cursor-pointer"
@@ -78,6 +79,7 @@ export default function OnboardingLanguage({ onNext, onBack, onSkip }: Onboardin
 				</Button>
 
 				<Button
+					size="lg"
 					variant="ghost"
 					onClick={onSkip}
 					className="cursor-pointer text-muted-foreground"
@@ -86,6 +88,7 @@ export default function OnboardingLanguage({ onNext, onBack, onSkip }: Onboardin
 				</Button>
 
 				<Button
+					size="lg"
 					onClick={onNext}
 					className="cursor-pointer"
 				>

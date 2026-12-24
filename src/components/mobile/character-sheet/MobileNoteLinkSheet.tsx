@@ -66,7 +66,7 @@ export function MobileNoteLinkSheet({ isOpen, link, getEditor, onClose, onOpen, 
                   <button
                      type="button"
                      onClick={onClose}
-                     className="rounded-md px-3 py-1.5 text-sm font-medium text-foreground active:bg-muted"
+                     className="rounded-sm px-3 py-1.5 text-sm font-medium text-foreground active:bg-muted"
                   >
                      {t('NoteView.tableSheet.done')}
                   </button>
@@ -100,7 +100,7 @@ function LinkSheetButton({
          aria-label={label}
          onClick={onClick}
          className={cn(
-            'flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border border-border px-1.5 py-2 text-center text-xs font-medium leading-tight text-foreground active:bg-muted',
+            'flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border border-border px-1.5 py-2 text-center text-xs font-medium leading-tight text-foreground active:bg-muted',
          )}
       >
          <Icon className="h-5 w-5" />

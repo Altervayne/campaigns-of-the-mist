@@ -3,6 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 /** A button in the canvas palette/view toolbar. `active` gives it a pressed-toggle state (aria-pressed + tint).
     `title` is the bespoke hover tooltip and the a11y label. */
@@ -18,7 +19,7 @@ export function ToolbarButton({ title, onClick, active, dataTutorial, children }
                data-tutorial={dataTutorial}
                className={cn(
                   'flex size-6 shrink-0 items-center justify-center rounded text-foreground hover:bg-muted cursor-pointer',
-                  active && 'bg-muted ring-1 ring-primary/40',
+                  active && ON_LOOK,
                )}
             >
                {children}

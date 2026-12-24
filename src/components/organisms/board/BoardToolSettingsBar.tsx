@@ -13,6 +13,7 @@ import { BrushToggleGroup } from '@/components/molecules/board/draw/BrushToggleG
 import { StrokeWidthSelector } from '@/components/molecules/board/draw/StrokeWidthSelector';
 import { StrokeFillToggle } from '@/components/molecules/board/draw/StrokeFillToggle';
 import { InkColorControl } from '@/components/molecules/board/draw/InkColorControl';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { ActiveTool, BrushKind } from '@/lib/types/board';
@@ -135,7 +136,7 @@ export function BoardToolSettingsBar({ tool, onSetTool, penSettings, onSetBrush,
                         onClick={() => onSetShapeBase(base)}
                         className={cn(
                            'flex size-6 shrink-0 items-center justify-center rounded hover:bg-muted cursor-pointer',
-                           shapeBase === base ? 'bg-muted text-foreground ring-1 ring-primary/40' : 'text-foreground',
+                           shapeBase === base ? ON_LOOK : 'text-foreground',
                         )}
                      >
                         <Icon className="h-4 w-4" />
@@ -171,7 +172,7 @@ export function BoardToolSettingsBar({ tool, onSetTool, penSettings, onSetBrush,
             onClick={onNewLayer}
             className={cn(
                'flex size-6 shrink-0 items-center justify-center rounded text-foreground hover:bg-muted cursor-pointer',
-               newLayerArmed && 'bg-muted ring-1 ring-primary/40',
+               newLayerArmed && ON_LOOK,
                inertCls,
             )}
          >

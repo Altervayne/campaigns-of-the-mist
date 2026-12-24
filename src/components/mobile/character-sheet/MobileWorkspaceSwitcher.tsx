@@ -151,7 +151,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 					{/* Header */}
 					<div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
 						<h2 className="type-section-title text-foreground">{t('Workspace.switcherTitle')}</h2>
-						<IconButton variant="ghost" size="sm" onClick={onClose} aria-label={t('Common.close')}>
+						<IconButton className="touch-target" variant="ghost" onClick={onClose} aria-label={t('Common.close')}>
 							<X className="h-5 w-5" />
 						</IconButton>
 					</div>
@@ -177,7 +177,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 					<div className="border-t border-border p-2">
 						<button
 							onClick={() => setIsChooserOpen(true)}
-							className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors active:bg-muted/50"
+							className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors active:bg-muted/50"
 						>
 							<span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground">
 								<Plus className="h-4 w-4" />
@@ -194,7 +194,7 @@ export function MobileWorkspaceSwitcher({ isOpen, onClose, onSwitched }: MobileW
 			<MobileBottomSheet isOpen={isChooserOpen} onClose={() => setIsChooserOpen(false)} fullHeight>
 				<div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
 					<h2 className="type-section-title text-foreground">{t('Workspace.newWorkspace')}</h2>
-					<IconButton variant="ghost" size="sm" onClick={() => setIsChooserOpen(false)} aria-label={t('Common.close')}>
+					<IconButton className="touch-target" variant="ghost" onClick={() => setIsChooserOpen(false)} aria-label={t('Common.close')}>
 						<X className="h-5 w-5" />
 					</IconButton>
 				</div>

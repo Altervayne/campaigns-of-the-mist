@@ -24,7 +24,7 @@ import type { DrawerFolderRecord } from '@/lib/drawer/drawerRecords';
  */
 const renderFolderOverlay = (folder: DrawerFolderRecord, folderCount: number, itemCount: number, isLeftHanded: boolean) => (
    <div className={cn(
-      "flex items-center rounded-lg border border-border bg-card shadow-2xl overflow-hidden",
+      "flex items-center rounded-md border border-border bg-card shadow-2xl overflow-hidden",
       isLeftHanded && "flex-row-reverse"
    )}>
       <div className="flex flex-1 min-w-0">
@@ -51,7 +51,7 @@ const renderItemOverlay = (item: DrawerItem, isCompact: boolean, isLeftHanded: b
    const Icon = getItemTypeIconComponent(item.type);
    return (
       <div className={cn(
-         "flex rounded-lg border border-border bg-card shadow-2xl overflow-hidden",
+         "flex rounded-md border border-border bg-card shadow-2xl overflow-hidden",
          isCompact ? "items-center" : "items-start",
          isLeftHanded && "flex-row-reverse"
       )}>

@@ -47,9 +47,9 @@ export function ThemePreview({ tokenSet, radius, dark, label, warning }: { token
             <div className="flex flex-col gap-2 p-3">
                <div className="flex flex-wrap gap-1.5">
                   <Button size="sm">Primary</Button>
-                  <Button size="sm" variant="secondary">Secondary</Button>
-                  <Button size="sm" variant="destructive">Delete</Button>
                   <Button size="sm" variant="outline">Outline</Button>
+                  <Button size="sm" variant="ghost">Plain</Button>
+                  <Button size="sm" variant="danger">Delete</Button>
                </div>
                <Input className="h-8" placeholder="Input field" readOnly />
                {/* A bordered element + the ring color as a swatch (the focus-ring token). */}

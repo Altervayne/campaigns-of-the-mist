@@ -61,7 +61,7 @@ export function BoardItemSaveMenu({ content, onAdoptSource }: BoardItemSaveMenuP
             align="center"
             sideOffset={6}
             onPointerDown={(event) => event.stopPropagation()}
-            className="flex w-auto flex-col gap-0.5 rounded-lg border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm"
+            className="flex w-auto flex-col gap-0.5 rounded-md border border-border bg-popover/90 p-1 shadow-md backdrop-blur-sm"
          >
             {hasSource && (
                <MenuRow icon={<Save className="h-4 w-4" />} label={t('BoardView.saveItemToDrawer')} onClick={() => run(saveItem)} />

@@ -122,7 +122,7 @@ export default function MobileToolbelt({
 							</AlertDialogHeader>
 							<AlertDialogFooter>
 								<AlertDialogCancel className="cursor-pointer">{t('Toolbelt.closeSheetConfirmCancelButton')}</AlertDialogCancel>
-								<AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer" onClick={close}>{t('Toolbelt.closeWithoutSaving')}</AlertDialogAction>
+								<AlertDialogAction variant="danger" className="cursor-pointer" onClick={close}>{t('Toolbelt.closeWithoutSaving')}</AlertDialogAction>
 								<AlertDialogAction className="cursor-pointer" onClick={() => { void saveAndClose(); }}>{t('Toolbelt.closeSheetSaveAndCloseButton')}</AlertDialogAction>
 							</AlertDialogFooter>
 						</>
@@ -134,7 +134,7 @@ export default function MobileToolbelt({
 							</AlertDialogHeader>
 							<AlertDialogFooter>
 								<AlertDialogCancel className="cursor-pointer">{t('Toolbelt.closeSheetConfirmCancelButton')}</AlertDialogCancel>
-								<AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer" onClick={close}>{t('Toolbelt.closeWithoutSaving')}</AlertDialogAction>
+								<AlertDialogAction variant="danger" className="cursor-pointer" onClick={close}>{t('Toolbelt.closeWithoutSaving')}</AlertDialogAction>
 								<AlertDialogAction className="cursor-pointer" onClick={saveToDrawer}>{t('Toolbelt.closeSheetUnsavedSaveButton')}</AlertDialogAction>
 							</AlertDialogFooter>
 						</>

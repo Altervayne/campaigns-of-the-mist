@@ -36,7 +36,7 @@ export function TagDisplayField({ tag, onChange }: { tag: TagRecord; onChange: (
                   aria-checked={selected}
                   onClick={() => onChange(mode)}
                   className={cn(
-                     'flex flex-col items-center gap-1.5 rounded-md border px-3 py-2 cursor-pointer transition-colors',
+                     'flex flex-col items-center gap-1.5 rounded-sm border px-3 py-2 cursor-pointer transition-colors',
                      selected ? 'border-primary bg-muted ring-1 ring-primary' : 'border-border hover:bg-muted',
                   )}
                >

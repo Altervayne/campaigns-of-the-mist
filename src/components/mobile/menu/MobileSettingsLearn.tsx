@@ -76,7 +76,7 @@ export default function MobileSettingsLearn({ onRestartOnboarding, onStartTutori
 					<Label className="text-sm font-semibold">{t('SettingsDialog.onboarding')}</Label>
 					<Button
 						onClick={onRestartOnboarding}
-						variant="default"
+						variant="outline"
 						className="w-full h-12 text-base justify-start"
 					>
 						<RotateCcw className="mr-3 h-5 w-5 shrink-0" />
@@ -91,7 +91,7 @@ export default function MobileSettingsLearn({ onRestartOnboarding, onStartTutori
 				<Label className="text-sm font-semibold">{t('SettingsDialog.gestureHints.replayLabel')}</Label>
 				<Button
 					onClick={handleReplayGestureTips}
-					variant="default"
+					variant="outline"
 					className="w-full h-12 text-base justify-start"
 				>
 					<Lightbulb className="mr-3 h-5 w-5 shrink-0" />

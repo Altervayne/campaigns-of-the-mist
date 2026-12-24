@@ -65,7 +65,7 @@ function TagFilterChipButton({
          aria-label={t(ariaKey, { name: tag.name })}
          title={t('Drawer.filters.tagFilterHint')}
          className={cn(
-            'inline-flex cursor-pointer items-center gap-1 rounded-md p-0.5 transition',
+            'inline-flex cursor-pointer items-center gap-1 rounded-sm p-0.5 transition',
             touch && 'p-1.5',
             state === 'include' && 'ring-2 ring-primary',
             state === 'exclude' && 'line-through opacity-50',

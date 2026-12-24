@@ -64,6 +64,7 @@ export default function OnboardingReady({ onComplete, onBack }: OnboardingReadyP
 			{/* Back button */}
 			<div className="mt-8 mb-4">
 				<Button
+					size="lg"
 					variant="ghost"
 					onClick={onBack}
 					className="cursor-pointer"

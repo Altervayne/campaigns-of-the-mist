@@ -23,7 +23,7 @@ export function MapTileProgressChip() {
    if (!tiling) return null;
 
    return (
-      <div className={cn('absolute bottom-4 left-4 z-10 flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-muted-foreground', MAP_FROST)}>
+      <div className={cn('absolute bottom-4 left-4 z-10 flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground', MAP_FROST)}>
          <MistSpinner variant="disc" size={14} />
          <span>{t('MapView.sharpening', { done: tiling.done, total: tiling.total })}</span>
       </div>

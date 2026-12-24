@@ -23,6 +23,7 @@ import { useNoteFormatActions } from '@/hooks/useNoteFormatActions';
 
 // -- Component Imports --
 import { NoteLinkPicker } from '@/components/organisms/note/NoteLinkPicker';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { NoteEditorHandle } from '@/components/organisms/note/NoteEditor';
@@ -124,7 +125,7 @@ export function NoteToolbar({
             onClick={onToggleOutline}
             className={cn(
                'grid h-7 w-7 touch-target place-items-center rounded cursor-pointer',
-               isOutlineOpen ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted',
+               isOutlineOpen ? ON_LOOK : 'text-foreground hover:bg-muted',
             )}
          >
             <ListTree className="h-4 w-4" />
@@ -250,7 +251,7 @@ function ModeToggle({ mode, onChange, compact }: { mode: NoteMode; onChange: (mo
             onClick={next}
             title={t(current.label)}
             aria-label={t(current.label)}
-            className="flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted cursor-pointer"
+            className="flex shrink-0 items-center gap-1.5 rounded-sm border border-border px-2.5 py-1 text-sm text-foreground hover:bg-muted cursor-pointer"
          >
             <Icon className="h-4 w-4" />
             <span>{t(current.label)}</span>
@@ -321,7 +322,7 @@ function CoverButton({
                <ChevronDown className="h-3.5 w-3.5 opacity-60" />
             </button>
          </PopoverTrigger>
-         <PopoverContent align="start" sideOffset={6} className="flex w-auto flex-col gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md">
+         <PopoverContent align="start" sideOffset={6} className="flex w-auto flex-col gap-0.5 rounded-md border border-border bg-popover p-1 shadow-md">
             <CoverMenuRow icon={<Image className="h-4 w-4" />} label={t('NoteView.cover.change')} onClick={() => run(onChange)} />
             <CoverMenuRow icon={<Trash2 className="h-4 w-4" />} label={t('NoteView.cover.remove')} onClick={() => run(onRemove)} destructive />
          </PopoverContent>
@@ -335,7 +336,7 @@ function CoverMenuRow({ icon, label, onClick, destructive }: { icon: ReactNode; 
       <button
          type="button"
          onClick={onClick}
-         className={`flex items-center gap-2 rounded p-1 text-left cursor-pointer ${destructive ? 'text-destructive hover:bg-destructive/10' : 'text-popover-foreground hover:bg-muted'}`}
+         className={`flex items-center gap-2 rounded p-1 text-left cursor-pointer ${destructive ? 'text-danger hover:bg-hover' : 'text-popover-foreground hover:bg-muted'}`}
       >
          {icon}
          <span className="whitespace-nowrap text-sm">{label}</span>
@@ -375,7 +376,7 @@ function LinkButton({
                <Link className="h-4 w-4" />
             </button>
          </PopoverTrigger>
-         <PopoverContent align="start" sideOffset={6} className="w-auto rounded-lg border border-border bg-popover p-0 shadow-md">
+         <PopoverContent align="start" sideOffset={6} className="w-auto rounded-md border border-border bg-popover p-0 shadow-md">
             {open && <NoteLinkPicker getEditor={getEditor} onClose={() => onOpenChange(false)} editSeed={editSeed ?? undefined} />}
          </PopoverContent>
       </Popover>
@@ -411,7 +412,7 @@ function TableButton({ onInsert }: { onInsert: (rows: number, cols: number) => v
                <Table className="h-4 w-4" />
             </button>
          </PopoverTrigger>
-         <PopoverContent align="start" sideOffset={6} className="w-auto rounded-lg border border-border bg-popover p-2 shadow-md">
+         <PopoverContent align="start" sideOffset={6} className="w-auto rounded-md border border-border bg-popover p-2 shadow-md">
             <div className="mb-1.5 text-center text-xs text-muted-foreground">
                {hover.r > 0 ? `${hover.r} × ${hover.c}` : t('NoteView.toolbar.tableSize')}
             </div>

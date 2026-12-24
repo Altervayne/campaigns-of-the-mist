@@ -100,7 +100,7 @@ export default function MobilePatchNotes({ onBack }: MobilePatchNotesProps) {
 						onClick={goToPrevious}
 						disabled={currentIndex === totalNotes - 1}
 						size="lg"
-						variant="outline"
+						variant="ghost"
 						className="h-12 w-12"
 					>
 						<ChevronLeft className="h-6 w-6" />
@@ -114,7 +114,7 @@ export default function MobilePatchNotes({ onBack }: MobilePatchNotesProps) {
 						onClick={goToNext}
 						disabled={currentIndex === 0}
 						size="lg"
-						variant="outline"
+						variant="ghost"
 						className="h-12 w-12"
 					>
 						<ChevronRight className="h-6 w-6" />

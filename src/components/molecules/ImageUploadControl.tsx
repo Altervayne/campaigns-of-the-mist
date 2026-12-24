@@ -54,7 +54,7 @@ export function ImageUploadControl({ assetId, onUploaded }: { assetId: string; o
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isProcessing}
-            className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground hover:border-foreground hover:text-foreground transition-colors cursor-pointer disabled:cursor-default"
+            className="flex w-full items-center justify-center gap-2 rounded-sm border border-dashed border-border px-3 py-2 text-sm text-muted-foreground hover:border-foreground hover:text-foreground transition-colors cursor-pointer disabled:cursor-default"
          >
             {isProcessing ? <MistSpinner variant="disc" size={16} /> : assetId ? <ImageIcon className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
             <span>{assetId ? t('BoardView.imageChange') : t('BoardView.imageUpload')}</span>

@@ -38,7 +38,7 @@ export default function SelectableTracker({
 			    border width from 0 - which was choppy and shifted the layout by 2px. */}
 			<div
 				className={cn(
-					"transition-all duration-200 rounded-lg border-2 border-dashed",
+					"transition-all duration-200 rounded-md border-2 border-dashed",
 					isSelected ? "border-primary" : "border-transparent",
 					isPressing && "opacity-80"
 				)}

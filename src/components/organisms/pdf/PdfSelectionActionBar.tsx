@@ -47,7 +47,7 @@ export function PdfSelectionActionBar({ rect, text, onHighlight }: PdfSelectionA
          // Keep the selection alive so the click lands: a mousedown on the bar would otherwise collapse it.
          onMouseDown={(event) => event.preventDefault()}
       >
-         <div className="flex items-center gap-1 rounded-lg border border-border bg-card/95 px-1 py-1 text-card-foreground shadow-md backdrop-blur-sm">
+         <div className="flex items-center gap-1 rounded-md border border-border bg-card/95 px-1 py-1 text-card-foreground shadow-md backdrop-blur-sm">
             <button
                type="button"
                onClick={copy}

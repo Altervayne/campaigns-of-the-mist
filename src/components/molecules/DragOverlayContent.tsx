@@ -53,7 +53,7 @@ export function DragOverlayContent({ activeDragItem, isEditing, isCompactDrawer,
       !('cardType' in activeDragItem) && !('trackerType' in activeDragItem) && !('game' in activeDragItem);
 
    return (
-      <motion.div className="shadow-2xl rounded-lg" style={contentScale === 1 ? undefined : { zoom: contentScale }}>
+      <motion.div className="shadow-2xl rounded-md" style={contentScale === 1 ? undefined : { zoom: contentScale }}>
          {isJournal ? (
             <SheetJournalCard journal={activeDragItem as Journal} isEditing={false} />
          ) : isFolder ? (

@@ -15,7 +15,7 @@ export function EscapeHatchBanner({ onReset }: { onReset: () => void }) {
       <button
          type="button"
          onClick={onReset}
-         className="flex w-full cursor-pointer items-center justify-between gap-1 rounded-md border border-neutral-300 bg-white p-2 text-md font-medium text-neutral-900 shadow-md"
+         className="flex w-full cursor-pointer items-center justify-between gap-1 rounded-sm border border-neutral-300 bg-white p-2 text-md font-medium text-neutral-900 shadow-md"
       >
          <LifeBuoy className="h-7 w-7" />
          <span className=" w-full whitespace-normal text-center">{t('SettingsDialog.themes.escapeHatch')}</span>

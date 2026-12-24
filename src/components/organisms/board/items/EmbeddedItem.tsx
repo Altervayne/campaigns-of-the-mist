@@ -199,7 +199,7 @@ function EmbeddedControl({
          onClick={onClick}
          className={cn(
             'flex items-center justify-center rounded px-1 py-0.5 text-xs opacity-90 shadow-sm cursor-pointer',
-            destructive ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+            destructive ? 'bg-popover text-danger hover:bg-popover/90' : 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
          )}
       >
          {children}

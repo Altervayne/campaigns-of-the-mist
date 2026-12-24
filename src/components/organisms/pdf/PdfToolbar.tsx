@@ -10,6 +10,7 @@ import { PdfVisibilityMenu } from './PdfVisibilityMenu';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { PdfMarkupMode } from '@/lib/stores/pdfStore';
@@ -52,7 +53,7 @@ export function PdfToolbar({ current, total, zoom, navPanelOpen, onToggleNav, se
 
    return (
       <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-         <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border bg-card/95 px-1.5 py-1 text-card-foreground shadow-md backdrop-blur-sm">
+         <div className="pointer-events-auto flex items-center gap-1 rounded-md border border-border bg-card/95 px-1.5 py-1 text-card-foreground shadow-md backdrop-blur-sm">
             {/* Nav-panel then search lead the bar, then the markup toggle; the page/zoom groups never move. */}
             <button
                type="button"
@@ -62,7 +63,7 @@ export function PdfToolbar({ current, total, zoom, navPanelOpen, onToggleNav, se
                onClick={onToggleNav}
                className={cn(
                   'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded text-card-foreground hover:bg-muted',
-                  navPanelOpen && 'bg-muted text-primary',
+                  navPanelOpen && ON_LOOK,
                )}
             >
                <PanelLeft className="h-4 w-4" />
@@ -75,7 +76,7 @@ export function PdfToolbar({ current, total, zoom, navPanelOpen, onToggleNav, se
                onClick={onToggleSearch}
                className={cn(
                   'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded text-card-foreground hover:bg-muted',
-                  searchOpen && 'bg-muted text-primary',
+                  searchOpen && ON_LOOK,
                )}
             >
                <Search className="h-4 w-4" />
@@ -91,7 +92,7 @@ export function PdfToolbar({ current, total, zoom, navPanelOpen, onToggleNav, se
                onClick={onToggleMarkup}
                className={cn(
                   'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded text-card-foreground hover:bg-muted',
-                  markupMode === 'markup' && 'bg-muted text-primary',
+                  markupMode === 'markup' && ON_LOOK,
                )}
             >
                <Pencil className="h-4 w-4" />
@@ -150,7 +151,7 @@ export function PdfToolbar({ current, total, zoom, navPanelOpen, onToggleNav, se
                onClick={onToggleComments}
                className={cn(
                   'flex size-7 shrink-0 cursor-pointer items-center justify-center rounded text-card-foreground hover:bg-muted',
-                  commentsPanelOpen && 'bg-muted text-primary',
+                  commentsPanelOpen && ON_LOOK,
                )}
             >
                <MessagesSquare className="h-4 w-4" />

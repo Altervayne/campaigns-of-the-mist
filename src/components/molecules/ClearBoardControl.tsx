@@ -49,7 +49,7 @@ function ClearBoardControlInner({ store, isCollapsed }: { store: BoardStore; isC
 
    return (
       <>
-         <SidebarButton variant="destructive" disabled={itemCount === 0} isCollapsed={isCollapsed} onClick={() => setIsOpen(true)} Icon={Eraser}>
+         <SidebarButton variant="danger" disabled={itemCount === 0} isCollapsed={isCollapsed} onClick={() => setIsOpen(true)} Icon={Eraser}>
             {t('WorkspacePage.SidebarMenu.clearBoard')}
          </SidebarButton>
 

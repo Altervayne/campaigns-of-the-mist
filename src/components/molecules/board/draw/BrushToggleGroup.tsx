@@ -6,6 +6,7 @@ import { Brush, Highlighter, Pen, type LucideIcon } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { BrushKind } from '@/lib/types/board';
@@ -36,7 +37,7 @@ export function BrushToggleGroup({ brush, onSelect, className, disabled }: { bru
                onClick={() => onSelect(option)}
                className={cn(
                   'flex size-6 shrink-0 items-center justify-center rounded hover:bg-muted cursor-pointer',
-                  brush === option ? 'bg-muted text-foreground ring-1 ring-primary/40' : 'text-foreground',
+                  brush === option ? ON_LOOK : 'text-foreground',
                )}
             >
                <Icon className="h-4 w-4" />

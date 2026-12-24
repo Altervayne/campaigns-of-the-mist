@@ -60,7 +60,7 @@ export function BoardRollTableWindowBody({ address, board, item, readOnly, editi
 
    return (
       <BoardCopyStores board={readOnly ? null : board} character={getReadonlyEmbedStore('NEUTRAL')}>
-         <div className="relative flex w-full flex-col overflow-hidden rounded-lg border border-border">
+         <div className="relative flex w-full flex-col overflow-hidden rounded-md border border-border">
             <RollTableItem
                item={item}
                content={content}

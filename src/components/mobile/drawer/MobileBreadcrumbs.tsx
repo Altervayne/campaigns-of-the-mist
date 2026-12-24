@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 
 // -- Component Imports --
 import { Scroller } from '@/components/ui/Scroller';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 
 
@@ -53,9 +54,9 @@ export default function MobileBreadcrumbs({
 				<button
 					onClick={() => onNavigate(null)}
 					className={cn(
-						"flex items-center gap-1 px-2 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0",
+						"flex items-center gap-1 px-2 py-1 rounded-sm text-sm font-medium transition-colors whitespace-nowrap shrink-0",
 						currentFolderId === null
-							? "bg-primary text-primary-foreground"
+							? ON_LOOK
 							: "text-muted-foreground hover:text-foreground hover:bg-muted"
 					)}
 				>
@@ -73,9 +74,9 @@ export default function MobileBreadcrumbs({
 							<button
 								onClick={() => onNavigate(folder.id)}
 								className={cn(
-									"px-2 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
+									"px-2 py-1 rounded-sm text-sm font-medium transition-colors whitespace-nowrap",
 									isLast
-										? "bg-primary text-primary-foreground"
+										? ON_LOOK
 										: "text-muted-foreground hover:text-foreground hover:bg-muted"
 								)}
 							>

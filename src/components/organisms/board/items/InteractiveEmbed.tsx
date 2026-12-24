@@ -18,6 +18,7 @@ import { Scroller } from '@/components/ui/Scroller';
 // -- Board / Character Imports --
 import { useEmbedCharacterStore, getReadonlyEmbedStore, embedGame, readEmbedItem, type EmbedSlot } from '@/lib/board/useEmbedCharacterStore';
 import { ActiveCharacterStoreContext } from '@/lib/character/ActiveCharacterStoreContext';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 /*
  * The interactive body of a board embed COPY. A SELECTED embed hosts its own per-embed character store
@@ -118,7 +119,7 @@ function LiveInteractiveEmbed({ slot, data, isSelected, toolbarSlot, onCommit, r
                   onClick={() => setIsEditing((value) => !value)}
                   className={cn(
                      'flex cursor-pointer items-center justify-center rounded p-1',
-                     isEditing ? 'bg-muted text-primary' : 'text-popover-foreground hover:bg-muted',
+                     isEditing ? ON_LOOK : 'text-popover-foreground hover:bg-muted',
                   )}
                >
                   <Pencil className="h-4 w-4" />

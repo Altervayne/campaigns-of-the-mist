@@ -81,7 +81,7 @@ export function CardsSection({
          data-tutorial="cards-section"
          ref={cardsDropRef}
          className={cn(
-            "flex flex-wrap gap-12 justify-center w-full p-4 rounded-lg border-2 border-transparent transition-colors",
+            "flex flex-wrap gap-12 justify-center w-full p-4 rounded-md border-2 border-transparent transition-colors",
             { "border-primary bg-muted/50 shadow-inner": isDropTarget }
          )}
       >

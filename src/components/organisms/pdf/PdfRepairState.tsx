@@ -46,7 +46,7 @@ export function PdfRepairState({ store }: { store: PdfStore }) {
             )}
          </div>
          <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={() => setPickerOpen(true)} disabled={busy}>
+            <Button variant="outline" onClick={() => setPickerOpen(true)} disabled={busy}>
                <FolderOpen className="h-4 w-4" />
                {t('PdfView.repair.chooseFromDrawer')}
             </Button>

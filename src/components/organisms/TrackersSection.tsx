@@ -81,7 +81,7 @@ export function TrackersSection({
          ref={trackersDropRef}
          className={cn(
             "flex gap-4",
-            "w-full bg-muted/75 rounded-lg p-4 border-2 border-border transition-colors",
+            "w-full bg-muted/75 rounded-md p-4 border-2 border-border transition-colors",
             { "border-primary shadow-lg": isDropTarget }
          )}
       >
@@ -117,7 +117,7 @@ export function TrackersSection({
                         variant="ghost"
                         onClick={() => onAddStatus()}
                         className={cn("cursor-pointer flex items-center justify-center w-55 h-25",
-                                       "rounded-lg border-2 border-dashed text-bg border-primary/25 text-muted-foreground bg-primary/5",
+                                       "rounded-md border-2 border-dashed text-bg border-primary/25 text-muted-foreground bg-primary/5",
                                        "hover:text-foreground hover:border-foreground"
                         )}
                      >
@@ -160,7 +160,7 @@ export function TrackersSection({
                         onClick={() => onAddStoryTag()}
                         title={tTrackers('Trackers.addStoryTag')}
                         className={cn("cursor-pointer flex items-center justify-center w-55 min-h-13.75 py-2",
-                                       "rounded-lg border-2 border-dashed border-bg text-bg border-primary/25 text-muted-foreground bg-primary/5",
+                                       "rounded-md border-2 border-dashed border-bg text-bg border-primary/25 text-muted-foreground bg-primary/5",
                                        "hover:text-foreground hover:border-foreground"
                         )}
                      >

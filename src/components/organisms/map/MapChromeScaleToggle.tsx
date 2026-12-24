@@ -28,7 +28,7 @@ export function MapChromeScaleToggle() {
             <button
                type="button"
                onClick={() => void toggleChromeScale()}
-               className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted aria-pressed:text-foreground"
+               className="flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:inset-ring-1 aria-pressed:inset-ring-line"
                aria-label={label}
                aria-pressed={scalesWithZoom}
             >

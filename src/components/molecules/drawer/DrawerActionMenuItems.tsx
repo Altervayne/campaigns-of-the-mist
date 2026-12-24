@@ -43,9 +43,10 @@ export function DrawerActionMenuItems({ actions, handlers }: {
                <DropdownMenuItem
                   key={action}
                   onClick={handlers[action]}
-                  className={destructive ? 'cursor-pointer bg-destructive text-destructive-foreground' : 'cursor-pointer'}
+                  variant={destructive ? 'destructive' : 'default'}
+                  className="cursor-pointer"
                >
-                  <Icon className={destructive ? 'mr-2 h-4 w-4 text-destructive-foreground' : 'mr-2 h-4 w-4'} />
+                  <Icon className="mr-2 h-4 w-4" />
                   <span>{t(labelKey)}</span>
                </DropdownMenuItem>
             );

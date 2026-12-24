@@ -64,12 +64,12 @@ export function MapPoiAppearance({ poi }: { poi: MapPoi }) {
             onApply={(color) => setPendingColor(color)}
             onCommit={commitColor}
             trigger={
-               <button type="button" title={t('MapView.poi.colorLabel')} aria-label={t('MapView.poi.colorLabel')} className="h-8 w-8 shrink-0 rounded-md border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : swatch) || MAP_ACCENT_HEX }} />
+               <button type="button" title={t('MapView.poi.colorLabel')} aria-label={t('MapView.poi.colorLabel')} className="h-8 w-8 shrink-0 rounded-sm border border-border" style={{ backgroundColor: (colorOpen ? pendingColor : swatch) || MAP_ACCENT_HEX }} />
             }
          />
          <Popover open={iconOpen} onOpenChange={setIconOpen}>
             <PopoverTrigger asChild>
-               <button type="button" title={t('MapView.poi.iconLabel')} aria-label={t('MapView.poi.iconLabel')} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border text-foreground hover:bg-accent">
+               <button type="button" title={t('MapView.poi.iconLabel')} aria-label={t('MapView.poi.iconLabel')} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-border text-foreground hover:bg-accent">
                   {/* eslint-disable-next-line react-hooks/static-components */}
                   <IconPreview className="h-4 w-4" style={swatch ? { color: readableTextColor(swatch) } : undefined} />
                </button>
@@ -92,12 +92,12 @@ export function MapPoiTarget({ poi }: { poi: MapPoi }) {
       <div className="flex flex-col gap-1">
          <span className={SECTION_LABEL}>{t('MapView.poi.targetLabel')}</span>
          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setTargetOpen((v) => !v)} className="flex flex-1 items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-sm text-foreground hover:bg-accent">
+            <button type="button" onClick={() => setTargetOpen((v) => !v)} className="flex flex-1 items-center gap-1.5 rounded-sm border border-border px-2.5 py-1.5 text-sm text-foreground hover:bg-accent">
                <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
                <span className="truncate">{poi.target ? t('MapView.poi.targetChange') : t('MapView.poi.targetSet')}</span>
             </button>
             {poi.target ? (
-               <button type="button" title={t('MapView.poi.targetClear')} aria-label={t('MapView.poi.targetClear')} onClick={() => void updatePoi(poi.id, { target: undefined })} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground">
+               <button type="button" title={t('MapView.poi.targetClear')} aria-label={t('MapView.poi.targetClear')} onClick={() => void updatePoi(poi.id, { target: undefined })} className="flex h-8 w-8 items-center justify-center rounded-sm border border-border text-muted-foreground hover:bg-accent hover:text-foreground">
                   <Link2Off className="h-4 w-4" />
                </button>
             ) : null}

@@ -49,7 +49,7 @@ export const MobileMainMenuGameCard: FC<MobileMainMenuGameCardProps> = ({ title,
 			)} />
 
 			<div className="relative z-10 flex items-center gap-4">
-				<div className="p-3 rounded-lg bg-background/50 backdrop-blur-sm shrink-0">
+				<div className="p-3 rounded-md bg-background/50 backdrop-blur-sm shrink-0">
 					{icon}
 				</div>
 				<div className="flex-1 min-w-0">

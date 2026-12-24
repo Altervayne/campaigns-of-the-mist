@@ -71,7 +71,7 @@ export default function MobileDrawerToolbar({
          )}>
             {/* Add Folder (icon-only to keep the toolbar within a narrow viewport) */}
             <IconButton
-               variant="outline"
+               variant="ghost"
                size="lg"
                onClick={onAddFolder}
                aria-label={t('Drawer.addFolder')}
@@ -91,7 +91,7 @@ export default function MobileDrawerToolbar({
                />
             </form>
             <IconButton
-               variant="outline"
+               variant="ghost"
                size="lg"
                onClick={() => fileInputRef.current?.click()}
                title={t('Drawer.Actions.import')}
@@ -103,7 +103,7 @@ export default function MobileDrawerToolbar({
             {/* View toggle */}
             <IconButton
                data-tutorial="drawer-view-toggle"
-               variant="outline"
+               variant="ghost"
                size="lg"
                onClick={onToggleView}
                title={isCompactView ? t('Drawer.toggleView') : t('Drawer.compactView')}
@@ -119,7 +119,7 @@ export default function MobileDrawerToolbar({
             isLeftHanded ? "flex-row-reverse" : ""
          )}>
             <IconButton
-               variant="outline"
+               variant="ghost"
                size="lg"
                onClick={onUndo}
                disabled={!canUndo}
@@ -130,7 +130,7 @@ export default function MobileDrawerToolbar({
                <Undo2 className="w-5 h-5" />
             </IconButton>
             <IconButton
-               variant="outline"
+               variant="ghost"
                size="lg"
                onClick={onRedo}
                disabled={!canRedo}

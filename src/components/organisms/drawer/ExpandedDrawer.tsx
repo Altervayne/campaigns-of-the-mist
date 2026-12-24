@@ -430,7 +430,7 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                   {/* The card chrome lives here, so the inner content drops its slide-up border. Move gets a
                       touch more width - its folder navigator is cramped at the rename/delete size. */}
                   <div className={cn(
-                     'w-full overflow-hidden rounded-lg border-2 border-border bg-card shadow-xl',
+                     'w-full overflow-hidden rounded-md border-2 border-border bg-card shadow-xl',
                      activeAction.type === 'move-item' || activeAction.type === 'move-folder' ? 'max-w-lg' : 'max-w-md',
                   )}>
                      <DrawerModificationWindow

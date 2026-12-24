@@ -150,7 +150,7 @@ export function MapRegionSubAreaView({ region }: { region: MapRegion }) {
          <button
             type="button"
             onClick={() => region.target.kind === 'link' && void openMapTab(region.target.mapId)}
-            className="flex shrink-0 items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex shrink-0 items-center gap-1 rounded-sm border border-border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
          >
             <SquareArrowOutUpRight className="h-3.5 w-3.5" />
             {t('MapView.subArea.openInTab')}

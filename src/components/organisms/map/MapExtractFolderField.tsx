@@ -51,7 +51,7 @@ export function MapExtractFolderField({ value, onChange }: MapExtractFolderField
          <PopoverTrigger asChild>
             <button
                type="button"
-               className="flex w-full items-center gap-2 rounded-md border border-border bg-transparent px-2.5 py-1.5 text-left text-sm text-foreground transition-colors hover:border-primary"
+               className="flex w-full items-center gap-2 rounded-sm border border-border bg-transparent px-2.5 py-1.5 text-left text-sm text-foreground transition-colors hover:border-primary"
             >
                <FolderInput className="h-4 w-4 shrink-0 text-muted-foreground" />
                <span className="min-w-0 flex-1 truncate">{valuePath}</span>
@@ -98,7 +98,7 @@ export function MapExtractFolderField({ value, onChange }: MapExtractFolderField
                <button
                   type="button"
                   onClick={() => commit(browseId)}
-                  className="w-full rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
+                  className="w-full rounded-sm bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
                >
                   {browseId ? t('Drawer.selectThisFolder') : t('Drawer.Actions.selectRoot')}
                </button>

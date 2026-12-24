@@ -177,7 +177,7 @@ export function ImageStencilDialog({ imageUrl, initialSelection, isProcessing, o
                      aria-label={t('BoardStencil.uploadCustom')}
                      onClick={() => fileInputRef.current?.click()}
                      disabled={busy}
-                     className="flex w-full cursor-pointer flex-col items-center gap-1 rounded-md border border-border p-2 text-muted-foreground transition-colors hover:border-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                     className="flex w-full cursor-pointer flex-col items-center gap-1 rounded-sm border border-border p-2 text-muted-foreground transition-colors hover:border-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                   >
                      <span className="flex h-10 w-10 items-center justify-center">
                         {isUploading ? <MistSpinner variant="disc" size={20} /> : <Upload className="h-5 w-5" />}
@@ -266,13 +266,13 @@ function LibraryMaskTile({ entry, active, onClick, onDelete }: { entry: StencilR
                   title={t('SettingsDialog.stencils.actionsMenu')}
                   aria-label={t('SettingsDialog.stencils.actionsMenu')}
                   onClick={(event) => event.stopPropagation()}
-                  className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-md border border-border bg-background text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/tile:opacity-100 data-[state=open]:opacity-100"
+                  className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-sm border border-border bg-background text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/tile:opacity-100 data-[state=open]:opacity-100"
                >
                   <MoreHorizontal className="h-3.5 w-3.5" />
                </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-               <DropdownMenuItem onClick={onDelete} className="cursor-pointer text-destructive">
+               <DropdownMenuItem onClick={onDelete} variant="destructive" className="cursor-pointer">
                   <Trash2 className="mr-2 h-4 w-4" /><span>{t('SettingsDialog.stencils.delete')}</span>
                </DropdownMenuItem>
             </DropdownMenuContent>
@@ -296,7 +296,7 @@ function MaskOption({ label, active, onClick, children }: {
          aria-pressed={active}
          onClick={onClick}
          className={cn(
-            'flex w-full cursor-pointer flex-col items-center gap-1 rounded-md border p-2 transition-colors',
+            'flex w-full cursor-pointer flex-col items-center gap-1 rounded-sm border p-2 transition-colors',
             active ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:border-foreground hover:text-foreground',
          )}
       >

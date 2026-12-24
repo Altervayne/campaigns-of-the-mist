@@ -98,7 +98,7 @@ export function ImagePicker({ assetId, onChange }: { assetId: string | null; onC
                <Upload className="mr-1 h-4 w-4" />{url ? t('ChallengeCard.editor.changeImage') : t('ChallengeCard.editor.setImage')}
             </Button>
             {url && (
-               <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)} className="cursor-pointer text-destructive">
+               <Button type="button" variant="danger" size="sm" onClick={() => onChange(null)} className="cursor-pointer">
                   <Trash2 className="mr-1 h-4 w-4" />{t('Common.remove')}
                </Button>
             )}

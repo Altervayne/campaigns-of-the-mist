@@ -94,7 +94,7 @@ export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zInd
                <button
                   type="button"
                   onClick={() => requestRegionOp('link', region.id)}
-                  className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+                  className="flex items-center justify-center gap-1.5 rounded-sm bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
                >
                   <Wrench className="h-4 w-4" />
                   {t('MapView.subArea.fixBroken')}
@@ -105,7 +105,7 @@ export function MapRegionWindow({ region, clipRect, viewport, cascadeIndex, zInd
                   type="button"
                   onClick={enter}
                   disabled={broken}
-                  className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:opacity-50"
+                  className="flex items-center justify-center gap-1.5 rounded-sm bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:opacity-50"
                >
                   {t('MapView.region.enter')}
                   <ChevronRight className="h-4 w-4" />

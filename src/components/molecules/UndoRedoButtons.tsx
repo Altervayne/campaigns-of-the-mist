@@ -43,14 +43,14 @@ export function UndoRedoButtons({ controller, isCollapsed }: { controller: UndoC
          <IconButton
             layout
             transition={{ duration: 0.1 }}
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => undo()}
             disabled={!canUndo}
             aria-label={t('Actions.undo')}
             title={t('Actions.undo')}
             className={cn(
-               isCollapsed ? 'w-10 h-10' : 'h-8 flex justify-evenly flex-1 min-w-0 max-w-32',
+               isCollapsed ? 'w-10 h-9' : 'h-8 flex justify-evenly flex-1 min-w-0 max-w-32',
                canUndo ? 'cursor-pointer' : '',
             )}
          >
@@ -61,14 +61,14 @@ export function UndoRedoButtons({ controller, isCollapsed }: { controller: UndoC
          <IconButton
             layout
             transition={{ duration: 0.1 }}
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => redo()}
             disabled={!canRedo}
             aria-label={t('Actions.redo')}
             title={t('Actions.redo')}
             className={cn(
-               isCollapsed ? 'w-10 h-10' : 'h-8 flex justify-evenly flex-1 min-w-0 max-w-32',
+               isCollapsed ? 'w-10 h-9' : 'h-8 flex justify-evenly flex-1 min-w-0 max-w-32',
                canRedo ? 'cursor-pointer' : '',
             )}
          >

@@ -94,7 +94,7 @@ export function PdfVignette({ isDragActive }: PdfVignetteProps) {
          {/* Dashed drop-outline over the stack: dim at rest, bright on hover or active drag. */}
          <span
             className={cn(
-               'pointer-events-none absolute inset-4 rounded-lg border border-dashed transition-opacity duration-300',
+               'pointer-events-none absolute inset-4 rounded-md border border-dashed transition-opacity duration-300',
                isDragActive ? 'opacity-90' : 'opacity-35 group-hover:opacity-75',
             )}
             style={{ borderColor: 'rgb(var(--accent))' }}

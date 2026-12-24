@@ -233,7 +233,7 @@ export function BoardPortalEditor({ content, onCommitStyle, onToggleShowTags, on
          <button
             type="button"
             onClick={onChangeTarget}
-            className="flex w-full items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground hover:border-primary/50 hover:bg-primary/5 cursor-pointer"
+            className="flex w-full items-center gap-2 rounded-sm border border-border bg-card px-3 py-2 text-sm text-foreground hover:border-primary/50 hover:bg-primary/5 cursor-pointer"
          >
             {/* eslint-disable-next-line react-hooks/static-components */}
             <DestinationIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -251,7 +251,7 @@ export function BoardPortalEditor({ content, onCommitStyle, onToggleShowTags, on
                      type="button"
                      onClick={() => applyKind(optionKind)}
                      className={cn(
-                        'rounded-md border px-2 py-1.5 text-sm transition-colors cursor-pointer',
+                        'rounded-sm border px-2 py-1.5 text-sm transition-colors cursor-pointer',
                         mode === optionKind ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground',
                      )}
                   >
@@ -308,7 +308,7 @@ export function BoardPortalEditor({ content, onCommitStyle, onToggleShowTags, on
                      placeholder={t('BoardView.portalLabelPlaceholder')}
                      onChange={(event) => setLabel(event.target.value)}
                      onBlur={commitLabel}
-                     className="max-h-40 min-h-[5.75rem] resize-none rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                     className="max-h-40 min-h-[5.75rem] resize-none rounded-sm border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                   />
                </label>
                {isComposedKind(mode) && (

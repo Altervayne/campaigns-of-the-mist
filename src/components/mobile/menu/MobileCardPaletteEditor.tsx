@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { PAPER_GROUPS } from '@/lib/theme/themeTokens';
 import { CARD_TYPES_BY_GAME, cardPaletteFieldsEqual } from '@/lib/theme/cardPalettes';
 import { useAppSettingsStore, useAppSettingsActions } from '@/lib/stores/appSettingsStore';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { PaperTokenKey } from '@/lib/theme/themeTokens';
@@ -65,7 +66,7 @@ export default function MobileCardPaletteEditor({ onBack }: MobileCardPaletteEdi
 		return (
 			<div className="h-full flex flex-col items-center justify-center gap-4 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
 				<p className="text-center text-muted-foreground">{t('SettingsDialog.cardPalettes.noActivePalette')}</p>
-				<Button onClick={onBack} className="cursor-pointer">{t('SettingsDialog.dangerZone.resetDialog.cancel')}</Button>
+				<Button variant="outline" onClick={onBack} className="cursor-pointer">{t('SettingsDialog.dangerZone.resetDialog.cancel')}</Button>
 			</div>
 		);
 	}
@@ -117,10 +118,10 @@ export default function MobileCardPaletteEditor({ onBack }: MobileCardPaletteEdi
 									type="button"
 									onClick={() => setSlug(def.slug)}
 									className={cn(
-										'cursor-pointer rounded-md border px-3 py-1.5 text-sm transition-colors',
+										'cursor-pointer rounded-sm border px-3 py-1.5 text-sm transition-colors',
 										isActive
-											? 'border-primary bg-primary text-primary-foreground'
-											: 'border-border bg-muted text-muted-foreground hover:text-foreground',
+											? ['border-transparent', ON_LOOK]
+											: 'border-transparent text-muted-foreground hover:bg-hover hover:text-foreground',
 									)}
 								>
 									{t(def.labelKey)}

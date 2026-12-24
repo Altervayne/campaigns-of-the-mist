@@ -118,7 +118,7 @@ export function MapRegionContextMenu({ region, screen, editable, onEnter, onDeta
             {editable ? (
                <>
                   <div className="my-1 h-px bg-border" />
-                  <button type="button" className={cn(itemClass, 'text-destructive hover:bg-destructive/15')} onClick={run(() => onDelete(region))}>
+                  <button type="button" className={cn(itemClass, 'text-danger hover:bg-hover')} onClick={run(() => onDelete(region))}>
                      <Trash2 className="h-4 w-4 shrink-0" />
                      {t('MapView.region.delete')}
                   </button>

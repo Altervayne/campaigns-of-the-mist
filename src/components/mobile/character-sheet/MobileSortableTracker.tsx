@@ -102,7 +102,7 @@ export default function MobileSortableTracker({
 									className={cn(
 										"flex items-center justify-center h-11 w-11 text-muted-foreground touch-none cursor-grab active:cursor-grabbing",
 										// Drag affordance cue, gated on the gesture-tips setting.
-										areGestureHintsEnabled && "bg-muted/50 rounded-md"
+										areGestureHintsEnabled && "bg-muted/50 rounded-sm"
 									)}
 									{...dragAttributes}
 									{...dragListeners}

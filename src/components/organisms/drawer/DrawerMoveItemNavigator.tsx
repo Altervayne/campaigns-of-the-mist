@@ -99,7 +99,7 @@ export function DrawerMoveItemNavigator({ action, onConfirm, onClose }: { action
          </Scroller>
 
          <footer className="p-4 border-t flex gap-2 justify-end">
-            <Button variant="ghost" onClick={onClose} className="cursor-pointer">{t('Common.cancel')}</Button>
+            <Button variant="outline" onClick={onClose} className="cursor-pointer">{t('Common.cancel')}</Button>
             <Button
                onClick={() => onConfirm(currentNavFolderId ?? undefined)}
                disabled={parentOfItemToMoveId === currentNavFolderId}

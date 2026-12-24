@@ -6,6 +6,7 @@ import { PaintBucket } from 'lucide-react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 /**
  * The interior-fill toggle, shared by the closed-shape tools and the transform tool's selection. `filled`
@@ -23,7 +24,7 @@ export function StrokeFillToggle({ filled, indeterminate, onToggle }: { filled: 
          onClick={onToggle}
          className={cn(
             'flex size-6 shrink-0 items-center justify-center rounded hover:bg-muted cursor-pointer',
-            indeterminate ? 'bg-muted/50 text-muted-foreground ring-1 ring-primary/30' : filled ? 'bg-muted text-foreground ring-1 ring-primary/40' : 'text-foreground',
+            indeterminate ? 'bg-muted/50 text-muted-foreground ring-1 ring-primary/30' : filled ? ON_LOOK : 'text-foreground',
          )}
       >
          <PaintBucket className="h-4 w-4" />

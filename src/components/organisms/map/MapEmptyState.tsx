@@ -10,6 +10,7 @@ import { useFileDrop } from '@/hooks/useFileDrop';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 /*
  * The empty map: a drop-zone plus an Import button, shown until an image is set. Dropping an image onto the
@@ -41,21 +42,13 @@ export function MapEmptyState({ onImport, onAssemble }: { onImport: (file: File)
                <span className="text-sm text-muted-foreground">{t('MapView.empty.subtitle')}</span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
-               <button
-                  type="button"
-                  onClick={openPicker}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-               >
+               <Button type="button" onClick={openPicker}>
                   {t('MapView.empty.importButton')}
-               </button>
-               <button
-                  type="button"
-                  onClick={onAssemble}
-                  className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-               >
-                  <Layers className="h-4 w-4" />
+               </Button>
+               <Button type="button" variant="outline" onClick={onAssemble}>
+                  <Layers />
                   {t('MapView.empty.assembleButton')}
-               </button>
+               </Button>
             </div>
             <input {...getInputProps()} />
          </div>

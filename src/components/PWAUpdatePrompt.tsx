@@ -72,7 +72,7 @@ export default function PWAUpdatePrompt() {
 			className="fixed inset-x-0 top-0 z-[70] flex justify-center px-4"
 			style={{ paddingTop: 'calc(1.75rem + env(safe-area-inset-top))' }}
 		>
-			<div className="flex w-full max-w-md items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-lg">
+			<div className="flex w-full max-w-md items-center gap-3 rounded-md border border-border bg-card p-3 shadow-lg">
 				<RefreshCw className="h-5 w-5 shrink-0 text-primary" />
 				<p className="flex-1 text-sm text-foreground">
 					{t('PWA.updateAvailable')}
@@ -84,7 +84,7 @@ export default function PWAUpdatePrompt() {
 					type="button"
 					aria-label={t('PWA.dismiss')}
 					onClick={() => setNeedRefresh(false)}
-					className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+					className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground"
 				>
 					<X className="h-4 w-4" />
 				</button>

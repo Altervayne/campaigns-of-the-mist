@@ -110,7 +110,7 @@ export function ChallengeTypeSelector({ types, onChange, variant, className }: C
             <button
                type="button"
                onClick={addCustomType}
-               className={cn('shrink-0 rounded-md px-3 py-1 text-sm font-medium cursor-pointer transition-colors', skin.addButton)}
+               className={cn('shrink-0 rounded-sm px-3 py-1 text-sm font-medium cursor-pointer transition-colors', skin.addButton)}
             >
                {t('ChallengeCard.editor.addType')}
             </button>

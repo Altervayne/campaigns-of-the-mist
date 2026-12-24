@@ -118,7 +118,7 @@ export function MapToolbar() {
                         <button
                            type="button"
                            onClick={requestFit}
-                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                            aria-label={t('MapView.fitToView')}
                         >
                            <Maximize className="h-4 w-4" />
@@ -134,7 +134,7 @@ export function MapToolbar() {
                         <button
                            type="button"
                            onClick={requestResetZoom}
-                           className="shrink-0 rounded-md px-1.5 py-1 text-xs tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                           className="shrink-0 rounded-sm px-1.5 py-1 text-xs tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                            aria-label={t('MapView.resetZoom')}
                         >
                            {Math.round(liveZoom * 100)}%

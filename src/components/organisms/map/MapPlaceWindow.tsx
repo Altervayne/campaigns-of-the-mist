@@ -165,16 +165,16 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                         <div className="group relative overflow-hidden rounded-md border border-border">
                            <img src={coverUrl} alt="" className="h-36 w-full object-cover" />
                            <div className="absolute right-2 top-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                              <button type="button" onClick={openCoverPicker} disabled={coverProcessing} title={t('MapView.place.coverReplace')} aria-label={t('MapView.place.coverReplace')} className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-popover text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60">
+                              <button type="button" onClick={openCoverPicker} disabled={coverProcessing} title={t('MapView.place.coverReplace')} aria-label={t('MapView.place.coverReplace')} className="flex h-8 w-8 items-center justify-center rounded-sm border border-border bg-popover text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60">
                                  <ImagePlus className="h-4 w-4" />
                               </button>
-                              <button type="button" onClick={onRemoveCover} title={t('MapView.place.coverRemove')} aria-label={t('MapView.place.coverRemove')} className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-popover text-muted-foreground hover:bg-accent hover:text-foreground">
+                              <button type="button" onClick={onRemoveCover} title={t('MapView.place.coverRemove')} aria-label={t('MapView.place.coverRemove')} className="flex h-8 w-8 items-center justify-center rounded-sm border border-border bg-popover text-muted-foreground hover:bg-accent hover:text-foreground">
                                  <X className="h-4 w-4" />
                               </button>
                            </div>
                         </div>
                      ) : (
-                        <button type="button" onClick={openCoverPicker} disabled={coverProcessing} className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground disabled:cursor-default disabled:opacity-60">
+                        <button type="button" onClick={openCoverPicker} disabled={coverProcessing} className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground disabled:cursor-default disabled:opacity-60">
                            <ImagePlus className="h-6 w-6" />
                            <span className="text-sm">{t('MapView.place.coverSet')}</span>
                         </button>
@@ -227,7 +227,7 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
                </div>
 
                <div className={`${FOOTER} flex justify-end gap-2 px-3 py-2`}>
-                  <button type="button" onClick={() => setEditing(false)} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90">
+                  <button type="button" onClick={() => setEditing(false)} className="rounded-sm bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90">
                      {t('MapView.place.done')}
                   </button>
                </div>

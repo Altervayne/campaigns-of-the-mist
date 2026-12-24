@@ -39,7 +39,7 @@ export function DrawerUndoRedoControls({ compact = false }: { compact?: boolean 
    return (
       <div data-tutorial="drawer-undo-redo-buttons" className="flex items-center gap-2 justify-evenly max-w-50">
          <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => { void undo(); }}
             disabled={!canUndo}
@@ -51,7 +51,7 @@ export function DrawerUndoRedoControls({ compact = false }: { compact?: boolean 
             <span className="truncate">{t('Actions.undo')}</span>
          </Button>
          <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => { void redo(); }}
             disabled={!canRedo}

@@ -72,7 +72,7 @@ export function PdfCommentCard({ comment, isFocused, isEditing, onJump, onStartE
             // The lift / lean pops on transforms (cheap); the border thickens instantly - animating
             // border-width reads as jank.
             className={cn(
-               'rounded-lg border border-border bg-card p-2.5 shadow-sm transition-[transform,box-shadow]',
+               'rounded-md border border-border bg-card p-2.5 shadow-sm transition-[transform,box-shadow]',
                isFocused && '-translate-x-1.5 border-l-4 shadow-lg motion-safe:animate-[cotm-comment-pop_240ms_ease-out]',
             )}
             style={isFocused ? { borderLeftColor: comment.color } : undefined}
@@ -111,7 +111,7 @@ export function PdfCommentCard({ comment, isFocused, isEditing, onJump, onStartE
                   title={t('PdfMarkup.deleteComment')}
                   aria-label={t('PdfMarkup.deleteComment')}
                   onClick={onDelete}
-                  className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-destructive"
+                  className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-danger"
                >
                   <Trash2 className="size-4" />
                </button>

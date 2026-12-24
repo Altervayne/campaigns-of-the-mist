@@ -125,7 +125,7 @@ export function MobileCardReorderView({ items, isMobileFABMode, isLeftHanded, on
 										<DragStaticWrapper isBeingDragged={isBeingDragged}>
 											<div
 												className={cn(
-													"flex items-center gap-3 p-3 bg-card border border-border rounded-lg",
+													"flex items-center gap-3 p-3 bg-card border border-border rounded-md",
 													isLeftHanded && "flex-row-reverse"
 												)}
 											>
@@ -145,7 +145,7 @@ export function MobileCardReorderView({ items, isMobileFABMode, isLeftHanded, on
 													className={cn(
 														"flex shrink-0 items-center justify-center h-11 w-11 text-muted-foreground touch-none cursor-grab active:cursor-grabbing",
 														// Drag affordance cue, gated on the gesture-tips setting.
-														areGestureHintsEnabled && "bg-muted/50 rounded-md"
+														areGestureHintsEnabled && "bg-muted/50 rounded-sm"
 													)}
 													{...dragAttributes}
 													{...dragListeners}
@@ -169,7 +169,7 @@ export function MobileCardReorderView({ items, isMobileFABMode, isLeftHanded, on
 						data-tutorial="card-overview-add"
 						onClick={onOpenAddCard}
 						className={cn(
-							"flex w-full h-16 items-center justify-center gap-2 rounded-lg",
+							"flex w-full h-16 items-center justify-center gap-2 rounded-md",
 							"border-2 border-dashed border-border bg-muted/50 text-muted-foreground",
 							"hover:text-foreground hover:border-foreground transition-colors"
 						)}

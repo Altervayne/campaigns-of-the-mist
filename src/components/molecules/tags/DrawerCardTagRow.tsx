@@ -49,7 +49,7 @@ export function DrawerCardTagRow({
                   aria-label={t('SettingsDialog.tags.picker.addTags')}
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={(event) => event.stopPropagation()}
-                  className="inline-flex h-5 cursor-pointer items-center gap-1 rounded-md border border-dashed border-border px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="inline-flex h-5 cursor-pointer items-center gap-1 rounded-sm border border-dashed border-border px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                >
                   <Plus className="h-3 w-3" />
                   {tags.length === 0 && <span>{t('SettingsDialog.tags.picker.addTags')}</span>}

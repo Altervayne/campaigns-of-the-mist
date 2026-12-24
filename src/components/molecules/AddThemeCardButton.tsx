@@ -29,7 +29,7 @@ export function AddCardButton({ onClick }: AddCardButtonProps) {
          onClick={onClick}
          className={cn(
             "cursor-pointer flex flex-col gap-3 items-center justify-center min-w-62.5 w-62.5 max-h-150 h-150 p-4",
-            "rounded-lg border-2 border-dashed border-border text-muted-foreground text-center bg-muted/50",
+            "rounded-md border-2 border-dashed border-border text-muted-foreground text-center bg-muted/50",
             "hover:text-foreground hover:border-foreground transition-all duration-150"
          )}
       >

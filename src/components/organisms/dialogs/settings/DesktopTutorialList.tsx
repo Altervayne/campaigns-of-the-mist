@@ -56,7 +56,7 @@ export function DesktopTutorialList() {
                      </div>
                      {done && <Check className="size-4 shrink-0 text-primary" aria-label={t('TutorialsDialog.status.done')} />}
                      <Button
-                        variant={done ? 'ghost' : 'default'}
+                        variant={done ? 'ghost' : 'outline'}
                         size="sm"
                         onClick={() => launch(definition.id)}
                         className="shrink-0 cursor-pointer"

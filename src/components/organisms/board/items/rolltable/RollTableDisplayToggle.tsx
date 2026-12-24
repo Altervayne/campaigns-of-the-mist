@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { RollTableDisplay } from '@/lib/rolltable/types';
@@ -43,7 +44,7 @@ export function RollTableDisplayToggle({ value, onChange, groupLabel, rangeLabel
                   onClick={() => onChange(option.mode)}
                   className={cn(
                      'rounded px-1.5 py-0.5 text-[0.65rem] font-semibold cursor-pointer',
-                     active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                     active ? ON_LOOK : 'text-muted-foreground hover:text-foreground',
                   )}
                >
                   {option.text}

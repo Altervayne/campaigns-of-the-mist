@@ -115,7 +115,7 @@ export default function MobileSettings({ onOpenGeneral, onOpenAppearance, onOpen
 								<button
 									key={category.id}
 									onClick={category.onOpen}
-									className="w-full min-h-12 flex items-center gap-3 px-3 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+									className="w-full min-h-12 flex items-center gap-3 px-3 rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
 								>
 									<Icon className="size-5 shrink-0" />
 									<span className="flex-1 text-left truncate text-foreground">{t(category.labelKey)}</span>

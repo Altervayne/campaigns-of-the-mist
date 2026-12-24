@@ -16,6 +16,7 @@ import { getBreadcrumbPath, getChildCountsForFolders, getFolderChildren, isFolde
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
+import { ON_LOOK } from '@/components/ui/buttonVariants';
 
 // -- Type Imports --
 import type { DrawerFolderRecord } from '@/lib/drawer/drawerRecords';
@@ -108,7 +109,7 @@ export default function MobileFolderPicker({
                            <button
                               key={folder.id}
                               onClick={() => handleNavigate(folder.id)}
-                              className="w-full flex items-center gap-3 p-3 rounded-lg border border-border bg-card hover:bg-muted transition-colors cursor-pointer"
+                              className="w-full flex items-center gap-3 p-3 rounded-md border border-border bg-card hover:bg-muted transition-colors cursor-pointer"
                            >
                               <Folder className="w-5 h-5 text-primary shrink-0" />
                               <div className="flex-1 min-w-0 text-left">
@@ -128,9 +129,9 @@ export default function MobileFolderPicker({
                      <button
                         onClick={() => handleNavigate(null)}
                         className={cn(
-                           "flex items-center gap-1 px-2 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0",
+                           "flex items-center gap-1 px-2 py-1 rounded-sm text-sm font-medium transition-colors whitespace-nowrap shrink-0",
                            pickerFolderId === null
-                              ? "bg-primary text-primary-foreground"
+                              ? ON_LOOK
                               : "text-muted-foreground hover:text-foreground hover:bg-muted"
                         )}
                      >
@@ -147,9 +148,9 @@ export default function MobileFolderPicker({
                               <button
                                  onClick={() => handleNavigate(folder.id)}
                                  className={cn(
-                                    "px-2 py-1 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
+                                    "px-2 py-1 rounded-sm text-sm font-medium transition-colors whitespace-nowrap",
                                     isLast
-                                       ? "bg-primary text-primary-foreground"
+                                       ? ON_LOOK
                                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
                                  )}
                               >

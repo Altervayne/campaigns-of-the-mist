@@ -58,7 +58,7 @@ export function MapLegendPanel({ inUseTagIds }: { inUseTagIds: ReadonlySet<strin
    const resetAll = () => { clearLegendDim(); clearHiddenTags(); };
 
    return (
-      <div className={cn('absolute left-4 top-3 z-20 w-52 rounded-lg', MAP_FROST)} data-tutorial="map-legend">
+      <div className={cn('absolute left-4 top-3 z-20 w-52 rounded-md', MAP_FROST)} data-tutorial="map-legend">
          <div className="flex items-center justify-between px-2.5 py-1.5">
             <button type="button" onClick={() => setExpanded((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform', !expanded && '-rotate-90')} />
@@ -101,10 +101,10 @@ export function MapLegendPanel({ inUseTagIds }: { inUseTagIds: ReadonlySet<strin
                                  {confirmDelete.count > 0 ? t('MapView.legend.deleteConfirmStamps', { label: type.label, count: confirmDelete.count }) : t('MapView.legend.deleteConfirm', { label: type.label })}
                               </p>
                               <div className="flex items-center justify-end gap-2">
-                                 <button type="button" onClick={() => setConfirmDelete(null)} className="rounded-md px-2 py-1 font-medium text-muted-foreground hover:text-foreground">
+                                 <button type="button" onClick={() => setConfirmDelete(null)} className="rounded-sm px-2 py-1 font-medium text-muted-foreground hover:text-foreground">
                                     {t('Common.cancel')}
                                  </button>
-                                 <button type="button" onClick={() => { void deleteQuickPinType(type.key); setConfirmDelete(null); }} className="rounded-md bg-destructive px-2 py-1 font-medium text-destructive-foreground">
+                                 <button type="button" onClick={() => { void deleteQuickPinType(type.key); setConfirmDelete(null); }} className="rounded-sm bg-destructive px-2 py-1 font-medium text-destructive-foreground">
                                     {t('MapView.legend.deleteAction')}
                                  </button>
                               </div>
@@ -121,7 +121,7 @@ export function MapLegendPanel({ inUseTagIds }: { inUseTagIds: ReadonlySet<strin
                            <button type="button" onClick={() => setEditingKey(type.key)} title={t('Common.edit')} aria-label={t('Common.edit')} className="text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100">
                               <Pencil className="h-3.5 w-3.5" />
                            </button>
-                           <button type="button" onClick={() => void askDelete(type.key)} title={t('MapView.legend.deleteAction')} aria-label={t('MapView.legend.deleteAction')} className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100">
+                           <button type="button" onClick={() => void askDelete(type.key)} title={t('MapView.legend.deleteAction')} aria-label={t('MapView.legend.deleteAction')} className="text-muted-foreground opacity-0 transition-opacity hover:text-danger group-hover:opacity-100">
                               <Trash2 className="h-3.5 w-3.5" />
                            </button>
                         </li>
@@ -138,7 +138,7 @@ export function MapLegendPanel({ inUseTagIds }: { inUseTagIds: ReadonlySet<strin
                      />
                   </div>
                ) : (
-                  <button type="button" onClick={() => setAdding(true)} className="mt-1 flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+                  <button type="button" onClick={() => setAdding(true)} className="mt-1 flex w-full items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
                      <Plus className="h-3.5 w-3.5" />
                      {t('MapView.legend.addType')}
                   </button>

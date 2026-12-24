@@ -43,7 +43,7 @@ export function CalibratePopover({ style, onConfirm, onCancel }: CalibratePopove
    };
 
    return (
-      <div className={cn('pointer-events-auto absolute z-30 w-56 rounded-lg p-2.5', MAP_FROST)} style={style} onPointerDown={(event) => event.stopPropagation()}>
+      <div className={cn('pointer-events-auto absolute z-30 w-56 rounded-md p-2.5', MAP_FROST)} style={style} onPointerDown={(event) => event.stopPropagation()}>
          <div className="flex flex-col gap-2">
             <label className="flex flex-col gap-1">
                <span className="text-xs font-medium text-muted-foreground">{t('MapView.scale.lengthLabel')}</span>
@@ -57,7 +57,7 @@ export function CalibratePopover({ style, onConfirm, onCancel }: CalibratePopove
                   onKeyDown={(event) => { if (event.key === 'Enter') confirm(); }}
                   placeholder={t('MapView.scale.lengthPlaceholder')}
                   aria-label={t('MapView.scale.lengthLabel')}
-                  className="h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-8 rounded-sm border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                />
             </label>
 
@@ -70,7 +70,7 @@ export function CalibratePopover({ style, onConfirm, onCancel }: CalibratePopove
                   onKeyDown={(event) => { if (event.key === 'Enter') confirm(); }}
                   placeholder={t('MapView.scale.unitPlaceholder')}
                   aria-label={t('MapView.scale.unitLabel')}
-                  className="h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-8 rounded-sm border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                />
             </label>
 
@@ -82,7 +82,7 @@ export function CalibratePopover({ style, onConfirm, onCancel }: CalibratePopove
                      onClick={() => setUnit(preset)}
                      aria-pressed={trimmedUnit === preset}
                      className={cn(
-                        'rounded-md border border-border px-2 py-0.5 text-xs transition-colors',
+                        'rounded-sm border border-border px-2 py-0.5 text-xs transition-colors',
                         trimmedUnit === preset ? 'bg-muted text-foreground ring-1 ring-inset ring-ring/40' : 'text-muted-foreground hover:text-foreground',
                      )}
                   >
@@ -92,10 +92,10 @@ export function CalibratePopover({ style, onConfirm, onCancel }: CalibratePopove
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-0.5">
-               <button type="button" onClick={onCancel} className="rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+               <button type="button" onClick={onCancel} className="rounded-sm px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
                   {t('Common.cancel')}
                </button>
-               <button type="button" onClick={confirm} disabled={!valid} className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground disabled:opacity-50">
+               <button type="button" onClick={confirm} disabled={!valid} className="rounded-sm bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground disabled:opacity-50">
                   {t('MapView.scale.confirm')}
                </button>
             </div>

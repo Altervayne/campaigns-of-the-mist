@@ -454,7 +454,7 @@ export function DrawerItemPreview({
       }
 
       return (
-         <div className="w-62.5 h-25 flex items-center justify-center bg-popover/50 text-muted-foreground rounded-lg p-4 text-center">
+         <div className="w-62.5 h-25 flex items-center justify-center bg-popover/50 text-muted-foreground rounded-md p-4 text-center">
                <p className="text-xs">{t('Drawer.Types.unavailablePreview')}</p>
          </div>
       );
