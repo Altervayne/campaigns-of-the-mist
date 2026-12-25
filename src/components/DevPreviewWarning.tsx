@@ -37,7 +37,7 @@ export function DevPreviewWarning() {
             <div className="flex items-center justify-center gap-2 px-4 py-2.5 text-center">
                <AlertTriangle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />
                <p className="text-xs font-bold uppercase leading-tight tracking-wide sm:text-sm">
-                  {WARNING_TEXT} <a className="underline" href="https://mist.altervayne.io/">{WARNING_LINK}</a>
+                  {WARNING_TEXT} <a className="underline" href="https://www.campaignsofthemist.app/">{WARNING_LINK}</a>
                </p>
             </div>
          </div>
