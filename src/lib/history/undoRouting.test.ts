@@ -59,12 +59,14 @@ vi.mock('@/lib/character/characterStoreRegistry', () => ({
    },
 }));
 
+import { hasItemFeature } from '@/features/itemFeature';
 import { canRedoActiveContext, canUndoActiveContext, redoActiveContext, undoActiveContext } from './undoRouting';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 import { useAppGeneralStateStore } from '@/lib/stores/appGeneralStateStore';
 import { createCharacterStore } from '@/lib/stores/characterStore';
 import { characterUndoTarget } from '@/lib/elementWindow/characterUndoTarget';
 
+const hasMaps = hasItemFeature('MAP');
 const WINDOW_KEY = 'drawerItem:a';
 
 function openWindow(target: { canUndo: boolean; canRedo: boolean } | null) {
@@ -181,10 +183,10 @@ describe('undo routing with no active element window', () => {
       undoActiveContext();
       mocks.mapActive = false;
       undoActiveContext();
-      expect(mocks.calls).toEqual(['pdf.undo', 'board.undo', 'map.undo', 'character.undo']);
+      expect(mocks.calls).toEqual(['pdf.undo', 'board.undo', hasMaps ? 'map.undo' : 'character.undo', 'character.undo']);
    });
 
-   it('lets an active map own the context even without history', () => {
+   it.runIf(hasMaps)('lets an active map own the context even without history', () => {
       mocks.mapActive = true;
       mocks.character = { pastStates: [1, 2], futureStates: [1] };
       undoActiveContext();

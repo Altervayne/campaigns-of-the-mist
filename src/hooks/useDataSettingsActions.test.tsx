@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 
 // -- Type Imports --
@@ -91,13 +92,20 @@ describe('handleAppReset', () => {
 });
 
 describe('handleReclaimImageSpace', () => {
-   it('sweeps orphan map images + tiles and folds their bytes into the reclaimed readout', async () => {
+   it('sweeps orphan map images + tiles into the reclaimed readout, and leaves them alone in a version without maps', async () => {
       // No map references either blob, so both are orphans; large bytes make the reclaimed total nonzero.
       await seedOrphanMapAsset('hash-orphan', 3_000_000);
       await seedOrphanMapTile('tile-orphan', 2_000_000);
 
       const { result } = renderHook(() => useDataSettingsActions());
       await act(async () => { await result.current.handleReclaimImageSpace(); });
+
+      if (!hasItemFeature('MAP')) {
+         expect(await drawerDatabase.mapAssets.count()).toBe(1);
+         expect(await drawerDatabase.mapTiles.count()).toBe(1);
+         expect(toastSuccess).toHaveBeenCalledExactlyOnceWith({ key: 'SettingsDialog.storage.nothing', opts: undefined });
+         return;
+      }
 
       expect(await drawerDatabase.mapAssets.count()).toBe(0);
       expect(await drawerDatabase.mapTiles.count()).toBe(0);

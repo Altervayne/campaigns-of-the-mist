@@ -16,6 +16,7 @@ import { ActiveBoardStoreContext } from '@/lib/board/ActiveBoardStoreContext';
 import { ActiveCharacterStoreContext } from '@/lib/character/ActiveCharacterStoreContext';
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { getOrCreateInstance } from '@/lib/character/characterStoreRegistry';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
@@ -34,7 +35,8 @@ import type { Character } from '@/lib/types/character';
  * re-renders it.
  */
 
-const SURFACES: ActiveWindow[] = ['MAIN_MENU', 'PLAY_AREA', 'BOARD', 'NOTE', 'PDF', 'MAP'];
+const hasMaps = hasItemFeature('MAP');
+const SURFACES: ActiveWindow[] = ['MAIN_MENU', 'PLAY_AREA', 'BOARD', 'NOTE', 'PDF', ...(hasMaps ? ['MAP'] as const : [])];
 
 const character: Character = {
    id: 'layout-character', name: 'Hero', game: 'LEGENDS', cards: [], journals: [], sheetLayout: [], trackers: { statuses: [], storyTags: [], storyThemes: [] },
@@ -126,7 +128,7 @@ describe('the states that change a button', () => {
       expect(buttonLine('Edit Mode')).toEqual(['   Edit Mode | lucide-square-pen | plain | on | #edit-mode-toggle']);
    });
 
-   it('shows the map view and edit modes', () => {
+   it.runIf(hasMaps)('shows the map view and edit modes', () => {
       render(tree({ activeWindow: 'MAP' }));
       const modeLine = () => readSidebar().split('\n').filter((line) => line.includes('#map-mode-toggle'));
       expect(modeLine()).toEqual(['   Edit Mode | lucide-pencil | plain | on | #map-mode-toggle']);

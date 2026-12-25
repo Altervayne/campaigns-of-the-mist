@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { importBoard, loadBoard } from '@/lib/board/boardRepository';
 import { importNote } from '@/lib/notes/noteRepository';
@@ -55,7 +56,7 @@ const boot = async (openTabs: OpenTab[], activeId: string) => {
 describe.each([
    { TAB: { id: 'b1', type: 'board' } as OpenTab, readRow: () => loadBoard('b1') as Promise<unknown> },
    { TAB: { id: 'p1', type: 'pdf' } as OpenTab, readRow: () => getPdf('p1') as Promise<unknown> },
-   { TAB: { id: 'm1', type: 'map', title: 'Atlas' } as OpenTab, readRow: () => getMap('m1') as Promise<unknown> },
+   ...(hasItemFeature('MAP') ? [{ TAB: { id: 'm1', type: 'map', title: 'Atlas' } as OpenTab, readRow: () => getMap('m1') as Promise<unknown> }] : []),
 ])('a $TAB.type tab', ({ TAB, readRow }) => {
    const liveIds = () => getWorkspaceKind(TAB.type)!.instanceIds();
 

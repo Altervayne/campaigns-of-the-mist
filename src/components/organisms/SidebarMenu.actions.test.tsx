@@ -37,6 +37,7 @@ import { SidebarMenu } from './SidebarMenu';
 import { ActiveCharacterStoreContext } from '@/lib/character/ActiveCharacterStoreContext';
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { importBoard } from '@/lib/board/boardRepository';
 import { getOrCreateBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { getOrCreateInstance, setActiveInstance } from '@/lib/character/characterStoreRegistry';
@@ -57,6 +58,7 @@ import type { PdfDocument } from '@/lib/types/pdf';
 
 /* What each sidebar button runs: the saves, the exports with their messages, the mode toggles and the menu. */
 
+const hasMaps = hasItemFeature('MAP');
 const ID = 'actions-1';
 const LABELS = en.WorkspacePage.SidebarMenu;
 const NOTIFY = en.Notifications;
@@ -119,8 +121,7 @@ it.each([
    ['NOTE', LABELS.saveNoteToDrawer, 'saveNoteToDrawer'],
    ['NOTE', LABELS.saveNoteToDrawerAs, 'saveNoteAsToDrawer'],
    ['PDF', LABELS.savePdfToDrawer, 'savePdfToDrawer'],
-   ['MAP', LABELS.saveMapToDrawer, 'saveMapToDrawer'],
-   ['MAP', LABELS.saveMapToDrawerAs, 'saveMapAsToDrawer'],
+   ...(hasMaps ? [['MAP', LABELS.saveMapToDrawer, 'saveMapToDrawer'], ['MAP', LABELS.saveMapToDrawerAs, 'saveMapAsToDrawer']] as const : []),
 ] as const)('on %s, "%s" runs %s alone', (activeWindow, label, save) => {
    mount(activeWindow);
    press(label);
@@ -173,7 +174,7 @@ describe('exports', () => {
       expect(handlers.onExportNoteMarkdown).toHaveBeenCalledTimes(1);
    });
 
-   it('exports the map', async () => {
+   it.runIf(hasMaps)('exports the map', async () => {
       await putMapNode({ id: ID, name: 'City', parentMapId: null, order: 0, imageAssetHash: null, dims: null, viewport: null, createdAt: 1, updatedAt: 1 });
       getWorkspaceKind('map')!.activate(ID);
       mount('MAP');
@@ -209,7 +210,7 @@ describe('exports', () => {
    it.each([
       ['BOARD', LABELS.exportBoard],
       ['NOTE', LABELS.exportNote],
-      ['MAP', LABELS.exportMap],
+      ...(hasMaps ? [['MAP', LABELS.exportMap]] as const : []),
       ['PDF', LABELS.exportPdf],
       ['PDF', LABELS.exportPdfAnnotations],
    ] as const)('stays silent on %s with nothing loaded ("%s")', async (activeWindow, label) => {
@@ -227,7 +228,7 @@ it('asks the reader to apply a markup file', () => {
    expect(requestPdfMarkupApply).toHaveBeenCalledTimes(1);
 });
 
-it('toggles the edit mode of the sheet and of the map', () => {
+it.runIf(hasMaps)('toggles the edit mode of the sheet and of the map', () => {
    const toggleMapMode = vi.spyOn(useMapStore.getState().actions, 'toggleMapMode').mockImplementation(() => {});
    mount('PLAY_AREA');
    press(LABELS.editMode);

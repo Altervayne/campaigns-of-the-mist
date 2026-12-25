@@ -21,6 +21,7 @@ import { ActiveBoardStoreProvider } from '@/lib/board/ActiveBoardStoreProvider';
 import { ActiveCharacterStoreProvider } from '@/lib/character/ActiveCharacterStoreProvider';
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { importBoard, loadBoard } from '@/lib/board/boardRepository';
 import { getActiveBoardStore } from '@/lib/board/boardStoreRegistry';
 import { discardPersistenceHandle } from '@/lib/character/characterPersistence';
@@ -51,10 +52,14 @@ import type { TabType } from '@/lib/workspaceKind/tabTypes';
  * opens and, like a browser, reports no change when the input already holds the chosen file.
  */
 
+const hasMaps = hasItemFeature('MAP');
 const LABELS = en.WorkspacePage.SidebarMenu;
 const NOTIFY = en.Notifications;
 const ENVELOPE = '.cotm,.json,application/json';
 const ENVELOPE_OR_MARKDOWN = `${ENVELOPE},.md,.markdown,text/markdown`;
+
+/** What a surface other than its own says of a map file. */
+const MAP_REFUSAL = hasMaps ? NOTIFY.general.importFailed : NOTIFY.general.importFailedKeepInDrawer;
 
 // ---- The picker ----
 
@@ -245,8 +250,7 @@ describe('what each picker offers', () => {
       ['board', LABELS.updateBoard, ENVELOPE],
       ['note', LABELS.importNote, ENVELOPE_OR_MARKDOWN],
       ['note', LABELS.updateNote, ENVELOPE_OR_MARKDOWN],
-      ['map', LABELS.importMap, ENVELOPE],
-      ['map', LABELS.updateMap, ENVELOPE],
+      ...(hasMaps ? [['map', LABELS.importMap, ENVELOPE], ['map', LABELS.updateMap, ENVELOPE]] as const : []),
    ] as const)('on a %s, %s', async (type, label, accept) => {
       await mountOn(type);
       expect(press(label).accept).toBe(accept);
@@ -264,7 +268,7 @@ const IMPORTS = [
    ['character', LABELS.importCharacter, NOTIFY.character.imported, 'From file'],
    ['board', LABELS.importBoard, NOTIFY.board.imported, 'From file'],
    ['note', LABELS.importNote, NOTIFY.note.imported, 'From file'],
-   ['map', LABELS.importMap, NOTIFY.map.fileImported, 'From file'],
+   ...(hasMaps ? [['map', LABELS.importMap, NOTIFY.map.fileImported, 'From file']] as const : []),
 ] as const;
 
 /** Every import button that opens a document, and the menu's. */
@@ -305,7 +309,7 @@ describe('importing a document', () => {
       expect(await drawerDatabase.items.count()).toBe(0);
    });
 
-   it('files an imported map in the drawer and leaves an imported board out of it', async () => {
+   it.runIf(hasMaps)('files an imported map in the drawer and leaves an imported board out of it', async () => {
       mount();
       choose(LABELS.importWorkspace, FILES.map());
       await nextToasts();
@@ -339,7 +343,8 @@ describe('importing a document', () => {
       ];
       // The menu opens every kind of document; the others open their own.
       if (surface !== 'menu') {
-         for (const [type] of IMPORTS) if (type !== surface) refused.push([FILES[type](), NOTIFY.general.importFailed]);
+         for (const type of ['character', 'board', 'note'] as const) if (type !== surface) refused.push([FILES[type](), NOTIFY.general.importFailed]);
+         if (surface !== 'map') refused.push([FILES.map(), MAP_REFUSAL]);
          if (surface !== 'note') refused.push([FILES.markdown(), NOTIFY.general.importFailed]);
       }
       for (const [file, message] of refused) {
@@ -349,7 +354,14 @@ describe('importing a document', () => {
       expect(tabs()).toEqual(before);
    });
 
-   it('refuses a map file with no root', async () => {
+   it.runIf(!hasMaps)('refuses a map from the menu, pointing to the Drawer', async () => {
+      mount();
+      choose(LABELS.importWorkspace, FILES.map());
+      expect(await nextToasts()).toEqual([['error', MAP_REFUSAL]]);
+      expect(tabs()).toEqual([]);
+   });
+
+   it.runIf(hasMaps)('refuses a map file with no root', async () => {
       await mountOn('map');
       choose(LABELS.importMap, envelope('FULL_MAP', { ...fullMap(), maps: [] }));
       expect(await nextToasts()).toEqual([['error', NOTIFY.general.importFailed]]);
@@ -454,7 +466,7 @@ const UPDATES = [
    ['board', LABELS.updateBoard, NOTIFY.board.updated],
    ['note', LABELS.updateNote, NOTIFY.note.updated],
 ] as const;
-const ALL_UPDATES = [...UPDATES, ['map', LABELS.updateMap, NOTIFY.map.updatedFromFile]] as const;
+const ALL_UPDATES = [...UPDATES, ...(hasMaps ? [['map', LABELS.updateMap, NOTIFY.map.updatedFromFile]] as const : [])] as const;
 
 const dialogText = async () => (await screen.findByRole('alertdialog')).textContent;
 const confirm = () => fireEvent.click(screen.getByText(LABELS.updateConfirmButton));
@@ -527,7 +539,7 @@ describe('updating the open document from a file', () => {
       expect(cover()).toBeUndefined();
    });
 
-   it('replaces a map tree under its own root and undoes it from the toast', async () => {
+   it.runIf(hasMaps)('replaces a map tree under its own root and undoes it from the toast', async () => {
       await mountOn('map');
       choose(LABELS.updateMap, FILES.map());
       await dialogText();
@@ -544,7 +556,7 @@ describe('updating the open document from a file', () => {
       await waitFor(() => expect(activeName()).toBe('open-map'));
    });
 
-   it('keeps the map when its file has no root', async () => {
+   it.runIf(hasMaps)('keeps the map when its file has no root', async () => {
       await mountOn('map');
       choose(LABELS.updateMap, envelope('FULL_MAP', { ...fullMap(), maps: [] }));
       await dialogText();
@@ -561,7 +573,8 @@ describe('updating the open document from a file', () => {
          [FILES.newer(), NOTIFY.general.importFailedKeepInDrawer],
          [FILES.unknown(), NOTIFY.general.importFailedKeepInDrawer],
       ];
-      for (const [other] of ALL_UPDATES) if (other !== type) refused.push([FILES[other](), NOTIFY.general.importFailed]);
+      for (const [other] of UPDATES) if (other !== type) refused.push([FILES[other](), NOTIFY.general.importFailed]);
+      if (type !== 'map') refused.push([FILES.map(), MAP_REFUSAL]);
       if (type !== 'note') refused.push([FILES.markdown(), NOTIFY.general.importFailed]);
       for (const [file, message] of refused) {
          choose(label, file);

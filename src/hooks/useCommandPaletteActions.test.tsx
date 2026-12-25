@@ -21,6 +21,7 @@ vi.mock('@/lib/tutorial/definitions', async (importOriginal) => ({
 }));
 
 import { useCommandPaletteActions } from './useCommandPaletteActions';
+import { hasItemFeature } from '@/features/itemFeature';
 import { ActiveBoardStoreContext } from '@/lib/board/ActiveBoardStoreContext';
 import { getOrCreateBoardInstance, setActiveBoardInstance, disposeBoardInstance } from '@/lib/board/boardStoreRegistry';
 import { ActiveCharacterStoreContext } from '@/lib/character/ActiveCharacterStoreContext';
@@ -186,7 +187,7 @@ afterEach(() => {
    disposeInstance('palette-character');
 });
 
-describe('useCommandPaletteActions', () => {
+describe.runIf(hasItemFeature('MAP'))('useCommandPaletteActions', () => {
    it('lists the same commands in the same order in every state', () => {
       const orders: Record<string, string> = {};
       const records = new Set<string>();

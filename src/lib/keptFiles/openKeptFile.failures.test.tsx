@@ -11,6 +11,7 @@ vi.mock('react-hot-toast', () => ({ default: toast }));
 vi.mock('@/lib/config', () => ({ get APP_VERSION() { return app.version; } }));
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { FEATURE_DRAWER } from '@/features/drawer';
 import { drawerCommandEngine } from '@/lib/drawer/drawerCommandEngine';
 import { drawerDatabase as db } from '@/lib/drawer/drawerDatabase';
@@ -23,6 +24,7 @@ import type { Table } from 'dexie';
 
 /* Opening a kept file that fails, at each step: the item and its file stay as they were, and nothing else is left. */
 
+const hasMaps = hasItemFeature('MAP');
 const t = ((key: string) => key) as never;
 const said = (name: string) => `Notifications.drawer.${name}`;
 const newer = (fileType: string, content: object, rest: object = {}) => envelope({ fileType, content, version: '2.6.0', ...rest });
@@ -53,10 +55,12 @@ describe('a failure', () => {
       ['an image', () => newer('NOTE', NOTE, { assets: image }), () => db.assets, 'creating', always],
       ['a folder', () => newer('FOLDER', FOLDER), () => db.folders, 'creating', always],
       ['the last write of a folder', () => newer('FOLDER', FOLDER), () => db.items, 'deleting', isKept],
-      ['a map', () => mapFile(), () => db.maps, 'creating', always],
-      ['a place on a map', () => mapFile(), () => db.mapPins, 'creating', always],
-      ['the item of a map', () => mapFile(), () => db.items, 'creating', always],
-      ['the last write of a map', () => mapFile(), () => db.items, 'updating', isKept],
+      ...(hasMaps ? [
+         ['a map', () => mapFile(), () => db.maps, 'creating', always],
+         ['a place on a map', () => mapFile(), () => db.mapPins, 'creating', always],
+         ['the item of a map', () => mapFile(), () => db.items, 'creating', always],
+         ['the last write of a map', () => mapFile(), () => db.items, 'updating', isKept],
+      ] as const : []),
    ] as const)('to store %s changes nothing', async (_label, file, table, event, matches) => {
       const kept = await keep(file());
       keptId = kept.id;
@@ -75,14 +79,14 @@ describe('a failure', () => {
    });
 
    it.each([
-      ['an item that cannot be read', () => newer('ROLL_TABLE', { id: 'r', title: 'Table' }), 'hasWholeMap'],
-      ['a folder holding one', () => newer('FOLDER', { ...FOLDER, items: [child('r', 'ROLL_TABLE', { id: 'r', title: 'Table' })] }), 'hasWholeMap'],
-      ['a map with parts missing', () => mapFile(), 'hasWholeMap'],
-   ] as const)('of the check on %s changes nothing', async (_label, file, check) => {
+      ['an item that cannot be read', () => newer('ROLL_TABLE', { id: 'r', title: 'Table' })],
+      ['a folder holding one', () => newer('FOLDER', { ...FOLDER, items: [child('r', 'ROLL_TABLE', { id: 'r', title: 'Table' })] })],
+      ...(hasMaps ? [['a map with parts missing', () => mapFile()]] as const : []),
+   ] as const)('of the check on %s changes nothing', async (_label, file) => {
       const kept = await keep(file());
       const before = await everything();
       update();
-      vi.spyOn(FEATURE_DRAWER as Required<typeof FEATURE_DRAWER>, check).mockResolvedValue(false);
+      if (hasMaps) vi.spyOn(FEATURE_DRAWER as Required<typeof FEATURE_DRAWER>, 'hasWholeMap').mockResolvedValue(false);
       await open(kept.id);
       expect(toast.error).toHaveBeenCalledExactlyOnceWith(said('keptFileOpenFailed'), { id: 'loading' });
       expect(await everything()).toEqual(before);

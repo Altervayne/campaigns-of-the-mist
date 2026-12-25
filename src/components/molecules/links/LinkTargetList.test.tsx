@@ -11,6 +11,7 @@ vi.mock('react-i18next', () => ({
 
 // -- Local Imports --
 import { LinkTargetList } from './LinkTargetList';
+import { hasItemFeature } from '@/features/itemFeature';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { createItem } from '@/lib/drawer/drawerRepository';
 import { createPoi } from '@/lib/maps/mapPinRepository';
@@ -19,6 +20,7 @@ import { putMapNode } from '@/lib/maps/mapRepository';
 
 /* The rows a link can point at, in order, and what picking one hands back. */
 
+const hasMaps = hasItemFeature('MAP');
 const GROUPS = 'NoteView.linkPicker.groups';
 const STEP = 'NoteView.linkPicker';
 const root = (id: string, name: string, order: number) =>
@@ -29,7 +31,7 @@ const file = (name: string, type: 'NOTE' | 'PDF' | 'MAP', content: object) =>
 const onPick = vi.fn();
 async function open(lastItem = 'Rules') {
    render(<LinkTargetList onPick={onPick} sections={[{ level: 1, text: 'Overview', slug: 'overview', from: 0, to: 0 }]} />);
-   await screen.findByText('Atlas');
+   if (hasMaps) await screen.findByText('Atlas');
    await screen.findByText(lastItem);
 }
 const search = (text: string) => fireEvent.change(screen.getByPlaceholderText(`${STEP}.placeholder`), { target: { value: text } });
@@ -52,18 +54,18 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe('the list', () => {
-   it('ends with the maps', async () => {
+   it('ends with the maps, in a version that has them', async () => {
       await open();
-      expect(headings()).toEqual(['thisNote', 'notes', 'pdfs', 'maps'].map((group) => `${GROUPS}.${group}`));
-      expect(rows()).toEqual(['Overview', 'Session', 'Rules', 'Atlas', 'Tabs.untitled']);
+      expect(headings()).toEqual(['thisNote', 'notes', 'pdfs', ...(hasMaps ? ['maps'] : [])].map((group) => `${GROUPS}.${group}`));
+      expect(rows()).toEqual(['Overview', 'Session', 'Rules', ...(hasMaps ? ['Atlas', 'Tabs.untitled'] : [])]);
    });
 
    it('narrows every group by each word, and says when nothing is left', async () => {
       await putMapNode(root('m3', 'Atlas of the North', 3));
       await open();
       search('north atl');
-      expect(rows()).toEqual(['Atlas of the North']);
-      expect(screen.queryByText(`${STEP}.empty`)).toBeNull();
+      expect(rows()).toEqual(hasMaps ? ['Atlas of the North'] : []);
+      expect(screen.queryByText(`${STEP}.empty`) === null).toBe(hasMaps);
       search('rul');
       expect(rows()).toEqual(['Rules']);
       expect(screen.queryByText(`${STEP}.empty`)).toBeNull();
@@ -77,8 +79,8 @@ describe('the list', () => {
       for (let index = 0; index < 45; index++) await file(`Extra ${index}`, 'NOTE', { id: `x${index}`, title: '', body: '' });
       await open('Extra 44');
       search('extra');
-      const count = (group: string) => screen.getByText(`${GROUPS}.${group}`).parentElement!.querySelectorAll('[cmdk-item]').length;
-      expect([count('notes'), count('maps')]).toEqual([40, 20]);
+      const count = (group: string) => screen.queryByText(`${GROUPS}.${group}`)?.parentElement?.querySelectorAll('[cmdk-item]').length ?? 0;
+      expect([count('notes'), count('maps')]).toEqual([40, hasMaps ? 20 : 0]);
    });
 });
 
@@ -119,7 +121,7 @@ describe('picking a pdf', () => {
    });
 });
 
-describe('picking a map', () => {
+describe.runIf(hasMaps)('picking a map', () => {
    let childId: string;
    let poiId: string;
    beforeEach(async () => {

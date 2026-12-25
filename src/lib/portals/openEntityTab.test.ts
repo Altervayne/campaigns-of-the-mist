@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 import { importBoard, loadBoard } from '@/lib/board/boardRepository';
@@ -217,7 +218,7 @@ describe('a link to a pdf', () => {
    });
 });
 
-describe('a link to a map', () => {
+describe.runIf(hasItemFeature('MAP'))('a link to a map', () => {
    const node = (id: string, parentMapId: string | null) => ({ id, parentMapId, name: id, imageAssetHash: null, dims: null, viewport: null, order: 0, createdAt: 1, updatedAt: 1 });
    const follow = async (id: string, pin?: string) => {
       const deps = { actions: useTabManagerStore.getState().actions, onMissing: vi.fn(), onNavigated: vi.fn() };

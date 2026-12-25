@@ -37,6 +37,9 @@ const LISTS = {
 /** Loads a fresh copy of the app over the lists of `build`. */
 async function loadApp(build: keyof typeof LISTS) {
    vi.resetModules();
+   // One of the lists is what `@features` stands for, so the mocks of the build before would answer for it.
+   vi.doUnmock('@features');
+   vi.doUnmock('@features/ui');
    const [loadFeatures, loadFeatureUi] = LISTS[build];
    const { FEATURES } = await loadFeatures();
    vi.doMock('@features', () => ({ FEATURES }));

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { createRegionWithChild } from '@/lib/maps/mapRegionRepository';
 import { putMapNode } from '@/lib/maps/mapRepository';
@@ -69,7 +70,7 @@ afterEach(() => {
 });
 
 describe('a desktop boot', () => {
-   it('stores the name of a map left in a submap, once the map has loaded', async () => {
+   it.runIf(hasItemFeature('MAP'))('stores the name of a map left in a submap, once the map has loaded', async () => {
       await putMapNode({ id: 'm', name: 'Atlas', parentMapId: null, order: 0, imageAssetHash: null, dims: null, viewport: null, createdAt: 1, updatedAt: 1 });
       await createRegionWithChild('m', { kind: 'rect' }, { x: 0, y: 0, scaleX: 10, scaleY: 10, rotation: 0 });
       store([note('a'), { id: 'm', type: 'map', title: 'Cellar' }], 'm');

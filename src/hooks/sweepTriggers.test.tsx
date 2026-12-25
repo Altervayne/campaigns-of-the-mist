@@ -46,11 +46,17 @@ vi.mock('@/components/organisms/onboarding/DesktopOnboarding', () => ({ default:
 vi.mock('@/components/organisms/tutorial/TutorialRunner', () => ({ default: () => null }));
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { AppStartManagerProvider } from '@/components/providers/AppStartManager';
 import { PERIODIC_INTERVAL_MS } from '@/lib/assets/assetGarbageCollector';
 import { useMapStore } from '@/lib/stores/mapStore';
 import { useAssetGarbageCollection } from './useAssetGarbageCollection';
 import { useDataSettingsActions } from './useDataSettingsActions';
+
+const hasMaps = hasItemFeature('MAP');
+/** The sweeps of the version under test, in order, and the eviction that ends them. */
+const PRESENT = SWEEPS.filter((name) => hasMaps || name === 'images' || name === 'pdfs');
+const EVICTION = hasMaps ? ['evict'] : [];
 
 const NOTHING = { deleted: 0, reclaimedBytes: 0 };
 const MB = 1024 * 1024;
@@ -88,7 +94,7 @@ afterEach(() => {
 describe('startup', () => {
    const start = async () => { render(<AppStartManagerProvider>{null}</AppStartManagerProvider>); await settle(); };
 
-   it('starts every sweep at once and evicts after the tile sweep alone, sparing no map', async () => {
+   it.runIf(hasMaps)('starts every sweep at once and evicts after the tile sweep alone, sparing no map', async () => {
       const release = Object.fromEntries(SWEEPS.map((name) => [name, hold(name)]));
       await start();
       expect(log).toEqual(['images', 'pdfs', 'maps', 'tiles']);
@@ -102,13 +108,13 @@ describe('startup', () => {
       expect(evictWarranted).not.toHaveBeenCalled();
    });
 
-   it.each(SWEEPS)('goes on when the sweep of %s fails', async (failed) => {
+   it.each(PRESENT)('goes on when the sweep of %s fails', async (failed) => {
       fail(failed);
       await start();
-      expect(log).toEqual(['images', 'pdfs', 'maps', 'tiles', ...(failed === 'tiles' ? [] : ['evict'])]);
+      expect(log).toEqual([...PRESENT, ...(failed === 'tiles' ? [] : EVICTION)]);
    });
 
-   it('survives a failed eviction', async () => {
+   it.runIf(hasMaps)('survives a failed eviction', async () => {
       evict.mockRejectedValueOnce(new Error('evict'));
       await start();
       expect(log).toEqual(['images', 'pdfs', 'maps', 'tiles']);
@@ -127,11 +133,11 @@ describe('the periodic tick', () => {
 
    it('runs one sweep after another and evicts last', async () => {
       await mount()();
-      expect(log).toEqual(['images?', 'images', 'pdfs?', 'pdfs', 'maps?', 'maps', 'tiles?', 'tiles', 'evict?', 'evict']);
-      for (const name of SWEEPS) expect(run[name]).toHaveBeenCalledExactlyOnceWith('periodic');
+      expect(log).toEqual([...PRESENT, ...EVICTION].flatMap((name) => [`${name}?`, name]));
+      for (const name of PRESENT) expect(run[name]).toHaveBeenCalledExactlyOnceWith('periodic');
    });
 
-   it('waits for a sweep before looking at the next, and spares the map open at the end', async () => {
+   it.runIf(hasMaps)('waits for a sweep before looking at the next, and spares the map open at the end', async () => {
       const release = hold('maps');
       await mount()();
       expect(log.at(-1)).toBe('maps');
@@ -143,11 +149,11 @@ describe('the periodic tick', () => {
 
    it('runs only what is warranted', async () => {
       const tick = mount();
-      for (const skipped of SWEEPS) {
+      for (const skipped of PRESENT) {
          log.length = 0;
          warranted[skipped].mockResolvedValueOnce(false);
          await tick();
-         expect(log.filter((entry) => !entry.endsWith('?'))).toEqual([...SWEEPS.filter((name) => name !== skipped), 'evict']);
+         expect(log.filter((entry) => !entry.endsWith('?'))).toEqual([...PRESENT.filter((name) => name !== skipped), ...EVICTION]);
       }
       log.length = 0;
       evictWarranted.mockResolvedValueOnce(false);
@@ -162,7 +168,7 @@ describe('the periodic tick', () => {
       expect(log).toEqual(['images?', 'images', 'pdfs?', 'pdfs']);
       log.length = 0;
       await tick();
-      expect(log).toHaveLength(10);
+      expect(log).toHaveLength(2 * [...PRESENT, ...EVICTION].length);
    });
 });
 
@@ -173,7 +179,7 @@ describe('the manual reclaim', () => {
       return result;
    };
 
-   it('starts every sweep at once and evicts after all of them, sparing the open map', async () => {
+   it.runIf(hasMaps)('starts every sweep at once and evicts after all of them, sparing the open map', async () => {
       const release = Object.fromEntries(SWEEPS.map((name) => [name, hold(name)]));
       const { result } = renderHook(() => useDataSettingsActions());
       act(() => void result.current.handleReclaimImageSpace());
@@ -191,14 +197,14 @@ describe('the manual reclaim', () => {
       expect(toast.success).toHaveBeenCalledExactlyOnceWith('SettingsDialog.storage.nothing');
    });
 
-   it('adds up every sweep and the eviction', async () => {
+   it.runIf(hasMaps)('adds up every sweep and the eviction', async () => {
       SWEEPS.forEach((name, index) => run[name].mockResolvedValueOnce({ deleted: 10 ** index, reclaimedBytes: 10 ** index * MB }));
       evict.mockResolvedValueOnce({ deleted: 10_000, reclaimedBytes: 10_000 * MB });
       await reclaim();
       expect(toast.success).toHaveBeenCalledExactlyOnceWith({ key: 'SettingsDialog.storage.reclaimed', options: { count: 11_111, mb: '11111.0' } });
    });
 
-   it.each(SWEEPS)('says it failed and evicts nothing when the sweep of %s fails', async (failed) => {
+   it.each(PRESENT)('says it failed and evicts nothing when the sweep of %s fails', async (failed) => {
       fail(failed);
       const result = await reclaim();
       expect(toast.error).toHaveBeenCalledExactlyOnceWith('SettingsDialog.storage.failed');

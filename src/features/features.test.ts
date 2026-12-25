@@ -25,6 +25,7 @@ const storedIds = () => stored().openTabs.map((tab) => tab.id);
 /** Loads the app with the features `list` resolves to. */
 async function loadApp(list: () => Promise<{ FEATURES: readonly Feature[] }>) {
    vi.resetModules();
+   vi.doUnmock('@features');
    const { FEATURES } = await list();
    vi.doMock('@features', () => ({ FEATURES }));
    const registry = await import('@/lib/workspaceKind/registry');

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { useTabManagerStore, runCharacterBoot, __resetMobileKeepAliveForTest } from './tabManagerStore';
 import {
@@ -601,7 +602,7 @@ describe('board tabs (plumbing, no UI)', () => {
    });
 });
 
-describe('map tabs (transient until save)', () => {
+describe.runIf(hasItemFeature('MAP'))('map tabs (transient until save)', () => {
    // Close's map bookkeeping (discard / park reconcile) runs as fire-and-forget IndexedDB chains; poll a
    // predicate rather than guessing a fixed delay.
    const settleUntil = async (predicate: () => Promise<boolean>): Promise<void> => {

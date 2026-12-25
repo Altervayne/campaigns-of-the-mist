@@ -117,6 +117,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('@/components/molecules/drag-morph/useDragMorph', () => ({ useDragMorph: () => mocks.morph }));
 vi.mock('@/hooks/character-sheet/buildDragIdentity', () => ({ buildDragIdentity: () => null }));
 
+import { hasItemFeature } from '@/features/itemFeature';
 import { importBoard } from '@/lib/board/boardRepository';
 import { useCharacterSheetDnD } from '../useCharacterSheetDnD';
 
@@ -225,7 +226,7 @@ describe('handleDragEnd pre-guard routes', () => {
       expect(mocks.ledger).toEqual(['openCharacterTab', 'setContextualGame']);
    });
 
-   it('opens a MAP directly (by rootMapId) with no import step when released in the generous lane', () => {
+   it.runIf(hasItemFeature('MAP'))('opens a MAP directly (by rootMapId) with no import step when released in the generous lane', () => {
       mountRect('data-tab-strip', { left: 0, top: 0, right: 800, bottom: 40 });
       const item = drawerItem('i1', 'MAP', 'NEUTRAL', { rootMapId: 'root-9' });
       const dnd = mountDnD();

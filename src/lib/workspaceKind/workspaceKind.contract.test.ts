@@ -8,6 +8,7 @@ vi.mock('@/lib/pdf/pdfjsLoader', () => ({
 }));
 
 // -- Local Imports --
+import { hasItemFeature } from '@/features/itemFeature';
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { DRAWER_ROOT_PARENT_ID } from '@/lib/drawer/drawerRecords';
 import { importBoard, loadBoard } from '@/lib/board/boardRepository';
@@ -498,7 +499,7 @@ describe('a pdf', () => {
    });
 });
 
-describe('a map', () => {
+describe.runIf(hasItemFeature('MAP'))('a map', () => {
    const kind = getWorkspaceKind('map')!;
    const OTHER = 'kind-2';
    const actions = () => useTabManagerStore.getState().actions;
@@ -646,7 +647,7 @@ describe('a map', () => {
    });
 });
 
-describe('flushing a map', () => {
+describe.runIf(hasItemFeature('MAP'))('flushing a map', () => {
    const kind = getWorkspaceKind('map')!;
 
    beforeEach(async () => {
