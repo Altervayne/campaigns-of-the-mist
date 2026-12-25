@@ -22,12 +22,13 @@ import {
 } from './export-import';
 import { addStencil, listStencils } from '@/lib/assets/stencilRepository';
 import { createTag } from '@/lib/tags/tagRepository';
+import en from '../../../messages/en.json';
 
 // -- Type Imports --
 import type { EmbeddedAsset, ExportFile, ExportedStencil, ExportedTag, ExportedTagLibrary } from './export-import';
 import type { Card, Character } from '@/lib/types/character';
 import type { Board } from '@/lib/types/board';
-import type { Drawer, DrawerItem } from '@/lib/types/drawer';
+import type { Drawer, DrawerItem, GeneralItemType } from '@/lib/types/drawer';
 import type { CustomTheme } from '@/lib/theme/themeTokens';
 
 /*
@@ -474,5 +475,21 @@ describe('rehydrateEmbeddedAssets', () => {
       await rehydrateEmbeddedAssets(assets);
 
       expect(await drawerDatabase.assets.count()).toBe(1);
+   });
+});
+
+describe('a drawer item type', () => {
+   const TYPES = Object.keys(en.Drawer.filters.itemType) as GeneralItemType[];
+
+   it.each<[GeneralItemType, string]>([['LOADOUT_THEME', 'Loadout-Card'], ['POST_IT', 'Post-It']])('names a %s file %s', (type, label) => {
+      expect(generateExportFilename('NEUTRAL', type, 'Mine')).toMatch(new RegExp(`^Mine_${label}_`));
+   });
+
+   it('has a name wherever a loadout card is listed', () => {
+      expect(TYPES).toContain('LOADOUT_THEME');
+   });
+
+   it.each(TYPES.filter((type) => type !== 'MAP' && type !== 'KEPT_FILE'))('never puts "undefined" in the name of a %s file', (type) => {
+      expect(generateExportFilename('NEUTRAL', type, 'Mine')).not.toContain('undefined');
    });
 });

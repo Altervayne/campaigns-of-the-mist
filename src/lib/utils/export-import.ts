@@ -179,6 +179,10 @@ export function generateExportFilename(game: GameSystem, type: ExportableItemTyp
          textType = "Group-Theme-Card"
          break;
 
+      case "LOADOUT_THEME":
+         textType = "Loadout-Card"
+         break;
+
       case "FOLDER":
          textType = "Drawer-Folder"
          break;
@@ -213,6 +217,10 @@ export function generateExportFilename(game: GameSystem, type: ExportableItemTyp
 
       case "JOURNAL":
          textType = "Journal"
+         break;
+
+      case "POST_IT":
+         textType = "Post-It"
          break;
 
       case "NOTE":
