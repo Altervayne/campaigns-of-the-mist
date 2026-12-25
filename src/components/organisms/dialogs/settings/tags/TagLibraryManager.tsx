@@ -157,7 +157,7 @@ export function TagLibraryManager({ onEdit }: { onEdit: (id: string) => void }) 
    return (
       <div className="flex flex-col gap-3">
          {/* Toolbar: New + whole-library export/import + per-tag import (import icon-only, its label in the tooltip). */}
-         <div className="flex items-center justify-end gap-1.5">
+         <div className="flex flex-wrap items-center justify-end gap-1.5">
             <Button variant="outline" size="sm" onClick={createNew} className="cursor-pointer">
                <Plus className="mr-1 h-4 w-4" />{t('SettingsDialog.tags.newTag')}
             </Button>
