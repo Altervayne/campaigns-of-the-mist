@@ -6,18 +6,48 @@ export interface PatchNote {
 }
 
 export const patchNotes: PatchNote[] = [
-   // 
-   // V2.6.0 IS NOT SHIPPED YET, WORK IN PROGRESS
-   //
    {
       version: '2.6.0',
       content: `
+### ✨ Features & Changes
+* **📄 Export your character sheet as a PDF :** Easily one of the most requested features, the ability to take a character sheet, and export it into a PDF anyone can read without having to import it into Campaigns of the Mist. Well, now you can ! It is possible to export your character sheet to a PDF that will lay out your character cards on a series of landscape-oriented pages, followed by the different trackers like Status Tags, Story Tags and Story Themes. It works for all three game systems from the get-go, and tries to preserve the game's look, even bringing the Otherscape essence diagram. The text is also real text and not a rasterized image, so search and selection work within the PDF. This system also includes a **printer-friendly mode**: flip one toggle when you export and every card comes out on clean white paper with dark text (but keeps the colored headers and accents), so it won't drain printer ink. Export it from the sheet's sidebar or the command palette.
 
+* **🏷️ Tags :** There is now a full tagging system, so you can create and add tags to your different elements, and filter by those tags in your Drawer, to find specific elements more quickly. Tags are customizable with icons and colors, and the filtering system offers filtering by exclusion or inclusion ! Any element saved in the Drawer can be tagged, whether it's a Board, a board element, a Card, or a full Character. Tags also follow your exports, so you never lose your work.
+
+* A custom scrollbar was built for the whole app for an overall more polished look. If you find any area that still has the system/browser scrollbar, please tell me !
+
+* **The Drawer feels a lot smoother.**
+  * Reordering now shows a single clean insertion line where the item will land, instead of shuffling every other card around as you drag.
+  * Rich item previews fade in gently as they load, rather than popping into place.
+  * Folder child-counts and previews no longer make rows jump around while they resolve and instead reserve their place from the beginning.
+  * Long folder paths in the breadcrumb now scroll sideways instead of being truncated.
+  * Creating and deleting items in the Drawer is now animated.
+
+* **Element windows :** You can now, on Desktop only, open any element in its own isolated element viewer and editor. This means you no longer have to create a temporary Character Sheet if you want to quickly modify a Theme Card you had saved in your Drawer.
+  * **From the Drawer.** Right-click an item and choose Open in window. It opens locked, so you can read it, flip it, and roll on it without changing the saved item itself. If you want to modify it, you can unlock the view by clicking the padlock, and a banner will remind you that you currently have ongoing edits. You can also make a working copy to branch it into a new Drawer item. If the item changes elsewhere you get an Updated chip, and if it is deleted the window stays as a read-only "Source removed" copy you can save or close.
+  * **From your sheet.** Hover a card, tracker, or journal and use Pop out. The window directly mirrors the live element: edit it there and the sheet changes in sync, with the same autosave and the same undo. The pencil shows the edit fields, as in the sheet's edit mode.
+  * **From a board.** Select a card, tracker, journal, or roll table on a board and press Open in window. Similarly, any edits there will also happen on the Board, and be added to the undo history.
+  * **From links.** Clicking a link to one of these elements in a note, a PDF comment, or the Navigator now opens it in a window beside where you clicked, instead of only jumping to the Drawer. Alt-click a link to find it in the Drawer as before.
+  * **Command palette.** A new Windows group opens any element in a window, pops out a card from your sheet, opens the selected board item, focuses an open window, or closes them all.
+  * **Tidy by default.** Up to five windows stay open; opening another closes the oldest, with a Reopen button. Opening the same element again brings its window forward with a quick ring. Ctrl+Z acts on the window you are in, never on the tab behind it. Closing a sheet or board tab closes its windows with a note saying how many, and a Reopen button if you keep the tab.
+  
+* **Titles now look fancier :** Screens, dialogs and character names now carry a serif title. All of the app's fonts now ship with it, so they work offline from your first visit.
+* **Added some fancy mist around the place :** Empty folders and empty screens now rest on a low bank of mist, and the waves on the home page drift more softly. They hold still if your device asks for reduced motion.
+* **Calmer buttons.** Each screen now makes its main action stand out and keeps the rest quiet. The sidebar is a plain list instead of a column of solid buttons, and anything that would lose work is in red text you can read in every theme.
+* **Board: stylable connection pins.** Connections between board elements can now carry custom pin styles, with proper connection geometry.
+* **Board portals can show their tags.** A portal element on a board can now display the tags of whatever it points to.
+* **Your data now asks to stick around.** The app requests *persistent storage* from your browser, so your characters, boards, and notes are far less likely to be cleared out when your device runs low on space. Settings -> Data & storage shows whether it's active.
+
+### 🐛 Bugfixes
+* Fixed the main menu no longer scrolling, which cut off the last workspace cards on shorter screens.
+* Fixed the workspace tabs floating slightly above the tab strip's bottom edge, so they sit seated on it again.
+* Fixed full app backups restoring pictures with no image data. Backups now embed the image bytes, so a restore on a fresh device brings your pictures with it. (PDFs stay out of backups by design, so you still have to re-point them after importing.)
+* Fixed restoring a backup removing the PDFs already on your device. They now stay, and any PDF whose file is not there asks you for it. Settings also says plainly that backups do not include PDF files.
+* Fixed the "Reclaim space" button giving no visible feedback when there was nothing to free. It now confirms clearly either way.
+* Fixed board image elements losing their stylization when the image source was swapped.
+* Fixed exported loadout themes and post-its having "undefined" in their file name, and loadout themes showing a code name instead of their type in the Drawer.
 `,
    },
-   // 
-   // V2.6.0 IS NOT SHIPPED YET, WORK IN PROGRESS
-   //
    {
       version: '2.5.1',
       content: `
