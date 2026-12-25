@@ -26,14 +26,16 @@ function AppContent() {
   return (
     // A flex column so the dev-preview banner (when present) reserves its height above the app instead of
     // covering it. With no banner the app child fills the whole 100dvh - layout is unchanged.
-    <div className="flex h-[100dvh] w-[100dvw] flex-col overflow-hidden">
+    // `overflow-clip`, not hidden: a hidden frame can still be scrolled by `scrollIntoView` or a focus, which
+    // slides the whole app out of place.
+    <div className="flex h-[100dvh] w-[100dvw] flex-col overflow-clip">
       {/* Env-gated unstable-build warning; renders nothing in normal/production builds. */}
       <DevPreviewWarning />
       {/* Returning-user announcement channel; reserves height above both shells, renders nothing when nothing's unseen. */}
       <AnnouncementBanner />
       {/* On the dev preview, inset the app by the hazard frame's 6px so it sits inside the frame (the frame
           draws in this gutter) instead of being overlapped. Top is already handled by the banner above. */}
-      <div className={`relative min-h-0 w-full flex-1 overflow-hidden${IS_DEV_PREVIEW ? ' px-1.5 pb-1.5' : ''}`}>
+      <div className={`relative min-h-0 w-full flex-1 overflow-clip${IS_DEV_PREVIEW ? ' px-1.5 pb-1.5' : ''}`}>
         <RouterProvider router={router} />
       </div>
       <PWAUpdatePrompt />

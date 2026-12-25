@@ -183,7 +183,7 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
          // opens smoothly. The open animation runs once, so this flips ready as it lands (a close just
          // unmounts, resetting ready on the next open).
          onAnimationComplete={() => { if (!ready) setReady(true); }}
-         className="bg-card border-l-2 border-border h-full flex flex-col overflow-hidden"
+         className="bg-card border-l-2 border-border h-full flex flex-col overflow-clip"
       >
          <DrawerReadyContext.Provider value={ready}>
          <div {...getRootProps()} className="relative w-88 h-full">

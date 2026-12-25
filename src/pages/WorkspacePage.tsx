@@ -222,9 +222,9 @@ function DesktopWorkspacePage() {
 
    return (
       <DndContext sensors={sensors} onDragOver={handleDragOver} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={customCollisionDetection} measuring={{ droppable: { strategy: droppableMeasuringStrategy } }}>
-         {/* The shell is a fixed viewport: `relative` anchors the Expanded overlay, `overflow-hidden`
+         {/* The shell is a fixed viewport: `relative` anchors the Expanded overlay, `overflow-clip`
              clips its recede off-screen so no state ever scrolls the page. */}
-         <div className="relative flex overflow-hidden bg-background text-foreground" style={{ height: '100%', width: '100%' }}>
+         <div className="relative flex overflow-clip bg-background text-foreground" style={{ height: '100%', width: '100%' }}>
             {/* Raised above the Expanded overlay so the sidebar always stays exposed (the overlay's left
                 edge tucks behind it). */}
             <div className="relative z-40 flex">
@@ -247,8 +247,8 @@ function DesktopWorkspacePage() {
 
             {/* Everything right of the sidebar: the workspace column + the side panel, and the Expanded
                 overlay that covers exactly this region (so it starts at the sidebar's right edge, never
-                under it). `overflow-hidden` clips the overlay's recede off-screen - no page scroll. */}
-            <div className="relative flex flex-1 min-w-0 overflow-hidden">
+                under it). `overflow-clip` clips the overlay's recede off-screen - no page scroll. */}
+            <div className="relative flex flex-1 min-w-0 overflow-clip">
 
             {/* Navigator: an in-flow LEFT panel crawling the portal graph - a flex sibling (like the Drawer,
                 mirrored left) that SHRINKS the workspace rather than overlaying it. Mounted here (above the
