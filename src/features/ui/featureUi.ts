@@ -62,7 +62,7 @@ export interface FeatureUi {
    /** The tab while it is dragged. */
    readonly TabPreview: ComponentType<{ tab: OpenTab }>;
    /** The glyph and name shown beside the cursor while its tab is dragged. */
-   readonly dragIdentity?: (id: string) => { icon: LucideIcon; name?: string };
+   readonly dragIdentity: (tab: OpenTab) => { icon: LucideIcon; name?: string };
    /** Wraps the app, for what the feature reads through context. */
    readonly Provider?: ComponentType<{ children: ReactNode }>;
    readonly UndoRedoControls: ComponentType<{ isCollapsed: boolean }>;

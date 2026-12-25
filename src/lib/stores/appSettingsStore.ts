@@ -130,7 +130,8 @@ interface AppSettingsState {
       setHasSeenDrawerMenuHint: (seen: boolean) => void;
       setHasCompletedOnboarding: (completed: boolean) => void;
       markTutorialCompleted: (id: string) => void;
-      resetTutorialProgress: () => void;
+      /** Forgets the completion of the given tutorials. Any other id stays. */
+      resetTutorialProgress: (ids: readonly string[]) => void;
       setDiceTrayContent: (content: DiceTrayContent) => void;
       toggleDiceTray: () => void;
       setDiceTrayOpen: (isOpen: boolean) => void;
@@ -291,7 +292,7 @@ export const useAppSettingsStore = create<AppSettingsState>()(
             markTutorialCompleted: (id) => set((state) => (
                state.completedTutorials.includes(id) ? {} : { completedTutorials: [...state.completedTutorials, id] }
             )),
-            resetTutorialProgress: () => set({ completedTutorials: [] }),
+            resetTutorialProgress: (ids) => set((state) => ({ completedTutorials: state.completedTutorials.filter((id) => !ids.includes(id)) })),
             // No undo: edits and rolls both write straight to content; the persist middleware saves it.
             setDiceTrayContent: (content) => set((state) => ({ diceTray: { ...state.diceTray, content } })),
             toggleDiceTray: () => set((state) => ({ diceTray: { ...state.diceTray, isOpen: !state.diceTray.isOpen } })),

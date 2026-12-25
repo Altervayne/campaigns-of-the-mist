@@ -14,7 +14,7 @@ import { useAppSettingsActions, useAppSettingsStore } from '@/lib/stores/appSett
 import { useTutorialStore } from '@/lib/tutorial/tutorialStore';
 
 // -- Utils Imports --
-import { getTutorialDefinition, getTutorialsForPlatform } from '@/lib/tutorial/definitions';
+import { getTutorialDefinition, getTutorialsForPlatform, TUTORIALS } from '@/lib/tutorial/definitions';
 
 /**
  * The desktop tutorial list, rendered inside the Learn section. Each row teaches one tutorial and launches
@@ -74,7 +74,7 @@ export function DesktopTutorialList() {
                <Button
                   variant="ghost"
                   size="sm"
-                  onClick={resetTutorialProgress}
+                  onClick={() => resetTutorialProgress(Object.keys(TUTORIALS))}
                   className="cursor-pointer text-muted-foreground"
                >
                   {t('TutorialsDialog.resetProgress')}

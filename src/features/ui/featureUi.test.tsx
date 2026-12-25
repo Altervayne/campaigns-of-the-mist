@@ -2,7 +2,7 @@
 
 // -- Testing Imports --
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 
 // -- Type Imports --
 import type { ReactNode } from 'react';
@@ -26,6 +26,9 @@ type Build = keyof typeof LISTS;
 /** Loads a fresh copy of the app over the lists of `build`. */
 async function loadApp(build: Build) {
    vi.resetModules();
+   // One of the lists is what `@features` stands for, so the mocks of the build before would answer for it.
+   vi.doUnmock('@features');
+   vi.doUnmock('@features/ui');
    const [loadFeatures, loadFeatureUi] = LISTS[build];
    const { FEATURES } = await loadFeatures();
    vi.doMock('@features', () => ({ FEATURES }));
@@ -126,6 +129,13 @@ describe.each([
       expect(app.useAppSettingsStore.getState().completedTutorials).toEqual(['desktop.maps']);
    });
 
+   it('resets the progress of every tutorial it has, and no other', () => {
+      app.useAppSettingsStore.setState({ completedTutorials: ['desktop.board', 'desktop.maps', 'mobile.nav'] });
+      render(<app.DesktopTutorialList />);
+      fireEvent.click(screen.getByText('TutorialsDialog.resetProgress'));
+      expect(app.useAppSettingsStore.getState().completedTutorials).toEqual(hasMaps ? [] : ['desktop.maps']);
+   });
+
    it('runs a map action only with maps', async () => {
       await app.runTutorialAction({ type: 'map', action: { kind: 'setTool', tool: 'poi' } });
       if (hasMaps) expect((await import('@/lib/stores/mapStore')).useMapStore.getState().tool).toBe('poi');
@@ -158,6 +168,20 @@ describe.each([
       showTab('pdf');
       const { container } = render(<>{app.buildDragIdentity({ kind: 'tab', active: { id: 't1' } as never, untitledLabel: 'Untitled' })}</>);
       expect(container.textContent).toBe('Untitled');
+      expect(app.getCharacterInstanceIds()).toEqual([]);
+   });
+
+   if (hasMaps) it('names a dragged map after its document, or after its tab when it is not the active one', async () => {
+      const { useMapStore } = await import('@/lib/stores/mapStore');
+      const pill = () => render(<>{app.buildDragIdentity({ kind: 'tab', active: { id: 't1' } as never, untitledLabel: 'Untitled' })}</>).container;
+      showTab('map');
+      const cold = pill();
+      expect(cold.textContent).toBe('Named');
+      expect(cold.querySelector('.lucide-map')).not.toBeNull();
+
+      useMapStore.setState({ activeMapId: 't1', map: { name: 'Renamed' } as never });
+      expect(pill().textContent).toBe('Renamed');
+      useMapStore.setState({ activeMapId: null, map: null });
       expect(app.getCharacterInstanceIds()).toEqual([]);
    });
 

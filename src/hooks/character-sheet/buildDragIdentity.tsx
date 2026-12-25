@@ -56,7 +56,7 @@ interface BuildDragIdentityParams {
  */
 export function buildDragIdentity({ kind, active, sheetItem, untitledLabel }: BuildDragIdentityParams): ReactNode {
    if (kind === 'tab') {
-      // A tab's kind (board/note/character) is read from the tab manager; the strip carries only the id.
+      // A tab's kind is read from the tab manager; the strip carries only the id.
       const tab = useTabManagerStore.getState().openTabs.find((openTab) => openTab.id === String(active.id));
       if (tab?.type === 'board') {
          const name = getOrCreateBoardInstance(tab.id).getState().name;
@@ -66,7 +66,7 @@ export function buildDragIdentity({ kind, active, sheetItem, untitledLabel }: Bu
          const title = getOrCreateNoteInstance(tab.id).getState().note?.title;
          return <DragIdentityPill icon={NotebookPen} label={title?.trim() || untitledLabel} />;
       }
-      const identity = tab && FEATURE_IDENTITIES[tab.type]?.(tab.id);
+      const identity = tab && FEATURE_IDENTITIES[tab.type]?.(tab);
       if (identity) return <DragIdentityPill icon={identity.icon} label={identity.name?.trim() || untitledLabel} />;
       const character = getOrCreateInstance(String(active.id)).getState().character;
       // A character tab: crest from its resolved game.

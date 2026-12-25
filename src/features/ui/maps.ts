@@ -28,6 +28,11 @@ export const mapsUi: FeatureUi = {
    type: 'map',
    Tab: MapTab,
    TabPreview: MapTabPreview,
+   dragIdentity: ({ id, title }) => {
+      // The store holds only the active map.
+      const { activeMapId, map } = useMapStore.getState();
+      return { icon: MapIcon, name: (activeMapId === id ? map?.name : undefined) ?? title };
+   },
    UndoRedoControls: MapUndoRedoControls,
    WorkspaceCard: MapWorkspaceCard,
    drawerPreview: { itemType: 'MAP', Preview: MapPreview },

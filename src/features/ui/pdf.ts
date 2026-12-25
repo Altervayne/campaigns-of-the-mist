@@ -23,7 +23,7 @@ export const pdfUi: FeatureUi = {
    type: 'pdf',
    Tab: PdfTab,
    TabPreview: PdfTabPreview,
-   dragIdentity: (id) => ({ icon: FileType, name: getOrCreatePdfInstance(id).getState().doc?.title }),
+   dragIdentity: ({ id }) => ({ icon: FileType, name: getOrCreatePdfInstance(id).getState().doc?.title }),
    Provider: ActivePdfStoreProvider,
    UndoRedoControls: PdfUndoRedoControls,
    WorkspaceCard: PdfWorkspaceCard,
