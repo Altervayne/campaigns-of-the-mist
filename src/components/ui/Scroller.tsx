@@ -7,8 +7,8 @@ import './Scroller.css';
 import { cn } from '@/lib/utils';
 import { IDLE_SCROLLER_STATE, ScrollerContext } from './scrollerContext';
 import type { ScrollerAxisState, ScrollerState } from './scrollerContext';
-import { osOptions } from './useScrollerAttach';
-import type { ScrollerOrientation, ScrollerType } from './useScrollerAttach';
+import { osOptions } from './scrollerOptions';
+import type { ScrollerOrientation, ScrollerType } from './scrollerOptions';
 
 /*
  * The one scroll container. Wraps overlayscrollbars so every scrollable region ships a themed, token-driven
@@ -40,6 +40,8 @@ export interface ScrollerProps extends Omit<ComponentPropsWithoutRef<'div'>, 'ch
    hideBar?: boolean;
    /** Use the `currentColor` bar variant instead of the token bar - for colored card/note paper. */
    paper?: boolean;
+   /** Thinner vertical bar, for a strip barely wider than its buttons. */
+   slim?: boolean;
    /** Extension seam: content rendered over the scroll area, positioned from ScrollerContext (position tooltip, markers). */
    scrollbarSlot?: ReactNode;
    children?: ReactNode;
@@ -58,7 +60,7 @@ function readAxis(el: HTMLElement, axis: 'vertical' | 'horizontal'): ScrollerAxi
 }
 
 export const Scroller = forwardRef<HTMLDivElement, ScrollerProps>(function Scroller(
-   { className, viewportClassName, orientation = 'vertical', type = 'hover', hideBar = false, paper = false, scrollbarSlot, children, onScroll, ...rest },
+   { className, viewportClassName, orientation = 'vertical', type = 'hover', hideBar = false, paper = false, slim = false, scrollbarSlot, children, onScroll, ...rest },
    ref,
 ) {
    const hostRef = useRef<HTMLDivElement | null>(null);
@@ -128,7 +130,7 @@ export const Scroller = forwardRef<HTMLDivElement, ScrollerProps>(function Scrol
    // and `min-h-full` lets a `bg-*` fill a short pane.
    return (
       <ScrollerContext.Provider value={state}>
-         <div ref={hostRef} className={cn('relative overflow-hidden', className)}>
+         <div ref={hostRef} className={cn('relative overflow-hidden', slim && 'scroller-slim', className)}>
             <div ref={setViewportRef} data-scroller-viewport onScroll={handleScroll} className="h-full w-full rounded-[inherit]" {...rest}>
                <div className={cn('min-h-full', viewportClassName)}>
                   {children}

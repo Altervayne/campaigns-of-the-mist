@@ -76,7 +76,7 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
          data-tutorial="sidebar-menu"
          className={cn(
             "hidden md:flex flex-col bg-card pt-2 border-r-2 border-border space-y-4 ease-in-out overflow-hidden",
-            isCollapsed ? "w-14 items-center" : "w-60"
+            isCollapsed ? "w-16 items-center" : "w-60"
          )}
          style={{
             // The rail opens immediately but waits to CLOSE until the buttons have collapsed to one line
@@ -91,7 +91,7 @@ export function SidebarMenu({ isEditing, isDrawerOpen, isCollapsed, activeWindow
             <SidebarHeader isCollapsed={isCollapsed} activeWindow={activeWindow} onToggleCollapse={onToggleCollapse} />
 
             {/* Context-specific scrollable buttons */}
-            <Scroller className="grow w-full min-h-0" viewportClassName="overscroll-contain">
+            <Scroller slim={isCollapsed} className="grow w-full min-h-0" viewportClassName="overscroll-contain">
              <div className="flex flex-col w-full">
                <SidebarSubmenuToggles isCollapsed={isCollapsed} isDrawerOpen={isDrawerOpen} onToggleDrawer={onToggleDrawer} />
 

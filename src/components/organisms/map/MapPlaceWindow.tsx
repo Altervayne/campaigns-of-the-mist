@@ -10,7 +10,6 @@ import { BoardFloatingWindow } from '@/components/organisms/board/windows/BoardF
 import { TagPicker } from '@/components/molecules/tags/TagPicker';
 import { TagChip } from '@/components/molecules/tags/TagChip';
 import MarkdownContent from '@/components/molecules/MarkdownContent';
-import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
 
 // -- Hook Imports --
 import { useEntityTags } from '@/hooks/tags/useEntityTags';
@@ -107,7 +106,6 @@ export function MapPlaceWindow(props: MapPlaceWindowProps) {
    const [bodyBuffer, setBodyBuffer] = useState(body ?? '');
    const nameInputRef = useRef<HTMLInputElement>(null);
    const descriptionRef = useRef<HTMLTextAreaElement>(null);
-   useScrollerAttach(descriptionRef);
 
    // The buffers do not follow the store, so only a typed one commits: a name changed elsewhere is not reverted.
    const [nameEdited, markNameEdited] = useDraftEdited(nameBuffer, name);

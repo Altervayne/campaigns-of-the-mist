@@ -637,6 +637,34 @@ input[type='number']::-webkit-inner-spin-button {
    margin: 0;
 }
 
+/*
+ * A textarea scrolls itself, and overlayscrollbars breaks it: the library nests a wrapper in the field and
+ * turns its overflow off. So its native bar is drawn as the <Scroller> pill instead, in the text's own color
+ * so it reads on card and note paper too.
+ */
+textarea::-webkit-scrollbar {
+   width: 12px;
+   height: 12px;
+}
+textarea::-webkit-scrollbar-track,
+textarea::-webkit-scrollbar-corner {
+   background: transparent;
+}
+textarea::-webkit-scrollbar-thumb {
+   border: 2px solid transparent;
+   border-radius: 9999px;
+   background: color-mix(in oklab, currentColor 22%, transparent) content-box;
+}
+textarea::-webkit-scrollbar-thumb:hover {
+   background-color: color-mix(in oklab, currentColor 42%, transparent);
+}
+@supports not selector(::-webkit-scrollbar) {
+   textarea {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, currentColor 30%, transparent) transparent;
+   }
+}
+
 /* Hide scrollbar utility for mobile toolbelt */
 .scrollbar-hide {
    -ms-overflow-style: none;  /* IE and Edge */

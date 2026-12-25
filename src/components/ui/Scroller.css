@@ -27,6 +27,11 @@
    --os-size: 10px;
 }
 
+/* A strip of icon buttons has little room beside them, so its bar is a thin line against the edge. */
+.scroller-slim > .os-theme-cotm.os-scrollbar-vertical {
+   --os-size: 6px;
+}
+
 /*
  * Paper variant for scrollers on colored card/note surfaces (markdown code blocks, tables). The token bar's
  * `--color-border` can clash on a tinted post-it or journal page, so the thumb rides `currentColor` (the

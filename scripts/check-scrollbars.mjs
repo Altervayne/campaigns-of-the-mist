@@ -5,8 +5,8 @@
 // This check scans src/**/*.tsx for those classes and fails the build if any appear outside Scroller.tsx
 // itself and the ALLOWLIST below.
 //
-// The sweep is done: every scroll region uses <Scroller> (or `useScrollerAttach` for a textarea / editor
-// that owns its scroll). The allowlist is now a CLOSED set of two deliberate exceptions - do not grow it.
+// The sweep is done: every scroll region uses <Scroller> (a textarea scrolls
+// itself, with its bar styled in src/app/global.css). The allowlist is now a CLOSED set of two deliberate exceptions - do not grow it.
 // A new scroll container must use <Scroller>; adding a file here needs a real justification like the two below.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';

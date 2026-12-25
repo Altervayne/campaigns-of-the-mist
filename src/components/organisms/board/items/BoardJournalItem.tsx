@@ -41,6 +41,7 @@ export function BoardJournalItem({ item, content, isSelected, isEditing, toolbar
          isSelected={isSelected}
          isEditing={isEditing}
          autoFocusEditor
+         clipAtRest
          toolbarSlot={toolbarSlot}
          sideSlot={sideSlot}
          onContentChange={onContentChange}

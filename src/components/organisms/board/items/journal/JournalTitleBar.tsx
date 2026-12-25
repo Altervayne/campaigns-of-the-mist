@@ -8,7 +8,6 @@ import { JournalTitle } from './JournalTitle';
 import { cn } from '@/lib/utils';
 
 // -- Hook Imports --
-import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
 
 // -- Type Imports --
 import type { RefObject } from 'react';
@@ -43,7 +42,6 @@ export function JournalTitleBar({
    onRequestSelect: () => void;
 }) {
    const { t } = useTranslation();
-   useScrollerAttach(titleAreaRef);
 
    return (
       <div className="flex shrink-0 items-start border-b border-paper-border bg-paper-primary text-paper-primary-foreground px-1.5 py-1">

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 // -- Component Imports --
 import { NoteMarkdown } from '@/components/molecules/NoteMarkdown';
 import { Scroller } from '@/components/ui/Scroller';
-import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -23,6 +22,8 @@ import type { MentionSegment } from '@/lib/challenge/parseMentions';
 export function JournalPageBody({
    isEditing,
    touch = false,
+   clipAtRest = false,
+   pageId,
    paddingBottom,
    text,
    pageAreaRef,
@@ -32,8 +33,12 @@ export function JournalPageBody({
    onMentionClick,
 }: {
    isEditing: boolean;
-   /** Mobile reader: the editor grows to 16px (no iOS focus-zoom) and the resting page scrolls its own overflow. */
+   /** Mobile reader: the editor grows to 16px (no iOS focus-zoom). */
    touch?: boolean;
+   /** Clips the resting page instead of scrolling it, for the board, where the wheel zooms. */
+   clipAtRest?: boolean;
+   /** The page on screen: turning to another one starts it at its top. */
+   pageId: string;
    /** Extra bottom padding on the scroll surface so the last line / caret can clear a floating control that rests over it. */
    paddingBottom?: string;
    /** The live buffer. Rendered by BOTH branches, unlike the title bar's resting branch. */
@@ -45,8 +50,6 @@ export function JournalPageBody({
    onMentionClick: (segment: MentionSegment) => void;
 }) {
    const { t } = useTranslation();
-   // The editing textarea owns its scroll; the themed bar attaches directly (no-op while the resting branch renders).
-   useScrollerAttach(pageAreaRef);
    const style = paddingBottom ? { paddingBottom } : undefined;
    const body = text.trim() ? <NoteMarkdown content={text} onMentionClick={onMentionClick} /> : null;
 
@@ -68,19 +71,17 @@ export function JournalPageBody({
       );
    }
 
-   // The mobile reader scrolls the resting page; the textarea scrolls while editing.
-   if (touch) {
+   if (clipAtRest) {
       return (
-         <Scroller className="min-h-0 flex-1" viewportClassName="p-2" style={style}>
+         <div style={style} className="min-h-0 flex-1 overflow-hidden p-2">
             {body}
-         </Scroller>
+         </div>
       );
    }
 
-   // Clip at rest on the fixed board box.
    return (
-      <div style={style} className="min-h-0 flex-1 overflow-hidden p-2">
+      <Scroller key={pageId} paper className="min-h-0 flex-1" viewportClassName="p-2" style={style}>
          {body}
-      </div>
+      </Scroller>
    );
 }

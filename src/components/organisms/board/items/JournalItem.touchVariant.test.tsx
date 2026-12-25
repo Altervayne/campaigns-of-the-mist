@@ -15,9 +15,9 @@ import type { BoardItem, JournalBoardContent } from '@/lib/types/board';
 
 /*
  * The mobile body variants ride a single `touch` prop, default false. This pins that the board / sheet-card
- * hosts (which pass nothing) render the desktop sizing - 14px editors, a clipped resting page - and
- * mutation-proves the prop is load-bearing: flipping it to true is what swaps in 16px editors and the resting
- * page scroll. If the default ever changed, the desktop half of these pairs would fail. (The >=44px page
+ * hosts (which pass nothing) render the desktop sizing - 14px editors - and mutation-proves the prop is
+ * load-bearing: flipping it to true is what swaps in 16px editors. If the default ever changed, the desktop
+ * half of these pairs would fail. (The >=44px page
  * controls are the injected mobile control bar's concern, pinned in MobileJournalControlBar's own test.)
  */
 
@@ -63,16 +63,15 @@ const mountHostDefault = () =>
       />,
    );
 
-// At rest (no editing) the page renders its Markdown in a container the desktop box clips and the mobile
-// surface scrolls.
-const mountResting = (touch: boolean) =>
+// At rest the page renders its Markdown in a container that scrolls, unless the host clips it.
+const mountResting = (clipAtRest?: boolean) =>
    render(
       <JournalItem
          item={boardItem(content)}
          content={content}
          isSelected={false}
          isEditing={false}
-         touch={touch}
+         clipAtRest={clipAtRest}
          toolbarSlot={null}
          sideSlot={null}
          bookmarkMode="popover"
@@ -117,13 +116,13 @@ describe('JournalItem touch gating', () => {
       expect(title.className).toContain('text-base');
    });
 
-   it('clips the resting page by default and scrolls it under touch (the prop is load-bearing)', () => {
-      const compact = mountResting(false);
-      expect(compact.container.querySelector('.overflow-hidden')).toBeTruthy();
-      expect(compact.container.querySelector('[data-scroller-viewport]')).toBeNull();
+   it('scrolls the resting page, and clips it only when the host asks', () => {
+      const scrolling = mountResting();
+      expect(scrolling.container.querySelector('[data-scroller-viewport]')).toBeTruthy();
       cleanup();
 
-      const touch = mountResting(true);
-      expect(touch.container.querySelector('[data-scroller-viewport]')).toBeTruthy();
+      const clipped = mountResting(true);
+      expect(clipped.container.querySelector('.overflow-hidden')).toBeTruthy();
+      expect(clipped.container.querySelector('[data-scroller-viewport]')).toBeNull();
    });
 });

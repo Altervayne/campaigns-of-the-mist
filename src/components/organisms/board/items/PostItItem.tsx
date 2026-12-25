@@ -14,7 +14,6 @@ import { NoteMarkdown } from '@/components/molecules/NoteMarkdown';
 // -- Hook Imports --
 import { useBoardMentionMint } from '@/hooks/board/useBoardMentionMint';
 import { useCommitOnUnmount } from '@/hooks/useCommitOnUnmount';
-import { useScrollerAttach } from '@/components/ui/useScrollerAttach';
 
 // -- Type Imports --
 import type { BoardItem, BoardItemContent, PostItBoardContent } from '@/lib/types/board';
@@ -79,7 +78,6 @@ export function PostItItem({ item, content, isSelected, isEditing, toolbarSlot, 
    const contentRef = useRef(content);
    const textRef = useRef(text);
    const textareaRef = useRef<HTMLTextAreaElement>(null);
-   useScrollerAttach(textareaRef);
    useEffect(() => { contentRef.current = content; textRef.current = text; });
 
    const commitPendingColor = useCallback(() => {

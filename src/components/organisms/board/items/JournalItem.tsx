@@ -93,11 +93,11 @@ interface JournalItemProps {
     */
    bookmarkMode?: 'side-tabs' | 'popover';
    /**
-    * Touch sizing for the mobile surface: the page/title editors grow to 16px (so iOS doesn't zoom on focus)
-    * and the resting page scrolls its own overflow. Defaults false, so the board and sheet-card hosts render
-    * exactly as before.
+    * Touch sizing for the mobile surface: the page/title editors grow to 16px (so iOS doesn't zoom on focus).
     */
    touch?: boolean;
+   /** Clips the resting page instead of scrolling it. The board sets it, since the wheel zooms there. */
+   clipAtRest?: boolean;
    /** Extra bottom padding on the page scroll surface (mobile FAB clearance); forwarded to the page body. */
    pageBottomInset?: string;
    /**
@@ -116,7 +116,7 @@ interface JournalItemProps {
    onRequestSelect: () => void;
 }
 
-export function JournalItem({ item, content, isSelected, isEditing, autoFocusEditor = false, toolbarSlot, sideSlot, toolbarControlClassName, bookmarkMode = 'side-tabs', touch = false, pageBottomInset, renderControls, onMentionClick, onContentChange, onRequestSelect }: JournalItemProps) {
+export function JournalItem({ item, content, isSelected, isEditing, autoFocusEditor = false, toolbarSlot, sideSlot, toolbarControlClassName, bookmarkMode = 'side-tabs', touch = false, clipAtRest = false, pageBottomInset, renderControls, onMentionClick, onContentChange, onRequestSelect }: JournalItemProps) {
    // A tapped `{mention}` mints a board-native tracker beside the journal (create-only, board scope); a host
    // that supplies its own handler (the sheet journal -> create-or-raise on the character) overrides it.
    const boardMint = useBoardMentionMint(item);
@@ -179,6 +179,8 @@ export function JournalItem({ item, content, isSelected, isEditing, autoFocusEdi
          <JournalPageBody
             isEditing={isEditing}
             touch={touch}
+            clipAtRest={clipAtRest}
+            pageId={activePage.id}
             paddingBottom={pageBottomInset}
             text={text}
             pageAreaRef={pageAreaRef}
