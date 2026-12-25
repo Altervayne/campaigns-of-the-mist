@@ -325,7 +325,8 @@ export function Drawer({ isDragHovering, activeDragId, isFolderDragActive = fals
                                  />
                               </SortableContext>
                            )}
-                           <div className="bg-card mt-1 border-2 border-dashed border-border rounded">
+                           {/* The slot after the last folder is already the gap above this. */}
+                           <div className={cn('bg-card border-2 border-dashed border-border rounded', currentFolders.length === 0 && 'mt-2')}>
                               <Button variant="ghost" className="w-full justify-start cursor-pointer" onClick={handleAddFolder}>
                                  <Plus className="mr-2 h-4 w-4" />
                                  {t('Drawer.addFolder')}

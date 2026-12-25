@@ -294,7 +294,8 @@ export function ExpandedDrawer({ isItemDragActive, isFolderDragActive, workspace
                   </SortableContext>
                )}
 
-               <div className="mt-1 rounded border-2 border-dashed border-border bg-card">
+               {/* The slot after the last folder is already the gap above this. */}
+               <div className={cn('rounded border-2 border-dashed border-border bg-card', currentFolders.length === 0 && 'mt-2')}>
                   <Button variant="ghost" className="w-full cursor-pointer justify-start" onClick={handleAddFolder}>
                      <Plus className="mr-2 h-4 w-4" />
                      {t('Drawer.addFolder')}
