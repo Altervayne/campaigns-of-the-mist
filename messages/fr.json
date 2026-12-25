@@ -1262,8 +1262,8 @@
          "unavailable": "Cet élément n'est plus disponible."
       },
       "card": {
-         "updated": "{{relative}} mis à jour",
-         "created": "{{relative}} créé"
+         "updated": "Mis à jour {{relative}}",
+         "created": "Créé {{relative}}"
       },
       "filters": {
          "title": "Filtres",

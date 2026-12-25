@@ -13,6 +13,9 @@ import { NoteDocument } from '@/components/molecules/NoteDocument';
 import { Scroller } from '@/components/ui/Scroller';
 import { Textarea } from '@/components/ui/textarea';
 
+// -- Localization Imports --
+import { resolveDateLocale } from '@/i18n/dateLocale';
+
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
 
@@ -33,9 +36,6 @@ import type { LinkActivationOrigin } from '@/lib/portals/linkTarget';
  * the accent bar and color dot are the comment's hex.
  */
 
-/** Short, locale-aware date for the meta row. */
-const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
 interface PdfCommentCardProps {
    comment: PdfComment;
    isFocused: boolean;
@@ -49,7 +49,8 @@ interface PdfCommentCardProps {
 }
 
 export function PdfCommentCard({ comment, isFocused, isEditing, onJump, onStartEdit, onChangeBody, onEndEdit, onDelete, onLinkActivate }: PdfCommentCardProps) {
-   const { t } = useTranslation();
+   const { t, i18n } = useTranslation();
+   const createdOn = new Intl.DateTimeFormat(resolveDateLocale(i18n.language), { dateStyle: 'medium' }).format(comment.createdAt);
    const ref = useRef<HTMLDivElement>(null);
    const reduceMotion = useReducedMotion();
 
@@ -80,7 +81,7 @@ export function PdfCommentCard({ comment, isFocused, isEditing, onJump, onStartE
             <div className="flex items-center gap-2">
                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: comment.color }} aria-hidden />
                <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{t('PdfMarkup.commentPage', { page: comment.page })}</span>
-               <span className="flex-1 truncate text-xs tabular-nums text-muted-foreground">{dateFormatter.format(comment.createdAt)}</span>
+               <span className="flex-1 truncate text-xs tabular-nums text-muted-foreground">{createdOn}</span>
                {isEditing ? (
                   <button
                      type="button"

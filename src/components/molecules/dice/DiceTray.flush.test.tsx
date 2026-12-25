@@ -18,7 +18,7 @@ import type { DiceTrayContent } from '@/lib/dice/diceTrayTypes';
  */
 
 // Echo the i18n key instead of standing up a provider - the tray only reads placeholder/label strings.
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
 
 afterEach(cleanup);
 

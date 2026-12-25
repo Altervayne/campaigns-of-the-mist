@@ -1,6 +1,9 @@
 // -- React Imports --
 import { useTranslation } from 'react-i18next';
 
+// -- Localization Imports --
+import { resolveDateLocale } from '@/i18n/dateLocale';
+
 // -- Drawer Imports --
 import { formatAbsoluteItemDate, formatRelativeItemDate, itemDateMode } from '@/lib/drawer/itemDateDisplay';
 
@@ -22,20 +25,21 @@ interface ItemDateLabelProps {
 }
 
 export function ItemDateLabel({ type, createdAt, updatedAt, className }: ItemDateLabelProps) {
-   const { t } = useTranslation();
+   const { t, i18n } = useTranslation();
    if (createdAt === undefined) return null;
 
+   const locale = resolveDateLocale(i18n.language);
    const mode = itemDateMode(type);
    const stamp = mode === 'updated' ? updatedAt ?? createdAt : createdAt;
 
    // Hover title: re-saveable shows created + updated absolutes; write-once shows the created absolute.
    const title = mode === 'updated'
-      ? `${t('Drawer.search.created', { date: formatAbsoluteItemDate(createdAt) })} · ${t('Drawer.search.updated', { date: formatAbsoluteItemDate(updatedAt ?? createdAt) })}`
-      : t('Drawer.search.created', { date: formatAbsoluteItemDate(createdAt) });
+      ? `${t('Drawer.search.created', { date: formatAbsoluteItemDate(createdAt, locale) })} · ${t('Drawer.search.updated', { date: formatAbsoluteItemDate(updatedAt ?? createdAt, locale) })}`
+      : t('Drawer.search.created', { date: formatAbsoluteItemDate(createdAt, locale) });
 
    return (
       <span title={title} className={className}>
-         {t(`Drawer.card.${mode}`, { relative: formatRelativeItemDate(stamp) })}
+         {t(`Drawer.card.${mode}`, { relative: formatRelativeItemDate(stamp, locale) })}
       </span>
    );
 }

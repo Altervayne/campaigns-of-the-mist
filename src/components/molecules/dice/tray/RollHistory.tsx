@@ -1,8 +1,12 @@
 // -- React Imports --
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
 import { ChevronDown, History, Trash2 } from 'lucide-react';
+
+// -- Localization Imports --
+import { resolveDateLocale } from '@/i18n/dateLocale';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
@@ -33,6 +37,8 @@ export function RollHistory({ entries, editable, label, emptyLabel, restoreLabel
    isMobile?: boolean;
 }) {
    const [open, setOpen] = useState(false);
+   const { i18n } = useTranslation();
+   const locale = resolveDateLocale(i18n.language);
    return (
       <div className="shrink-0 border-t border-border">
          <button
@@ -68,7 +74,7 @@ export function RollHistory({ entries, editable, label, emptyLabel, restoreLabel
                               <span className="text-muted-foreground">{summarizeRoll(entry)} = </span>
                               <span className="font-bold tabular-nums">{entry.total}</span>
                            </span>
-                           <span className={cn('shrink-0 text-[0.6rem] text-muted-foreground', isMobile && 'text-xs')}>{formatRelativeItemDate(entry.at)}</span>
+                           <span className={cn('shrink-0 text-[0.6rem] text-muted-foreground', isMobile && 'text-xs')}>{formatRelativeItemDate(entry.at, locale)}</span>
                         </button>
                      ))}
                   </div>

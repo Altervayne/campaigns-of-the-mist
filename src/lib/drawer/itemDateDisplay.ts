@@ -39,19 +39,38 @@ export function relativeDateLadder(deltaMs: number): RelativeDateStep {
    return { absolute: true };
 }
 
-const relativeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-const absoluteDateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-const absoluteDateTimeFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-/** A short, locale-aware relative string ("now", "5 minutes ago", ...), absolute (medium date) past the ladder. */
-export function formatRelativeItemDate(ms: number, now: number = Date.now()): string {
-   const step = relativeDateLadder(now - ms);
-   if ('absolute' in step) return absoluteDateFormatter.format(ms);
-   if (step.unit === 'second') return relativeFormatter.format(0, 'second'); // "now"
-   return relativeFormatter.format(step.value, step.unit);
+interface DateFormatters {
+   relative: Intl.RelativeTimeFormat;
+   date: Intl.DateTimeFormat;
+   dateTime: Intl.DateTimeFormat;
 }
 
-/** A full absolute date+time, for the hover title. */
-export function formatAbsoluteItemDate(ms: number): string {
-   return absoluteDateTimeFormatter.format(ms);
+/** Built once per locale: a formatter is slow to create, and a folder shows many dates. */
+const formattersByLocale = new Map<string, DateFormatters>();
+
+function getFormatters(locale: string): DateFormatters {
+   let formatters = formattersByLocale.get(locale);
+   if (!formatters) {
+      formatters = {
+         relative: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
+         date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
+         dateTime: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+      };
+      formattersByLocale.set(locale, formatters);
+   }
+   return formatters;
+}
+
+/** A short relative string in `locale` ("now", "5 minutes ago", ...), absolute (medium date) past the ladder. */
+export function formatRelativeItemDate(ms: number, locale: string, now: number = Date.now()): string {
+   const step = relativeDateLadder(now - ms);
+   const { relative, date } = getFormatters(locale);
+   if ('absolute' in step) return date.format(ms);
+   if (step.unit === 'second') return relative.format(0, 'second'); // "now"
+   return relative.format(step.value, step.unit);
+}
+
+/** A full absolute date and time in `locale`, for the hover title. */
+export function formatAbsoluteItemDate(ms: number, locale: string): string {
+   return getFormatters(locale).dateTime.format(ms);
 }

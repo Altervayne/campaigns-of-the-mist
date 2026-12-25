@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { itemDateMode, relativeDateLadder } from './itemDateDisplay';
+import { formatRelativeItemDate, itemDateMode, relativeDateLadder } from './itemDateDisplay';
 
 /*
  * The item date rule: re-saveable types (character sheet / board) read "Updated", every other type
@@ -47,5 +47,13 @@ describe('relativeDateLadder', () => {
 
    it('clamps a future timestamp to "now"', () => {
       expect(relativeDateLadder(-10_000)).toEqual({ unit: 'second', value: 0 });
+   });
+});
+
+describe('formatRelativeItemDate', () => {
+   it('writes the date in the given language', () => {
+      expect(formatRelativeItemDate(0, 'fr', 0)).toBe('maintenant');
+      expect(formatRelativeItemDate(0, 'fr', 5 * 60_000)).toBe('il y a 5 minutes');
+      expect(formatRelativeItemDate(0, 'en', 5 * 60_000)).toBe('5 minutes ago');
    });
 });
