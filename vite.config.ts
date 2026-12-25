@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import tailwindcss from '@tailwindcss/postcss'
 import path from 'path'
+import { featureGuard } from './scripts/feature-guard.mjs'
 
 // @react-pdf/renderer's react-pdf-EXCLUSIVE dependency subtree (no other dependency uses these). The whole
 // subtree is co-located in one chunk so the lazy engine has no import cycle with the eager `vendor` chunk -
@@ -27,12 +28,11 @@ function packageOf(id: string): string {
   return parts[0].startsWith('@') ? `${parts[0]}/${parts[1]}` : parts[0]
 }
 
-// The modes with their own lists of features, `<mode>.ts` in `src/features` and `src/features/ui`. Any other mode
-// has them all.
-const FEATURE_MODES = ['web', 'core']
+// The modes with their own lists of features, `<mode>.ts` in `src/features` and `src/features/ui`: every feature, and
+// none. Any other mode is the web version.
+const FEATURE_MODES = ['full', 'core']
 
-/** The list of features `folder` has for `mode`. */
-const featureList = (folder: string, mode: string) => path.resolve(__dirname, folder, `${FEATURE_MODES.includes(mode) ? mode : 'full'}.ts`)
+const listOf = (mode: string) => FEATURE_MODES.includes(mode) ? mode : 'web'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -48,13 +48,14 @@ export default defineConfig(({ mode }) => ({
       '@': path.resolve(__dirname, './src'),
       // Matched before the plugins resolve, so they win over the tsconfig paths the types are checked against. An
       // alias also matches what is under it, so the longer one comes first.
-      '@features/ui': featureList('./src/features/ui', mode),
-      '@features': featureList('./src/features', mode)
+      '@features/ui': path.resolve(__dirname, `./src/features/ui/${listOf(mode)}.ts`),
+      '@features': path.resolve(__dirname, `./src/features/${listOf(mode)}.ts`)
     }
   },
   plugins: [
     react(),
     tsconfigPaths(),
+    featureGuard(listOf(mode)),
     VitePWA({
       // `prompt` (not `autoUpdate`): a freshly built service worker waits in the
       // background instead of taking over and reloading the page. The in-app
@@ -125,6 +126,8 @@ export default defineConfig(({ mode }) => ({
     })
   ],
   build: {
+    // `dist` is what gets deployed, so only the web version is written there.
+    outDir: listOf(mode) === 'web' ? 'dist' : `dist-${listOf(mode)}`,
     rollupOptions: {
       output: {
         // Split the vendor deps into stable, logical chunks so no single file

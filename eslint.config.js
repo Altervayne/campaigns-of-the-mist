@@ -4,9 +4,10 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import featureImports from './eslint.features.config.js'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'dist-*']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -29,6 +30,7 @@ export default defineConfig([
       ],
     },
   },
+  ...featureImports,
   // Keeps the decomposed BoardView from regrowing into a god-component: the extracted board hooks and
   // components must stay small. Scoped to the refactor's own output; the older board files (items/,
   // BoardItemBox, connections, tool-settings) are separate and not covered here.

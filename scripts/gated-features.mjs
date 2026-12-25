@@ -1,5 +1,5 @@
-// What belongs to each feature a build can leave out. `check-feature-graph.mjs` and `eslint.features.config.js`
-// both read it, so they agree on which imports tie shared code to a feature.
+// What belongs to each feature a build can leave out. The build's own guard, the lint rule and the tests of a reduced
+// version all read it, so they agree on what ties shared code to a feature.
 //
 // Paths are relative to the repository, with `*` inside one folder and `**` across folders. A file matching
 // `gated` and not `shared` belongs to the feature.
@@ -8,9 +8,11 @@
 // shapes, the storage of image and pdf bytes, the pure readers of a document, the import and export transforms, and
 // the table reads that tell the image sweep which covers to keep. Types in `src/lib/types/` and the Dexie schema are
 // shared by not being listed at all.
+//
+// `libraries` lists the packages nothing but the feature uses.
 
-import { readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -78,6 +80,7 @@ const FEATURES = {
          'src/lib/pdf/pdfPlaceholder.ts',
          'src/lib/pdf/pdfRecords.ts',
       ],
+      libraries: ['pdfjs-dist'],
    },
 };
 
@@ -87,28 +90,58 @@ function escape(text) {
    return text.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
 }
 
-const matchers = Object.entries(FEATURES).map(([name, { definition, gated, shared }]) => ({
+const matchers = Object.entries(FEATURES).map(([name, { definition, gated, shared, libraries = [] }]) => ({
    name,
+   libraries,
    gated: [definition, ...gated].map(toRegExp),
    shared: new Set(shared),
 }));
 
-/** The file defining each feature: a build has the feature when the file is in its module graph. */
-export const FEATURE_DEFINITIONS = Object.entries(FEATURES).map(([name, { definition }]) => ({ name, definition }));
+/** The features the list `src/features/<list>.ts` leaves out. */
+export function absentFeatures(list) {
+   const source = readFileSync(join(ROOT, 'src/features', `${list}.ts`), 'utf8');
+   return Object.entries(FEATURES)
+      .filter(([, { definition }]) => !source.includes(`'./${basename(definition, '.ts')}'`))
+      .map(([name]) => name);
+}
 
 /** The feature `path` belongs to, or `null` for shared code. */
 export function featureOf(path) {
    return matchers.find(({ gated, shared }) => !shared.has(path) && gated.some((pattern) => pattern.test(path)))?.name ?? null;
 }
 
+/** The feature the package `library` belongs to, or `null` for one shared code uses too. */
+export function featureOfLibrary(library) {
+   return matchers.find(({ libraries }) => libraries.includes(library))?.name ?? null;
+}
+
+/** The packages of each feature, by feature name. */
+export const FEATURE_LIBRARIES = Object.fromEntries(matchers.map(({ name, libraries }) => [name, libraries]));
+
+const listSourceFiles = () =>
+   readdirSync(join(ROOT, 'src'), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+      .map((entry) => relative(ROOT, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
+
+const TEST = /(\.[^./]+)*\.test(?=\.tsx?$)/;
+
 /** Every code file under `src/` of each feature, by feature name. Tests are left out. */
 export function listGatedFiles() {
-   const files = Object.fromEntries(FEATURE_DEFINITIONS.map(({ name }) => [name, []]));
-   for (const entry of readdirSync(join(ROOT, 'src'), { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile() || !/(?<!\.test)\.tsx?$/.test(entry.name)) continue;
-      const path = relative(ROOT, join(entry.parentPath, entry.name)).replaceAll('\\', '/');
-      const feature = featureOf(path);
+   const files = Object.fromEntries(Object.keys(FEATURES).map((name) => [name, []]));
+   for (const path of listSourceFiles()) {
+      const feature = TEST.test(path) ? null : featureOf(path);
       if (feature) files[feature].push(path);
    }
    return files;
+}
+
+/** The tests of `features`. A test belongs to the file it is named after, so the shared model keeps its own. */
+export function listGatedTests(features) {
+   const files = listSourceFiles();
+   const sources = new Set(files);
+   const subjectOf = (test) => {
+      const name = test.replace(TEST, '').replace(/\.tsx?$/, '');
+      return [`${name}.ts`, `${name}.tsx`].find((path) => sources.has(path)) ?? `${name}.ts`;
+   };
+   return files.filter((path) => TEST.test(path) && features.includes(featureOf(subjectOf(path))));
 }

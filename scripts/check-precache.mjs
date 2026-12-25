@@ -6,11 +6,13 @@
 // fails offline with nothing to explain why. This check fails the build first: it diffs the
 // emitted precache candidates against the manifest, and holds every chunk under a budget set
 // well below the Workbox cap so a runaway is caught with runway, before it hits the cliff.
+//
+//   node scripts/check-precache.mjs [folder]     the build to check, `dist` without one
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, extname, sep } from 'node:path';
 
-const DIST = 'dist';
+const DIST = process.argv[2] ?? 'dist';
 const SW = join(DIST, 'sw.js');
 
 // Mirrors the workbox `globPatterns` in vite.config.ts.

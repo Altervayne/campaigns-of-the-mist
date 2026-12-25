@@ -6,18 +6,22 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:full": "vite --mode full",
     "prebuild": "node scripts/check-i18n.mjs",
     "build": "tsc -b && vite build",
     "postbuild": "node scripts/check-precache.mjs && node scripts/check-scrollbars.mjs",
+    "prebuild:full": "npm run prebuild",
+    "build:full": "tsc -b && vite build --mode full",
+    "postbuild:full": "node scripts/check-precache.mjs dist-full && node scripts/check-scrollbars.mjs",
     "check:precache": "node scripts/check-precache.mjs",
     "check:scrollbars": "node scripts/check-scrollbars.mjs",
     "check:features": "node scripts/check-feature-graph.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "gen:locale": "node scripts/gen-locale-incomplete.mjs",
     "lint": "eslint .",
-    "lint:features": "eslint --config eslint.features.config.js src",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:web": "vitest run --mode web",
     "test:watch": "vitest"
   },
   "dependencies": {

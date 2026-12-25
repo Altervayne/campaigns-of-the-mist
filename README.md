@@ -35,14 +35,18 @@ It's an unofficial, fan-made project (a full rewrite of the old *Characters of t
 ```bash
 npm install      # install dependencies
 npm run dev      # start the dev server at http://localhost:5173
+npm run dev:full # the same with every feature
 ```
 
 Other scripts:
 
 ```bash
 npm run build        # typecheck + production bundle -> dist/  (runs `tsc -b && vite build`)
+npm run build:full   # the same with every feature -> dist-full/, never deployed
 npm run preview      # serve the built dist/ locally
-npm test             # run the test suite once (vitest run)
+npm run check:features  # fail when a build holds code of a feature it leaves out
+npm test             # run the test suite once, with every feature (vitest run)
+npm run test:web     # run it with the features of the released app
 npm run test:watch   # run tests in watch mode
 npm run lint         # eslint over the project
 ```

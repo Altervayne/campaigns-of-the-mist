@@ -1,43 +1,37 @@
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
-import { defineConfig } from 'eslint/config'
-import { listGatedFiles } from './scripts/gated-features.mjs'
+import { FEATURE_LIBRARIES, listGatedFiles } from './scripts/gated-features.mjs'
 
-// Warns where code every build has imports a module of a feature a build can leave out. Run by `npm run
-// lint:features`, apart from the main config, whose problem count it must not change. An import() is not covered:
-// `npm run check:features` reads it from the module graph.
+// Part of the main config: code every build has must not import a module, or a library, of a feature a build can
+// leave out. An import() is not covered: the build reads it from its module graph and fails.
 
 const gated = listGatedFiles()
 const alternatives = (names) => names.map((name) => name.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('|')
 const withoutExtension = (file) => file.replace(/\.tsx?$/, '')
 
-/** Matches an import of `feature`: its files by path through `@/`, by file name through a relative import. */
+/** Matches an import of `feature`: its files by path through `@/`, by file name through a relative import, and its libraries. */
 function importsOf(feature) {
   const files = gated[feature].map(withoutExtension)
   const paths = alternatives(files.map((file) => file.replace(/^src\//, '')))
   const names = alternatives(files.map((file) => file.split('/').pop()))
+  const libraries = FEATURE_LIBRARIES[feature].map((library) => `|${alternatives([library])}(/.*)?`).join('')
   return {
-    regex: `^(@/(${paths})|\\.\\.?/(.*/)?(${names}))$`,
+    regex: `^(@/(${paths})|\\.\\.?/(.*/)?(${names})${libraries})$`,
     allowTypeImports: true,
     message: `It belongs to the ${feature} feature, which a build can leave out.`,
   }
 }
 
 const restrict = (features) => ({
-  '@typescript-eslint/no-restricted-imports': ['warn', { patterns: features.map(importsOf) }],
+  '@typescript-eslint/no-restricted-imports': ['error', { patterns: features.map(importsOf) }],
 })
 
 const features = Object.keys(gated)
 
-export default defineConfig([
+export default [
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}', 'src/features/{,ui/}{full,web,core}.ts'],
-    languageOptions: { parser: tseslint.parser },
-    // The disable comments in the code name rules of the main config, so their plugins must be known here.
-    plugins: { '@typescript-eslint': tseslint.plugin, 'react-hooks': reactHooks, 'react-refresh': reactRefresh },
-    linterOptions: { reportUnusedDisableDirectives: 'off' },
+    plugins: { '@typescript-eslint': tseslint.plugin },
     rules: restrict(features),
   },
   // A feature imports its own modules freely, not those of another one.
@@ -45,4 +39,4 @@ export default defineConfig([
     files: gated[feature],
     rules: restrict(features.filter((other) => other !== feature)),
   })),
-])
+]
