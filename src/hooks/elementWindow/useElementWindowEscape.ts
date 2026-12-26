@@ -8,8 +8,8 @@ import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 import { findElementWindowKey } from '@/lib/elementWindow/elementWindowDom';
 
 /**
- * Escape closes the one window containing the event target. The package would attach one listener per
- * window and close them all, so windows opt out and the host routes it. Bubble phase on purpose: an open
+ * Escape closes the one window containing the event target. With `escapeCloses` the package would also close
+ * the last-used window on an Escape pressed outside every window, so windows opt out and the host routes it. Bubble phase on purpose: an open
  * Radix layer handles Escape in capture and marks it prevented, so a popover or dialog closes first and the
  * window stays. Containment is by DOM, so a layer portaled out of the window never reaches this branch.
  * Board and map windows keep the package's own document listener, added after this one (the host mounts with

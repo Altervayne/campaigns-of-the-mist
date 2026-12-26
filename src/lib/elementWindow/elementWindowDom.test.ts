@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 // -- Local Imports --
-import { elementWindowClassFor, findElementWindowKey, isElementWindowTarget } from './elementWindowDom';
+import { elementWindowRootProps, findElementWindowKey, isElementWindowTarget } from './elementWindowDom';
 
 afterEach(() => {
    document.body.innerHTML = '';
@@ -12,7 +12,7 @@ afterEach(() => {
 
 function mountWindow(key: string): HTMLElement {
    const root = document.createElement('div');
-   root.className = elementWindowClassFor(key);
+   for (const [name, value] of Object.entries(elementWindowRootProps(key))) root.setAttribute(name, value);
    root.innerHTML = '<div class="body"><button class="inner">x</button></div>';
    document.body.appendChild(root);
    return root;
@@ -50,10 +50,5 @@ describe('findElementWindowKey', () => {
       mountWindow('drawerItem:b');
       expect(findElementWindowKey(a.querySelector('.inner'))).toBe('drawerItem:a');
       expect(findElementWindowKey(document.body)).toBeNull();
-   });
-
-   it('produces a class token with no whitespace beyond the marker split', () => {
-      const classes = elementWindowClassFor('boardItem:b/1:i 2').split(' ');
-      expect(classes).toHaveLength(2);
    });
 });

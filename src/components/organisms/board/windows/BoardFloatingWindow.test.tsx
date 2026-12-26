@@ -9,7 +9,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 /*
  * The adapter's variant props reach the package as expected: a fixed-size window ignores a remembered size,
- * pins min = max and follows its size prop, and board windows default to z 40.
+ * cannot be resized and follows its size prop, and board windows default to z 40.
  */
 
 interface CapturedProps {
@@ -17,6 +17,8 @@ interface CapturedProps {
    size?: { width: number; height: number };
    minSize: { width: number; height: number };
    maxSize: { width: number; height: number };
+   resizable: boolean;
+   initialPosition: { left: number; top: number };
    className: string;
    style: CSSProperties;
    escapeCloses: boolean;
@@ -28,7 +30,8 @@ const mocks = vi.hoisted(() => ({ captured: null as unknown }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-pop-a-window/styles.css', () => ({}));
-vi.mock('react-pop-a-window', () => ({
+vi.mock('react-pop-a-window', async (importOriginal) => ({
+   ...(await importOriginal<typeof import('react-pop-a-window')>()),
    PopAWindow: (props: CapturedProps & { children: ReactNode }) => {
       mocks.captured = props;
       return <div>{props.headerActions}{props.children}</div>;
@@ -71,10 +74,8 @@ describe('BoardFloatingWindow', () => {
       const fixedSize = { width: 274, height: 660 };
       render(<BoardFloatingWindow {...base} persistKey="kind" fixedSize={fixedSize}>body</BoardFloatingWindow>);
       expect(captured().initialSize).toEqual(fixedSize);
-      expect(captured().minSize).toEqual(fixedSize);
-      expect(captured().maxSize).toEqual(fixedSize);
+      expect(captured().resizable).toBe(false);
       expect(captured().onGeometryCommit).toBeUndefined();
-      expect(captured().className).toContain('cotm-window-fixed');
    });
 
    it('drives a fixed-size window from the prop, so a new size reaches the package', () => {
@@ -84,8 +85,19 @@ describe('BoardFloatingWindow', () => {
       expect(captured().size).toEqual({ width: 528, height: 660 });
    });
 
+   it('opens fully inside a surface that does not start at the screen corner', () => {
+      const clipRect = { left: 240, top: 60, width: 900, height: 700 };
+      const fixedSize = { width: 300, height: 400 };
+      render(<BoardFloatingWindow {...base} clipRect={clipRect} fixedSize={fixedSize} initialScreen={{ x: 0, y: 0 }}>body</BoardFloatingWindow>);
+      expect(captured().initialPosition).toEqual({ left: 256, top: 76 });
+      cleanup();
+      render(<BoardFloatingWindow {...base} clipRect={clipRect} fixedSize={fixedSize} initialScreen={{ x: 5000, y: 5000 }}>body</BoardFloatingWindow>);
+      expect(captured().initialPosition).toEqual({ left: 824, top: 344 });
+   });
+
    it('leaves a resizable window uncontrolled', () => {
       render(<BoardFloatingWindow {...base}>body</BoardFloatingWindow>);
+      expect(captured().resizable).toBe(true);
       expect(captured().size).toBeUndefined();
    });
 

@@ -18,7 +18,8 @@ vi.mock('react-i18next', () => ({
    }),
 }));
 vi.mock('react-pop-a-window/styles.css', () => ({}));
-vi.mock('react-pop-a-window', () => ({
+vi.mock('react-pop-a-window', async (importOriginal) => ({
+   ...(await importOriginal<typeof import('react-pop-a-window')>()),
    PopAWindow: (props: { icon?: ReactNode; title: string; headerActions?: ReactNode; children: ReactNode }) => (
       <div role="dialog">
          {props.icon}

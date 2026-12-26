@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 
 // -- Type Imports --
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 
 /*
  * Escape belongs to the host: it closes the one window whose DOM contains the event target, leaves layers
@@ -14,14 +14,14 @@ import type { ReactNode } from 'react';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-pop-a-window/styles.css', () => ({}));
-vi.mock('react-pop-a-window', () => ({
-   PopAWindow: (props: { title: string; className: string; children: ReactNode; onClose: () => void }) => (
-      <div role="dialog" aria-label={props.title} className={props.className}>
+vi.mock('react-pop-a-window', async (importOriginal) => ({
+   ...(await importOriginal<typeof import('react-pop-a-window')>()),
+   PopAWindow: (props: { title: string; rootProps: HTMLAttributes<HTMLDivElement>; children: ReactNode; onClose: () => void }) => (
+      <div role="dialog" aria-label={props.title} {...props.rootProps}>
          <button type="button" data-testid={`inner-${props.title}`} onClick={props.onClose}>close</button>
          {props.children}
       </div>
    ),
-   computeAnchoredPosition: () => ({ left: 0, top: 0 }),
 }));
 vi.mock('@/components/ui/Scroller', () => ({
    Scroller: ({ children }: { children: ReactNode }) => <div>{children}</div>,

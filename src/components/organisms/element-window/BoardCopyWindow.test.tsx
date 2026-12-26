@@ -18,7 +18,8 @@ import type { StatusTracker } from '@/lib/types/character';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { name?: string }) => (options?.name ? `${key}:${options.name}` : key) }) }));
 vi.mock('react-pop-a-window/styles.css', () => ({}));
-vi.mock('react-pop-a-window', () => ({
+vi.mock('react-pop-a-window', async (importOriginal) => ({
+   ...(await importOriginal<typeof import('react-pop-a-window')>()),
    PopAWindow: (props: { title: string; headerActions?: ReactNode; children: ReactNode }) => (
       <div role="dialog" aria-label={props.title}>
          {props.headerActions}
@@ -36,12 +37,13 @@ import { disposeBoardInstance, getOrCreateBoardInstance } from '@/lib/board/boar
 import { drawerDatabase } from '@/lib/drawer/drawerDatabase';
 import { useDrawerStore } from '@/lib/stores/drawerStore';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
+import { elementWindowRootProps } from '@/lib/elementWindow/elementWindowDom';
 import type { ElementWindowShellProps } from './ElementWindowFrame';
 import type { BoardCopyAddress } from '@/lib/elementWindow/boardCopy';
 
 const shell: ElementWindowShellProps = {
    initialScreen: { x: 100, y: 100 },
-   className: 'cotm-element-window',
+   rootProps: elementWindowRootProps('test'),
    focusState: 'front',
    escapeCloses: false,
    zIndex: 45,

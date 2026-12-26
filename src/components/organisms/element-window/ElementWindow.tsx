@@ -9,7 +9,7 @@ import { resolveElementWindowBody } from '@/components/organisms/element-window/
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 
 // -- Utils Imports --
-import { elementWindowClassFor, openElementWindowOrigins } from '@/lib/elementWindow/elementWindowDom';
+import { elementWindowRootProps, openElementWindowOrigins } from '@/lib/elementWindow/elementWindowDom';
 import { ELEMENT_WINDOW_Z_BASE, placeElementWindow } from '@/lib/elementWindow/elementWindowPlacement';
 import { elementWindowOpeningSize } from '@/lib/elementWindow/elementWindowSize';
 
@@ -38,7 +38,7 @@ export function ElementWindow({ entry, index }: { entry: ElementWindowEntry; ind
    const shell: ElementWindowShellProps = {
       // A body that mounts fresh after a rebind starts where the window was, not where it first opened.
       initialScreen: entry.handoff?.rect ?? opening.screen,
-      className: elementWindowClassFor(entry.key),
+      rootProps: elementWindowRootProps(entry.key),
       focusState: isActive ? 'front' : 'back',
       flash,
       escapeCloses: false,

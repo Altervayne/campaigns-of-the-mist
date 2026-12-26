@@ -884,9 +884,8 @@ textarea::-webkit-scrollbar-thumb:hover {
    to { opacity: 1; }
 }
 
-/* Floating window variants (BoardFloatingWindow). A fixed-size window hides the resize grip. Front / back set the
-   title emphasis; the matching drop shadows are applied inline through `--paw-shadow`. */
-.cotm-window-fixed .paw-window-resize { display: none; }
+/* Floating window variants (BoardFloatingWindow). Front / back set the title emphasis; the matching drop
+   shadows are applied inline through `--paw-shadow`. */
 .cotm-window-front .paw-window-title { color: var(--foreground); font-weight: 700; }
 .cotm-window-back .paw-window-title { color: var(--muted-foreground); font-weight: 500; }
 

@@ -1,13 +1,13 @@
 // -- React Imports --
 import { useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
 import { X } from 'lucide-react';
 
 // -- Package Imports --
-import { PopAWindow } from 'react-pop-a-window';
+import { clampWindowPosition, PopAWindow } from 'react-pop-a-window';
 import 'react-pop-a-window/styles.css';
 
 // -- Basic UI Imports --
@@ -21,7 +21,6 @@ import { useAppSettingsStore } from '@/lib/stores/appSettingsStore';
 
 // -- Utils Imports --
 import { cn } from '@/lib/utils';
-import { seedWindowPosition } from '@/lib/windows/floatingWindowGeometry';
 
 /** Panel width for the card-creation window; mirrors the `w-96` footprint so the drag clamp knows it. */
 export const CARD_WINDOW_WIDTH = 384;
@@ -58,7 +57,7 @@ export const BOARD_WINDOW_Z = 40;
  *  - Size memory: when `persistKey` is set, the last committed size is loaded as the initial size and saved on
  *    resize-commit. Position is never persisted - a window re-anchors to its element on each open. Stored sizes
  *    are clamped to the current bounds on load, so a bad or stale entry can never place an unusable window.
- *    A `fixedSize` window skips memory, locks min = max to its size, and drives the package's size from the prop.
+ *    A `fixedSize` window skips memory, has no resize grip, and drives the package's size from the prop.
  *  - Pointer bubbling: the package portals to <body>, so React synthetic events still bubble up the React tree
  *    to the board's deselect / pan handlers. The wrapper below stops the pointer + click synthetics (and the
  *    package stops the context menu), so interacting with a window never deselects or pans behind it.
@@ -105,6 +104,7 @@ export function BoardFloatingWindow({
    bodyFooter,
    scrollContentClassName,
    className,
+   rootProps,
    focusState,
    flash,
    escapeCloses = true,
@@ -139,6 +139,8 @@ export function BoardFloatingWindow({
    scrollContentClassName?: string;
    /** Extra class on the window root. */
    className?: string;
+   /** Extra attributes on the window root, such as a `data-*` key. */
+   rootProps?: ComponentProps<typeof PopAWindow>['rootProps'];
    /** Front / back emphasis for stacked windows. Unset keeps the neutral look. */
    focusState?: 'front' | 'back';
    /** Nonce; each new value plays the attention ring once. */
@@ -188,7 +190,7 @@ export function BoardFloatingWindow({
    const seedBounds = bounds === 'surface' && clipRect
       ? clipRect
       : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-   const initialPosition = seedWindowPosition(initialScreen, initialSize, seedBounds, BOARD_WINDOW_MARGIN);
+   const initialPosition = clampWindowPosition({ left: initialScreen.x, top: initialScreen.y }, initialSize, seedBounds, BOARD_WINDOW_MARGIN);
 
    return (
       // Empty in the DOM (the window portals to <body>), but a React-tree ancestor of the portal: pointer +
@@ -208,20 +210,21 @@ export function BoardFloatingWindow({
             initialSize={initialSize}
             // A fixed window is sized by its owner, so it follows the prop when the content's size changes.
             size={fixedSize}
-            minSize={fixedSize ?? { width: minWidth, height: minHeight }}
-            maxSize={fixedSize ?? { width: WINDOW_MAX_WIDTH, height: WINDOW_MAX_HEIGHT }}
+            resizable={!fixedSize}
+            minSize={{ width: minWidth, height: minHeight }}
+            maxSize={{ width: WINDOW_MAX_WIDTH, height: WINDOW_MAX_HEIGHT }}
             margin={BOARD_WINDOW_MARGIN}
             headerActions={headerActions}
             // Fill the frame below the title bar; the Scroller inside scrolls a tall body.
             bodyClassName="flex min-h-0 flex-1 flex-col"
             className={cn(
                'cotm-board-window backdrop-blur-sm',
-               fixedSize && 'cotm-window-fixed',
                focusState && `cotm-window-${focusState}`,
                flashClass,
                className,
             )}
             style={windowStyle}
+            rootProps={rootProps}
             focusOnOpen={false}
             escapeCloses={escapeCloses}
             sheetFallback={false}
