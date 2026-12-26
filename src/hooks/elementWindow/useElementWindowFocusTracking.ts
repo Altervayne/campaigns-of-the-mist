@@ -9,8 +9,10 @@ import { findElementWindowKey } from '@/lib/elementWindow/elementWindowDom';
 
 /**
  * Tracks which element window holds focus. A pointer-down or focus-in inside a window marks it active;
- * one anywhere else clears the mark. The package's `onDeactivate` does not cover this: a window made active by
- * opening it, and never touched, would keep the mark when the user goes on working elsewhere. Capture phase, so a handler that stops propagation cannot hide it.
+ * one anywhere else clears the mark. The package's `onDeactivate` does not cover this: an open window
+ * brought back from the Drawer or the command palette is marked by the store, which the package never hears
+ * about, so it would keep the mark when the user goes on working elsewhere. Capture phase, so a handler that
+ * stops propagation cannot hide it.
  */
 export function useElementWindowFocusTracking(enabled: boolean): void {
    useEffect(() => {

@@ -115,6 +115,16 @@ describe('ElementWindowHost focus tracking', () => {
       expect(useElementWindowStore.getState().activeKey).toBeNull();
    });
 
+   it('clears the mark of an open window brought back from elsewhere in the app', () => {
+      render(<ElementWindowHost />);
+      openTwo();
+      fireEvent.pointerDown(document.body);
+      act(() => { useElementWindowStore.getState().actions.open(drawer('a'), { label: 'A' }); });
+      expect(useElementWindowStore.getState().activeKey).toBe('drawerItem:a');
+      fireEvent.pointerDown(document.body);
+      expect(useElementWindowStore.getState().activeKey).toBeNull();
+   });
+
    it('marks a window active on pointer-down inside it and clears outside', () => {
       render(<ElementWindowHost />);
       openTwo();
