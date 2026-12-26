@@ -3053,6 +3053,7 @@
       "black": "Black"
    },
    "Common": {
+      "resizeWindow": "Resize window",
       "dragHandle": "Drag to reorder",
       "findInDrawer": "Find in Drawer",
       "none": "None",

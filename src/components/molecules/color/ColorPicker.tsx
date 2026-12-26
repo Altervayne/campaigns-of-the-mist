@@ -27,8 +27,6 @@ interface ColorPickerProps {
    alpha?: boolean;
 }
 
-const channelColor = (hue: string) => `color-mix(in oklab, ${hue} 60%, var(--foreground))`;
-
 // Package token -> app theme token. Thumb rings, mono font, and sizes keep the package defaults,
 // which already match the original picker (120px SV square, 12px hue bar, 0.5rem radius, white thumbs).
 const APP_THEME_TOKENS = {
@@ -38,17 +36,6 @@ const APP_THEME_TOKENS = {
    '--pqc-muted': 'var(--muted-foreground)',
    '--pqc-border': 'var(--border)',
    '--pqc-accent': 'var(--ring)',
-   // Each channel letter keeps its hue, pulled toward the text color so it reads on light and dark themes.
-   '--pqc-label-r': channelColor('#e53935'),
-   '--pqc-label-g': channelColor('#43a047'),
-   '--pqc-label-b': channelColor('#1e88e5'),
-   '--pqc-label-c': channelColor('#00acc1'),
-   '--pqc-label-m': channelColor('#d81b60'),
-   '--pqc-label-y': channelColor('#c49000'),
-   '--pqc-label-h': 'var(--muted-foreground)',
-   '--pqc-label-s': 'var(--muted-foreground)',
-   '--pqc-label-l': 'var(--muted-foreground)',
-   '--pqc-label-k': 'var(--muted-foreground)',
 } as CSSProperties;
 
 export function ColorPicker({ value, onChange, onColorCommitted, alpha }: ColorPickerProps) {

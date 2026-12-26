@@ -2,7 +2,7 @@
 
 // -- Testing Imports --
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 
 // -- Type Imports --
 import type { CSSProperties, ReactNode } from 'react';
@@ -21,8 +21,9 @@ interface CapturedProps {
    initialPosition: { left: number; top: number };
    className: string;
    style: CSSProperties;
+   classNames: { title?: string };
    escapeCloses: boolean;
-   onGeometryCommit?: unknown;
+   onGeometryCommit?: (geometry: { width: number; height: number }) => void;
    headerActions?: ReactNode;
 }
 
@@ -68,6 +69,16 @@ describe('BoardFloatingWindow', () => {
       render(<BoardFloatingWindow {...base} persistKey="kind">body</BoardFloatingWindow>);
       expect(captured().initialSize).toEqual({ width: 600, height: 700 });
       expect(captured().onGeometryCommit).toBeTypeOf('function');
+   });
+
+   it('keeps the remembered size when the window only opens or moves, and saves a resize', () => {
+      const remembered = () => useAppSettingsStore.getState().windowSizes.kind;
+      render(<BoardFloatingWindow {...base} persistKey="kind">body</BoardFloatingWindow>);
+      act(() => captured().onGeometryCommit?.({ width: 476, height: 376 }));
+      act(() => captured().onGeometryCommit?.({ width: 476, height: 376 }));
+      expect(remembered()).toEqual({ width: 600, height: 700 });
+      act(() => captured().onGeometryCommit?.({ width: 450, height: 376 }));
+      expect(remembered()).toEqual({ width: 450, height: 376 });
    });
 
    it('pins a fixed-size window to its size, ignoring a stored size and persistence', () => {
@@ -119,13 +130,13 @@ describe('BoardFloatingWindow', () => {
       expect(captured().escapeCloses).toBe(false);
    });
 
-   it('adds the focus class and shadow only when a focus state is set', () => {
+   it('adds the title emphasis and shadow only when a focus state is set', () => {
       const { rerender } = render(<BoardFloatingWindow {...base}>body</BoardFloatingWindow>);
       const neutralShadow = (captured().style as Record<string, string>)['--paw-shadow'];
-      expect(captured().className).not.toContain('cotm-window-front');
+      expect(captured().classNames.title).toBeUndefined();
 
       rerender(<BoardFloatingWindow {...base} focusState="front">body</BoardFloatingWindow>);
-      expect(captured().className).toContain('cotm-window-front');
+      expect(captured().classNames.title).toContain('font-bold');
       expect((captured().style as Record<string, string>)['--paw-shadow']).not.toBe(neutralShadow);
    });
 

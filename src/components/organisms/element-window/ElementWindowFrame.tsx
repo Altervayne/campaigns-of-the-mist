@@ -86,7 +86,7 @@ export function ElementWindowFrame({
    banner,
    footer,
    fillBody = false,
-   escapeCloses = false,
+   escapeCloses = 'inside',
    children,
    ...windowProps
 }: ElementWindowFrameProps) {
@@ -116,11 +116,8 @@ export function ElementWindowFrame({
          bodyFooter={footer}
          // A filled body grows the mat to the scroll area's height, so a short document still spans the window.
          scrollContentClassName={fillBody ? 'flex flex-col' : undefined}
-         className={cn(
-            '@container',
-            // Row 1 is a 32px bar with tighter padding than the package default.
-            '[&_.paw-window-titlebar]:h-8 [&_.paw-window-titlebar]:gap-1.5 [&_.paw-window-titlebar]:py-0 [&_.paw-window-titlebar]:pr-[5px] [&_.paw-window-titlebar]:pl-2',
-         )}
+         className="@container"
+         titleBarClassName="h-8"
       >
          <div className={cn('flex min-h-full justify-center bg-muted/40 px-[11px] py-2', fillBody && 'flex-1', loading ? 'items-center' : fillBody ? 'items-stretch' : 'items-start')}>
             {loading ? <ElementWindowLoading /> : children}

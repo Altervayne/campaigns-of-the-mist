@@ -3,7 +3,6 @@ import { ElementWindow } from '@/components/organisms/element-window/ElementWind
 
 // -- Hook Imports --
 import { useCanHostElementWindows } from '@/hooks/elementWindow/useCanHostElementWindows';
-import { useElementWindowEscape } from '@/hooks/elementWindow/useElementWindowEscape';
 import { useElementWindowFocusTracking } from '@/hooks/elementWindow/useElementWindowFocusTracking';
 
 // -- Store Imports --
@@ -20,7 +19,6 @@ export function ElementWindowHost() {
    const windows = useElementWindowStore((state) => state.windows);
 
    useElementWindowFocusTracking(canHost);
-   useElementWindowEscape(canHost);
 
    if (!canHost) return null;
    return (

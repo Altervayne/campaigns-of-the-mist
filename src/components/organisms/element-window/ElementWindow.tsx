@@ -20,7 +20,7 @@ import type { ElementWindowEntry } from '@/lib/stores/elementWindowStore';
 /**
  * One element window: positions itself once from its anchor and the windows already open, then mirrors the
  * store's focus, flash and close state onto the body resolved for its address, which renders the frame. Escape
- * is routed by the host, not the package. A kind with no body yet gets a bare window, so it can still close.
+ * closes it only when pressed inside it. A kind with no body yet gets a bare window, so it can still close.
  */
 export function ElementWindow({ entry, index }: { entry: ElementWindowEntry; index: number }) {
    const isActive = useElementWindowStore((state) => state.activeKey === entry.key);
@@ -41,7 +41,7 @@ export function ElementWindow({ entry, index }: { entry: ElementWindowEntry; ind
       rootProps: elementWindowRootProps(entry.key),
       focusState: isActive ? 'front' : 'back',
       flash,
-      escapeCloses: false,
+      escapeCloses: 'inside',
       zIndex: ELEMENT_WINDOW_Z_BASE + index,
       onFocus: () => focus(entry.key),
       onClose: () => close(entry.key),

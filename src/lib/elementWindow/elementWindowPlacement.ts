@@ -34,9 +34,8 @@ export function placeElementWindow(
 ): { x: number; y: number } {
    let point: { x: number; y: number } = { ...ELEMENT_WINDOW_ORIGIN };
    if (anchor) {
-      // The helper reads only left / right / top / width / height, which the anchor carries.
       const beside = computeAnchoredPosition(
-         anchor as DOMRect,
+         anchor,
          size,
          { left: 0, top: 0, width: viewport.width, height: viewport.height },
          { margin: PLACEMENT_MARGIN },

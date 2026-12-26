@@ -884,11 +884,6 @@ textarea::-webkit-scrollbar-thumb:hover {
    to { opacity: 1; }
 }
 
-/* Floating window variants (BoardFloatingWindow). Front / back set the title emphasis; the matching drop
-   shadows are applied inline through `--paw-shadow`. */
-.cotm-window-front .paw-window-title { color: var(--foreground); font-weight: 700; }
-.cotm-window-back .paw-window-title { color: var(--muted-foreground); font-weight: 500; }
-
 /* Window attention ring: an inset ring that fades in and out once. Two keyframe names alternate by nonce parity
    so a repeat flash restarts the animation. Reduced motion shows the ring statically while the class is applied. */
 .cotm-window-flash::after {

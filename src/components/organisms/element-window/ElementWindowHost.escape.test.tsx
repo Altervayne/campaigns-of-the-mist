@@ -2,37 +2,32 @@
 
 // -- Testing Imports --
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 // -- Type Imports --
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 /*
- * Escape belongs to the host: it closes the one window whose DOM contains the event target, leaves layers
+ * Runs the real window package. Escape closes the one window whose DOM contains the event target, leaves layers
  * portaled out of the window alone, and does nothing when focus is outside every window.
  */
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-pop-a-window/styles.css', () => ({}));
-vi.mock('react-pop-a-window', async (importOriginal) => ({
-   ...(await importOriginal<typeof import('react-pop-a-window')>()),
-   PopAWindow: (props: { title: string; rootProps: HTMLAttributes<HTMLDivElement>; children: ReactNode; onClose: () => void }) => (
-      <div role="dialog" aria-label={props.title} {...props.rootProps}>
-         <button type="button" data-testid={`inner-${props.title}`} onClick={props.onClose}>close</button>
-         {props.children}
-      </div>
-   ),
-}));
 vi.mock('@/components/ui/Scroller', () => ({
    Scroller: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('@/hooks/elementWindow/useCanHostElementWindows', () => ({ useCanHostElementWindows: () => true }));
 
 import { ElementWindowHost } from './ElementWindowHost';
+import { BoardFloatingWindow } from '@/components/organisms/board/windows/BoardFloatingWindow';
 import { useElementWindowStore } from '@/lib/stores/elementWindowStore';
 
 const drawer = (itemId: string) => ({ kind: 'drawerItem', itemId }) as const;
 const keys = () => useElementWindowStore.getState().windows.map((entry) => entry.key);
+
+/** The close button of the element window titled `label`. */
+const inner = (label: string) => screen.getByRole('dialog', { name: label }).querySelector('button')!;
 
 function openTwo() {
    const { open } = useElementWindowStore.getState().actions;
@@ -53,21 +48,27 @@ afterEach(() => {
 
 describe('ElementWindowHost Escape', () => {
    it('closes only the window containing the target', () => {
-      const { getByTestId } = render(<ElementWindowHost />);
+      render(<ElementWindowHost />);
       openTwo();
-      fireEvent.keyDown(getByTestId('inner-A'), { key: 'Escape' });
+      fireEvent.keyDown(inner('A'), { key: 'Escape' });
       expect(keys()).toEqual(['drawerItem:b']);
    });
 
-   it('keeps a board or map window listener added later from also closing', () => {
-      const { getByTestId } = render(<ElementWindowHost />);
-      openTwo();
+   it('leaves an open board window alone, which closes on an Escape outside every window', () => {
       const boardWindowClose = vi.fn();
-      document.addEventListener('keydown', boardWindowClose);
-      fireEvent.keyDown(getByTestId('inner-A'), { key: 'Escape' });
-      document.removeEventListener('keydown', boardWindowClose);
+      render(
+         <>
+            <ElementWindowHost />
+            <BoardFloatingWindow initialScreen={{ x: 0, y: 0 }} width={300} title="Board" onClose={boardWindowClose}>body</BoardFloatingWindow>
+         </>,
+      );
+      openTwo();
+      fireEvent.keyDown(inner('A'), { key: 'Escape' });
       expect(keys()).toEqual(['drawerItem:b']);
       expect(boardWindowClose).not.toHaveBeenCalled();
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(keys()).toEqual(['drawerItem:b']);
+      expect(boardWindowClose).toHaveBeenCalledTimes(1);
    });
 
    it('does nothing for an Escape from a layer outside the window DOM', () => {
@@ -87,9 +88,9 @@ describe('ElementWindowHost Escape', () => {
    });
 
    it('leaves a window alone when a layer inside already handled the Escape', () => {
-      const { getByTestId } = render(<ElementWindowHost />);
+      render(<ElementWindowHost />);
       openTwo();
-      const target = getByTestId('inner-A');
+      const target = inner('A');
       const handled = (event: Event) => event.preventDefault();
       document.addEventListener('keydown', handled, true);
       fireEvent.keyDown(target, { key: 'Escape' });
@@ -98,18 +99,26 @@ describe('ElementWindowHost Escape', () => {
    });
 
    it('ignores keys other than Escape', () => {
-      const { getByTestId } = render(<ElementWindowHost />);
+      render(<ElementWindowHost />);
       openTwo();
-      fireEvent.keyDown(getByTestId('inner-A'), { key: 'Enter' });
+      fireEvent.keyDown(inner('A'), { key: 'Enter' });
       expect(keys()).toEqual(['drawerItem:a', 'drawerItem:b']);
    });
 });
 
 describe('ElementWindowHost focus tracking', () => {
-   it('marks a window active on pointer-down inside it and clears outside', () => {
-      const { getByTestId } = render(<ElementWindowHost />);
+   it('clears the mark of a window that was opened but never touched', () => {
+      render(<ElementWindowHost />);
       openTwo();
-      fireEvent.pointerDown(getByTestId('inner-A'));
+      expect(useElementWindowStore.getState().activeKey).toBe('drawerItem:b');
+      fireEvent.pointerDown(document.body);
+      expect(useElementWindowStore.getState().activeKey).toBeNull();
+   });
+
+   it('marks a window active on pointer-down inside it and clears outside', () => {
+      render(<ElementWindowHost />);
+      openTwo();
+      fireEvent.pointerDown(inner('A'));
       expect(useElementWindowStore.getState().activeKey).toBe('drawerItem:a');
       fireEvent.pointerDown(document.body);
       expect(useElementWindowStore.getState().activeKey).toBeNull();

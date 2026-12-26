@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // -- Type Imports --
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import type { StatusTracker } from '@/lib/types/character';
 
 /*
@@ -19,8 +19,8 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, opti
 vi.mock('react-pop-a-window/styles.css', () => ({}));
 vi.mock('react-pop-a-window', async (importOriginal) => ({
    ...(await importOriginal<typeof import('react-pop-a-window')>()),
-   PopAWindow: (props: { title: string; headerActions?: ReactNode; children: ReactNode }) => (
-      <div role="dialog" aria-label={props.title}>
+   PopAWindow: (props: { title: string; rootProps?: HTMLAttributes<HTMLDivElement>; headerActions?: ReactNode; children: ReactNode }) => (
+      <div role="dialog" aria-label={props.title} {...props.rootProps}>
          {props.headerActions}
          {props.children}
       </div>
@@ -43,7 +43,7 @@ const shell: ElementWindowShellProps = {
    initialScreen: { x: 100, y: 100 },
    rootProps: elementWindowRootProps('test'),
    focusState: 'front',
-   escapeCloses: false,
+   escapeCloses: 'inside',
    zIndex: 45,
    onFocus: () => {},
    onClose: () => {},

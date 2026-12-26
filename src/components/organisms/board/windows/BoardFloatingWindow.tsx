@@ -1,6 +1,6 @@
 // -- React Imports --
-import { useState } from 'react';
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import { useRef, useState } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode, SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // -- Icon Imports --
@@ -54,13 +54,14 @@ export const BOARD_WINDOW_Z = 40;
  *    comes from the per-consumer constant; height defaults to `DEFAULT_WINDOW_HEIGHT` or the remembered size.
  *    Drag + corner-resize then clamp to the viewport (package default) within min/max. The body scrolls inside
  *    the fixed frame.
- *  - Size memory: when `persistKey` is set, the last committed size is loaded as the initial size and saved on
- *    resize-commit. Position is never persisted - a window re-anchors to its element on each open. Stored sizes
+ *  - Size memory: when `persistKey` is set, the last committed size is loaded as the initial size and saved when a
+ *    gesture changes it. The package also reports a size on open, already shrunk to a small screen; that one is
+ *    never saved, so opening a window cannot overwrite what the user chose. Position is never persisted - a window re-anchors to its element on each open. Stored sizes
  *    are clamped to the current bounds on load, so a bad or stale entry can never place an unusable window.
  *    A `fixedSize` window skips memory, has no resize grip, and drives the package's size from the prop.
  *  - Pointer bubbling: the package portals to <body>, so React synthetic events still bubble up the React tree
- *    to the board's deselect / pan handlers. The wrapper below stops the pointer + click synthetics (and the
- *    package stops the context menu), so interacting with a window never deselects or pans behind it.
+ *    to the board's deselect / pan handlers. The package stops presses, clicks and the context menu, and the
+ *    root handlers below stop the pointer-up, so interacting with a window never deselects or pans behind it.
  *
  * The pop-in animation (`animateIn`) is the package default; its stylesheet zeroes it under
  * `prefers-reduced-motion`, so reduced-motion users get no animation without extra gating.
@@ -81,6 +82,14 @@ const WINDOW_THEME_TOKENS = {
 const FOCUS_SHADOWS = {
    front: '0 18px 36px -8px rgb(0 0 0 / 0.32), 0 6px 10px -4px rgb(0 0 0 / 0.2)',
    back: '0 2px 6px -2px rgb(0 0 0 / 0.16)',
+} as const;
+
+const stopPropagation = (event: SyntheticEvent) => event.stopPropagation();
+
+// Front / back title emphasis. Important, since the package stylesheet sits outside the utility layer.
+const FOCUS_TITLES = {
+   front: 'font-bold!',
+   back: 'font-medium! text-muted-foreground!',
 } as const;
 
 /** A finite number within [min, max], else the fallback. Guards a stale / corrupt stored dimension. */
@@ -104,6 +113,7 @@ export function BoardFloatingWindow({
    bodyFooter,
    scrollContentClassName,
    className,
+   titleBarClassName,
    rootProps,
    focusState,
    flash,
@@ -139,14 +149,16 @@ export function BoardFloatingWindow({
    scrollContentClassName?: string;
    /** Extra class on the window root. */
    className?: string;
+   /** Extra class on the title bar. */
+   titleBarClassName?: string;
    /** Extra attributes on the window root, such as a `data-*` key. */
    rootProps?: ComponentProps<typeof PopAWindow>['rootProps'];
    /** Front / back emphasis for stacked windows. Unset keeps the neutral look. */
    focusState?: 'front' | 'back';
    /** Nonce; each new value plays the attention ring once. */
    flash?: number;
-   /** Whether Escape closes the window. Off for a host that routes Escape itself. */
-   escapeCloses?: boolean;
+   /** When Escape closes the window; see the package. `'inside'` ignores one pressed outside the window. */
+   escapeCloses?: ComponentProps<typeof PopAWindow>['escapeCloses'];
    /** Stable key under which this window kind's size is remembered. Omit for no persistence. */
    persistKey?: string;
    /** Per-window z-index, for stacking multiple open windows. Defaults to `BOARD_WINDOW_Z`. */
@@ -192,52 +204,54 @@ export function BoardFloatingWindow({
       : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
    const initialPosition = clampWindowPosition({ left: initialScreen.x, top: initialScreen.y }, initialSize, seedBounds, BOARD_WINDOW_MARGIN);
 
+   // The first report is the opening size, not a choice of the user's.
+   const committedSize = useRef<{ width: number; height: number } | null>(null);
+   const commitSize = ({ width: nextWidth, height: nextHeight }: { width: number; height: number }) => {
+      const last = committedSize.current;
+      committedSize.current = { width: nextWidth, height: nextHeight };
+      if (!sizeKey || !last || (last.width === nextWidth && last.height === nextHeight)) return;
+      setWindowSize(sizeKey, { width: nextWidth, height: nextHeight });
+   };
+
    return (
-      // Empty in the DOM (the window portals to <body>), but a React-tree ancestor of the portal: pointer +
-      // click synthetics bubble here and stop, so they never reach the board's deselect / pan handlers.
-      <div
-         style={{ display: 'contents' }}
-         onPointerDown={(event) => { event.stopPropagation(); onFocus?.(); }}
-         onPointerUp={(event) => event.stopPropagation()}
-         onClick={(event) => event.stopPropagation()}
+      <PopAWindow
+         key={sizeMode}
+         animateIn={!mountedMode.switched}
+         title={title}
+         icon={leading}
+         initialPosition={initialPosition}
+         initialSize={initialSize}
+         // A fixed window is sized by its owner, so it follows the prop when the content's size changes.
+         size={fixedSize}
+         resizable={!fixedSize}
+         minSize={{ width: minWidth, height: minHeight }}
+         maxSize={{ width: WINDOW_MAX_WIDTH, height: WINDOW_MAX_HEIGHT }}
+         margin={BOARD_WINDOW_MARGIN}
+         headerActions={headerActions}
+         // Fill the frame below the title bar; the Scroller inside scrolls a tall body.
+         bodyClassName="flex min-h-0 flex-1 flex-col"
+         className={cn(
+            'cotm-board-window backdrop-blur-sm',
+            flashClass,
+            className,
+         )}
+         style={windowStyle}
+         classNames={{ titleBar: titleBarClassName, title: focusState && FOCUS_TITLES[focusState] }}
+         rootProps={{ ...rootProps, onPointerDown: onFocus, onPointerUp: stopPropagation }}
+         focusOnOpen={false}
+         escapeCloses={escapeCloses}
+         sheetFallback={false}
+         onGeometryCommit={sizeKey ? commitSize : undefined}
+         stopContextMenuPropagation
+         stopPointerPropagation
+         closeIcon={<X className="h-4 w-4" />}
+         closeLabel={t('Common.close')}
+         resizeLabel={t('Common.resizeWindow')}
+         onClose={onClose}
       >
-         <PopAWindow
-            key={sizeMode}
-            animateIn={!mountedMode.switched}
-            title={title}
-            icon={leading}
-            initialPosition={initialPosition}
-            initialSize={initialSize}
-            // A fixed window is sized by its owner, so it follows the prop when the content's size changes.
-            size={fixedSize}
-            resizable={!fixedSize}
-            minSize={{ width: minWidth, height: minHeight }}
-            maxSize={{ width: WINDOW_MAX_WIDTH, height: WINDOW_MAX_HEIGHT }}
-            margin={BOARD_WINDOW_MARGIN}
-            headerActions={headerActions}
-            // Fill the frame below the title bar; the Scroller inside scrolls a tall body.
-            bodyClassName="flex min-h-0 flex-1 flex-col"
-            className={cn(
-               'cotm-board-window backdrop-blur-sm',
-               focusState && `cotm-window-${focusState}`,
-               flashClass,
-               className,
-            )}
-            style={windowStyle}
-            rootProps={rootProps}
-            focusOnOpen={false}
-            escapeCloses={escapeCloses}
-            sheetFallback={false}
-            onGeometryCommit={sizeKey ? (geometry) => setWindowSize(sizeKey, { width: geometry.width, height: geometry.height }) : undefined}
-            stopContextMenuPropagation
-            closeIcon={<X className="h-4 w-4" />}
-            closeLabel={t('Common.close')}
-            onClose={onClose}
-         >
-            {bodyHeader}
-            <Scroller className="min-h-0 flex-1" viewportClassName={scrollContentClassName}>{children}</Scroller>
-            {bodyFooter}
-         </PopAWindow>
-      </div>
+         {bodyHeader}
+         <Scroller className="min-h-0 flex-1" viewportClassName={scrollContentClassName}>{children}</Scroller>
+         {bodyFooter}
+      </PopAWindow>
    );
 }
