@@ -3053,7 +3053,7 @@
       "black": "Noir"
    },
    "Common": {
-      "resizeWindow": "[TO COMPLETE]",
+      "resizeWindow": "Redimensionner la fenêtre",
       "dragHandle": "Glisser pour réorganiser",
       "findInDrawer": "Rechercher dans le Tiroir",
       "none": "Aucun",
