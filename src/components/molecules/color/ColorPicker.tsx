@@ -1,5 +1,6 @@
 // -- React Imports --
 import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 
 // -- Package Imports --
 import { ColorPicker as PiquaColorPicker } from 'react-piqua-color';
@@ -51,6 +52,8 @@ const APP_THEME_TOKENS = {
 } as CSSProperties;
 
 export function ColorPicker({ value, onChange, onColorCommitted, alpha }: ColorPickerProps) {
+   const { t } = useTranslation();
+
    return (
       <PiquaColorPicker
          value={value}
@@ -58,6 +61,26 @@ export function ColorPicker({ value, onChange, onColorCommitted, alpha }: ColorP
          onColorCommitted={onColorCommitted ? (hex) => onColorCommitted(hex) : undefined}
          alpha={alpha}
          style={APP_THEME_TOKENS}
+         labels={{
+            saturationBrightness: t('ColorPicker.saturationBrightness'),
+            saturationBrightnessValue: (saturation, brightness) => t('ColorPicker.saturationBrightnessValue', { saturation, brightness }),
+            hue: t('ColorPicker.hue'),
+            opacity: t('ColorPicker.opacity'),
+            colorFormat: t('ColorPicker.colorFormat'),
+            hexInput: t('ColorPicker.hexInput'),
+            pickFromScreen: t('ColorPicker.pickFromScreen'),
+            copyHex: t('ColorPicker.copyHex'),
+            copied: t('ColorPicker.copied'),
+            red: t('ColorPicker.red'),
+            green: t('ColorPicker.green'),
+            blue: t('ColorPicker.blue'),
+            saturation: t('ColorPicker.saturation'),
+            lightness: t('ColorPicker.lightness'),
+            cyan: t('ColorPicker.cyan'),
+            magenta: t('ColorPicker.magenta'),
+            yellow: t('ColorPicker.yellow'),
+            black: t('ColorPicker.black'),
+         }}
       />
    );
 }

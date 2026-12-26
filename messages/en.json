@@ -3032,6 +3032,26 @@
          "reopen": "Reopen"
       }
    },
+   "ColorPicker": {
+      "saturationBrightness": "Saturation and brightness",
+      "saturationBrightnessValue": "Saturation {{saturation}}%, brightness {{brightness}}%",
+      "hue": "Hue",
+      "opacity": "Opacity",
+      "colorFormat": "Color format",
+      "hexInput": "Hex color",
+      "pickFromScreen": "Pick a color from the screen",
+      "copyHex": "Copy hex code",
+      "copied": "Copied",
+      "red": "Red",
+      "green": "Green",
+      "blue": "Blue",
+      "saturation": "Saturation",
+      "lightness": "Lightness",
+      "cyan": "Cyan",
+      "magenta": "Magenta",
+      "yellow": "Yellow",
+      "black": "Black"
+   },
    "Common": {
       "dragHandle": "Drag to reorder",
       "findInDrawer": "Find in Drawer",

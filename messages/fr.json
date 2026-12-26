@@ -3032,6 +3032,26 @@
          "reopen": "Rouvrir"
       }
    },
+   "ColorPicker": {
+      "saturationBrightness": "Saturation et luminosité",
+      "saturationBrightnessValue": "Saturation {{saturation}} %, luminosité {{brightness}} %",
+      "hue": "Teinte",
+      "opacity": "Opacité",
+      "colorFormat": "Format de couleur",
+      "hexInput": "Couleur hexadécimale",
+      "pickFromScreen": "Prélever une couleur à l'écran",
+      "copyHex": "Copier le code hexadécimal",
+      "copied": "Copié",
+      "red": "Rouge",
+      "green": "Vert",
+      "blue": "Bleu",
+      "saturation": "Saturation",
+      "lightness": "Clarté",
+      "cyan": "Cyan",
+      "magenta": "Magenta",
+      "yellow": "Jaune",
+      "black": "Noir"
+   },
    "Common": {
       "dragHandle": "Glisser pour réorganiser",
       "findInDrawer": "Rechercher dans le Tiroir",
